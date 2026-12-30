@@ -51,7 +51,8 @@
                 padding: 12px;
                 @apply text-form-field text-text-primary;
             }
-            .custom-checkbox{
+            .custom-checkbox,
+            .custom-checkbox-emp {
                 height: 28px;
                 width: 28px;
                 @apply border border-solid border-input-border m-sm;
@@ -60,11 +61,14 @@
                 }
             }
             input:checked ~ .custom-checkbox,
-            input:hover ~ .custom-checkbox {
+            input:hover ~ .custom-checkbox,
+            input:checked ~ .custom-checkbox-emp,
+            input:hover ~ .custom-checkbox-emp {
                 @apply border-2 border-primary-main;
             }
 
-            input:checked ~ .custom-checkbox svg {
+            input:checked ~ .custom-checkbox svg,
+            input:checked ~ .custom-checkbox-emp svg {
                 @apply opacity-100;
             }
 

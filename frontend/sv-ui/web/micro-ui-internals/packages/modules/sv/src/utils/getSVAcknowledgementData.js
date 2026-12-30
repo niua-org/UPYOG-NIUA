@@ -85,6 +85,7 @@ const getSVAcknowledgementData = async (application, tenantInfo, t) => {
         values: filterEmptyValues([
           { title: t("SV_ADDRESS_LINE1"), value: application?.addressDetails[0]?.addressLine1 },
           { title: t("SV_ADDRESS_LINE2"), value: application?.addressDetails[0]?.addressLine2 },
+          { title: t("STREET_NAME"), value: application?.addressDetails[0]?.streetName },
           { title: t("SV_CITY"), value: application?.addressDetails[0]?.city },
           { title: t("SV_LOCALITY"), value: application?.addressDetails[0]?.locality },
           { title: t("SV_ADDRESS_PINCODE"), value: application?.addressDetails[0]?.pincode },

@@ -4,8 +4,23 @@ import { FormComposer, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { updateNDCForm } from "../../../../redux/actions/NDCFormActions";
 import { useState } from "react";
 import { Loader } from "../../../../components/Loader";
+import { isBillChecked } from "../../../../utils";
 import _ from "lodash";
 
+/**
+ * Step 1 component of the employee NDC creation wizard.
+ *
+ * Captures property selection, Water/Sewerage/Trade License due status checks, and
+ * NDC reason via `FormComposer`, creates the initial NDC application when none exists yet,
+ * and advances to the Document Upload step.
+ *
+ * @param {Object} props - Stepper step props.
+ * @param {Object} props.config - Step configuration descriptor (`key`, `currStepConfig`, `texts`, `currStepNumber`).
+ * @param {Function} props.onGoNext - Handler invoked to advance to Step 2.
+ * @param {Function} props.onBackClick - Handler invoked when navigating back.
+ * @param {Function} props.t - `i18next` translation function.
+ * @returns {JSX.Element} Employee NDC Step 1 form.
+ */
 export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
   const dispatch = useDispatch();
   const [showToast, setShowToast] = useState(false);
@@ -22,8 +37,19 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
 
   const tenantId = window.localStorage.getItem("Employee.tenant-id");
 
+  /**
+   * Validates Step 1 fields and due checks, creates the NDC application if not yet saved,
+   * and advances to Step 2.
+   *
+   * @param {Object} data - Latest form values submitted by `FormComposer`.
+   * @returns {void}
+   */
   function goNext(data) {
-    const missingFields = validateStepData(currentStepData);
+    const stepData = {
+      ...currentStepData,
+      ...data,
+    };
+    const missingFields = validateStepData(stepData);
 
     if (missingFields.length > 0) {
       setError(`${missingFields[0]}`);
@@ -35,11 +61,18 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
     }
     if (checkFormData?.apiData?.Applications?.[0]?.applicationNo || checkFormData?.responseData?.[0]?.applicationNo) {
       onGoNext();
-    } else createApplication(data);
-
+      return;
+    }
+    createApplication(stepData);
     onGoNext();
   }
 
+  /**
+   * Submits a new NDC application draft (`INITIATE` action) for the selected property and services.
+   *
+   * @param {Object} data - Validated Step 1 form data.
+   * @returns {Promise<{isSuccess: boolean, response: Object}|undefined>} Creation result payload.
+   */
   const createApplication = async (data) => {
     setLoader(true);
     const applicant = Digit.UserService.getUser()?.info || {};
@@ -75,44 +108,58 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
 
     // Add each water connection to NdcDetails
     (data?.PropertyDetails?.waterConnection || []).forEach((wc) => {
-      ndcDetails.push({
-        uuid: wc?.billData?.id,
-        applicantId: applicantId,
-        businessService: "WS",
-        consumerCode: wc?.connectionNo,
-        additionalDetails: {
-          propertyAddress: data?.PropertyDetails?.address,
-          propertyType: data?.cpt?.details?.usageCategory,
-          // connectionType: wc?.billData,
-          // meterNumber: "NOT_AVAILABLE"
-        },
-        dueAmount: wc?.billData?.totalAmount || 0,
-        status: wc?.billData?.status,
-      });
+      if (wc?.connectionNo && isBillChecked(wc)) {
+        ndcDetails.push({
+          uuid: wc?.billData?.id,
+          applicantId: applicantId,
+          businessService: "WS",
+          consumerCode: wc?.connectionNo,
+          additionalDetails: {
+            propertyAddress: data?.PropertyDetails?.address,
+            propertyType: data?.cpt?.details?.usageCategory,
+            // connectionType: wc?.billData,
+            // meterNumber: "NOT_AVAILABLE"
+          },
+          dueAmount: Number(wc?.billData?.totalAmount ?? 0),
+          status: wc?.billData?.status,
+        });
+      }
     });
 
     // Add each sewerage connection to NdcDetails
     (data?.PropertyDetails?.sewerageConnection || []).forEach((sc) => {
-      ndcDetails.push({
-        uuid: sc?.billData?.id,
-        applicantId: applicantId,
-        businessService: "SW",
-        consumerCode: sc?.connectionNo,
-        additionalDetails: {
-          propertyAddress: data?.PropertyDetails?.address,
-          propertyType: data?.cpt?.details?.usageCategory,
-        },
-        dueAmount: sc?.billData?.totalAmount || 0,
-        status: sc?.billData?.status,
-      });
+      if (sc?.connectionNo && isBillChecked(sc)) {
+        ndcDetails.push({
+          uuid: sc?.billData?.id,
+          applicantId: applicantId,
+          businessService: "SW",
+          consumerCode: sc?.connectionNo,
+          additionalDetails: {
+            propertyAddress: data?.PropertyDetails?.address,
+            propertyType: data?.cpt?.details?.usageCategory,
+          },
+          dueAmount: Number(sc?.billData?.totalAmount ?? 0),
+          status: sc?.billData?.status,
+        });
+      }
     });
 
-    if (data?.PropertyDetails?.tlNumber) {
-      ndcDetails.push({
-        businessService: "TL",
-        consumerCode: data?.PropertyDetails?.tlNumber,
-      });
-    }
+    (data?.PropertyDetails?.tradeLicense || []).forEach((tl) => {
+      if (tl?.connectionNo && isBillChecked(tl)) {
+        ndcDetails.push({
+          uuid: tl?.billData?.id,
+          applicantId: applicantId,
+          businessService: "TL",
+          consumerCode: tl?.connectionNo,
+          additionalDetails: {
+            propertyAddress: data?.PropertyDetails?.address,
+            propertyType: data?.cpt?.details?.usageCategory,
+          },
+          dueAmount: Number(tl?.billData?.totalAmount ?? 0),
+          status: tl?.billData?.status,
+        });
+      }
+    });
 
     if (data?.PropertyDetails?.propertyBillData?.billData) {
       const billData = data?.PropertyDetails?.propertyBillData?.billData;
@@ -173,6 +220,13 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
     }
   };
 
+  /**
+   * Validates Property Tax, Water, Sewerage, Trade License dues/checks, mandatory applicant
+   * fields, and input formats before permitting progression to Step 2.
+   *
+   * @param {Object} data - Merged Step 1 form values.
+   * @returns {Array<string>} List of localized validation error messages.
+   */
   function validateStepData(data) {
     const missingFields = [];
     const invalidFields = [];
@@ -191,23 +245,44 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
 
     if (propertyDetails?.waterConnection?.length > 0) {
       propertyDetails.waterConnection.forEach((value) => {
-        // if (value?.billData?.totalAmount != 0) {
-        //   invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
-        // }
-
-        if (value?.billData?.id && value?.billData?.totalAmount > 0) {
-          invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
+        if (value?.connectionNo) {
+          if (!isBillChecked(value)) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
+          } else if (Number(value?.billData?.totalAmount || 0) > 0) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_WATER_CONNECTION")} ${value?.connectionNo}`);
+          }
         }
       });
     }
 
     if (propertyDetails?.sewerageConnection?.length > 0) {
       propertyDetails.sewerageConnection.forEach((value) => {
-        // if (value?.billData?.totalAmount != 0) {
-        //   invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
-        // }
-        if (value?.billData?.id && value?.billData?.totalAmount > 0) {
-          invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
+        if (value?.connectionNo) {
+          if (!isBillChecked(value)) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
+          } else if (Number(value?.billData?.totalAmount || 0) > 0) {
+            invalidFields.push(`${t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_SEWERAGE_CONNECTION")} ${value?.connectionNo}`);
+          }
+        }
+      });
+    }
+
+    if (propertyDetails?.tradeLicense?.length > 0) {
+      propertyDetails.tradeLicense.forEach((value) => {
+        if (value?.connectionNo) {
+          if (!isBillChecked(value)) {
+            const checkMsg =
+              t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE") !== "NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE"
+                ? t("NDC_MESSAGE_PLEASE_CHECK_STATUS_OF_TRADE_LICENSE")
+                : "Please check status of Trade License";
+            invalidFields.push(`${checkMsg} ${value?.connectionNo}`);
+          } else if (Number(value?.billData?.totalAmount || 0) > 0) {
+            const payMsg =
+              t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE") !== "NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE"
+                ? t("NDC_MESSAGE_PLEASE_PAY_DUES_OF_TRADE_LICENSE")
+                : "Please pay dues of Trade License";
+            invalidFields.push(`${payMsg} ${value?.connectionNo}`);
+          }
         }
       });
     }
@@ -255,16 +330,34 @@ export const NewNDCStepFormOne = ({ config, onGoNext, onBackClick, t }) => {
     return allErrors;
   }
 
+  /**
+   * Navigates back to the previous wizard step.
+   *
+   * @param {Object} data - Current Step 1 form data.
+   * @returns {void}
+   */
   function onGoBack(data) {
     onBackClick(config.key, data);
   }
 
+  /**
+   * Persists Step 1 field changes into Redux when form values differ from the stored slice.
+   *
+   * @param {boolean} [setValue=true] - Flag emitted by `FormComposer`.
+   * @param {Object} data - Current Step 1 form values.
+   * @returns {void}
+   */
   const onFormValueChange = (setValue = true, data) => {
     if (!_.isEqual(data, currentStepData)) {
       dispatch(updateNDCForm(config.key, data));
     }
   };
 
+  /**
+   * Dismisses the validation error toast banner.
+   *
+   * @returns {void}
+   */
   const closeToast = () => {
     setShowToast(false);
     setError("");

@@ -1,3 +1,4 @@
+@use "./languageSelector";
 .customBtn {
   @apply bg-white text-text-primary  box-border inline-block outline-none px-sm border border-solid border-primary-main;
   margin: 0px 4.65% 0px 0px;

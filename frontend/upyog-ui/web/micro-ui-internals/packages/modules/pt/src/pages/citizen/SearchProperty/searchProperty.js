@@ -168,7 +168,7 @@ const SearchProperty = ({ config: propsConfig, onSelect }) => {
       label: property.label,
       labelChildren: <div className="tooltip pt-search-property-item">
         {"  "}
-        <InfoBannerIcon fill="#0b0c0c" />
+        <InfoBannerIcon fill="var(--text-primary)" />
         <span className="tooltiptext pt-search-property-text-sm">
           {t(property.description) + " " + "PG-PT-xxxx-xxxxxx"}
         </span>

@@ -61,7 +61,7 @@ const Inbox = ({
   const { isFetching, isLoading: hookLoading, searchResponseKey, data, searchFields, ...rest } = Digit.Hooks.useNewInboxGeneral({
     tenantId,
     ModuleCode: moduleCode,
-    businessService: "garbage-service",
+    businessService: ["garbage-service", "DisconnectGarbageConnection", "garbage-reconnection"],
     filters: { ...searchParams, ...paginationParams, sortParams },
   });
 
@@ -104,26 +104,11 @@ const Inbox = ({
   };
 
 
-  // The GC inbox API currently ignores `mobileNumber` in some deployments.
-  // Filter the returned business objects as a fallback so the inbox search
-  // still returns only applications belonging to the entered number.
-  const searchedMobileNumber = String(searchParams?.mobileNumber || "").replace(/\D/g, "");
-  const inboxData = searchedMobileNumber
-    ? Array.isArray(data)
-      ? data.filter((entry) => {
-          const application = entry?.searchData || {};
-          const mobileNumber = String(application?.mobileNumber || "").replace(/\D/g, "");
-          return mobileNumber.includes(searchedMobileNumber);
-        })
-      : []
-    : data;
-
-
   if (rest?.data?.length !== null) {
     if (isMobile) {
       return (
         <MobileInbox
-          data={inboxData}
+          data={data}
           isLoading={hookLoading}
           isSearch={!isInbox}
           searchFields={searchFields}
@@ -148,7 +133,7 @@ const Inbox = ({
           
           <GCDesktopInbox
             moduleCode={moduleCode}
-            data={inboxData}
+            data={data}
             
             tableConfig={rest?.tableConfig ? rest?.tableConfig : GetTableConfig()}
             isLoading={hookLoading}
@@ -167,7 +152,7 @@ const Inbox = ({
             parentRoute={parentRoute}
             searchParams={searchParams}
             sortParams={sortParams}
-            totalRecords={searchedMobileNumber ? (inboxData?.length || 0) : Number(data?.[0]?.totalCount || 0)}
+            totalRecords={Number(data?.[0]?.totalCount || 0)}
             filterComponent={filterComponent}
             EmptyResultInboxComp={EmptyResultInboxComp}
             useNewInboxAPI={useNewInboxAPI}

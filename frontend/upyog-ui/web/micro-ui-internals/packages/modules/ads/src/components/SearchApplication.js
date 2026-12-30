@@ -124,10 +124,22 @@ const ADSSearchApplication = ({tenantId, isLoading, t, onSubmit, onClear, data, 
             Header: t("ADS_ACTIONS"),
             Cell: ({ row }) => {
               const [isMenuOpen, setIsMenuOpen] = useState(false);
+              const [detailedApplication, setDetailedApplication] = useState(null);
               const menuRef = useRef();
               const navigate = Digit.Hooks.useCustomNavigate(); // Initialize history
 
-              const toggleMenu = () => {
+              const toggleMenu = async () => {
+                if (!isMenuOpen && !detailedApplication) {
+                  try {
+                    const detailRes = await Digit.ADSServices.detailSearch({
+                      tenantId,
+                      filters: { bookingNo: row?.original?.bookingNo },
+                    });
+                    if (detailRes?.bookingApplication?.[0]) {
+                      setDetailedApplication(detailRes.bookingApplication[0]);
+                    }
+                  } catch (e) {}
+                }
                 setIsMenuOpen(!isMenuOpen);
               };
 
@@ -144,11 +156,11 @@ const ADSSearchApplication = ({tenantId, isLoading, t, onSubmit, onClear, data, 
                 };
               }, []);
 
-              let application = row?.original;
+              let application = detailedApplication || row?.original;
               
               const handleCancel = async () => {
                 setShowModal(true);
-                setBookingDetails(row?.original);
+                setBookingDetails(application);
               };
                 const slotSearchData = Digit.Hooks.ads.useADSSlotSearch();
                 let formdata = {

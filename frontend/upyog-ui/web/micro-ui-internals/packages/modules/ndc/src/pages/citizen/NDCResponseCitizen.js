@@ -69,7 +69,7 @@ const NDCResponseCitizen = () => {
     { enabled: !state?.data && !!ndcCode }
   );
 
-  const { data: reciept_data } = Digit.Hooks.useRecieptSearch(
+  const { data: reciept_data, isLoading: isRecieptLoading } = Digit.Hooks.useRecieptSearch(
     {
       tenantId: tenantId,
       businessService: "NDC",
@@ -80,7 +80,11 @@ const NDCResponseCitizen = () => {
   );
 
   const applicationData = state?.data || fetchedData;
+  const application = applicationData?.Applications?.[0];
+  const applicationStatus = application?.applicationStatus;
+  const hasPayment = Array.isArray(reciept_data?.Payments) && reciept_data.Payments.length > 0;
   const isSuccess = state?.isSuccess !== undefined ? state?.isSuccess : (applicationData?.Applications?.length > 0 || !!applicationData);
+  const canMakePayment = isSuccess && !isRecieptLoading && !hasPayment && applicationStatus === "PENDINGPAYMENT";
   const isLoading = !state?.data && isSearchLoading;
 
   useEffect(() => {
@@ -94,7 +98,7 @@ const NDCResponseCitizen = () => {
 
   const handleDownloadPdf = async () => {
     try {
-      const application = applicationData?.Applications?.[0] || applicationData;
+      const application = applicationData?.Applications?.[0];
       const tenantInfo = tenants.find((tenant) => tenant.code === (application?.tenantId || tenantId));
       const acknowledgementData = await getNdcAcknowledgementData(application, tenantInfo, t);
       Digit.Utils.pdf.generate(acknowledgementData);
@@ -106,7 +110,7 @@ const NDCResponseCitizen = () => {
 
   const handleDownloadReceipt = async () => {
     try {
-      const application = applicationData?.Applications?.[0] || applicationData;
+      const application = applicationData?.Applications?.[0];
       const payment = reciept_data?.Payments?.[0];
       if (payment) {
         await downloadNDCReceipt(payment.tenantId || tenantId, payment, application);
@@ -138,17 +142,19 @@ const NDCResponseCitizen = () => {
         {isSuccess && <Row rowContainerStyle={rowContainerStyle} last textStyle={{ whiteSpace: "pre", width: "60%" }} />}
       </StatusTable>
 
-      {isSuccess && <SubmitBar label={t("CS_COMMON_DOWNLOAD_ACKNOWLEDGEMENT")} onSubmit={handleDownloadPdf} />}
+      <div className="ndc-response-actions">
+        {isSuccess && <SubmitBar label={t("CS_COMMON_DOWNLOAD_ACKNOWLEDGEMENT")} onSubmit={handleDownloadPdf} />}
 
-      {reciept_data && reciept_data?.Payments?.length > 0 && (
-        <SubmitBar label={t("NDC_FEE_RECIEPT")} onSubmit={handleDownloadReceipt} className="ndc-ndcresponse-citizen-top-spacing" />
-      )}
+        {hasPayment && (
+          <SubmitBar label={t("NDC_FEE_RECIEPT")} onSubmit={handleDownloadReceipt} />
+        )}
 
-      {isSuccess && (
-        <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handlePayment} className="ndc-ndcresponse-citizen-top-spacing" />
-      )}
+        {canMakePayment && (
+          <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handlePayment} />
+        )}
 
-      <SubmitBar label={t("CORE_COMMON_GO_TO_NDC")} onSubmit={onGoToNDC} className="ndc-ndcresponse-citizen-top-spacing" />
+        <SubmitBar label={t("CORE_COMMON_GO_TO_NDC")} onSubmit={onGoToNDC} />
+      </div>
 
       <Link to={`/upyog-ui/citizen`}>
         <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />

@@ -75,6 +75,7 @@ const Urls = {
   sv:{
     create: "/sv-services/street-vending/_create",
     search: "/sv-services/street-vending/_search",
+    detailSearch: "/sv-services/street-vending/_detailsearch",
     update: "/sv-services/street-vending/_update",
     deleteDraft:"/sv-services/street-vending/_deletedraft",
     demandCreate: "/sv-services/street-vending/_createdemand"

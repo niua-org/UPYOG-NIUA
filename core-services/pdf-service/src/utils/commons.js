@@ -41,8 +41,16 @@ export const getTransformedLocale = (label) => {
  * @param {*} isMainTypeRequired  - ex:- "GOODS_RETAIL_TST-1" = get localisation for "RETAIL"
  * @param {*} isSubTypeRequired  - - ex:- "GOODS_RETAIL_TST-1" = get localisation for "GOODS_RETAIL_TST-1"
  */
-// Fetches localisation messages from the localisation service
-// Uses in-memory cache to avoid repeated API calls for the same pdfKey + locale
+/**
+ * Fetches localisation messages from the localization service (with in-memory cache per pdfKey + locale).
+ *
+ * @param {*} requestInfo RequestInfo from the client
+ * @param {string[]|string} moduleList comma-separated or array of module names
+ * @param {string[]|string} codeList codes to translate (may be empty)
+ * @param {string|null} pdfKey cache key segment; when null the response is not cached
+ * @returns {Promise<{ messages: object[] }>} API response shape; {@code { messages: [] }} when there are no codes and no modules
+ * @throws {Error} when codes are present but the module list is empty after trimming
+ */
 export const findLocalisation = async (
   requestInfo,
   moduleList,
@@ -70,6 +78,20 @@ export const findLocalisation = async (
     return cacheData;
   }
   else{
+    const modules = (Array.isArray(moduleList) ? moduleList : String(moduleList || "").split(","))
+      .map((entry) => (entry == null ? "" : String(entry).trim()))
+      .filter((entry) => entry.length > 0);
+    const codes = (codeList == null ? [] : Array.isArray(codeList) ? codeList : String(codeList).split(","))
+      .map((entry) => (entry == null ? "" : String(entry).trim()))
+      .filter((entry) => entry.length > 0);
+    if (modules.length === 0) {
+      if (codes.length > 0) {
+        const error = new Error("Localization module list is required when codes are present");
+        error.code = "LOCALISATION_MODULE_REQUIRED";
+        throw error;
+      }
+      return { messages: [] };
+    }
     // Extract state-level tenantId (e.g. "pb.amritsar" -> "pb")
     let statetenantid = get(
       requestInfo,
@@ -89,8 +111,8 @@ export const findLocalisation = async (
       }
     };
   
-    request.messageSearchCriteria.module = moduleList.toString();
-    request.messageSearchCriteria.codes = codeList.toString().split(",");
+    request.messageSearchCriteria.module = modules.join(",");
+    request.messageSearchCriteria.codes = codes;
   
     let headers = {
       headers:{

@@ -77,11 +77,6 @@ const CreateApplication = () => {
     redirectWithHistory(nextPage);
   };
 
-  if (params && Object.keys(params).length > 0 && window.location.href.includes("/applicant-details") && sessionStorage.getItem("docReqScreenByBack") !== "true") {
-    clearParams();
-    queryClient.invalidateQueries("GC_Create_Emp");
-  }
-
   const clearSession = () => {
     clearParams();
     queryClient.invalidateQueries("GC_Create_Emp");
@@ -89,22 +84,19 @@ const CreateApplication = () => {
 
   const handleSubmit = async () => {
     try {
-      let formdata = GCDataConvert(params);
+      const formdata = GCDataConvert(params, t);
+      const apps = formdata?.garbageApplications || [];
 
-      // Unwrap the nested garbageAccount object if it exists
-      if (formdata?.garbageAccounts?.[0]?.garbageAccount) {
-        formdata.garbageAccounts[0] = formdata.garbageAccounts[0].garbageAccount;
-      }
-
-      // Ensure tenantId aligns correctly for the employee context
-      if (formdata?.garbageAccounts?.[0]) {
-        formdata.garbageAccounts[0].tenantId = tenantId;
-        if (formdata.garbageAccounts[0].propertyLocation) {
-          formdata.garbageAccounts[0].propertyLocation.tenantId = tenantId;
-          formdata.garbageAccounts[0].propertyLocation.city = tenantId;
+      apps.forEach((targetApp) => {
+        targetApp.tenantId = tenantId;
+        if (targetApp.propertyLocation) {
+          targetApp.propertyLocation.tenantId = tenantId;
+          if (!targetApp.propertyLocation.city) {
+            targetApp.propertyLocation.city = tenantId;
+          }
         }
-        formdata.garbageAccounts[0].workflow = { action: "APPLY" };
-      }
+        targetApp.workflow = { action: "APPLY" };
+      });
       
       mutation.mutate(formdata, {
         onSuccess: (response) => {
@@ -129,10 +121,20 @@ const CreateApplication = () => {
       });
     } catch (err) {
       console.error("Data Conversion Error:", err);
+      navigate("acknowledgement", {
+        state: {
+          data: null,
+          isSuccess: false,
+          error: err,
+        },
+      });
     }
   };
 
   function handleSelect(key, data, skipStep, index, isAddMultiple = false) {
+    if (typeof key !== "string") {
+      return;
+    }
     if (key === "owners") {
       let owners = params.owners || [];
       owners[index] = data;
@@ -141,6 +143,43 @@ const CreateApplication = () => {
       let units = params.units || [];
       units = data;
       setParams({ ...params, units });
+    } else if (key === "gcpropertylocdetails") {
+      let ownerUpdate = {};
+      if (data?.ownerInfo) {
+        const o = data.ownerInfo;
+        const genderVal = o.gender || "";
+        const relVal = o.relationship || "";
+        ownerUpdate = {
+          applicantName: o.name || "",
+          mobileNumber: o.mobileNumber || "",
+          emailId: o.emailId || "",
+          gender: genderVal ? (typeof genderVal === "object" ? genderVal : { code: genderVal, i18nKey: genderVal, name: genderVal }) : "",
+          guardianName: o.fatherOrHusbandName || "",
+          alternateNumber: o.altContactNumber || "",
+          relationShipType: relVal ? (typeof relVal === "object" ? relVal : { name: relVal, code: String(relVal).toUpperCase(), i18nKey: `COMMON_${String(relVal).toUpperCase()}` }) : "",
+          dateOfBirth: o.dateOfBirth || ""
+        };
+      }
+      const currentAddress = params.address || {};
+      const addressUpdate = {
+        fullAddress: data?.fullAddress || "",
+        pincode: data?.pincode || "",
+        city: data?.city || "",
+        locality: data?.locality || "",
+        streetName: data?.streetName || "",
+        houseNo: data?.houseNo || "",
+        landmark: data?.landmark || "",
+        houseName: data?.houseName || "",
+        addressLine1: data?.addressline1 || "",
+        addressLine2: data?.addressline2 || "",
+        addressType: currentAddress.addressType || { name: "Permanent", code: "PERMANENT", i18nKey: "COMMON_ADDRESS_TYPE_PERMANENT" }
+      };
+      setParams({
+        ...params,
+        gcpropertylocdetails: { ...params.gcpropertylocdetails, ...data },
+        address: { ...(params.address || {}), ...addressUpdate },
+        ...(Object.keys(ownerUpdate).length > 0 ? { owner: { ...(params.owner || {}), ...ownerUpdate } } : {})
+      });
     } else {
       setParams({ ...params, ...{ [key]: { ...params[key], ...data } } });
     }
@@ -153,27 +192,38 @@ const CreateApplication = () => {
 
   let commonFields = commonConfig;
   commonFields.forEach((obj) => {
-    config = config.concat(obj.body.filter((a) => !a.hideInCitizen));
+    config = config.concat(obj.body.filter((a) => !a.hideInCitizen && !a.hideInEmployee));
   });
 
-  config.indexRoute = "applicant-details";
+  config.indexRoute = "garbage-propertyLocation";
 
   return (
-    <React.Fragment>
+    <div className="gc-wizard-container gc-wizard-employee">
       <div className="gc-create-bottom-spacing">
         <Timeline config={config} />
       </div>
       <div className="gc-create-container-padding">
         <Routes>
-          {config.map((routeObj, index) => {
-            const { component, texts, inputs, key, additionaFields } = routeObj;
+          {config.filter(r => r.route !== "check").map((routeObj, index) => {
+            const { component, texts, inputs, key, additionaFields, labels, disableFields } = routeObj;
             const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
             return (
               <Route
                   path={`${routeObj.route}`}
                   key={index}
-                  // Passing userType="employee" so your components know to use 50% width fields instead of 100%
-                  element={<Component config={{ texts, inputs, key, additionaFields }} onSelect={handleSelect} t={t} formData={params} userType="employee" />}
+                  element={
+                    <Component
+                      config={{ texts, inputs, key, additionaFields }}
+                      onSelect={handleSelect}
+                      t={t}
+                      formData={params}
+                      userType="employee"
+                      applicantData={params?.owner}
+                      addressData={params?.address}
+                      labels={labels}
+                      disableFields={disableFields}
+                    />
+                  }
               />
             );
           })}
@@ -183,7 +233,7 @@ const CreateApplication = () => {
           <Route path="/*" element={<Navigate to={`${config.indexRoute}`} replace />} />
         </Routes>
       </div>
-    </React.Fragment>
+    </div>
   );
 };
 

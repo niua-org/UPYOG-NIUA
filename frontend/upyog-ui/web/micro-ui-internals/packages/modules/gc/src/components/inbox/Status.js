@@ -24,56 +24,55 @@ const Status = ({ onAssignmentChange, searchParams, businessServices, statusMap 
   const { data: statusData, isLoading } = Digit.Hooks.useApplicationStatusGeneral({ businessServices }, {});
   const { userRoleStates } = statusData || {};
 
-  const translateState = (state) => {
-    return t(`GC_STATUS_${state.applicationStatus}`);
-  };
+  const translateState = (state) => t(`GC_STATUS_${state.applicationStatus}`);
+
+  const statusOptions = (userRoleStates || [])
+    .filter((state) => !state.isTerminateState && state.applicationStatus)
+    .reduce((groups, state) => {
+      const existing = groups.find((item) => item.applicationStatus === state.applicationStatus);
+      if (existing) {
+        existing.groupedStates.push(state);
+        return groups;
+      }
+      groups.push({ ...state, groupedStates: [state] });
+      return groups;
+    }, []);
 
   if (isLoading) {
     return <Loader />;
   }
 
-  return userRoleStates?.filter((e) => !e.isTerminateState).length > 0 ? (
+  return statusOptions.length > 0 ? (
     <div className="status-container">
       <div className="filter-label gc-status-text-style">
-        {t("PT_COMMON_TABLE_COL_STATUS_LABEL")}
+        {t("GC_COMMON_TABLE_COL_STATUS_LABEL")}
       </div>
-      {userRoleStates
-        ?.filter((e) => !e.isTerminateState)
-        ?.slice(0, 4)
-        ?.map((option, index) => {
-          return (
-            <StatusCount
-              businessServices={businessServices}
-              key={index}
-              onAssignmentChange={onAssignmentChange}
-              status={{ name: translateState(option, t), code: option.applicationStatus, ...option }}
-              searchParams={searchParams}
-              statusMap={statusMap}
-            />
-          );
-        })}
-      {userRoleStates?.filter((e) => !e.isTerminateState)?.slice(4).length > 0 && (
+      {statusOptions.slice(0, 4).map((option) => (
+        <StatusCount
+          businessServices={businessServices}
+          key={option.applicationStatus}
+          onAssignmentChange={onAssignmentChange}
+          status={{ ...option, name: translateState(option), code: option.applicationStatus }}
+          searchParams={searchParams}
+          statusMap={statusMap}
+        />
+      ))}
+      {statusOptions.slice(4).length > 0 && (
         <React.Fragment>
           {moreStatus &&
-            userRoleStates
-              ?.filter((e) => !e.isTerminateState)
-              ?.slice(4)
-              ?.map((option, index) => {
-                return (
-                  <StatusCount
-                    businessServices={businessServices}
-                    key={option.uuid}
-                    onAssignmentChange={onAssignmentChange}
-                    status={{ name: translateState(option, t), code: option.applicationStatus, ...option }}
-                    searchParams={searchParams}
-                    statusMap={statusMap}
-                  />
-                );
-              })}
+            statusOptions.slice(4).map((option) => (
+              <StatusCount
+                businessServices={businessServices}
+                key={option.applicationStatus}
+                onAssignmentChange={onAssignmentChange}
+                status={{ ...option, name: translateState(option), code: option.applicationStatus }}
+                searchParams={searchParams}
+                statusMap={statusMap}
+              />
+            ))}
 
           <div className="filter-button" onClick={() => showMoreStatus(!moreStatus)}>
-            {" "}
-            {moreStatus ? t("ES_COMMON_LESS") : t("ES_COMMON_MORE")}{" "}
+            {moreStatus ? t("ES_COMMON_LESS") : t("ES_COMMON_MORE")}
           </div>
         </React.Fragment>
       )}

@@ -17,7 +17,14 @@ const useGCDocumentSearch = ({ application }, config = {}, Code) => {
 
   const queryFn = () => Digit.UploadServices.Filefetch(filesArray, tenant);
 
-  const query = queryTemplate({ queryKey, queryFn, config });
+  const query = queryTemplate({
+    queryKey,
+    queryFn,
+    config: {
+      ...config,
+      enabled: filesArray.length > 0 && (config?.enabled ?? true),
+    },
+  });
 
   return {
     ...query,

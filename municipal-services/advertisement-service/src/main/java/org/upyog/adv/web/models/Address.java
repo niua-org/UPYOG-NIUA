@@ -29,9 +29,10 @@ public class Address {
 
 	private String applicantDetailId;
 
-	private String doorNo;
 	@NotBlank(groups = CreateApplicationGroup.class)
 	private String houseNo;
+
+	private String houseName;
 	
 	@NotBlank(groups = CreateApplicationGroup.class)
 	private String streetName;
@@ -45,16 +46,12 @@ public class Address {
 	private String landmark;
 
 	@NotBlank(groups = CreateApplicationGroup.class)
-	private String city;
-
-	@NotBlank(groups = CreateApplicationGroup.class)
 	private String cityCode;
 
 	@NotBlank(groups = CreateApplicationGroup.class)
-	private String locality;
-
-	@NotBlank(groups = CreateApplicationGroup.class)
 	private String localityCode;
+
+	private String ward;
 
 	@NotBlank(groups = CreateApplicationGroup.class)
 	private String pincode;

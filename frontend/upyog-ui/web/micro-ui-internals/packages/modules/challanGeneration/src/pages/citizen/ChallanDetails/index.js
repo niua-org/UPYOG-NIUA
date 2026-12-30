@@ -202,7 +202,7 @@ const CitizenChallanDetails = () => {
       <div>
         <Card>
           {/* Challan Summary */}
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("CHALLAN_SUMMARY")}</CardSubHeader>
+          <CardSubHeader className="text-2xl">{t("CHALLAN_SUMMARY")}</CardSubHeader>
           <StatusTable>
             <Row className="border-none" label={t("CHALLAN_CHALLAN_NO")} text={challanNo || t("CS_NA")} />
             <Row
@@ -235,7 +235,7 @@ const CitizenChallanDetails = () => {
           </StatusTable>
 
           {/* Offender / Applicant Details */}
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("CHALLAN_OFFENDER_DETAILS") || t("ES_APPLICANT_DETAILS")}</CardSubHeader>
+          <CardSubHeader className="text-2xl">{t("CHALLAN_OFFENDER_DETAILS") || t("ES_APPLICANT_DETAILS")}</CardSubHeader>
           <StatusTable>
             <Row className="border-none" label={t("CHALLAN_NAME") || t("CORE_COMMON_NAME")} text={offenderName} />
             <Row className="border-none" label={t("CORE_COMMON_MOBILE_NUMBER")} text={mobileNumber} />
@@ -244,7 +244,7 @@ const CitizenChallanDetails = () => {
           </StatusTable>
 
           {/* Property Location / Address Details */}
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("CHALLAN_ADDRESS_DETAILS")}</CardSubHeader>
+          <CardSubHeader className="text-2xl">{t("CHALLAN_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable>
             <Row className="border-none" label={t("GC_CITY")} text={city ? t(city) : t("CS_NA")} />
             {pincode && <Row className="border-none" label={t("GC_PINCODE")} text={pincode} />}
@@ -252,7 +252,7 @@ const CitizenChallanDetails = () => {
           </StatusTable>
 
           {/* Offence Specifications */}
-          <CardSubHeader style={{ fontSize: "24px" }}>{t("CHALLAN_OFFENCE_DETAILS")}</CardSubHeader>
+          <CardSubHeader className="text-2xl">{t("CHALLAN_OFFENCE_DETAILS")}</CardSubHeader>
           <StatusTable>
             <Row className="border-none" label={t("CHALLAN_OFFENCE_TYPE")} text={offenceType} />
             {offenceCategory && <Row className="border-none" label={t("CHALLAN_OFFENCE_CATEGORY")} text={offenceCategory} />}
@@ -271,7 +271,7 @@ const CitizenChallanDetails = () => {
           {/* Documents */}
           {docs.length > 0 && (
             <>
-              <CardSubHeader style={{ fontSize: "24px" }}>{t("CS_COMMON_DOCUMENTS") || t("GC_GARBAGE_DOCUMENTS")}</CardSubHeader>
+              <CardSubHeader className="text-2xl">{t("CS_COMMON_DOCUMENTS") || t("GC_GARBAGE_DOCUMENTS")}</CardSubHeader>
               <StatusTable>
                 <Card className="challan-custom-card">
                   {docs.map((doc, index) => (

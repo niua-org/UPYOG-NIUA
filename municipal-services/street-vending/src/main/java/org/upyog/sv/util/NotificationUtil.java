@@ -182,7 +182,9 @@ public class NotificationUtil {
 		Map<String, String> mapOfPhoneNoAndUUIDs = new HashMap<>();
 		StringBuilder uri = new StringBuilder();
 		uri.append(config.getUserHost()).append(config.getUserSearchEndpoint());
-	    String userMobileNumber = requestDetail.getVendorDetail().get(0).getMobileNo();
+	    String userMobileNumber = (requestDetail.getVendorDetail() != null && !requestDetail.getVendorDetail().isEmpty())
+	            ? requestDetail.getVendorDetail().get(0).getMobileNo()
+	            : null;
 		Map<String, Object> userSearchRequest = new HashMap<>();
 		userSearchRequest.put(REQUEST_INFO_KEY, requestInfo);
 		userSearchRequest.put(TENANT_ID_KEY, tenantId);
@@ -538,7 +540,11 @@ public class NotificationUtil {
 	 */
 	
 	private String getMessageWithNumber(StreetVendingDetail streetVendingDetail, String message) {
-		message = message.replace("{1}", streetVendingDetail.getVendorDetail().get(0).getName());
+		String vendorName = (streetVendingDetail.getVendorDetail() != null && !streetVendingDetail.getVendorDetail().isEmpty()
+				&& streetVendingDetail.getVendorDetail().get(0).getName() != null)
+				? streetVendingDetail.getVendorDetail().get(0).getName()
+				: "";
+		message = message.replace("{1}", vendorName);
 		message = message.replace("{2}", streetVendingDetail.getApplicationNo());
 		return message;
 	}
@@ -553,7 +559,11 @@ public class NotificationUtil {
 	 */
 	
 	private String getMessageWithNumberAndFinalDetails(StreetVendingDetail streetVendingDetail, String message) {
-		message = message.replace("{1}", streetVendingDetail.getVendorDetail().get(0).getName());
+		String vendorName = (streetVendingDetail.getVendorDetail() != null && !streetVendingDetail.getVendorDetail().isEmpty()
+				&& streetVendingDetail.getVendorDetail().get(0).getName() != null)
+				? streetVendingDetail.getVendorDetail().get(0).getName()
+				: "";
+		message = message.replace("{1}", vendorName);
 		message = message.replace("{2}", streetVendingDetail.getApplicationNo());
 		message = message.replace("{3}", streetVendingDetail.getCertificateNo());
 		return message;

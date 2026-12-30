@@ -820,7 +820,7 @@ public class UserRepository {
      * <p>
      * Generates a primary key sequence value via {@code seq_eg_user}, assigns a fresh UUID, initializes creation/update
      * timestamps, validates role definitions against MDMS, inserts the base user row into {@code eg_user},
-     * and persists the role associations.
+     * persists the role associations, and if addresses are provided in the request, creates the addresses for the user.
      *
      * @param user domain {@link User} entity to persist
      * @return the saved {@link User} entity with generated numeric ID and UUID
@@ -837,6 +837,14 @@ public class UserRepository {
         final User savedUser = save(user); // this will remain same as create
         if (!user.getRoles().isEmpty()) {
             saveUserRoles(user);
+        }
+
+        // Persist addresses if provided in the request
+        if (user.getAddresses() != null && !user.getAddresses().isEmpty()) {
+            log.info("Processing {} addresses for user: {}", user.getAddresses().size(), user.getUsername());
+            for (Address address : user.getAddresses()) {
+                saveAddressV2IfValid(address, savedUser);
+            }
         }
         return savedUser;
     }
@@ -981,7 +989,7 @@ public class UserRepository {
         updateuserInputs.put("Salutation", user.getSalutation());
         updateuserInputs.put("Signature", user.getSignature());
         updateuserInputs.put("Title", user.getTitle());
-
+        updateuserInputs.put("DigilockerID", user.getDigilockerid());
 
         List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
         if (user.getType() != null) {
@@ -1092,6 +1100,34 @@ public class UserRepository {
         enrichRoles(users);
 
         return users;
+    }
+
+    /**
+     * Retrieves a map of numeric user ID to user UUID for the given collection of user IDs,
+     * chunked in configurable batches to avoid oversized SQL IN clauses.
+     *
+     * @param userIds collection of numeric user IDs
+     * @return map of userId -> userUuid
+     */
+    public Map<Long, String> getUuidsByUserIds(Collection<Long> userIds) {
+        if (CollectionUtils.isEmpty(userIds)) {
+            return Collections.emptyMap();
+        }
+        List<Long> distinctIds = userIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (distinctIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> result = new HashMap<>();
+        final int batchSize = Math.max(1, userConfiguration.getUuidLookupBatchSize());
+        String sql = userTypeQueryBuilder.getUuidsByUserIdsQuery();
+        for (int i = 0; i < distinctIds.size(); i += batchSize) {
+            List<Long> batch = distinctIds.subList(i, Math.min(i + batchSize, distinctIds.size()));
+            MapSqlParameterSource params = new MapSqlParameterSource("ids", batch);
+            namedParameterJdbcTemplate.query(sql, params, rs -> {
+                result.put(rs.getLong("id"), rs.getString("uuid"));
+            });
+        }
+        return result;
     }
 
     /**

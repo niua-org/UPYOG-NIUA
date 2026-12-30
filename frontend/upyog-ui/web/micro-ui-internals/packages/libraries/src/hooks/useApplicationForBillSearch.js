@@ -69,7 +69,7 @@ const nocApplications = async (tenantId, filters) => {
   return (await NOCService.search(tenantId, filters)).FireNOCs;
 };
 const GCApplications = async (tenantId, filters) => {
-  return (await GCServices.search({ tenantId, filters })).Applications;
+  return (await GCServices.search({ tenantId, filters })).garbageApplications;
 };
 
 const refObj = (tenantId, filters) => {

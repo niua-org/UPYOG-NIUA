@@ -15,6 +15,7 @@ import org.egov.ptr.models.PetRegistrationRequest;
 import org.egov.ptr.models.event.*;
 import org.egov.ptr.models.event.EventRequest;
 import org.egov.ptr.repository.ServiceRequestRepository;
+import org.egov.ptr.user.service.PetIdentityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -37,6 +38,8 @@ public class PTRNotificationService {
 	private NotificationUtil util;
 	@Autowired
 	private ServiceRequestRepository serviceRequestRepository;
+	@Autowired
+	private PetIdentityService identityService;
 
 
 	/**
@@ -61,6 +64,8 @@ public class PTRNotificationService {
 	 */
 	private EventRequest getEventsForPTR(PetRegistrationRequest request) {
 		List<Event> events = new ArrayList<>();
+		// Persisted payloads carry only userUuid; fill name and mobile from egov-user in one batch
+		identityService.enrich(request.getPetRegistrationApplications(), request.getRequestInfo(), true);
 		String localizationMessages = util.getLocalizationMessages(
 				request.getPetRegistrationApplications().get(0).getTenantId(), request.getRequestInfo());
 

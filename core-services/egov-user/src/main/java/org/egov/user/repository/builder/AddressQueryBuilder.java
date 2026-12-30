@@ -1,6 +1,7 @@
 package org.egov.user.repository.builder;
 
 import org.egov.user.domain.model.AddressSearchCriteria;
+import org.egov.user.config.UserConfiguration;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -11,6 +12,12 @@ import java.util.List;
  */
 @Component
 public class AddressQueryBuilder {
+
+    private final UserConfiguration userConfiguration;
+
+    public AddressQueryBuilder(UserConfiguration userConfiguration) {
+        this.userConfiguration = userConfiguration;
+    }
 
     public static final String GET_ADDRESSBY_IDAND_TENANT = "select * from eg_user_address where userid=:userId and tenantid=:tenantId";
 
@@ -33,15 +40,15 @@ public class AddressQueryBuilder {
 
     public static final String DELETE_ADDRESS = "delete from eg_user_address where id IN (:id) ";
 
-    // Adding new fields in Address select query: address2, houseNumber, houseName, streetName, landmark, locality, version, latitude, longitude, filestore_id, user_uuid
+    // Adding new fields in Address select query: address2, houseNumber, houseName, streetName, landmark, locality, ward, version, latitude, longitude, filestore_id, additional_info, user_uuid
     private static final String GET_ADDRESS_BY_USER_UUID_V2 = "select uadd.id as id, uadd.type as type, uadd.address as address, uadd.city as city, uadd.pincode as pincode, uadd.userid as userid,\n" +
             "uadd.tenantid as tenantid, uadd.createddate as createddate, uadd.lastmodifieddate as lastmodifieddate, uadd.createdby as createdby,\n" +
-            "uadd.address2, uadd.houseNumber, uadd.houseName, uadd.streetName, uadd.landmark, uadd.locality, uadd.status as status, uadd.version, uadd.latitude, uadd.longitude, uadd.filestore_id, " +
+            "uadd.address2, uadd.houseNumber, uadd.houseName, uadd.streetName, uadd.landmark, uadd.locality, uadd.ward, uadd.status as status, uadd.version, uadd.latitude, uadd.longitude, uadd.filestore_id, uadd.additional_info, " +
             "uadd.lastmodifiedby as lastmodifiedby, coalesce(uadd.user_uuid, usr.uuid) as user_uuid from eg_user_address uadd \n" +
             "left join eg_user usr on uadd.userid = usr.id \n";
-    // Adding new fields in Address insert query: address2, houseNumber, houseName, streetName, landmark, locality, version, latitude, longitude, filestore_id, user_uuid
-    public static final String INSERT_ADDRESS_BYUSERID_V2 = "insert into eg_user_address (id,type,address,city,pincode,userid,user_uuid,tenantid,createddate,lastmodifieddate,createdby,lastmodifiedby, address2, houseNumber, houseName, streetName, landmark, locality, status, version, latitude, longitude, filestore_id) "
-            + "values(:id,:type,:address,:city,:pincode,:userid,:user_uuid,:tenantid,:createddate,:lastmodifieddate,:createdby,:lastmodifiedby, :address2, :houseNumber, :houseName, :streetName, :landmark, :locality, :status, :version, :latitude, :longitude, :filestore_id)";
+    // Adding new fields in Address insert query: address2, houseNumber, houseName, streetName, landmark, locality, ward, version, latitude, longitude, filestore_id, additional_info, user_uuid
+    public static final String INSERT_ADDRESS_BYUSERID_V2 = "insert into eg_user_address (id,type,address,city,pincode,userid,user_uuid,tenantid,createddate,lastmodifieddate,createdby,lastmodifiedby, address2, houseNumber, houseName, streetName, landmark, locality, ward, status, version, latitude, longitude, filestore_id, additional_info) "
+            + "values(:id,:type,:address,:city,:pincode,:userid,:user_uuid,:tenantid,:createddate,:lastmodifieddate,:createdby,:lastmodifiedby, :address2, :houseNumber, :houseName, :streetName, :landmark, :locality, :ward, :status, :version, :latitude, :longitude, :filestore_id, cast(:additional_info as jsonb))";
 
     // To update the address status with last modified date and last modified by
     public static final String UPDATE_ADDRESS_STATUS = "update eg_user_address set status=:status, lastmodifieddate=:lastmodifieddate, lastmodifiedby=:lastmodifiedby where id=:addressid";
@@ -59,10 +66,13 @@ public class AddressQueryBuilder {
             + "streetName = :streetName, "
             + "landmark = :landmark, "
             + "locality = :locality, "
+            + "ward = :ward, "
             + "status = :status, "
             + "latitude = :latitude, "
             + "longitude = :longitude, "
             + "filestore_id = :filestore_id, "
+            // Cast JSON string parameter to JSONB for PostgreSQL storage
+            + "additional_info = cast(:additional_info as jsonb), "
             + "lastmodifieddate = :lastmodifieddate, "
             + "lastmodifiedby = :lastmodifiedby, "
             + "version = coalesce(version, 0) + 1 "
@@ -79,6 +89,17 @@ public class AddressQueryBuilder {
         final StringBuilder selectQuery;
         selectQuery = new StringBuilder(GET_ADDRESS_BY_USER_UUID_V2);
         addWhereClause(addressSearchCriteria, selectQuery, prepareStatementValues);
+
+        int maxLimit = userConfiguration.getAddressSearchMaxLimit();
+        int limit = (addressSearchCriteria.getLimit() != null && addressSearchCriteria.getLimit() > 0)
+                ? Math.min(addressSearchCriteria.getLimit(), maxLimit)
+                : maxLimit;
+        int offset = (addressSearchCriteria.getOffset() != null && addressSearchCriteria.getOffset() > 0)
+                ? addressSearchCriteria.getOffset()
+                : 0;
+        selectQuery.append(" ORDER BY uadd.id LIMIT ? OFFSET ?");
+        prepareStatementValues.add(limit);
+        prepareStatementValues.add(offset);
 
         return selectQuery.toString();
     }

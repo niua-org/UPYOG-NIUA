@@ -150,4 +150,23 @@ public class EwasteConstants {
 
 	public static final String JSONPATH_CODES = "$.MdmsRes.Ewaste";
 
+	// egov-user v2 & address resolution constants
+	public static final String USER_UUID_REQUIRED = "EW_USER_UUID_REQUIRED";
+	public static final String USER_CREATE_FAILED = "EW_USER_CREATE_FAILED";
+	public static final String USER_NAME_CONFLICT = "EW_USER_NAME_CONFLICT";
+	public static final String ADDRESS_ID_REQUIRED = "EW_ADDRESS_ID_REQUIRED";
+	public static final String ADDRESS_CREATE_FAILED = "EW_ADDRESS_CREATE_FAILED";
+	public static final String ADDRESS_OWNERSHIP_ERROR = "EW_ADDRESS_OWNERSHIP_ERROR";
+	public static final String CALLER_UNAUTHORIZED = "EW_CALLER_UNAUTHORIZED";
+	public static final String DUPLICATE_ADDRESS_CODE = "DUPLICATE_ADDRESS";
+	public static final String ADDRESS_TYPE_OTHER = "OTHER";
+	public static final String ADDRESS_STATUS_ACTIVE = "active";
+	public static final String ADDRESS_STATUS_INACTIVE = "inactive";
+	public static final String USER_TYPE_CITIZEN = "CITIZEN";
+
+	public static final String STATUS_REQUEST_CREATED = "REQUESTCREATED";
+	public static final String USER_TYPE_EMPLOYEE = "EMPLOYEE";
+	public static final String BACKFILL_DISABLED = "EW_BACKFILL_DISABLED";
+	public static final String INVALID_SEARCH_CRITERIA = "EW_INVALID_SEARCH_CRITERIA";
+
 }

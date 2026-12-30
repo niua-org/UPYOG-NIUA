@@ -1,9 +1,11 @@
-import { Header, MultiLink, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, Header } from "@nudmcdgnpm/digit-ui-react-components";
 import _ from "lodash";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import ApplicationDetailsTemplate from "../../../../templates/ApplicationDetails";
+import { ReviewFacts } from "../../components/ReviewFacts";
+import SVDetailsDownload from "../../components/SVDetailsDownload";
 import getSVAcknowledgementData from "../../utils/getSVAcknowledgementData";
 /**
 * ApplicationDetails component displays the details of a SV application
@@ -20,7 +22,6 @@ const ApplicationDetails = () => {
   const { id: applicationNumber } = useParams();
   const [showToast, setShowToast] = useState(null);
   const [appDetailsToShow, setAppDetailsToShow] = useState({});
-  const [showOptions, setShowOptions] = useState(false);
   const businessService = "street-vending"
   const isDraftApplication = false
 
@@ -154,29 +155,30 @@ const ApplicationDetails = () => {
       onClick: () => printId(),
     });
 
-  return (
-    <div>
-      <div className={"employee-application-details"} style={{ marginBottom: "15px" }}>
-        <Header styles={{ marginLeft: "0px", paddingTop: "10px", fontSize: "32px" }}>{t("SV_APPLICATION_DETAILS")}</Header>
-        <div style={{ zIndex: "10", display: "flex", flexDirection: "row-reverse", alignItems: "center", marginTop: "-25px" }}>
+  const application = appDetailsToShow?.applicationData?.applicationData;
+  const status = application?.applicationStatus;
 
-          <div style={{ zIndex: "10", position: "relative" }}>
-            {dowloadOptions && dowloadOptions.length > 0 && (
-              <MultiLink
-                className="multilinkWrapper"
-                onHeadClick={() => setShowOptions(!showOptions)}
-                displayOptions={showOptions}
-                options={dowloadOptions}
-                downloadBtnClassName={"employee-download-btn-className"}
-                optionsClassName={"employee-options-btn-className"}
-              // ref={menuRef}
-              />
-            )}
-          </div>
-        </div>
+  return (
+    <div className="sv-application-page sv-application-detail sv-citizen-details sv-review">
+      <div className="sv-citizen-details-header">
+        <div role="heading" aria-level={1}><Header>{t("SV_APPLICATION_DETAILS")}</Header></div>
+        {application && (
+          <SVDetailsDownload options={dowloadOptions} label={t("CS_COMMON_DOWNLOAD")} />
+        )}
       </div>
+      {application && (
+        <Card className="sv-review-card sv-review-body">
+          <ReviewFacts t={t} fields={[
+            ["SV_APPLICATION_NUMBER", application.applicationNo || applicationNumber],
+            ["SV_APPLICATION_STATUS", status && t(status)],
+            ["SV_VALIDITY_DATE", application.validityDate || application.validTo],
+            ["SV_CERTIFICATE_NUMBER", application.certificateNo],
+          ]} />
+        </Card>
+      )}
 
       <ApplicationDetailsTemplate
+        reviewLayout
         isAction={isAction}
         vending_Zone={vending_Zone}
         UserVendingZone={UserVendingZone}

@@ -4,6 +4,7 @@ import tailwindcss from "tailwindcss";
 import postcssPresetEnv from "postcss-preset-env";
 import autoprefixer from "autoprefixer";
 import cssnano from "cssnano";
+import colorMixFallback from "./postcss.color-mix-fallback.mjs";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -24,6 +25,7 @@ export default {
       },
     }),
     autoprefixer(),
+    colorMixFallback(),
     ...(isProd ? [cssnano()] : []),
   ],
 };

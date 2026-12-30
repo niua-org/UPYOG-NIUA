@@ -1,17 +1,13 @@
-import { Header, CitizenHomeCard, PTIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { Header, CitizenHomeCard, PTIcon, ApplicantDetails, UserAddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { TableConfig } from "./config/inbox-table-config";
 import EWCard from "./components/EWCard";
 import EWASTEProductDetails from "./pageComponents/EWASTEProductDetails";
-import EWASTEOwnerInfo from "./pageComponents/EWASTEOwnerInfo";
 import EWASTEProductList from "./components/EWASTEProductList";
 import EWCheckPage from "./pages/citizen/Create/CheckPage";
 import EWCreate from "./pages/citizen/Create";
 import CitizenApp from "./pages/citizen";
-import EWASTECitizenAddress from "./pageComponents/EWASTECitizenAddress";
-import EWASTESelectPincode from "./pageComponents/EWASTESelectPincode";
-import EWASTESelectAddress from "./pageComponents/EWASTESelectAddress";
 import EWASTEAcknowledgement from "./pages/citizen/Create/EWASTEAcknowledgement";
 import { EWASTEMyApplications } from "./pages/citizen/EWASTEMyApplications";
 import EWASTECitizenApplicationDetails from "./pages/citizen/EWASTECitizenApplicationDetails";
@@ -28,14 +24,12 @@ import { ReportSearchApplication, EnhancedReport } from "@nudmcdgnpm/digit-ui-mo
 
 // Object containing all components to be registered with the Digit Component Registry Service
 const componentsToRegister = {
+  ApplicantDetails,
+  UserAddressDetails,
   EWCreatewaste: EWCreate, // Component for creating waste
   EWCheckPage, // Component for checking details
   EWASTEProductDetails, // Component for product details
-  EWASTEOwnerInfo, // Component for owner information
   EWASTEProductList, // Component for product list
-  EWASTECitizenAddress, // Component for citizen address
-  EWASTESelectPincode, // Component for selecting pincode
-  EWASTESelectAddress, // Component for selecting address
   EWASTEAcknowledgement, // Component for acknowledgement
   EWASTEMyApplications, // Component for citizen's applications
   EWASTEDocuments, // Component for documents

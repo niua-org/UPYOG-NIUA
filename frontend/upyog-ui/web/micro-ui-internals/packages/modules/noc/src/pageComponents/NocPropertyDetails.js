@@ -634,7 +634,7 @@ const NocPropertyDetails = ({ t, config, onSelect, userType, formData }) => {
                     paddingTop: "20px",
                     marginTop: "15px",
                     borderColor: "#f3f3f3",
-                    background: "#FAFAFA",
+                    background: "var(--grey-light)",
                   }
                   : {}
               }

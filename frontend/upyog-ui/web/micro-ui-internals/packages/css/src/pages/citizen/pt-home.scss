@@ -3,10 +3,10 @@
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box;
-  padding: 0 24px 44px;
-  background-color: #F8FAFC;
+  padding: 0 var(--spacing-lg) 44px;
+  background-color: var(--slate-50);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  color: #0F172A;
+  color: var(--slate-900);
 
   /* 1. Hero Banner with Vivid Image Visibility */
   .pt-portal-hero {
@@ -14,7 +14,7 @@
     width: 100%;
     min-height: 200px;
     height: 210px;
-    border-radius: 16px;
+    border-radius: var(--border-radius-lg);
     overflow: hidden;
     margin-top: 14px;
     margin-bottom: 20px;
@@ -60,7 +60,7 @@
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          color: #FFFFFF !important;
+          color: var(--white) !important;
           font-size: 13px !important;
           font-weight: 600 !important;
           background: rgba(15, 23, 42, 0.45);
@@ -72,13 +72,13 @@
           transition: all 0.2s ease;
 
           svg {
-            fill: #FFFFFF !important;
+            fill: var(--white) !important;
             width: 14px;
             height: 14px;
           }
 
           p {
-            color: #FFFFFF !important;
+            color: var(--white) !important;
           }
 
           &:hover {
@@ -93,9 +93,9 @@
           gap: 7px;
           background: rgba(15, 23, 42, 0.5);
           backdrop-filter: blur(10px);
-          color: #FFFFFF;
+          color: var(--white);
           font-size: 11px;
-          font-weight: 700;
+          font-weight: var(--weight-bold);
           padding: 5px 12px;
           border-radius: 20px;
           text-transform: uppercase;
@@ -106,8 +106,8 @@
             width: 7px;
             height: 7px;
             border-radius: 50%;
-            background: #38BDF8;
-            box-shadow: 0 0 6px #38BDF8;
+            background: var(--sky-400);
+            box-shadow: 0 0 6px var(--sky-400);
           }
         }
       }
@@ -116,7 +116,7 @@
         .pt-portal-title {
           font-size: 28px;
           font-weight: 800;
-          color: #FFFFFF;
+          color: var(--white);
           margin: 0 0 6px 0;
           letter-spacing: -0.015em;
           line-height: 1.2;
@@ -139,8 +139,8 @@
   .pt-portal-metrics-bar {
     display: flex;
     align-items: center;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--white);
+    border: 1px solid var(--slate-200);
     border-radius: 12px;
     padding: 10px 18px;
     margin-bottom: 22px;
@@ -152,17 +152,17 @@
       gap: 12px;
       text-decoration: none;
       color: inherit;
-      padding: 8px 16px;
-      border-radius: 8px;
+      padding: var(--spacing-sm) var(--spacing-md);
+      border-radius: var(--border-radius-md);
       flex: 1;
       justify-content: center;
       transition: background 0.15s ease;
 
       &:hover {
-        background: #F8FAFC;
+        background: var(--slate-50);
 
         .pt-metric-text .pt-metric-number {
-          color: #a82227;
+          color: var(--primary-main);
         }
       }
 
@@ -176,8 +176,8 @@
         flex-shrink: 0;
 
         &.icon--properties {
-          background: #EEF2FF;
-          color: #4F46E5;
+          background: var(--primary-100);
+          color: var(--primary-main);
 
           svg {
             width: 19px;
@@ -186,8 +186,8 @@
         }
 
         &.icon--bills {
-          background: #FFFBEB;
-          color: #D97706;
+          background: var(--amber-50);
+          color: var(--amber-600);
 
           svg {
             width: 19px;
@@ -196,8 +196,8 @@
         }
 
         &.icon--applications {
-          background: #ECFDF5;
-          color: #059669;
+          background: var(--emerald-50);
+          color: var(--emerald-600);
 
           svg {
             width: 19px;
@@ -206,8 +206,8 @@
         }
 
         &.icon--receipts {
-          background: #F5F3FF;
-          color: #7C3AED;
+          background: var(--primary-50);
+          color: var(--primary-main);
 
           svg {
             width: 19px;
@@ -223,15 +223,15 @@
         .pt-metric-number {
           font-size: 16.5px;
           font-weight: 800;
-          color: #0F172A;
+          color: var(--slate-900);
           line-height: 1.1;
           transition: color 0.15s ease;
         }
 
         .pt-metric-label {
           font-size: 12px;
-          color: #64748B;
-          font-weight: 500;
+          color: var(--slate-500);
+          font-weight: var(--weight-medium);
         }
       }
     }
@@ -239,23 +239,23 @@
     .pt-metric-sep {
       width: 1px;
       height: 28px;
-      background: #E2E8F0;
+      background: var(--slate-200);
       flex-shrink: 0;
     }
   }
 
   /* 3. Non-Card Seamless Services Matrix Container (2 to 3 per row) */
   .pt-portal-matrix-container {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 16px;
+    background: var(--white);
+    border: 1px solid var(--slate-200);
+    border-radius: var(--border-radius-lg);
     overflow: hidden;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 
     .pt-matrix-header {
-      padding: 18px 24px;
-      border-bottom: 1px solid #E2E8F0;
-      background: #FAFAFC;
+      padding: 18px var(--spacing-lg);
+      border-bottom: 1px solid var(--slate-200);
+      background: var(--primary-50);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -264,23 +264,23 @@
         .pt-matrix-title {
           font-size: 16px;
           font-weight: 800;
-          color: #1E293B;
+          color: var(--slate-800);
           margin: 0 0 2px 0;
           letter-spacing: -0.01em;
         }
 
         .pt-matrix-subtitle {
           font-size: 12.5px;
-          color: #64748B;
+          color: var(--slate-500);
         }
       }
 
       .pt-matrix-count {
         font-size: 12px;
         font-weight: 600;
-        color: #475569;
-        background: #F1F5F9;
-        padding: 4px 11px;
+        color: var(--slate-600);
+        background: var(--slate-100);
+        padding: var(--spacing-xs) 11px;
         border-radius: 20px;
       }
     }
@@ -304,24 +304,24 @@
         padding: 20px 22px;
         text-decoration: none;
         color: inherit;
-        border-right: 1px solid #F1F5F9;
-        border-bottom: 1px solid #F1F5F9;
+        border-right: 1px solid var(--slate-100);
+        border-bottom: 1px solid var(--slate-100);
         transition: background-color 0.18s ease;
         position: relative;
 
         &:hover {
-          background-color: #F8FAFC;
+          background-color: var(--slate-50);
 
           .pt-item-num {
-            color: #a82227;
+            color: var(--primary-main);
           }
 
           .pt-item-text .pt-item-heading .pt-item-title {
-            color: #a82227;
+            color: var(--primary-main);
           }
 
           .pt-item-arrow {
-            color: #a82227;
+            color: var(--primary-main);
             transform: translateX(3px);
           }
         }
@@ -329,7 +329,7 @@
         .pt-item-num {
           font-size: 11.5px;
           font-weight: 800;
-          color: #94A3B8;
+          color: var(--slate-400);
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
           margin-top: 2px;
           flex-shrink: 0;
@@ -351,38 +351,38 @@
           }
 
           &.icon--amber {
-            background: #FFFBEB;
-            color: #D97706;
+            background: var(--amber-50);
+            color: var(--amber-600);
           }
 
           &.icon--green {
-            background: #ECFDF5;
-            color: #059669;
+            background: var(--emerald-50);
+            color: var(--emerald-600);
           }
 
           &.icon--purple {
-            background: #F5F3FF;
-            color: #7C3AED;
+            background: var(--primary-50);
+            color: var(--primary-main);
           }
 
           &.icon--orange {
-            background: #FFF7ED;
-            color: #EA580C;
+            background: var(--orange-50);
+            color: var(--orange-600);
           }
 
           &.icon--sky {
-            background: #F0F9FF;
-            color: #0284C7;
+            background: var(--sky-50);
+            color: var(--sky-600);
           }
 
           &.icon--rose {
-            background: #FFF1F2;
-            color: #E11D48;
+            background: var(--rose-50);
+            color: var(--rose-600);
           }
 
           &.icon--indigo {
-            background: #EEF2FF;
-            color: #4F46E5;
+            background: var(--primary-100);
+            color: var(--primary-main);
           }
 
           &.icon--teal {
@@ -403,22 +403,22 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-bottom: 4px;
+            margin-bottom: var(--spacing-xs);
             flex-wrap: wrap;
 
             .pt-item-title {
               font-size: 14.5px;
-              font-weight: 700;
-              color: #0F172A;
+              font-weight: var(--weight-bold);
+              color: var(--slate-900);
               line-height: 1.3;
               transition: color 0.18s ease;
             }
 
             .pt-item-tag {
               font-size: 10px;
-              font-weight: 700;
+              font-weight: var(--weight-bold);
               padding: 2px 7px;
-              border-radius: 4px;
+              border-radius: var(--border-radius-sm);
               text-transform: uppercase;
               letter-spacing: 0.04em;
 
@@ -428,38 +428,38 @@
               }
 
               &.tag--amber {
-                background: #FFFBEB;
-                color: #D97706;
+                background: var(--amber-50);
+                color: var(--amber-600);
               }
 
               &.tag--green {
-                background: #ECFDF5;
-                color: #059669;
+                background: var(--emerald-50);
+                color: var(--emerald-600);
               }
 
               &.tag--purple {
-                background: #F5F3FF;
-                color: #7C3AED;
+                background: var(--primary-50);
+                color: var(--primary-main);
               }
 
               &.tag--orange {
-                background: #FFF7ED;
-                color: #EA580C;
+                background: var(--orange-50);
+                color: var(--orange-600);
               }
 
               &.tag--sky {
-                background: #F0F9FF;
-                color: #0284C7;
+                background: var(--sky-50);
+                color: var(--sky-600);
               }
 
               &.tag--rose {
-                background: #FFF1F2;
-                color: #E11D48;
+                background: var(--rose-50);
+                color: var(--rose-600);
               }
 
               &.tag--indigo {
-                background: #EEF2FF;
-                color: #4F46E5;
+                background: var(--primary-100);
+                color: var(--primary-main);
               }
 
               &.tag--teal {
@@ -471,17 +471,17 @@
 
           .pt-item-desc {
             font-size: 12px;
-            color: #64748B;
+            color: var(--slate-500);
             margin: 0;
             line-height: 1.45;
           }
         }
 
         .pt-item-arrow {
-          color: #94A3B8;
+          color: var(--slate-400);
           display: flex;
           align-items: center;
-          margin-top: 4px;
+          margin-top: var(--spacing-xs);
           flex-shrink: 0;
           transition: transform 0.18s ease, color 0.18s ease;
 
@@ -501,11 +501,11 @@
     .pt-portal-hero {
       height: 180px;
       min-height: 180px;
-      margin-top: 8px;
+      margin-top: var(--spacing-sm);
       margin-bottom: 12px;
 
       .pt-portal-hero-content {
-        padding: 16px;
+        padding: var(--spacing-md);
 
         .pt-portal-hero-intro {
           .pt-portal-title {
@@ -523,7 +523,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px;
-      padding: 8px;
+      padding: var(--spacing-sm);
       margin-bottom: 14px;
 
       .pt-metric-sep {
@@ -531,7 +531,7 @@
       }
 
       .pt-metric-link {
-        padding: 6px 8px;
+        padding: 6px var(--spacing-sm);
         justify-content: flex-start;
 
         .pt-metric-icon {
@@ -561,12 +561,12 @@
       border-radius: 12px;
 
       .pt-matrix-header {
-        padding: 12px 16px;
+        padding: 12px var(--spacing-md);
       }
 
       .pt-portal-matrix {
         .pt-matrix-item {
-          padding: 14px 16px;
+          padding: 14px var(--spacing-md);
           border-right: none;
 
           .pt-item-num {
@@ -576,7 +576,7 @@
           .pt-item-icon {
             width: 32px;
             height: 32px;
-            border-radius: 8px;
+            border-radius: var(--border-radius-md);
 
             svg {
               width: 16px;

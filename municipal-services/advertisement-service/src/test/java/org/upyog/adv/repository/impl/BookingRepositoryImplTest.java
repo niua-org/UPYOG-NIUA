@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.upyog.adv.config.BookingConfiguration;
 import org.upyog.adv.kafka.Producer;
 import org.upyog.adv.repository.BookingRepository;
+import org.upyog.adv.repository.DemandRepository;
 import org.upyog.adv.repository.querybuilder.AdvertisementBookingQueryBuilder;
 import org.upyog.adv.repository.rowmapper.AdvertisementDraftApplicationRowMapper;
 import org.upyog.adv.repository.rowmapper.AdvertisementSlotAvailabilityRowMapper;
@@ -51,12 +52,14 @@ class BookingRepositoryImplTest {
     private ObjectMapper objectMapper;
     @Mock
     private BookingRepository self;
+    @Mock
+    private DemandRepository demandRepository;
 
     private BookingRepositoryImpl subject;
 
     @BeforeEach
     void setUp() {
-        subject = new BookingRepositoryImpl(producer, bookingConfiguration, bookingRowmapper, cartDetailRowmapper, detailsRowMapper, jdbcTemplate, queryBuilder, availabilityRowMapper, availabilityUpdateRowMapper, draftApplicationRowMapper, bookingPaymentTimerRowMapper, objectMapper, self);
+        subject = new BookingRepositoryImpl(producer, bookingConfiguration, bookingRowmapper, cartDetailRowmapper, detailsRowMapper, jdbcTemplate, queryBuilder, availabilityRowMapper, availabilityUpdateRowMapper, draftApplicationRowMapper, bookingPaymentTimerRowMapper, objectMapper, self, demandRepository);
     }
 
 

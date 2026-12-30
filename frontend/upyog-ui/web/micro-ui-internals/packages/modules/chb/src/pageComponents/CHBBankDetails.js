@@ -1,35 +1,20 @@
+import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { FormStep, TextInput, CardLabel, Card,CardSubHeader,Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, Toast, CardText } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
-import Timeline from "../components/CHBTimeline";
-import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
-import { TimerValues } from "../components/TimerValues";
 
 
 /**
- * CHBBankDetails Component
- * 
- * This component is responsible for rendering the bank details form for the CHB module.
- * It allows users to input and manage bank-related information such as account number, IFSC code, bank name, branch name, and account holder name.
- * 
- * Props:
- * - `t`: Translation function for internationalization.
- * - `config`: Configuration object for the form step.
- * - `onSelect`: Callback function triggered when the form step is completed.
- * - `userType`: Type of the user (e.g., employee or citizen).
- * - `formData`: Existing form data to prefill the fields.
- * - `ownerIndex`: Index of the owner in the form data.
- * - `searchParams`: Parameters for searching or filtering data.
- * - `value`: Default value for the form fields.
- * 
- * State Variables:
- * - `accountNumber`, `confirmAccountNumber`, `ifscCode`, `bankName`, `bankBranchName`, `accountHolderName`: State variables to manage bank details fields.
- * - `showToast`: State to manage the visibility of toast notifications.
- * 
- * Effects:
- * - Automatically fetches bank name and branch name based on the entered IFSC code.
+ * Renders the refund bank account fields in the Booking Details accordion.
+ * @param {Object} props Section form props.
+ * @param {function(string): string} props.t Translates field labels.
+ * @param {Object} props.config Section configuration containing the draft key.
+ * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
+ * @param {string} [props.userType] Selects the role-specific submission format.
+ * @param {Object} props.formData Saved booking draft used to prefill the section.
+ * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
+ * @returns {React.ReactElement} The embedded section form.
  */
-
 const CHBBankDetails 
  = ({ t, config, onSelect, userType, formData, ownerIndex,searchParams,value=formData.slotlist}) => {
   const { pathname: url } = useLocation();
@@ -133,7 +118,6 @@ const CHBBankDetails
 
   };
 
-  const onSkip = () => onSelect();
 
   
   useEffect(() => {
@@ -151,49 +135,25 @@ const CHBBankDetails
       goNext();
     }
   }, []);
-  const formatSlotDetails = (slots) => {
-    const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
-    const firstDate = sortedSlots[0]?.bookingDate;
-    const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
-    if(firstDate===lastDate){
-      return `${sortedSlots[0]?.name} (${firstDate})`;
-    }
-    else{
-    return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
-    }
-  };
 
   return (
    
     <React.Fragment>
-      
-    {
-      window.location.href.includes("/citizen") ?
- <Timeline currentStep={4} />
-    : <Timeline currentStep={4} />
-    }
-   <Card>
-        <CardSubHeader>
-        <div className="chb-chbaddress-details-fullwidth">
-          {value?.bookingSlotDetails && value.bookingSlotDetails.length > 0
-            ? formatSlotDetails(value.bookingSlotDetails)
-            : null}
-            <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.searchData} draftId={value?.existingDataSet?.draftId} />
-          </div>
-        </CardSubHeader>
-        <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
-      </Card>
-  
-    <FormStep
+    <CHBSectionForm embedded
       config={config}
       onSelect={goNext}
-      onSkip={onSkip}
+
       t={t}
-      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName }
+      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName || accountNumber !== confirmAccountNumber }
     >
       
-      <div>
-        <CardSubHeader>{t(`CHB_BANK_DETAILS_FOR_REFUND`)}</CardSubHeader>
+      <div className="chb-detail-fields">
+        {/* Keep the refund heading above both bank-detail columns. */}
+        <div className="chb-flow-wide">
+          <CardText className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardText>
+        </div>
+        <div>
+        {/* The account number sits beside its confirmation so both are visible together. */}
         <CardLabel>{`${t("CHB_ACCOUNT_NUMBER")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -214,10 +174,12 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_ACCOUNT_NUMBER"),
           })}
-       
          
         />
-       
+        </div>
+
+        <div>
+        {/* The confirmation field completes the account-number row. */}
         <CardLabel>{`${t("CHB_CONFIRM_ACCOUNT_NUMBER")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -238,10 +200,12 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_CONFIRM_ACCOUNT_NUMBER"),
           })}
-       
          
         />
-       
+        </div>
+
+        <div>
+        {/* The IFSC field starts the row with the bank name. */}
         <CardLabel>{`${t("CHB_IFSC_CODE")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
             t={t}
@@ -261,7 +225,10 @@ const CHBBankDetails
               title: t("CHB_INVALID_IFSC_CODE"),
             })}
           />
-       
+        </div>
+
+        <div>
+        {/* Bank name sits with its IFSC, including lookup results. */}
         <CardLabel>{`${t("CHB_BANK_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
             t={t}
@@ -275,7 +242,10 @@ const CHBBankDetails
             onChange={setApplicantBankName}
             disabled={true}
           />
-       
+        </div>
+
+        <div className="chb-flow-wide">
+        {/* Branch name spans the row to accommodate longer names. */}
         <CardLabel>{`${t("CHB_BANK_BRANCH_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
             t={t}
@@ -289,6 +259,9 @@ const CHBBankDetails
             onChange={setApplicantBankBranchName}
             disabled={true}
           />
+        </div>
+        <div className="chb-flow-wide">
+        {/* The account-holder field uses the final full-width row. */}
         <CardLabel>{`${t("CHB_ACCOUNT_HOLDER_NAME")}`} <span className="check-page-link-button">*</span></CardLabel>
         <TextInput
           t={t}
@@ -307,11 +280,11 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_ACCOUNT_HOLDER_NAME"),
           })}
-       
          
         />
+        </div>
       </div>
-    </FormStep>
+    </CHBSectionForm>
     {showToast && (
         <Toast
           error={showToast.error}

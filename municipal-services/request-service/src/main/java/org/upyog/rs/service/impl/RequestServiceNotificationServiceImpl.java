@@ -13,15 +13,18 @@ import org.springframework.util.CollectionUtils;
 import org.upyog.rs.config.RequestServiceConfiguration;
 import org.upyog.rs.constant.RequestServiceConstants;
 import org.upyog.rs.service.RequestServiceNotificationService;
+import org.upyog.rs.service.UserService;
 import org.upyog.rs.util.NotificationUtil;
 import org.upyog.rs.web.models.events.Event;
 import org.upyog.rs.web.models.events.EventRequest;
 import org.upyog.rs.web.models.events.Recepient;
 import org.upyog.rs.web.models.events.Source;
 import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingRequest;
+import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingSearchCriteria;
 import org.upyog.rs.web.models.notification.EmailRequest;
 import org.upyog.rs.web.models.notification.SMSRequest;
 import org.upyog.rs.web.models.waterTanker.WaterTankerBookingRequest;
+import org.upyog.rs.web.models.waterTanker.WaterTankerBookingSearchCriteria;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +37,8 @@ public class RequestServiceNotificationServiceImpl implements RequestServiceNoti
 	private final RequestServiceConfiguration config;
 
 	private final NotificationUtil util;
+
+	private final UserService userService;
 	
 	/**
 	 * Processes a booking request and sends notifications based on the application status.
@@ -52,11 +57,21 @@ public class RequestServiceNotificationServiceImpl implements RequestServiceNoti
 
 	    if (request instanceof WaterTankerBookingRequest waterRequest) {
 	        tenantId = waterRequest.getWaterTankerBookingDetail().getTenantId();
+	        if (waterRequest.getWaterTankerBookingDetail().getApplicantDetail() == null) {
+	            userService.enrichBookingWithUserDetails(
+	                    waterRequest.getWaterTankerBookingDetail(),
+	                    WaterTankerBookingSearchCriteria.builder().tenantId(tenantId).build());
+	        }
 	        requestInfo = waterRequest.getRequestInfo();
 	        localizationMessages = util.getLocalizationMessages(tenantId, requestInfo);
 	        messageMap = util.getCustomizedMsg(requestInfo, waterRequest.getWaterTankerBookingDetail(), localizationMessages);
 	    } else if (request instanceof MobileToiletBookingRequest toiletRequest) {
 	        tenantId = toiletRequest.getMobileToiletBookingDetail().getTenantId();
+	        if (toiletRequest.getMobileToiletBookingDetail().getApplicantDetail() == null) {
+	            userService.enrichBookingWithUserDetails(
+	                    toiletRequest.getMobileToiletBookingDetail(),
+	                    MobileToiletBookingSearchCriteria.builder().tenantId(tenantId).build());
+	        }
 	        requestInfo = toiletRequest.getRequestInfo();
 	        localizationMessages = util.getLocalizationMessages(tenantId, requestInfo);
 	        messageMap = util.getCustomizedMsg(requestInfo, toiletRequest.getMobileToiletBookingDetail(), localizationMessages);

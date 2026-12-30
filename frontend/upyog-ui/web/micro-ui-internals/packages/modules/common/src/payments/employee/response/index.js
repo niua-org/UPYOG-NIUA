@@ -744,7 +744,17 @@ export const SuccessfulPayment = (props) => {
     window.open(fileStore[fileStoreId], "_blank");
   };
 
-  
+  const printGCReceipt = async () => {
+    const payments = await Digit.PaymentService.getReciept(tenantId, businessService, { receiptNumbers: receiptNumber });
+    let fileStoreId = payments?.Payments?.[0]?.fileStoreId;
+    if (!fileStoreId) {
+      let response = await Digit.PaymentService.generatePdf(tenantId, { Payments: payments.Payments }, RECEIPT_KEYS.GC);
+      fileStoreId = response?.filestoreIds[0];
+    }
+    const fileStore = await Digit.PaymentService.printReciept(tenantId, { fileStoreIds: fileStoreId });
+    window.open(fileStore[fileStoreId], "_blank");
+  };
+
   const printChallanReceipt = async () => {
     const state = Digit.ULBService.getStateId() || tenantId;
     let payments;
@@ -823,7 +833,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "sv-services" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printReciept}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -832,7 +842,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "sv-services" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={svCertificate}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -841,7 +851,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "sv-services" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={svIdCard}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -850,7 +860,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "pet-services" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printReciept}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -859,7 +869,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "pet-services" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={petCertificate}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -904,7 +914,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "request-service.water_tanker" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printWTReceipt}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -913,7 +923,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "request-service.mobile_toilet" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printMTReceipt}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -922,7 +932,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "request-service.tree_pruning" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printTPReceipt}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -931,7 +941,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "NDC" ? (
               <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printNDCReceipt}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -940,7 +950,7 @@ export const SuccessfulPayment = (props) => {
             ) : null}
             {businessService == "Challan_Generation" ? (
               <div className="primary-label-btn d-grid" style={{ marginLeft: "unset", marginRight: "20px", marginTop: "15px", marginBottom: "15px" }} onClick={printChallanReceipt}>
-                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
                   <path d="M0 0h24v24H0V0z" fill="none" />
                   <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
                 </svg>
@@ -955,6 +965,15 @@ export const SuccessfulPayment = (props) => {
               >
                 <DownloadPrefixIcon />
                 {t("EST_FEE_RECEIPT")}
+              </div>
+            ) : null}
+            {businessService === BUSINESS_SERVICES.GC ? (
+              <div
+                className="primary-label-btn d-grid cmn-index-top-spacing-2"
+                onClick={printGCReceipt}
+              >
+                <DownloadPrefixIcon />
+                {t("GC_FEE_RECEIPT")}
               </div>
             ) : null}
 

@@ -71,7 +71,7 @@ const CustomPieChart = ({ dataKey = "value", data, setChartDenomination, moduleC
           cy={cy}
           percent={percent}
           name={name}
-          fill="#505A5F"
+          fill="var(--text-secondary)"
           alignmentBaseline="middle"
           className="recharts-pie-label-text"
           fontSize="14px"
@@ -91,7 +91,7 @@ const CustomPieChart = ({ dataKey = "value", data, setChartDenomination, moduleC
         cy={cy}
         percent={percent}
         name={name}
-        fill="#505A5F"
+        fill="var(--text-secondary)"
         alignmentBaseline="middle"
         className="recharts-pie-label-text"
         fontSize="14px"

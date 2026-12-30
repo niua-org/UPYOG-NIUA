@@ -67,6 +67,7 @@ public class EnrichmentService {
 		bookingDetail.setAuditDetails(auditDetails);
 		bookingDetail.setBookingId(bookingId);
 		bookingDetail.setApplicationDate(auditDetails.getCreatedTime());
+		bookingDetail.setCreatedByType(requestInfo.getUserInfo() != null ? requestInfo.getUserInfo().getType() : null);
 		bookingDetail.setBookingStatus(BookingStatusEnum.valueOf(bookingDetail.getBookingStatus()).toString());
 
 		bookingDetail.getCartDetails().forEach(cart -> {
@@ -81,13 +82,6 @@ public class EnrichmentService {
 			document.setDocumentDetailId(BookingUtil.getRandonUUID());
 			document.setAuditDetails(auditDetails);
 		});
-
-		bookingDetail.getApplicantDetail().setBookingId(bookingId);
-		bookingDetail.getApplicantDetail().setApplicantDetailId(BookingUtil.getRandonUUID());
-		bookingDetail.getApplicantDetail().setAuditDetails(auditDetails);
-
-		bookingDetail.getAddress().setAddressId(BookingUtil.getRandonUUID());
-		bookingDetail.getAddress().setApplicantDetailId(bookingDetail.getApplicantDetail().getApplicantDetailId());
 
 		List<String> customIds = getIdList(requestInfo, bookingDetail.getTenantId(),
 				config.getAdvertisementBookingIdKey(), config.getAdvertisementBookingIdFromat(), 1);

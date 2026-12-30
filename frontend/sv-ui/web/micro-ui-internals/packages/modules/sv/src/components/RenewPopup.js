@@ -1,21 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { Modal, Card, SubmitBar, CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useEffect, useId, useRef } from "react";
+import { SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { demandPayloadData } from "../utils";
-
-const Close = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
-        <path d="M0 0h24v24H0V0z" fill="none" />
-        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
-    </svg>
-);
-
-const CloseBtn = (props) => {
-    return (
-        <div className="icon-bg-secondary" onClick={props.onClick}>
-            <Close />
-        </div>
-    );
-};
 
 /**
  *  Developed for renew feature , when click on renew button this pop-up will render and 
@@ -26,57 +11,44 @@ const CloseBtn = (props) => {
  * 
  */
 
-const RenewPopup = ({ t, closeModal, onSubmit, application }) => {
+const RenewPopup = ({ t, closeModal, application }) => {
     const mutation = Digit.Hooks.sv.useCreateDemand();
     const navigate = Digit.Hooks.useCustomNavigate();
 
-    const Heading = (props) => {
-        return <h1 className="heading-m">{props.label}</h1>;
-    };
+    const dialogRef = useRef(null);
+    const titleId = useId();
 
-    const proceedWithApplication = () => {
-        navigate(`/sv-ui/citizen/sv/renew-application/info`)
-    }
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        dialog.showModal();
+        return () => dialog.close();
+    }, []);
 
+    const proceedWithApplication = () => navigate("/sv-ui/citizen/sv/renew-application/info");
 
-    const onRedirectedToCheckPage = () => {
+    const proceedWithPayment = () => {
         try {
-            let formdata = demandPayloadData(application)
-            mutation.mutate(formdata);
-        } catch (err) {
-            console.error("Error in Mutation:", {
-                message: err.message,
-                stack: err.stack,
-                name: err.name
-            });
+            mutation.mutate(demandPayloadData(application));
+        } catch (error) {
+            console.error("Error creating renewal demand:", error);
         }
         navigate("/sv-ui/citizen/sv/renew-application/check/makePayment");
-    }
+    };
 
     return (
-        <React.Fragment>
-            <Modal
-                headerBarMain={<Heading label={t("SV_WANT_TO_EDIT")} />}
-                headerBarEnd={<CloseBtn onClick={closeModal} />}
-                actionCancelLabel={t("CS_COMMON_BACK")}
-                actionCancelOnSubmit={closeModal}
-                hideSubmit={true}
-                formId="modal-action"
-            >
-                <Card style={{ boxShadow: "none" }}>
-                    <div style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        gap: '20px',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                    }}>
-                        {<SubmitBar label={t("SV_YES_PROCEED_WITH_APPLICATION")} onSubmit={proceedWithApplication} />}
-                        {<SubmitBar label={t("SV_NO_PROCEED_PAYEMNT")} onSubmit={onRedirectedToCheckPage} />}
-                    </div>
-                </Card>
-            </Modal>
-        </React.Fragment>
+        <dialog ref={dialogRef} className="sv-citizen-dialog" aria-labelledby={titleId} onCancel={closeModal}>
+            <div className="sv-citizen-dialog-header">
+                <h2 id={titleId}>{t("SV_WANT_TO_EDIT")}</h2>
+                <button type="button" className="sv-citizen-dialog-close" aria-label={t("CS_COMMON_CLOSE")} onClick={closeModal}>×</button>
+            </div>
+            <div className="sv-citizen-dialog-body">
+                <div className="sv-citizen-actions">
+                    <SubmitBar label={t("SV_YES_PROCEED_WITH_APPLICATION")} onSubmit={proceedWithApplication} />
+                    <SubmitBar label={t("SV_NO_PROCEED_PAYEMNT")} onSubmit={proceedWithPayment} />
+                </div>
+            </div>
+        </dialog>
     );
 };
+
 export default RenewPopup;

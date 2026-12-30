@@ -67,7 +67,7 @@ const GCDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
         getCellProps={(cellInfo) => {
           return {
             style: {
-              minWidth: cellInfo.column.Header === t("ES_INBOX_APPLICATION_NO") ? "240px" : "",
+              minWidth: cellInfo.column.Header === t("GC_APPLICATION_NUMBER_LABEL") ? "240px" : "",
               padding: "20px 18px",
               fontSize: "16px",
             },

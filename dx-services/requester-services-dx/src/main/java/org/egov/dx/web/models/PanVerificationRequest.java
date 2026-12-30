@@ -48,19 +48,22 @@ public class PanVerificationRequest {
     private String pan;
 
     /**
-     * Full name as on the PAN card or applicant legal name.
+     * Optional full name as on the PAN card or applicant legal name.
+     *
+     * <p>TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory
+     * again so {@code isVerified} reflects an identity match, or expose a separate "exists" indicator.</p>
      */
-    @NotBlank(message = PanConstants.MSG_MISSING_NAME)
-    @Size(min = 2, max = 150, message = "Full name must be between 2 and 150 characters")
+    @Size(max = PanConstants.MAX_FULL_NAME_LENGTH, message = PanConstants.MSG_FULL_NAME_TOO_LONG)
     @JsonProperty("fullName")
     private String fullName;
 
     /**
-     * Date of birth or incorporation (YYYY-MM-DD or DD/MM/YYYY).
+     * Optional date of birth or incorporation (YYYY-MM-DD or DD/MM/YYYY).
+     *
+     * <p>TODO(prod-readiness/DPDP): before a live PAN gateway, make fullName and dob mandatory
+     * again so {@code isVerified} reflects an identity match, or expose a separate "exists" indicator.</p>
      */
-    @NotBlank(message = PanConstants.MSG_MISSING_DOB)
-    @Pattern(regexp = "^(\\d{4}-\\d{2}-\\d{2}|\\d{2}/\\d{2}/\\d{4}|\\d{2}-\\d{2}-\\d{4})$",
-            message = "Date of birth must be in YYYY-MM-DD or DD/MM/YYYY format")
+    @Pattern(regexp = PanConstants.DOB_OPTIONAL_INPUT_REGEX, message = PanConstants.MSG_INVALID_DOB_FORMAT)
     @JsonProperty("dob")
     private String dob;
 

@@ -1,17 +1,19 @@
-import { CitizenHomeCard,ApplicantDetails, PTIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { ApplicantDetails, AddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import "./css/gc.scss";
 
 import GCCreate from "./pages/citizen/Create";
 import CitizenApp from "./pages/citizen";
 import GCCard from "./components/GCCard";
 import GCSpecifications from "./pageComponents/GCSpecifications";
 import GCPropertyLocDetails from "./pageComponents/GCPropertyLocDetails";
+import GCAddressDetails from "./pageComponents/GCAddressDetails";
 import CheckPage from "./pages/citizen/Create/CheckPage"
 import GCAcknowledgement from "./pages/citizen/Create/GCAcknowledgement";
-import GCDocuments from "./pageComponents/GCDocuments";
 import GCDocumentDetails from "./pageComponents/GCDocumentDetails";
-import GCSpecialCategory from "./pageComponents/GCSpecialCategory";
+import GCDocumentsRequired from "./pageComponents/GCDocumentsRequired";
+import GCTenantDetails, { AddTenant } from "./pageComponents/GCTenantDetails";
 import GCApplicationDetails from "./pages/citizen/GCApplicationDetails";
 import ApplicationDetails from "./pages/employee/ApplicationDetails";
 import EmployeeApp from "./pages/employee";
@@ -26,13 +28,16 @@ const componentsToRegister = {
   GCCreate,
   GCCard,
   ApplicantDetails,
+  AddressDetails,
+  GCAddressDetails,
   GCSpecifications,
   GCPropertyLocDetails,
   CheckPage,
   GCAcknowledgement,
-  GCDocuments,
   GCDocumentDetails,
-  GCSpecialCategory,
+  GCDocumentsRequired,
+  GCTenantDetails,
+  AddTenant,
   GCApplicationDetails,
   GCApplicationDetails_Employee: ApplicationDetails,
   GCInbox: Inbox,

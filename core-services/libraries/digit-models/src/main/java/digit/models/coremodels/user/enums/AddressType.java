@@ -8,6 +8,14 @@ public enum AddressType {
 
     @JsonCreator
     public static AddressType fromValue(String text) {
+        if (text == null) {
+            return null;
+        }
+        for (AddressType b : AddressType.values()) {
+            if (b.name().equalsIgnoreCase(text)) {
+                return b;
+            }
+        }
         for (AddressType b : AddressType.values()) {
             if (String.valueOf(b.value).equals(text)) {
                 return b;

@@ -1,10 +1,26 @@
 import "../../../../css/ndc.css";
-import React, { Fragment, useMemo } from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
+import { getNDCStatusLabel } from "../../../utils";
 
-const useInboxTableConfig = ({ parentRoute, onPageSizeChange, formState, totalCount, table, dispatch, onSortingByData }) => {
+/**
+ * Builds the `InboxComposer` desktop table configuration, columns, and pagination handlers
+ * for the NDC employee inbox.
+ *
+ * @param {Object} props - Hook parameters.
+ * @param {string} props.parentRoute - Base employee NDC route prefix.
+ * @param {string} [props.inboxSubPath="inbox"] - Sub-route segment (`"inbox"` or `"pt-inbox"`) used for application detail links.
+ * @param {Function} props.onPageSizeChange - Handler invoked when table page size changes.
+ * @param {Object} props.formState - Reducer state holding `searchForm`, `filterForm`, and `tableForm`.
+ * @param {number} props.totalCount - Total matching applications reported by the inbox API.
+ * @param {Array<Object>} props.table - Normalized application rows for the current page.
+ * @param {Function} props.dispatch - Reducer dispatcher for updating pagination/sorting state.
+ * @param {Function} props.onSortingByData - Column sort change handler.
+ * @returns {Object} Props compatible with `InboxComposer`'s `propsForInboxTable`.
+ */
+const useInboxTableConfig = ({ parentRoute, inboxSubPath = "inbox", onPageSizeChange, formState, totalCount, table, dispatch, onSortingByData }) => {
   const { t } = useTranslation();
 
   const GetCell = (value) => <span className="cell-text styled-cell">{value}</span>;
@@ -25,9 +41,9 @@ const useInboxTableConfig = ({ parentRoute, onPageSizeChange, formState, totalCo
         disableSortBy: true,
         Cell: ({ row }) => {
           return (
-            <div>
-              <Link to={`${parentRoute}/inbox/application-overview/${row.original?.applicationId}`}>
-                <span className="link">{row.original?.applicationId}</span>
+            <div className="link">
+              <Link to={`${parentRoute}/${inboxSubPath}/application-overview/${row.original?.applicationId}`}>
+                {row.original?.applicationId}
               </Link>
             </div>
           );
@@ -41,7 +57,7 @@ const useInboxTableConfig = ({ parentRoute, onPageSizeChange, formState, totalCo
       {
         Header: t("PT_COMMON_TABLE_COL_STATUS_LABEL"),
         accessor: "status",
-        Cell: ({ row }) => t(row.original?.status),
+        Cell: ({ row }) => GetCell(getNDCStatusLabel(row.original?.status, t)),
       },
       // {
       //   Header: t("ES_INBOX_NAME_LABEL"),
@@ -62,14 +78,7 @@ const useInboxTableConfig = ({ parentRoute, onPageSizeChange, formState, totalCo
   });
 
   return {
-    getCellProps: (cellInfo) => {
-      return {
-        style: {
-          padding: "20px 18px",
-          fontSize: "16px",
-        },
-      };
-    },
+    getCellProps: () => ({}),
     disableSort: false,
     autoSort: false,
     manualPagination: true,
@@ -79,12 +88,12 @@ const useInboxTableConfig = ({ parentRoute, onPageSizeChange, formState, totalCo
     onNextPage: () =>
       dispatch({
         action: "mutateTableForm",
-        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset) + parseInt(formState.tableForm?.limit) },
+        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset, 10) + parseInt(formState.tableForm?.limit, 10) },
       }),
     onPrevPage: () =>
       dispatch({
         action: "mutateTableForm",
-        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset) - parseInt(formState.tableForm?.limit) },
+        data: { ...formState.tableForm, offset: parseInt(formState.tableForm?.offset, 10) - parseInt(formState.tableForm?.limit, 10) },
       }),
     pageSizeLimit: formState.tableForm?.limit,
     onSort: onSortingByData,
@@ -94,7 +103,7 @@ const useInboxTableConfig = ({ parentRoute, onPageSizeChange, formState, totalCo
     onLastPage: () =>
       dispatch({
         action: "mutateTableForm",
-        data: { ...formState.tableForm, offset: Math.ceil(totalCount / 10) * 10 - parseInt(formState.tableForm?.limit) },
+        data: { ...formState.tableForm, offset: Math.ceil(totalCount / 10) * 10 - parseInt(formState.tableForm?.limit, 10) },
       }),
     onFirstPage: () => dispatch({ action: "mutateTableForm", data: { ...formState.tableForm, offset: 0 } }),
     // globalSearch: {searchForItemsInTable},

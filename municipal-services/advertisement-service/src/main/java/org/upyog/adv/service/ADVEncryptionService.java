@@ -46,10 +46,8 @@ public class ADVEncryptionService {
 
 	public BookingDetail encryptObject(BookingRequest bookingRequest) {
 		ApplicantDetail applicantDetail = bookingRequest.getBookingApplication().getApplicantDetail();
-		log.info("Applicant detail before encyption : " + applicantDetail.getApplicantMobileNo());
 		applicantDetail = encryptionDecryptionUtil.encryptObject(applicantDetail,
 				BookingConstants.ADV_APPLICANT_DETAIL_ENCRYPTION_KEY, ApplicantDetail.class);
-		log.info("Applicant detail after encyption : " + applicantDetail.getApplicantMobileNo());
 		bookingRequest.getBookingApplication().setApplicantDetail(applicantDetail);
 		return bookingRequest.getBookingApplication();
 	}
@@ -57,11 +55,9 @@ public class ADVEncryptionService {
 	
 	public BookingDetail decryptObject(BookingDetail bookingDetail, RequestInfo requestInfo) {
 		ApplicantDetail applicantDetail = bookingDetail.getApplicantDetail();
-		log.info("Applicant detail before decryption : " + applicantDetail.getApplicantMobileNo());
 		applicantDetail = encryptionDecryptionUtil.decryptObject(applicantDetail, 
 				BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, requestInfo);
 				
-		log.info("Applicant detail after decryption : " + applicantDetail.getApplicantMobileNo());
 		bookingDetail.setApplicantDetail(applicantDetail);
 
 		return bookingDetail;
@@ -73,7 +69,6 @@ public class ADVEncryptionService {
 		
 		List<ApplicantDetail> applicantDetails = bookingDetails.stream().map(detail -> detail.getApplicantDetail()).collect(Collectors.toList());
 		
-		log.info("Applicant detail before decryption : " + applicantDetails.get(0).getApplicantMobileNo());
 		applicantDetails = encryptionDecryptionUtil.decryptObject(applicantDetails, 
 				BookingConstants.ADV_APPLICANT_DETAIL_PLAIN_DECRYPTION_KEY, ApplicantDetail.class, requestInfo);
 		
@@ -83,8 +78,6 @@ public class ADVEncryptionService {
 			}
 		});
 				
-		log.info("Applicant detail after decryption : " + applicantDetails.get(0).getApplicantMobileNo());
-
 		return bookingDetails;
 	}
 

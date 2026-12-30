@@ -19,6 +19,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * Scheduled job that evaluates active estate allotments, hydrates citizen contact details
+ * for billing demand generation, and triggers recurring rent demands.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -29,6 +33,7 @@ public class RentScheduler {
     private final DemandRepository demandRepository;
     private final upyog.config.EstateConfiguration estateConfiguration;
     private final MdmsUtil mdmsUtil;
+    private final EstateService estateService;
 
     /**
      * Triggers rent demand generation for all eligible allotments.
@@ -84,6 +89,7 @@ public class RentScheduler {
         }
 
         BigDecimal penaltyRate = mdmsUtil.getPenaltyRate(requestInfo, activeAllotments.get(0).getTenantId());
+        estateService.hydrateProfileAndDecryptPii(requestInfo, activeAllotments);
         log.info(
                 "Penalty rate from MDMS: {}%",
                 penaltyRate.multiply(BigDecimal.valueOf(100)));

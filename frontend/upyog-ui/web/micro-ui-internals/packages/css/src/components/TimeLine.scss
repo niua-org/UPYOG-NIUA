@@ -2,7 +2,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin: 0px 8px 24px;
+  margin: 0px var(--spacing-sm) var(--spacing-lg);
   width: 100%;
   position: relative;
 
@@ -30,10 +30,10 @@
     }
 
     .secondary-color {
-      color: #1e293b;
-      padding: 6px 4px 0;
+      color: var(--slate-800);
+      padding: 6px var(--spacing-xs) 0;
       font-size: 12px;
-      font-weight: 500;
+      font-weight: var(--weight-medium);
       line-height: 1.3;
       text-align: center;
       word-break: break-word;
@@ -45,8 +45,8 @@
     width: 28px;
     height: 28px;
     min-width: 28px;
-    background-color: #cbd5e1;
-    color: #ffffff;
+    background-color: var(--stepper-inactive-bg, var(--slate-300));
+    color: var(--stepper-inactive-color, var(--white));
     border-radius: 50%;
     display: inline-flex;
     align-items: center;
@@ -61,13 +61,14 @@
     svg {
       width: 14px;
       height: 14px;
-      fill: #ffffff;
+      fill: var(--white);
     }
 
     &.active {
-      background-color: #a82227;
-      border-color: #a82227;
-      box-shadow: 0 0 0 3px #fee2e2;
+      background-color: var(--stepper-active-bg, var(--primary-main));
+      border-color: var(--stepper-active-bg, var(--primary-main));
+      color: var(--stepper-active-color, var(--white));
+      box-shadow: 0 0 0 3px var(--danger-100);
     }
   }
 
@@ -77,36 +78,36 @@
     left: 50%;
     width: 100%;
     height: 2px;
-    background-color: #e2e8f0;
+    background-color: var(--slate-200);
     z-index: 1;
     transform: translateY(-50%);
 
     &.active {
-      background-color: #a82227;
+      background-color: var(--stepper-active-bg, var(--primary-main));
     }
   }
 } 
 
 .TLComments {
   max-width: 360px;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background-color: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--border-radius-md);
   padding: 10px 14px;
   margin-bottom: 12px;
 
   h3 {
     font-size: 11px;
-    font-weight: 700;
+    font-weight: var(--weight-bold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #64748b;
-    margin: 0 0 4px 0;
+    color: var(--slate-500);
+    margin: 0 0 var(--spacing-xs) 0;
   }
 
   p {
     font-size: 13.5px;
-    color: #1e293b;
+    color: var(--slate-800);
     margin: 0;
     line-height: 1.45;
   }

@@ -933,7 +933,7 @@ const WrapPaymentComponent = (props) => {
       <div className="cmn-index-flex-container">
       {business_service == "TL" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printReciept}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -942,7 +942,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "TL" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-3" onClick={printCertificate}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -951,7 +951,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "pet-services" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printReciept}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -960,7 +960,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "pet-services" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={petCertificate}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -969,7 +969,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "garbage-service" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printGCReceipt}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -978,7 +978,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "Challan_Generation" ? (
         <div className="primary-label-btn d-grid" style={{ marginLeft: "unset", marginRight: "20px", marginTop:"15px",marginBottom:"15px" }} onClick={printChallanReceipt}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -1007,7 +1007,7 @@ const WrapPaymentComponent = (props) => {
        {business_service == "request-service.water_tanker" && (
         <div className="cmn-index-fullwidth">
           <div className="primary-label-btn d-grid cmn-index-top-spacing-3" onClick={printWTReceipt}>
-            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
               <path d="M0 0h24v24H0V0z" fill="none" />
               <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
             </svg>
@@ -1018,7 +1018,7 @@ const WrapPaymentComponent = (props) => {
       {business_service == "request-service.mobile_toilet" && (
         <div className="cmn-index-fullwidth">
           <div className="primary-label-btn d-grid cmn-index-top-spacing-3" onClick={printMTReceipt}>
-            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
               <path d="M0 0h24v24H0V0z" fill="none" />
               <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
             </svg>
@@ -1029,7 +1029,7 @@ const WrapPaymentComponent = (props) => {
        {business_service == "request-service.tree_pruning" && (
         <div className="cmn-index-fullwidth">
           <div className="primary-label-btn d-grid cmn-index-top-spacing-3" onClick={printTPReceipt}>
-            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
               <path d="M0 0h24v24H0V0z" fill="none" />
               <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
             </svg>
@@ -1087,14 +1087,14 @@ const WrapPaymentComponent = (props) => {
       {business_service == "chb-services" ? (
         <div  className="cmn-index-flex-row">
         <div className="primary-label-btn d-grid" onClick={printCHBReceipt}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
           {t("CHB_FEE_RECEIPT")}
         </div>
         <div className="primary-label-btn d-grid" onClick={printPermissionLetter}>
-            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
               <path d="M0 0h24v24H0V0z" fill="none" />
               <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
             </svg>
@@ -1105,14 +1105,14 @@ const WrapPaymentComponent = (props) => {
        {business_service == "adv-services" ? (
         <div  className="cmn-index-flex-row">
         <div className="primary-label-btn d-grid" onClick={printADSReceipt}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
           {t("ADS_FEE_RECEIPT")}
         </div>
         <div className="primary-label-btn d-grid" onClick={printADSPermissionLetter}>
-            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
               <path d="M0 0h24v24H0V0z" fill="none" />
               <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
             </svg>
@@ -1123,7 +1123,7 @@ const WrapPaymentComponent = (props) => {
       {business_service == "NDC" ? (
         <div className="cmn-index-flex-row-2">
           <div className="primary-label-btn d-grid" onClick={printNDCReceipt}>
-            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+            <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
               <path d="M0 0h24v24H0V0z" fill="none" />
               <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
             </svg>
@@ -1133,7 +1133,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "sv-services" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printReciept}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -1142,7 +1142,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "sv-services" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={svCertificate}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -1151,7 +1151,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "sv-services" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={svIdCard}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>
@@ -1160,7 +1160,7 @@ const WrapPaymentComponent = (props) => {
       ) : null}
       {business_service == "FIRENOC" ? (
         <div className="primary-label-btn d-grid cmn-index-top-spacing-2" onClick={printReciept}>
-          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="#a82227">
+          <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="var(--primary-main)">
             <path d="M0 0h24v24H0V0z" fill="none" />
             <path d="M19 9h-4V3H9v6H5l7 7 7-7zm-8 2V5h2v6h1.17L12 13.17 9.83 11H11zm-6 7h14v2H5z" />
           </svg>

@@ -10,6 +10,7 @@ import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsCriteria;
 import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.mdms.model.ModuleDetail;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -51,22 +52,17 @@ public class MdmsUtil {
      */
 
     public BigDecimal getRebateRate(RequestInfo requestInfo, String tenantId, String specialCategory) {
-        if (specialCategory == null || specialCategory.isEmpty()) {
+        if (specialCategory == null || specialCategory.isEmpty() || GrbgConstants.SPECIAL_CATEGORY_NONE.equalsIgnoreCase(specialCategory)) {
             return BigDecimal.ZERO;
         }
 
-        try {
-            List<Map<String, Object>> rebateList = JsonPath.read(getMdmsResponse(requestInfo, tenantId), "$.MdmsRes.Garbage.Rebate");
-            String filter = MDMS_REBATE_FILTER.replace("{1}", specialCategory);
-            List<Integer> rates = JsonPath.read(rebateList, filter);
-            if (rates.isEmpty()) {
-                return BigDecimal.ZERO;
-            }
-            return BigDecimal.valueOf(rates.get(0)).divide(BigDecimal.valueOf(100));
-        } catch (Exception e) {
-            log.error("Error while fetching rebate rate from MDMS", e);
+        List<Map<String, Object>> rebateList = JsonPath.read(getMdmsResponse(requestInfo, tenantId), "$.MdmsRes.Garbage.Rebate");
+        String filter = MDMS_REBATE_FILTER.replace("{1}", specialCategory);
+        List<Object> rates = JsonPath.read(rebateList, filter);
+        if (rates.isEmpty() || rates.get(0) == null) {
             return BigDecimal.ZERO;
         }
+        return new BigDecimal(rates.get(0).toString()).divide(BigDecimal.valueOf(100));
     }
 
     /**
@@ -86,17 +82,12 @@ public class MdmsUtil {
      */
 
     public BigDecimal getPenaltyRate(RequestInfo requestInfo, String tenantId) {
-        try {
-            List<Map<String, Object>> penaltyList = JsonPath.read(getMdmsResponse(requestInfo, tenantId), "$.MdmsRes.Garbage.Penalty");
-            List<Integer> penalty = JsonPath.read(penaltyList, MDMS_PENALTY_FILTER);
-            if (penalty.isEmpty()) {
-                return BigDecimal.ZERO;
-            }
-            return BigDecimal.valueOf(penalty.get(0)).divide(BigDecimal.valueOf(100));
-        } catch (Exception e) {
-            log.error("Error while fetching penalty rate from MDMS", e);
+        List<Map<String, Object>> penaltyList = JsonPath.read(getMdmsResponse(requestInfo, tenantId), "$.MdmsRes.Garbage.Penalty");
+        List<Object> penalty = JsonPath.read(penaltyList, MDMS_PENALTY_FILTER);
+        if (penalty.isEmpty() || penalty.get(0) == null) {
             return BigDecimal.ZERO;
         }
+        return new BigDecimal(penalty.get(0).toString()).divide(BigDecimal.valueOf(100));
     }
 
 
@@ -123,8 +114,8 @@ public class MdmsUtil {
         Optional<Object> resultOptional = serviceRequestRepository.fetchResult(url, mdmsCriteriaReq);
 
         if (resultOptional.isEmpty()) {
-            log.warn("[MDMS] Empty response from MDMS for tenantId={}", tenantId);
-            return null;
+            log.error("[MDMS] Empty response from MDMS for tenantId={}", tenantId);
+            throw new CustomException("MDMS_ERROR", "Empty response received from MDMS for tenantId: " + tenantId);
         }
 
         return resultOptional.get();

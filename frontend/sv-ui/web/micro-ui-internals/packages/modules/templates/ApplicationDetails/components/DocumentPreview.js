@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { CardSubHeader, PDFSvg } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardSubHeader, ExternalLinkIcon, GenericFileIcon, PDFSvg } from "@nudmcdgnpm/digit-ui-react-components";
 
 /**
  * DocumentPreview Component
@@ -20,7 +20,7 @@ import { CardSubHeader, PDFSvg } from "@nudmcdgnpm/digit-ui-react-components";
  * @returns {JSX.Element} DocumentPreview component
  */
 
-function DocumentPreview({ documents }) {
+function DocumentPreview({ documents, reviewLayout }) {
   const { t } = useTranslation();
   const [filesArray, setFilesArray] = useState(() => []);
   const [pdfFiles, setPdfFiles] = useState({});
@@ -41,6 +41,36 @@ function DocumentPreview({ documents }) {
     }
 
   }, [filesArray]);
+
+  if (reviewLayout) {
+    return documents?.map((document, index) => (
+      <React.Fragment key={index}>
+        {document.title && <h3>{t(document.title)}</h3>}
+        <ul className="sv-details-documents">
+          {document.values?.map((value, fileIndex) => {
+            const url = pdfFiles[value.fileStoreId]?.split(",")[0];
+            const content = (
+              <>
+                <span className="sv-details-document-icon" aria-hidden="true"><GenericFileIcon /></span>
+                <span>{t(value.title)}</span>
+              </>
+            );
+
+            return (
+              <li key={fileIndex}>
+                {url ? (
+                  <a className="sv-details-document-tile" href={url} target="_blank" rel="noopener noreferrer">
+                    {content}
+                    <span className="sv-details-document-external" aria-hidden="true"><ExternalLinkIcon /></span>
+                  </a>
+                ) : <div className="sv-details-document-tile">{content}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      </React.Fragment>
+    ));
+  }
 
   return (
     <div style={{ marginTop: "19px" }}>

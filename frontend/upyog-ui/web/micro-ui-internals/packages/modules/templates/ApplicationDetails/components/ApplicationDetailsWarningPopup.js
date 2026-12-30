@@ -62,15 +62,15 @@ function ApplicationDetailsWarningPopup({ action, workflowDetails, businessServi
       headerBarEnd={<CloseBtn onClick={closeWarningPopup} />}
       headerBarMainStyle={{
         padding: "18px 22px 14px 22px",
-        borderBottom: "1px solid #F1F5F9",
-        backgroundColor: "#FFFFFF",
+        borderBottom: "1px solid var(--slate-100)",
+        backgroundColor: "var(--white)",
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
       }}
       popupModuleMianStyles={{
         padding: isMobile ? "16px 16px 20px 16px" : "20px 24px 24px 24px",
-        backgroundColor: "#FFFFFF",
+        backgroundColor: "var(--white)",
       }}
       hideSubmit={true}
       isDisabled={false}
@@ -83,7 +83,7 @@ function ApplicationDetailsWarningPopup({ action, workflowDetails, businessServi
               borderRadius: "16px",
               overflow: "hidden",
               boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
-              border: "1px solid #E2E8F0",
+              border: "1px solid var(--slate-200)",
             }
           : {
               width: "480px",
@@ -92,7 +92,7 @@ function ApplicationDetailsWarningPopup({ action, workflowDetails, businessServi
               borderRadius: "16px",
               overflow: "hidden",
               boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
-              border: "1px solid #E2E8F0",
+              border: "1px solid var(--slate-200)",
             }
       }
     >

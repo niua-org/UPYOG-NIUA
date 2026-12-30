@@ -215,4 +215,29 @@ class MockPanGatewayAdapterTest {
         assertEquals(PanConstants.STATUS_FAILURE, response.getHeader().getStatus());
         assertEquals(PanConstants.ERR_CODE_INVALID_FORMAT, response.getErrorDetails().getErrorCode());
     }
+
+    /**
+     * Tests Verify Pan with PAN only (no fullName or dob supplied).
+     */
+    @Test
+    void testVerifyPan_PanOnly_ExistingCitizenRecord() {
+        VendorPanVerificationRequest request = VendorPanVerificationRequest.builder()
+                .searchParams(VendorPanVerificationRequest.SearchParams.builder()
+                        .pan("AAAPS0001B")
+                        .build())
+                .build();
+
+        VendorPanVerificationResponse response = adapter.verifyPan(request);
+        assertNotNull(response);
+        assertEquals("200", response.getHeader().getStatusCode());
+        assertEquals(PanConstants.STATUS_SUCCESS, response.getHeader().getStatus());
+        assertNotNull(response.getResponseParams());
+        assertEquals(PanConstants.STATUS_EXISTING_AND_VALID, response.getResponseParams().getPanStatus());
+        assertEquals("AARAV SHARMA", response.getResponseParams().getFullName());
+        assertEquals("24/01/1972", response.getResponseParams().getDob());
+        assertEquals("M", response.getResponseParams().getGender());
+        assertEquals("Y", response.getResponseParams().getSeedingStatus());
+        assertNull(response.getResponseParams().getNameMatch());
+        assertNull(response.getResponseParams().getDobMatch());
+    }
 }

@@ -218,14 +218,6 @@
               "active": true
             },
             {
-              "action": "FORWARD_PT",
-              "nextState": "PT-VERIFICATION",
-              "roles": [
-                "NDC_APPROVER"
-              ],
-              "active": true
-            },
-            {
               "action": "SENDBACKTOCITIZEN",
               "nextState": "CITIZENACTIONREQUIRED",
               "roles": [
@@ -244,31 +236,7 @@
               "roles": [
                 "NDC_PT_VERIFIER"
               ],
-              "action": "FORWARD_TL",
-              "active": true,
-              "nextState": "TL-VERIFICATION"
-            },
-            {
-              "roles": [
-                "NDC_PT_VERIFIER"
-              ],
-              "action": "FORWARD_BPA",
-              "active": true,
-              "nextState": "BPA-VERIFICATION"
-            },
-            {
-              "roles": [
-                "NDC_PT_VERIFIER"
-              ],
-              "action": "FORWARD_WS_SW",
-              "active": true,
-              "nextState": "WS-SW-VERIFICATION"
-            },
-            {
-              "roles": [
-                "NDC_PT_VERIFIER"
-              ],
-              "action": "FORWARD_APPROVER",
+              "action": "APPROVE",
               "active": true,
               "nextState": "PENDINGAPPROVAL"
             }

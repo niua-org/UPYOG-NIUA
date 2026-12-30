@@ -173,6 +173,7 @@ const InboxComposer = ({
   const isEnabledCommonModules =
     window.location.href.includes("/obps/") ||
     window.location.href.includes("/noc/") ||
+    window.location.href.includes("/ndc/") ||
     window.location.href.includes("/ws/water/inbox") ||
     window.location.href.includes("/ws/sewerage/inbox") ||
     window.location.href.includes("/water/inbox") ||

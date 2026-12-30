@@ -9,7 +9,7 @@
         .submit {
             right: 36px;
             margin-top: 22px;
-            margin-left: -16px !important;
+            margin-left: -var(--spacing-md) !important;
             @apply flex flex-row-reverse items-center w-full align-middle text-center !important;
             button {
                 margin: 0;
@@ -39,11 +39,11 @@
 }
 
 .search-form-wrapper.form-field-flex-one {
-  background-color: #ffffff !important;
-  background: #ffffff !important;
-  border-radius: 4px;
-  padding: 16px !important;
-  margin-bottom: 16px !important;
+  background-color: var(--white) !important;
+  background: var(--white) !important;
+  border-radius: var(--border-radius-sm);
+  padding: var(--spacing-md) !important;
+  margin-bottom: var(--spacing-md) !important;
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 20px !important;
@@ -62,8 +62,8 @@
     label {
       font-size: 14px !important;
       font-weight: 600 !important;
-      color: #334155 !important;
-      margin-bottom: 8px !important;
+      color: var(--slate-700) !important;
+      margin-bottom: var(--spacing-sm) !important;
       height: 20px !important;
       line-height: 20px !important;
       display: block !important;
@@ -123,21 +123,21 @@
       width: 100% !important;
       text-align: center !important;
       cursor: pointer;
-      color: #a82227 !important;
+      color: var(--primary-main) !important;
       font-weight: 600;
       font-size: 14px;
       margin: 0 !important;
-      padding: 4px 8px !important;
+      padding: var(--spacing-xs) var(--spacing-sm) !important;
     }
   }
 }
 
 .search-form-wrapper.search-complaint-container {
-  background-color: #ffffff !important;
-  background: #ffffff !important;
-  border-radius: 4px;
-  padding: 16px !important;
-  margin-bottom: 16px !important;
+  background-color: var(--white) !important;
+  background: var(--white) !important;
+  border-radius: var(--border-radius-sm);
+  padding: var(--spacing-md) !important;
+  margin-bottom: var(--spacing-md) !important;
   width: 100% !important;
   box-sizing: border-box !important;
   display: block !important;
@@ -163,8 +163,8 @@
       label {
         font-size: 14px !important;
         font-weight: 600 !important;
-        color: #334155 !important;
-        margin-bottom: 8px !important;
+        color: var(--slate-700) !important;
+        margin-bottom: var(--spacing-sm) !important;
         height: 20px !important;
         line-height: 20px !important;
         display: block !important;
@@ -202,14 +202,14 @@
           line-height: 40px !important;
           padding: 0 12px !important;
           margin: 0 !important;
-          background: #f4f3f7 !important;
-          border: 1px solid #d4cde2 !important;
+          background: var(--primary-100) !important;
+          border: 1px solid var(--primary-200) !important;
           border-right: none !important;
           border-top-left-radius: 6px !important;
           border-bottom-left-radius: 6px !important;
           border-top-right-radius: 0 !important;
           border-bottom-right-radius: 0 !important;
-          color: #493d62 !important;
+          color: var(--primary-800) !important;
           font-weight: 600 !important;
           font-size: 14px !important;
           box-sizing: border-box !important;
@@ -242,7 +242,7 @@
       justify-content: flex-end !important;
       height: 40px !important;
       margin: 0 !important;
-      margin-top: 8px !important;
+      margin-top: var(--spacing-sm) !important;
       padding: 0 !important;
 
       .clear-search {
@@ -251,11 +251,11 @@
         cursor: pointer;
 
         p {
-          color: #a82227 !important;
+          color: var(--primary-main) !important;
           font-weight: 600;
           font-size: 14px;
           margin: 0 !important;
-          padding: 4px 8px !important;
+          padding: var(--spacing-xs) var(--spacing-sm) !important;
           white-space: nowrap;
         }
       }
@@ -268,7 +268,7 @@
       justify-content: flex-end !important;
       height: 40px !important;
       margin: 0 !important;
-      margin-top: 8px !important;
+      margin-top: var(--spacing-sm) !important;
       padding: 0 !important;
       right: auto !important;
       position: static !important;
@@ -291,22 +291,22 @@
 .search-form-wrapper.verification-search-form .form-field {
     width: calc(40% - 16px);
     display: inline-block;
-    margin-right: 16px;
+    margin-right: var(--spacing-md);
     vertical-align: middle;
 
     .astericColor {
-        color: #9c1b98 !important;
+        color: var(--primary-main) !important;
     }
 
 
 }
 .search-form-wrapper.verification-search-form{
-  background-color: #f4f5ff;
+  background-color: var(--primary-50);
   width: 100% !important;
   display: flex;
   justify-content: space-between;
-  margin-bottom: 40px;
-  border-radius: 8px;
+  margin-bottom: var(--spacing-2xl);
+  border-radius: var(--border-radius-md);
   padding: 20px;
   flex-direction: row; /* default for desktop */
 }

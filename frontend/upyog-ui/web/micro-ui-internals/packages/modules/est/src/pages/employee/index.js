@@ -63,7 +63,7 @@ const EmployeeApp = ({ path }) => {
               style={
                 isMobile
                   ? { display: "flex", fontSize: "12px", padding: "5px" }
-                  : { margin: "0 0 4px", color: "#000000" }
+                  : { margin: "0 0 4px", color: "var(--black)" }
               }
               spanStyle={{ maxWidth: "min-content" }}
               crumbs={crumbs}

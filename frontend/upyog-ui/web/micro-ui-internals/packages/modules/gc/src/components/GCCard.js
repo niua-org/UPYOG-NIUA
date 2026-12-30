@@ -20,7 +20,7 @@ const GCCard = () => {
   const { data, isFetching, isSuccess } = Digit.Hooks.useNewInboxGeneral({
     tenantId: tenantId,
     ModuleCode: "GC",
-    filters: { limit: 10, offset: 0, services: ["garbage-service"] },
+    filters: { limit: 10, offset: 0, services: ["garbage-service", "DisconnectGarbageConnection", "garbage-reconnection"] },
 
     config: {
       select: (data) => {

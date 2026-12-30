@@ -1,15 +1,16 @@
-import { Toast, Card, KeyNote, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import RenewPopup from "../../../components/RenewPopup";
 import { RENEWAL_CONSTANTS } from "../../../utils";
 
-const StreetVendingApplication = ({ application, buttonLabel, previousDraftId, onDiscard }) => {
+const StreetVendingApplication = ({ application, onDiscard }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const [showToast, setShowToast] = useState(null);
-  const [renewButton, setRnewButton] = useState(false);
+  const [renewButton, setRenewButton] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   //TODO: Need to remove all session storage from here and get the data from Search API call
   const handleEditClick = () => {
     sessionStorage.setItem("vendingApplicationID", application?.applicationNo);
@@ -27,82 +28,89 @@ const StreetVendingApplication = ({ application, buttonLabel, previousDraftId, o
     if (showToast) {
       const timer = setTimeout(() => {
         setShowToast(null);
-      }, 2000); // Close toast after 1.5 seconds
+      }, 2000);
 
-      return () => clearTimeout(timer); // Clear timer on cleanup
+      return () => clearTimeout(timer);
     }
   }, [showToast]);
 
   const handleDiscard = async () => {
+    if (!application.draftId || discarding) return;
+    setDiscarding(true);
     try {
-      await Digit.SVService.deleteDraft({
-        filters: {
-          draftId: previousDraftId
-        }
-      });
-      setShowToast({ error: false, label: t("SV_DISCARD_MESSAGE") });
-      if (onDiscard) {
-        onDiscard(application);
-      }
-    } catch (error) {
-      console.error("Error discarding application:", error);
-      setShowToast({ error: true, label: t("SV_DISCARD_ERROR") });
+      await Digit.SVService.deleteDraft({ filters: { draftId: application.draftId } });
+      onDiscard(application.draftId);
+    } catch {
+      setShowToast("SV_DISCARD_ERROR");
+    } finally {
+      setDiscarding(false);
     }
   };
   const isDraft = !application?.applicationNo?.length;
 
   const handleRenewPopup = () => {
     sessionStorage.setItem("vendingApplicationID", application?.applicationNo);
-    setRnewButton(true);
+    setRenewButton(true);
   }
 
 
+  const status = isDraft ? "DRAFT" : application.applicationStatus;
+  const statusLabel = isDraft ? "SV_APPLICATIONS_DRAFT" : status;
+  const vendorName = application.vendorDetail?.[0]?.name;
+  const title = application.applicationNo || vendorName;
+  const details = [
+    ["SV_VENDOR_NAME", vendorName],
+    ["SV_VENDING_TYPE", application.vendingActivity && t(application.vendingActivity)],
+    ["SV_VENDING_ZONES", application.vendingZoneValue && t(application.vendingZoneValue)],
+    ["SV_VALIDITY_DATE", application.validityDate || application.validTo],
+  ];
+  if (application.vendingActivity === "STATIONARY") {
+    details.push(["SV_AREA_REQUIRED", application.vendingArea]);
+  }
+
   return (
-    <Card>
-      <KeyNote keyValue={t("SV_APPLICATION_NUMBER")} note={application?.applicationNo} />
-      <KeyNote keyValue={t("SV_VENDOR_NAME")} note={application?.vendorDetail?.[0]?.name} />
-      <KeyNote keyValue={t("SV_VENDING_TYPE")} note={application?.vendingActivity} />
-      <KeyNote keyValue={t("SV_VENDING_ZONES")} note={t(application?.vendingZoneValue)} />
-      <KeyNote keyValue={t("SV_VALIDITY_DATE")} note={application?.validityDate || application?.validTo} />
-      <KeyNote keyValue={t("SV_APPLICATION_STATUS")} note={application?.applicationStatus} />
-      {application?.vendingActivity === "STATIONARY" && (
-        <KeyNote keyValue={t("SV_AREA_REQUIRED")} note={application?.vendingArea} />)}
-      {(application?.applicationStatus == "CITIZENACTIONREQUIRED") &&
-        <SubmitBar style={{ marginBottom: "5px" }} label={t("SV_EDIT")} onSubmit={handleEditClick} />}
-      {(application?.renewalStatus === RENEWAL_CONSTANTS.ELIGIBLE_TO_RENEW) &&
-        <SubmitBar style={{ marginBottom: "5px" }} label={t("SV_RENEW")} onSubmit={handleRenewPopup} />
-      }
-      <div style={{ display: "flex", gap: "5px" }}>
-        <Link to={isDraft ? `/sv-ui/citizen/sv/apply/info` : `/sv-ui/citizen/sv/application/${application?.applicationNo}/${application?.tenantId}`}>
-          <SubmitBar label={isDraft ? t("SV_CONTINUE") : buttonLabel} />
-        </Link>
-        {isDraft && <SubmitBar label={t("SV_DISCARD")} onSubmit={handleDiscard} />}
-      </div>
-      <div>
-        {showToast && (
-          <Toast
-            error={showToast.error}
-            warning={showToast.warning}
-            label={t(showToast.label)}
-            onClose={() => {
-              setShowToast(null);
-            }}
-          />
+    <article className="sv-citizen-application-card sv-citizen-application-panel">
+      {(title || status) && (
+        <header className="sv-citizen-application-panel-heading sv-citizen-application-heading">
+          <div className="sv-citizen-application-reference">
+            {application.applicationNo && <small>{t("SV_APPLICATION_NUMBER")}</small>}
+            {title && <h3>{title}</h3>}
+          </div>
+          {status && (
+            <span className="sv-citizen-application-status" data-status={status}>
+              {t(statusLabel)}
+            </span>
+          )}
+        </header>
+      )}
+      <dl className="sv-citizen-application-fields">
+        {details.map(([label, value]) => (
+          <div key={label}>
+            <dt>{t(label)}</dt>
+            <dd>{value || "—"}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="sv-citizen-application-actions sv-citizen-application-card-actions">
+        {application.applicationStatus === "CITIZENACTIONREQUIRED" && (
+          <button className="sv-application-list-button" type="button" onClick={handleEditClick}>{t("SV_EDIT")}</button>
         )}
+        {application.renewalStatus === RENEWAL_CONSTANTS.ELIGIBLE_TO_RENEW && (
+          <button className="sv-application-list-button" type="button" onClick={handleRenewPopup}>{t("SV_RENEW")}</button>
+        )}
+        {isDraft && application.draftId && (
+          <button className="sv-application-list-button" type="button" disabled={discarding} onClick={handleDiscard}>{t("SV_DISCARD")}</button>
+        )}
+        <Link
+          className="sv-application-list-button sv-application-list-primary"
+          to={isDraft ? "/sv-ui/citizen/sv/apply/info" : `/sv-ui/citizen/sv/application/${application.applicationNo}/${application.tenantId}`}
+        >
+          {t(isDraft ? "SV_CONTINUE" : "SV_TRACK")}
+        </Link>
       </div>
-      <div>
-        {
-          renewButton && (
-            <RenewPopup
-              t={t}
-              closeModal={() => setRnewButton(false)}  // Close modal when "BACK" is clicked
-              actionCancelOnSubmit={() => setRnewButton(false)}  // Close modal when "BACK" is clicked
-              application={application}
-            />
-          )
-        }
-      </div>
-    </Card>
+      {showToast && <Toast error label={t(showToast)} onClose={() => setShowToast(null)} />}
+      {renewButton && <RenewPopup t={t} closeModal={() => setRenewButton(false)} application={application} />}
+    </article>
   );
 };
 

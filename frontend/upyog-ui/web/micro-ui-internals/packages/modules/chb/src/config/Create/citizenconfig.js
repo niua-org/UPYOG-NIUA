@@ -1,111 +1,131 @@
-                export const citizenConfig =
-                [
-                    {
-                    "head": "ES_TITILE_APPLICANT_DETAILS",
-                    "body": [
-                        {
-                            "route":"searchvenue",
-                            "component":"VenueSearch",
-                            "nextStep": "info",
-                            "key": "slotlist",
-                            "type": "component"
-                        },
-                        {
-                            "route":"info",
-                            "component":"CHBRequiredDoc",
-                            "nextStep": "applicant-details",
-                            "key": "Documents",
-                            "type": "component"
-                        },
-                        {
-                        "route": "applicant-details",
-                        "component": "CHBCitizenDetails",
-                        "withoutLabel": true,
-                        "key": "ownerss",
-                        "type": "component",
-                        "nextStep": "event-details",
-                        "hideInEmployee": true,
-                        "isMandatory": true,
-                        "texts": {
-                            "submitBarLabel": "CHB_COMMON_NEXT",
-                        }
-                        },
-                    ],
-                    },
+/** Wizard screens and their child components. Booking Details renders its body as accordions. */
+export const citizenConfig = [
+  {
+    route: "searchvenue",
+    head: "CHB_VENUE_SEARCH",
+    body: [
+      {
+        route: "searchvenue",
+        component: "VenueSearch",
+        key: "slotlist",
+        type: "component",
+        nextStep: "info"
+      }
+    ]
+  },
+  {
+    route: "info",
+    head: "CHB_REQ_SCREEN_LABEL",
+    body: [
+      {
+        route: "info",
+        component: "CHBRequiredDoc",
+        key: "Documents",
+        type: "component",
+        nextStep: "booking-details"
+      }
+    ]
+  },
+  {
+    route: "booking-details",
+    nextStep: "check",
+    head: "CHB_BOOKING_DETAILS",
+    body: [
+      {
+        route: "applicant-details",
+        component: "CHBCitizenDetails",
+        key: "ownerss",
+        type: "component",
+        withoutLabel: true,
+        nextStep: "event-details",
+        hideInEmployee: true,
+        isMandatory: true,
+        texts: {
+          header: "CHB_APPLICANT_DETAILS",
+          submitBarLabel: "CHB_COMMON_NEXT",
+          description: "CHB_BOOKING_APPLICANT_HELP"
+        }
+      },
+      {
+        route: "event-details",
+        component: "CHBSlotDetails",
+        key: "slots",
+        type: "component",
+        withoutLabel: true,
+        nextStep: "address-details",
+        hideInEmployee: true,
+        isMandatory: true,
+        texts: {
+          header: "CHB_EVENT_DETAILS",
+          submitBarLabel: "CHB_COMMON_NEXT",
+          description: "CHB_BOOKING_EVENT_HELP"
+        }
+      },
+      {
+        route: "address-details",
+        component: "CHBAddressDetails",
+        key: "address",
+        type: "component",
+        withoutLabel: true,
+        nextStep: "bank-details",
+        hideInEmployee: true,
+        isMandatory: true,
+        texts: {
+          header: "CHB_ADDRESS_DETAILS",
+          submitBarLabel: "CHB_COMMON_NEXT",
+          description: "CHB_BOOKING_ADDRESS_HELP"
+        }
+      },
+      {
+        route: "bank-details",
+        component: "CHBBankDetails",
+        key: "bankdetails",
+        type: "component",
+        withoutLabel: true,
+        nextStep: "documents",
+        texts: {
+          header: "CHB_BANK_DETAILS",
+          submitBarLabel: "CHB_COMMON_NEXT",
+          description: "CHB_BOOKING_BANK_HELP"
+        }
+      },
+      {
+        route: "documents",
+        component: "CHBDocumentDetails",
+        key: "documents",
+        type: "component",
+        withoutLabel: true,
+        nextStep: null,
+        texts: {
+          header: "CHB_UPLOAD_DOCUMENTS",
+          submitBarLabel: "CHB_COMMON_NEXT",
+          description: "CHB_BOOKING_DOCUMENTS_HELP"
+        }
+      }
+    ]
+  },
+  {
+    route: "check",
+    head: "CHB_SUMMARY",
+    body: [
+      {
+        route: "check",
+        component: "CHBCheckPage",
+        type: "component",
+        nextStep: "acknowledgement"
+      }
+    ]
+  }
+];
 
-                    {
-                    "head": "ES_TITILE_SLOT_DETAILS",
-                    "body": [
-                        {
-                        "route": "event-details",
-                        "component": "CHBSlotDetails",
-                        "withoutLabel": true,
-                        "key": "slots",
-                        "type": "component",
-                        "isMandatory": true,
-                        "hideInEmployee": true,
-                        "nextStep": "address-details",
-                        "texts": {
-                            "submitBarLabel": "CHB_COMMON_NEXT",
-                        }
-                        },
-                    ],
-                    },
-                    {
-                    "head": "CHB_ADDRESS_DETAILS",
-                    "body": [
-                        {
-                        "route": "address-details",
-                        "component": "CHBAddressDetails",
-                        "withoutLabel": true,
-                        "key": "address",
-                        "type": "component",
-                        "isMandatory": true,
-                        "hideInEmployee": true,
-                        "nextStep": "bank-details",
-                        "texts": {
-                            "submitBarLabel": "CHB_COMMON_NEXT",
-                        }
-                        },
-                    ],
-                    },
-                    
-                    {
-                    "head": "CHB_BANK_DETAILS",
-                    "body": 
-                    [
-                        {
-                        "type": "component",
-                        "route": "bank-details",
-                        "component": "CHBBankDetails",
-                        "key": "bankdetails",
-                        "withoutLabel": true,
-                        "texts": {
-                            "submitBarLabel": "CHB_COMMON_NEXT",
-                        },
-                        "nextStep": "documents",
-                        },
+/** Ordered screen labels and destinations used by the progress indicator and navigation. */
+export const bookingSteps = citizenConfig.map(({ route, head, nextStep, body }) => ({
+  route,
+  title: head,
+  nextStep: nextStep === undefined ? body.find((entry) => entry.route === route)?.nextStep : nextStep
+}));
 
-                        
-                    ],
-                    },
-                        
-                
-                    {
-                    "head": "ES_TITILE_DOCUMENT_DETAILS",
-                    "body": [
-                        {
-                            "route": "documents",
-                            "component": "CHBDocumentDetails",
-                            "withoutLabel": true,
-                            "key": "documents",
-                            "type": "component",
-                            "nextStep":null,
-                            "texts": {
-                                "submitBarLabel": "CHB_COMMON_NEXT",
-                            },
-                            
-                        }
-                    ],
-                    },
-                ];
+/** Booking Details field groups shared by the form and Summary. */
+export const bookingSections = citizenConfig.find(({ route }) => route === "booking-details").body.map(
+  ({ route, component, key, texts }) => ({ route, component, key, title: texts.header, description: texts.description })
+);

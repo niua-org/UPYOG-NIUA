@@ -7,6 +7,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * MDMS general ledger code master entry mapping billing tax heads to accounting codes.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

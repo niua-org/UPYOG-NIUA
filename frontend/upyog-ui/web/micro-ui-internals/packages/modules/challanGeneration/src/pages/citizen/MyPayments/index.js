@@ -100,7 +100,7 @@ export const ChallanMyPayments = () => {
             );
           })
         ) : (
-          <p style={{ margin: "24px 0", color: "#505A5F" }}>
+          <p className="my-lg text-text-secondary">
             {t("CHALLAN_NO_PAYMENTS_FOUND", t("CS_MYAPPLICATIONS_NO_APPLICATION"))}
           </p>
         )}

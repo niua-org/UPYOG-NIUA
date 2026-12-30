@@ -92,10 +92,10 @@ const inboxConfig = (tenantId, filters) => ({
     },
 
   GC: {
-    services: ["garbage-service"],
-    searchResponseKey: "garbageCollectionBookingDetail",
+    services: ["garbage-service", "DisconnectGarbageConnection", "garbage-reconnection"],
+    searchResponseKey: "garbageApplications",
     businessIdsParamForSearch: "applicationNumber",
-    businessIdAliasForSearch: "applicationNumber",
+    businessIdAliasForSearch: "applicationNo",
     fetchFilters: filterFunctions.GC,
     _searchFn: () => GCServices.search({ tenantId, filters}),
   },

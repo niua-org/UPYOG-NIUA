@@ -1,4 +1,4 @@
-import { Banner, Card, CardText, LinkButton, LinkLabel, Loader, Row, StatusTable, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { ArrowLeft, Banner, Card, LinkButton, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -38,12 +38,6 @@ const GetActionMessage = (props) => {
 };
 
 
-//style object to pass inside row container which shows the application ID and status of application of banner image
-const rowContainerStyle = {
-  padding: "4px 0px",
-  justifyContent: "space-between",
-};
-
 const BannerPicker = (props) => {
   return (
     <Banner
@@ -51,12 +45,11 @@ const BannerPicker = (props) => {
       applicationNumber={props.data?.SVDetail?.applicationNo}
       info={props.isSuccess ? props.t("SV_APPLICATION_NO") : ""}
       successful={props.isSuccess}
-      style={{ width: "100%" }}
     />
   );
 };
 
-const SVAcknowledgement = ({ data, onSuccess }) => {
+const SVAcknowledgement = ({ data, onSuccess, applicationWizard }) => {
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const mutation = Digit.Hooks.sv.useSvCreateApi(tenantId, !window.location.href.includes("edit"));
@@ -82,38 +75,36 @@ const SVAcknowledgement = ({ data, onSuccess }) => {
   const handleDownloadPdf = async () => {
     const { SVDetail = [] } = mutation.data;
     let SVData = (SVDetail) || {};
-    const tenantInfo = tenants.find((tenant) => tenant.code === SVData.tenantId);
-    let tenantId = SVData.tenantId || tenantId;
+    const tenantInfo = tenants?.find((tenant) => tenant.code === (SVData.tenantId || tenantId));
 
     const data = await getSVAcknowledgementData({ ...SVData }, tenantInfo, t);
     Digit.Utils.pdf.generate(data);
   };
 
-  return mutation.isPending ? (
-    <Loader />
-  ) : (
+  const isCitizen = user?.type === "CITIZEN";
+  const outcome = mutation.isPending ? <Loader /> : (
     <Card>
-      <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isLoading={mutation.isPending} />
-      <StatusTable>
-        {mutation.isSuccess && (
-          <Row
-            rowContainerStyle={rowContainerStyle}
-            last
-            textStyle={{ whiteSpace: "pre", width: "60%" }}
-          />
-        )}
-      </StatusTable>
-      {mutation.isSuccess && <SubmitBar label={t("SV_ACKNOWLEDGEMENT_BUTTON")} onSubmit={handleDownloadPdf} />}
-      {user?.type === "CITIZEN" ?
-        <Link to={`/sv-ui/citizen`}>
+      <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isPending={mutation.isPending} />
+      <div className={isCitizen || applicationWizard ? "sv-acknowledgement-actions" : undefined}>
+        {mutation.isSuccess && <SubmitBar label={t("SV_ACKNOWLEDGEMENT_BUTTON")} onSubmit={handleDownloadPdf} />}
+        <Link to={isCitizen ? "/sv-ui/citizen" : "/sv-ui/employee"}>
           <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />
         </Link>
-        :
-        <Link to={`/sv-ui/employee`}>
-          <LinkButton label={t("CORE_COMMON_GO_TO_HOME")} />
-        </Link>}
+      </div>
     </Card>
   );
+
+  return isCitizen ? (
+    <div className="sv-acknowledgement">
+      <Link className="back-btn2" to="/sv-ui/citizen">
+        <span aria-hidden="true"><ArrowLeft /></span>
+        <span>{t("CS_COMMON_BACK")}</span>
+      </Link>
+      {outcome}
+    </div>
+  ) : applicationWizard ? (
+    <div className="sv-application-flow sv-acknowledgement sv-employee-apply-outcome">{outcome}</div>
+  ) : outcome;
 };
 
 export default SVAcknowledgement;

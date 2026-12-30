@@ -1,0 +1,136 @@
+serviceMaps:
+  serviceName: ewaste-services
+  mappings:
+    - version: 1.0
+      description: Persists Ewaste details in tables
+      fromTopic: save-ewaste-request
+      isTransaction: true
+      queryMaps:
+
+        - query: INSERT INTO eg_ew_requests(id,tenantid,requestId,calculatedAmount,vendorUuid,transactionId,payment_mode,pickUpDate,finalAmount,requestStatus,user_uuid,address_id,alternate_mobile_no,additional_info,createdby,lastmodifiedby,createdtime,lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+          basePath: EwasteApplication.*
+          jsonMaps:
+            - jsonPath: $.EwasteApplication.*.id
+
+            - jsonPath: $.EwasteApplication.*.tenantId
+
+            - jsonPath: $.EwasteApplication.*.requestId
+            
+            - jsonPath: $.EwasteApplication.*.calculatedAmount
+          
+            - jsonPath: $.EwasteApplication.*.vendorUuid
+            
+            - jsonPath: $.EwasteApplication.*.transactionId
+
+            - jsonPath: $.EwasteApplication.*.paymentMode
+
+            - jsonPath: $.EwasteApplication.*.pickUpDate
+
+            - jsonPath: $.EwasteApplication.*.finalAmount
+
+            - jsonPath: $.EwasteApplication.*.requestStatus
+
+            - jsonPath: $.EwasteApplication.*.userUuid
+
+            - jsonPath: $.EwasteApplication.*.addressId
+
+            - jsonPath: $.EwasteApplication.*.alternateMobileNo
+
+            - jsonPath: $.EwasteApplication.*.additionalInfo
+              type: JSON
+              dbType: JSONB
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.createdBy
+
+            - jsonPath: $.EwasteApplication.*.auditDetails.lastModifiedBy
+
+            - jsonPath: $.EwasteApplication.*.auditDetails.createdTime
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.lastModifiedTime
+            
+        - query: INSERT INTO eg_ew_ewastedetails(id, productId, productName, quantity, price, ewId) VALUES (?, ?, ?, ?, ?, ?);
+          basePath: EwasteApplication.*.ewasteDetails.*
+          jsonMaps:
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.id
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.productId
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.productName
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.quantity
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.price
+
+            - jsonPath: $.EwasteApplication[*][?({id} in @.ewasteDetails[*].id)].id
+
+        - query: INSERT INTO eg_ew_ewastedocuments( id, tenantId, documentType, filestoreId, documentUid, ewid, active, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+          basePath: EwasteApplication.*.documents.*
+          jsonMaps:
+            - jsonPath: $.EwasteApplication.*.id
+
+            - jsonPath: $.EwasteApplication.*.tenantId
+ 
+            - jsonPath: $.EwasteApplication.*.documentType
+
+            - jsonPath: $.EwasteApplication.*.filestoreId
+
+            - jsonPath: $.EwasteApplication.*.documentUid
+            
+            - jsonPath: $.EwasteApplication.*.[?({id} in @.documents[*].id)].id
+             
+            - jsonPath: $.EwasteApplication.*.active
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.createdBy
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.lastModifiedBy
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.createdTime
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.lastModifiedTime
+  
+    - version: 1.0
+      description: Update Ewaste application request in tables
+      fromTopic: update-ewaste-request
+      isTransaction: true
+      queryMaps:
+        - query: UPDATE eg_ew_requests SET transactionId = ?, payment_mode = ?, pickUpDate = ?, calculatedAmount = ?, finalAmount = ?, requestStatus = ?, lastmodifiedby = ?, lastmodifiedtime = ?  WHERE id=?;
+          basePath: EwasteApplication.*
+          jsonMaps:
+
+            - jsonPath: $.EwasteApplication.*.transactionId
+
+            - jsonPath: $.EwasteApplication.*.paymentMode
+           
+            - jsonPath: $.EwasteApplication.*.pickUpDate
+
+            - jsonPath: $.EwasteApplication.*.calculatedAmount
+
+            - jsonPath: $.EwasteApplication.*.finalAmount
+
+            - jsonPath: $.EwasteApplication.*.requestStatus
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.lastModifiedBy
+            
+            - jsonPath: $.EwasteApplication.*.auditDetails.lastModifiedTime
+
+            - jsonPath: $.EwasteApplication.*.id
+
+        - query: DELETE FROM eg_ew_ewastedetails WHERE ewId = ?;
+          basePath: EwasteApplication.*
+          jsonMaps:
+            - jsonPath: $.EwasteApplication.*.id
+
+        - query: INSERT INTO eg_ew_ewastedetails(id, productId, productName, quantity, price, ewId) VALUES (?, ?, ?, ?, ?, ?);
+          basePath: EwasteApplication.*.ewasteDetails.*
+          jsonMaps:
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.id
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.productId
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.productName
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.quantity
+
+            - jsonPath: $.EwasteApplication.*.ewasteDetails.*.price
+
+            - jsonPath: $.EwasteApplication[*][?({id} in @.ewasteDetails[*].id)].id

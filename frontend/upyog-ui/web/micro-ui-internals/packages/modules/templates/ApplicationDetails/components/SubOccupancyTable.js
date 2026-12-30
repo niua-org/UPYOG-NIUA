@@ -98,7 +98,7 @@ const SubOccupancyTable = ({ edcrDetails, applicationData }) => {
         </StatusTable>
 
         {edcrDetails?.subOccupancyTableDetails?.[0]?.value?.planDetail?.blocks.map((block, index) => (
-          <div key={index} style={edcrDetails?.subOccupancyTableDetails?.[0]?.value?.planDetail?.blocks?.length > 0 ? {marginBottom: "30px", background: "#FAFAFA", border: "1px solid #D6D5D4", padding: "8px", borderRadius: "4px", maxWidth: "950px", minWidth: "280px"} : {marginBottom: "30px"}}>
+          <div key={index} style={edcrDetails?.subOccupancyTableDetails?.[0]?.value?.planDetail?.blocks?.length > 0 ? {marginBottom: "30px", background: "var(--grey-light)", border: "1px solid var(--border)", padding: "8px", borderRadius: "4px", maxWidth: "950px", minWidth: "280px"} : {marginBottom: "30px"}}>
             <CardSubHeader className="tmpl-sub-occupancy-table-header">{t("BPA_BLOCK_SUBHEADER")} {index + 1}</CardSubHeader>
             <StatusTable>
               <Row className="border-none" textStyle={{wordBreak:"break-word"}} label={`${t("BPA_SUB_OCCUPANCY_LABEL")}`} text={getSubOccupancyValues(index)}></Row>
@@ -119,7 +119,7 @@ const SubOccupancyTable = ({ edcrDetails, applicationData }) => {
             </div>
           </div>))}
           {edcrDetails?.subOccupancyTableDetails?.[0]?.value?.drawingDetail?.blocks.map((block, index) => (
-          <div key={index} style={edcrDetails?.subOccupancyTableDetails?.[0]?.value?.drawingDetail?.blocks?.length > 0 ? {marginBottom: "30px", background: "#FAFAFA", border: "1px solid #D6D5D4", padding: "8px", borderRadius: "4px", maxWidth: "950px", minWidth: "280px"} : {marginBottom: "30px"}}>
+          <div key={index} style={edcrDetails?.subOccupancyTableDetails?.[0]?.value?.drawingDetail?.blocks?.length > 0 ? {marginBottom: "30px", background: "var(--grey-light)", border: "1px solid var(--border)", padding: "8px", borderRadius: "4px", maxWidth: "950px", minWidth: "280px"} : {marginBottom: "30px"}}>
             <CardSubHeader className="tmpl-sub-occupancy-table-header">{t("BPA_BLOCK_SUBHEADER")} {index + 1}</CardSubHeader>
             <StatusTable>
               <Row className="border-none" textStyle={{wordBreak:"break-word"}} label={`${t("BPA_SUB_OCCUPANCY_LABEL")}`} text={getSubOccupancyValues(index)}></Row>

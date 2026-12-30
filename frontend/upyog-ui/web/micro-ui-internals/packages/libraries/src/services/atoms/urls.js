@@ -1,6 +1,7 @@
 const Urls = {
   MDMS: `/egov-mdms-service/v1/_search`,
   MDMSV2: `/mdms-v2/v1/_search`,
+  ThemeConfig: `/mdms-v2/v1/config/_search`,
   WorkFlow: `/egov-workflow-v2/egov-wf/businessservice/_search`,
   WorkFlowProcessSearch: `/egov-workflow-v2/egov-wf/process/_search`,
   localization: `/localization/messages/v1/_search`,
@@ -28,6 +29,11 @@ const Urls = {
   EmployeeSearch: "/egov-hrms/employees/_search",
 
   InboxSearch: "/inbox/v1/_search",
+
+  draft: {
+    save: "/upyog-draft-service/draft/v1/_save",
+    search: "/upyog-draft-service/draft/v1/_search",
+  },
 
   UserSearch: "/user/_search",
   UserLogout: "/user/_logout",
@@ -98,14 +104,14 @@ const Urls = {
   },
 
   ptr: {
-
     create: "/pet-services/pet-registration/_create",
     search: "/pet-services/pet-registration/_search",
     update: "/pet-services/pet-registration/_update",
     fetch_payment_details: "/billing-service/bill/v2/_fetchbill",
     payment_search: "/collection-services/payments/pet-services/_search",
-
+    detailSearch: "/pet-services/pet-registration/_detailsearch"
   },
+
   dss: {
     dashboardConfig: "/dashboard-analytics/dashboard/getDashboardConfig",
     getCharts: "/dashboard-analytics/dashboard/getChartV2",
@@ -245,6 +251,7 @@ const Urls = {
   ew: {
     create: "/ewaste-services/ewaste-request/_create",
     search: "/ewaste-services/ewaste-request/_search",
+    detailSearch: "/ewaste-services/ewaste-request/_detailsearch",
     update: "/ewaste-services/ewaste-request/_update",
   },
 
@@ -261,7 +268,8 @@ const Urls = {
     search: "/adv-services/booking/v1/_search",
     update: "/adv-services/booking/v1/_update",
     slot_search: "/adv-services/booking/v1/_slot-search",
-    estimateCreate: "/adv-services/booking/v1/_estimate"
+    estimateCreate: "/adv-services/booking/v1/_estimate",
+    detailSearch: "/adv-services/booking/v1/_detailsearch"
 
   },
 
@@ -336,11 +344,13 @@ const Urls = {
     create: "/request-service/water-tanker/v1/_create",
     update: "/request-service/water-tanker/v1/_update",
     search: "/request-service/water-tanker/v1/_search",
+    detailSearch: "/request-service/water-tanker/v1/_detailsearch",
   },
   mt: {
     create: "/request-service/mobile-toilet/v1/_create",
     update: "/request-service/mobile-toilet/v1/_update",
     search: "/request-service/mobile-toilet/v1/_search",
+    detailSearch: "/request-service/mobile-toilet/v1/_detailsearch",
   },
 
   est: {
@@ -354,6 +364,7 @@ const Urls = {
     create: "/tp-services/tree-pruning/v1/_create",
     update: "/tp-services/tree-pruning/v1/_update",
     search: "/tp-services/tree-pruning/v1/_search",
+    detailSearch: "/tp-services/tree-pruning/v1/_detailsearch",
     generateDigipin: "/requester-services-dx/digipin/v1/_generate",
   },
 
@@ -375,9 +386,48 @@ const Urls = {
   },
 
   gc: {
-    create: "/gc-services/garbage-accounts/_create",
-    search: "/gc-services/garbage-accounts/_search",
-    update: "/gc-services/garbage-accounts/_update",
+    create: "/gc-services/garbage/v1/_create",
+    search: "/gc-services/garbage/v1/_search",
+    update: "/gc-services/garbage/v1/_update",
+    connectionHistory: "/gc-services/garbage/connection/_history",
+    bill: "/gc-services/garbage/v1/_bill",
+    estimate: "/gc-services/garbage/v1/_estimate",
+  },
+
+  loginV2: {
+    userLogin: "/user/users/v2/_login",
+    validateAadhaar: "/requester-services-dx/aadhaar/v1/_validate",
+    aadharSendOtp: "/requester-services-dx/aadhaar/v1/_sendOtp",
+    verifyAadharOtp: "/requester-services-dx/aadhaar/v1/_verifyOtp"
+  },
+
+  taxVerification: {
+    verifyPan: "/requester-services-dx/pan/v1/_verify",
+    verifyTan: "/requester-services-dx/tan/v1/_verify",
+    searchGst: "/requester-services-dx/gst/v1/_search",
+  },
+
+  profile: {
+    createAddress: "/user/address/_create",
+    updateAddress: "/user/address/_update",
+    createDocument: "/user/document/_create",
+    searchAddress: "/user/address/_search",
+    userSearch: "/user/profile/_search",
+    updateDocument: "/user/document/_update",
+    addFamilyMember: "/family/v1/member/_add",
+    joinFamily: "/family/v1/member/_join",
+    sendFamilyIdOtp: "/family/v1/family/_sendOtp",
+    verifyFamilyOtp: "/family/v1/family/_verifyOtp",
+    verifyProfile: "/user/profile/aadhaar/_verifyProfile",
+    createFamily: "/family/v1/family/_create",
+    updateFamily: "/family/v1/family/_update",
+    familySearch: "/family/v1/family/_search",
+    familyDashboard: "/family/v1/dashboard/_search",
+    isHof: "/family/v1/head/_isHof",
+    checkAadhaarHof: "/family/v1/family/aadhaar/_checkHof",
+    sendUrbanPropertyOtp: "/family/v1/urban-property/otp/_send",
+    verifyUrbanPropertyOtp: "/family/v1/urban-property/otp/_verify",
+    createRuralProperty: "/family/v1/rural-property/_generateId"
   }
 };
 

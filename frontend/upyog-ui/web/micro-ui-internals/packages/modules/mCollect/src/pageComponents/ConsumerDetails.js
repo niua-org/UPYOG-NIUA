@@ -190,11 +190,11 @@ const OwnerForm1 = (_props) => {
                       field.onChange(e);
                       setFocusIndex({ index: consumerdetail.key, type: "mobileNumber" });
                     }}
-                    labelStyle={{ marginTop: "unset", border: "1px solid #464646", borderRight: "none" }}
+                    labelStyle={{ marginTop: "unset", border: "1px solid var(--input-border)", borderRight: "none" }}
                     onBlur={field.onBlur}
                     errorStyle={(touchedFields?.mobileNumber && errors?.mobileNumber?.message) ? true : false}
                     disable={isEdit}
-                  //style={ isMulitpleOwners ? { background: "#FAFAFA" }: ""}
+                  //style={ isMulitpleOwners ? { background: "var(--grey-light)" }: ""}
                   />
                 )}
               />

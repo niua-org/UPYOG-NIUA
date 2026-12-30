@@ -198,7 +198,7 @@ const FormComposer = (props) => {
           paddingTop: "20px",
           marginTop: "10px",
           borderColor: "#f3f3f3",
-          background: "#FAFAFA",
+          background: "var(--grey-light)",
           marginBottom: "20px",
         };
       case 1:
@@ -209,7 +209,7 @@ const FormComposer = (props) => {
           paddingTop: "20px",
           marginTop: "-30px",
           borderColor: "#f3f3f3",
-          background: "#FAFAFA",
+          background: "var(--grey-light)",
           borderTop: "0px",
           borderBottom: "0px",
         };
@@ -221,7 +221,7 @@ const FormComposer = (props) => {
           paddingTop: "20px",
           marginTop: "-30px",
           borderColor: "#f3f3f3",
-          background: "#FAFAFA",
+          background: "var(--grey-light)",
           marginBottom: "20px",
           borderTop: "0px",
         };

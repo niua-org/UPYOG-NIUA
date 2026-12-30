@@ -440,6 +440,108 @@ public class Configurations {
 	@Value("${mdms.gender.master}")
 	private String mdmsGenderMaster;
 
+	// ---------------- Voter ID Verification Configurations ----------------
+
+	/**
+	 * Property: {@code voterid.verification.mock.enabled}.
+	 * Master switch for Voter ID verification mock adapter.
+	 */
+	@Value("${voterid.verification.mock.enabled}")
+	private Boolean voterIdVerificationMockEnabled;
+
+	/**
+	 * Property: {@code voterid.verification.mock.records.path}.
+	 * Classpath JSON resource location containing curated mock Voter ID records.
+	 */
+	@Value("${voterid.verification.mock.records.path}")
+	private String voterIdVerificationMockRecordsPath;
+
+	/**
+	 * Property: {@code voterid.verification.mdms.enabled}.
+	 * Enables MDMS tenant-level verification check for module {@code VOTER_ID}.
+	 */
+	@Value("${voterid.verification.mdms.enabled}")
+	private Boolean voterIdVerificationMdmsEnabled;
+
+	/**
+	 * Property: {@code voterid.verification.base.url}.
+	 * Base HTTP endpoint for external ECI / KYC Voter ID verification gateway.
+	 */
+	@Value("${voterid.verification.base.url}")
+	private String voterIdVerificationBaseUrl;
+
+	/**
+	 * Property: {@code voterid.verification.path}.
+	 * URI path for external Voter ID verification endpoint.
+	 */
+	@Value("${voterid.verification.path}")
+	private String voterIdVerificationPath;
+
+	/**
+	 * Property: {@code voterid.verification.api.key}.
+	 * API key credential for authenticating with the external Voter ID gateway.
+	 */
+	@Value("${voterid.verification.api.key}")
+	private String voterIdVerificationApiKey;
+
+	/**
+	 * Property: {@code voterid.verification.api.secret}.
+	 * Optional API secret credential for authenticating with the external Voter ID gateway.
+	 */
+	@Value("${voterid.verification.api.secret}")
+	private String voterIdVerificationApiSecret;
+
+	/**
+	 * Property: {@code voterid.verification.connect.timeout}.
+	 * HTTP connection timeout in milliseconds for Voter ID gateway calls.
+	 */
+	@Value("${voterid.verification.connect.timeout}")
+	private Integer voterIdVerificationConnectTimeout;
+
+	/**
+	 * Property: {@code voterid.verification.read.timeout}.
+	 * HTTP socket read timeout in milliseconds for Voter ID gateway calls.
+	 */
+	@Value("${voterid.verification.read.timeout}")
+	private Integer voterIdVerificationReadTimeout;
+
+	// ---------------- IFSC Integration Configurations ----------------
+
+	/**
+	 * Property: {@code ifsc.verification.base.url}.
+	 * Base HTTP endpoint for Razorpay / RBI IFSC lookup API.
+	 */
+	@Value("${ifsc.verification.base.url}")
+	private String ifscVerificationBaseUrl;
+
+	/**
+	 * Property: {@code ifsc.verification.path}.
+	 * URI path template for IFSC lookup endpoint (e.g., {@code {ifsc}}).
+	 */
+	@Value("${ifsc.verification.path}")
+	private String ifscVerificationPath;
+
+	/**
+	 * Property: {@code ifsc.verification.api.key}.
+	 * Optional API key header value when routing through an authenticated IFSC proxy.
+	 */
+	@Value("${ifsc.verification.api.key}")
+	private String ifscVerificationApiKey;
+
+	/**
+	 * Property: {@code ifsc.verification.connect.timeout}.
+	 * HTTP connection timeout in milliseconds for IFSC lookup calls.
+	 */
+	@Value("${ifsc.verification.connect.timeout}")
+	private Integer ifscVerificationConnectTimeout;
+
+	/**
+	 * Property: {@code ifsc.verification.read.timeout}.
+	 * HTTP socket read timeout in milliseconds for IFSC lookup calls.
+	 */
+	@Value("${ifsc.verification.read.timeout}")
+	private Integer ifscVerificationReadTimeout;
+
 	/**
 	 * Helper method returning whether TAN mock synthesis of unknown records is enabled.
 	 *

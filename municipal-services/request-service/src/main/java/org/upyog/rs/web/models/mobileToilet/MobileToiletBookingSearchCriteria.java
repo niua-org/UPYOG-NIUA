@@ -49,15 +49,18 @@ public class MobileToiletBookingSearchCriteria {
     @JsonIgnore
     private List<String> createdBy;
 
+    @JsonProperty("userUuids")
+    private List<String> userUuids;
+
     public boolean isEmpty() {
         return (this.tenantId == null && this.status == null && this.bookingNo == null
-                && this.mobileNumber == null
+                && this.mobileNumber == null && this.userUuids == null
                 && this.fromDate == null && this.toDate == null && this.createdBy==null && localityCode==null);
     }
 
     public boolean tenantIdOnly() {
         return (this.tenantId != null && this.status == null && this.bookingNo == null
-                && this.mobileNumber == null
+                && this.mobileNumber == null && this.userUuids == null
                 && this.fromDate == null && this.toDate == null && this.createdBy==null && this.localityCode==null);
     }
 }

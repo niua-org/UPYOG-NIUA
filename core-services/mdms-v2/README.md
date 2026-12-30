@@ -112,55 +112,79 @@ Supported operations:
 - Schema definition deletion
 - MDMS data deletion
 
-### Theme Configuration Management
+### Generic Configuration Management
 
-Theme Configuration provides APIs to manage UI theme configurations.
+The generic configuration API manages themes, forms and other MDMS configuration types.
+New clients should use `/mdms-v2/v1/config`; `/mdms-v2/v1/theme-config` remains available
+temporarily for existing theme clients and preserves its legacy response shape.
 
-### APIs
+Supported endpoints are `POST /_create`, `POST /_update`, `POST /_search` and
+`POST /_action`. Publish and update operations use the `CONFIG` workflow business
+service. Workflow actions are accepted only for records in `PENDING` state. Direct
+`ACTIVATE`, `DEPLOY`, `SET_DEFAULT` and `DEACTIVATE` actions require `CONFIG_ADMIN`;
+`DEACTIVATE` is supported for deployed `FORM` configurations.
+Approval and rejection status changes are persisted synchronously after the
+workflow transition, so a subsequent deploy does not wait for the persister.
 
-#### Create Theme Configuration
+Search supports tenant, type, optional `id` (`themeId` is also accepted), environment,
+theme type, workflow business service, module, status and active-state filters, with
+`offset` and `limit` paging. When supplied, `id` selects only that record within the
+tenant and type. An exact ID searches across all environments when `environment` is omitted;
+an explicitly supplied `environment` is honored.
+Without an ID, the environment defaults to `PROD`, except for explicit `DRAFT`, `PENDING`
+and `APPROVED` listings, which span environments when omitted. Active theme lookups
+without an ID default to `PROD`. Status is optional. Results
+default to 100 and the maximum page size is 500. Callers without `CONFIG_ADMIN` only
+see `DEPLOYED` configurations, except that authenticated callers can preview an unpublished
+theme by exact ID from an allowed browser origin regardless of its creator. Without an ID,
+explicit `DRAFT`, `PENDING` and `APPROVED` statuses list all matching themes in the selected tenant/type
+across environments; an explicit environment narrows that list. `DRAFT` listings without an ID
+are limited to the authenticated creator unless the caller has `CONFIG_ADMIN`; `PENDING` and
+`APPROVED` listings are visible to authenticated callers from an allowed origin. Other unpublished
+status listings without an ID are creator-only. `CONFIG_ADMIN` can list unpublished configurations
+and search them by status. Ownerless legacy records are not included in creator-only listings.
+The shared model also accepts `themeId` as an input alias on create, update, action and search.
 
+Example search body (omit `id` to search all eligible configurations in the scope):
 
-Creates a new theme configuration and persists data asynchronously through Persister.
+```json
+{"config":{"tenantId":"pg","themeType":"CITIZEN","configType":"THEME","id":"a730f7c6-ebe0-402a-91b1-4d324ae86d07","isActive":true}}
+```
 
-#### Update Theme Configuration
+For a pending preview, omit `isActive` and optionally send `"status":"PENDING"`.
+For ID-based preview searches, `environment` is optional; if supplied, it must match the record.
+The backend supports preview searches by exact theme ID. Frontend consumers can
+use `/upyog-ui/employee?themeId=<saved-id>` or the citizen route; the URL handling
+and tab-only preview behavior are frontend responsibilities. The Workbench
+`UPYOG_EMPLOYEE_URL` global config supplies the employee base URL.
+Set `CONFIG_THEME_PREVIEW_ALLOWED_ORIGINS` (comma-separated HTTP(S) origins) in the
+MDMS deployment to override `config.theme.preview.allowed-origins`. The default
+allows `http://localhost` on any port (including `127.0.0.1` and HTTPS), and the
+exact origin `https://niuatt.niua.in`; production is intentionally excluded.
+`Origin` or `Referer` is checked when supplied for non-admin preview requests; a valid
+token also permits direct API clients that omit those headers. Do not put production URLs
+in this list. The optional `THEME_ENVIRONMENT` frontend setting can
+select a specific environment; set it to `UAT` for UAT deployments. Without it, active
+theme searches default to `PROD`.
 
-Creates a pending theme configuration update request and triggers workflow approval.
+#### Deployment dependencies
 
-Workflow states:
-- `PENDING`
-- `APPROVED`
-- `REJECTED`
+Before deploying MDMS v2:
 
-#### Theme Configuration Workflow Action
-
-Handles workflow approval and rejection actions.
-
-Supported actions:
-- `APPROVE`
-- `REJECT`
-
-#### Search Theme Configuration
-
-Fetches active theme configuration.
-
-Priority:
-1. `APPROVED` configuration
-2. `DEFAULT` configuration fallback
+1. Apply `V20261130100000__create_generic_config_tables.sql` and
+   `V20261228120000__add_generic_config_audit_configid.sql` and
+   `V20261228130000__backfill_generic_config_audit_configid.sql`. These upgrade older
+   schemas and backfill audit rows even if the column migration was already applied.
+2. Ensure the `CONFIG` workflow business service and its transitions exist.
+3. Configure the MDMS `/v1/config` actions and `CONFIG_ADMIN` role-actions.
+   Set `EGOV_USER_HOST` to the egov-user base URL when it differs from `http://egov-user:8080`.
+   Unpublished theme access requires a valid access token; MDMS verifies it through `/user/_details`.
+4. Deploy the matching `mdms-persister.yml` topic mappings for configuration
+   creation and draft updates with the service.
+5. Keep the legacy theme topic mappings while old service instances are draining.
 
 ### Audit Support
 
-Added audit tracking for theme configuration lifecycle.
-
-Audit captures:
-- Theme configuration changes
-- Workflow status changes
-- Created and modified details
-- Workflow information
-- Operation performed
-
-Supported audit operations:
-- `CREATE`
-- `APPROVE`
-- `REJECT`
-- `UPDATE`
+Generic configuration audit records retain the source configuration id. Synchronous
+approval, rejection, activation, deactivation, deployment and default changes also
+write audit snapshots.

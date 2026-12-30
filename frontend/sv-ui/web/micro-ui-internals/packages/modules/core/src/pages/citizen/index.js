@@ -72,6 +72,7 @@ const Home = ({
   sourceUrl = "https://s3.ap-south-1.amazonaws.com/egov-qa-assets";
   const navigate = Digit.Hooks.useCustomNavigate();
   const location = useLocation();
+  const isSVApplicationFlow = /^\/sv-ui\/citizen\/sv\/(apply|edit|renew-application)(?:\/|$)/.test(location.pathname);
 
   const hideSidebar = sidebarHiddenFor.some((e) => window.location.href.includes(e));
   const appRoutes = modules.map(({ code, tenants }, index) => {
@@ -136,7 +137,7 @@ const Home = ({
   });
 
   return (
-    <div className={classname}>
+    <div className={`${classname}${isSVApplicationFlow ? " sv-application-flow-wrapper" : ""}`}>
       <TopBarSideBar
         t={t}
         stateInfo={stateInfo}
@@ -148,7 +149,6 @@ const Home = ({
         logoUrl={logoUrl}
         showSidebar={true}
         linkData={linkData}
-        islinkDataLoading={islinkDataLoading}
       />
 
       <div className={`main center-container citizen-home-container mb-25`}>

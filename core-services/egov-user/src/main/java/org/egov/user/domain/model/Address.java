@@ -38,6 +38,10 @@ public class Address {
     private String uuid;
 
     private String addressType;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long createdBy;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Date createdDate;
     private Long LastModifiedBy;
     private Date LastModifiedDate;
 //    Adding new fields in Address model for profile update as part of V2 api
@@ -47,12 +51,19 @@ public class Address {
     private String streetName;
     private String landmark;
     private String locality;
+    private String ward;
     private Long version;
     private Double latitude;
     private Double longitude;
     @JsonProperty("filestoreId")
     private String filestoreId;
     private String status;
+
+    /**
+     * Extensible non-PII JSON object ({@link Map}) metadata associated with this address
+     * (stored unencrypted as JSONB in {@code additional_info}).
+     */
+    private Object additionalInfo;
 
     @JsonProperty("addressProof")
     public void setAddressProof(Object proof) {
@@ -209,6 +220,30 @@ public class Address {
         // 4. Pin Code (Non-Editable)
         if (isAddressFieldModified(this.pinCode, existingAddress.getPinCode())) {
             throw new CustomException(UserConstants.UG_USER_ADDRESS_NON_EDITABLE_PIN_CODE, UserConstants.MSG_NON_EDITABLE_PIN_CODE);
+        }
+    }
+
+    /**
+     * Validates {@code additionalInfo} on this address instance.
+     *
+     * @throws CustomException if {@code additionalInfo} is non-null and not a JSON object ({@link Map})
+     */
+    public void validateAdditionalInfo() {
+        validateAdditionalInfo(this.additionalInfo);
+    }
+
+    /**
+     * Validates that {@code additionalInfo} (when non-null) is a JSON object ({@link Map}).
+     *
+     * @param additionalInfo the metadata object to validate
+     * @throws CustomException if validation fails
+     */
+    public static void validateAdditionalInfo(Object additionalInfo) {
+        if (additionalInfo == null) {
+            return;
+        }
+        if (!(additionalInfo instanceof Map<?, ?>)) {
+            throw new CustomException("INVALID_ADDITIONAL_INFO", "additionalInfo must be a JSON object");
         }
     }
 

@@ -123,5 +123,16 @@ public class RequestServiceConstants {
 	
 	public static final String WF_ACTION_REJECTED_BY_VENDOR= "REJECT";
 
+	public static final String WF_ACTION_PAY = "PAY";
+
+	public static final String WF_ACTION_SUBMIT_FEEDBACK_UPDATE = "SUBMIT_FEEDBACK";
+
+	public static final String ERR_USER_UUID_MISSING = "USER_UUID_MISSING";
+
+	public static final String ERR_USER_UUID_MISMATCH = "USER_UUID_MISMATCH";
+
+	public static final String ERR_USER_RESOLUTION_FAILED = "USER_RESOLUTION_FAILED";
+
+	public static final String ERR_UNAUTHORIZED_UPDATE = "UNAUTHORIZED_UPDATE";
 
 }

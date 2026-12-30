@@ -38,6 +38,7 @@ import useUpdateEvent from "./events/useUpdateEvent";
 import useNewInboxGeneral from "./useInboxGeneral/useNewInbox";
 import useDynamicData from "./useDynamicData";
 import useCitizenAggregate from "./useCitizenAggregate";
+import useThemeConfig from "./useThemeConfig";
 
 import useCreate from "./pgrAi/useCreate";
 import useSearchPGRAI from "./pgrAi/useSearchPGRAI";
@@ -379,8 +380,10 @@ import useGCApplicationDetail from "./gc/useGCApplicationDetail";
 import useTenantsGC from "./gc/useTenants";
 import useGCDocumentSearch from "./gc/useGCDocumentSearch";
 import useGCApplicationAction from "./gc/useGCApplicationAction";
+import useGCFeeEstimate from "./gc/useGCFeeEstimate";
 import useFireNocDetails from "./noc/useFireNocDetails";
 import useFireNocApplicationAction from "./noc/useFireNocApplicationAction";
+import { useFamilyQrCode } from "./profile/searchfamily";
 
 const pgr = {
   useComplaintDetails,
@@ -769,6 +772,7 @@ const gc = {
   useTenants: useTenantsGC,
   useGCDocumentSearch,
   useGCApplicationAction,
+  useGCFeeEstimate,
 }
 
 const Hooks = {
@@ -857,7 +861,9 @@ const Hooks = {
   ndc,
   useCustomNavigate,
   useModuleBasePath,
-  useCitizenAggregate
+  useCitizenAggregate,
+  useThemeConfig,
+  useFamilyQrCode
 };
 
 

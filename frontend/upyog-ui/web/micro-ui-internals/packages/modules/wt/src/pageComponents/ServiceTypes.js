@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Displays available WT service types and routes the selected request.
+ * @module wt/pageComponents/ServiceTypes
+ */
 import React, { useEffect, useState, useCallback } from "react";
 import { FormStep, CardLabel, Dropdown , Modal} from "@nudmcdgnpm/digit-ui-react-components";
 
@@ -6,7 +10,7 @@ import { FormStep, CardLabel, Dropdown , Modal} from "@nudmcdgnpm/digit-ui-react
     "Water Tanker (WT)" or "Mobile Toilet". */
 
     const Close = () => (
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="var(--white)">
         <path d="M0 0h24v24H0V0z" fill="none" />
         <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
       </svg>
@@ -21,6 +25,10 @@ import { FormStep, CardLabel, Dropdown , Modal} from "@nudmcdgnpm/digit-ui-react
     return <h1 className="heading-m">{props.t("SERVICE_TYPE")}</h1>;
 };
 
+/**
+ * Displays available WT service types and routes the selected request.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const ServiceTypes = ({ t, config, onSelect, userType, formData }) => {
 const tenantId=Digit.ULBService.getStateId();
 //Fetching service type data from MDMS
@@ -55,10 +63,10 @@ const tenantId=Digit.ULBService.getStateId();
     <Modal
       headerBarMain={<Heading t={t}/>}
       headerBarEnd={<CloseBtn onClick={() => window.history.back()} />}
-      popupStyles={{ backgroundColor: "#fff", position: 'relative', maxHeight: '50vh', width: '50%', overflowY: 'visible' }}
+      popupStyles={{ backgroundColor: "var(--white)", position: 'relative', maxHeight: '50vh', width: '50%', overflowY: 'visible' }}
       popupModuleMianStyles={{ padding: "10px" }}
       hideSubmit={true}
-      headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "#f5f5f5" }}
+      headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "var(--neutral-100)" }}
       formId="modal-action"
     >
     <React.Fragment>

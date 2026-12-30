@@ -142,7 +142,7 @@ public class CitizenSearchSecurityTest {
     }
 
     @Test
-    @DisplayName("ProfileSearch: Searching for multiple UUIDs should fail as only one user can be searched at a time")
+    @DisplayName("ProfileSearch: Searching for multiple UUIDs via 'uuid' array should fail as only one user can be searched at a time")
     public void testProfileSearch_CitizenUuidListWithOtherUser_ThrowsUnauthorized() {
         ProfileSearchRequest request = ProfileSearchRequest.builder()
                 .tenantId("pg.citya")
@@ -153,6 +153,44 @@ public class CitizenSearchSecurityTest {
         CustomException ex = assertThrows(CustomException.class, () -> profileValidator.validateSearch(request));
         assertEquals(UserConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
         assertEquals(UserConstants.MSG_MULTIPLE_USERS_SEARCH_NOT_SUPPORTED, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("ProfileSearch: Citizen searching via 'uuids' containing another user should fail")
+    public void testProfileSearch_CitizenMultipleUuidsWithOtherUser_ThrowsUnauthorized() {
+        ProfileSearchRequest request = ProfileSearchRequest.builder()
+                .tenantId("pg.citya")
+                .uuids(Arrays.asList("citizen-uuid-1", "other-citizen-uuid"))
+                .requestInfo(createCitizenRequestInfo("citizen-uuid-1", "9876543210"))
+                .build();
+
+        CustomException ex = assertThrows(CustomException.class, () -> profileValidator.validateSearch(request));
+        assertEquals(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, ex.getCode());
+        assertEquals(UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH, ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("ProfileSearch: EMPLOYEE searching for multiple UUIDs via 'uuids' should succeed")
+    public void testProfileSearch_EmployeeMultipleUuids_Succeeds() {
+        ProfileSearchRequest request = ProfileSearchRequest.builder()
+                .tenantId("pg.citya")
+                .uuids(Arrays.asList("citizen-uuid-1", "citizen-uuid-2"))
+                .requestInfo(createEmployeeRequestInfo("emp-uuid-1"))
+                .build();
+
+        assertDoesNotThrow(() -> profileValidator.validateSearch(request));
+    }
+
+    @Test
+    @DisplayName("ProfileSearch: Inter-service call searching multiple UUIDs with citizen RequestInfo should succeed")
+    public void testProfileSearch_InterServiceMultipleUuids_Succeeds() {
+        ProfileSearchRequest request = ProfileSearchRequest.builder()
+                .tenantId("pg.citya")
+                .uuids(Arrays.asList("citizen-uuid-1", "citizen-uuid-2"))
+                .requestInfo(createCitizenRequestInfo("citizen-uuid-1", "9876543210"))
+                .build();
+
+        assertDoesNotThrow(() -> profileValidator.validateSearch(request, true));
     }
 
     @Test

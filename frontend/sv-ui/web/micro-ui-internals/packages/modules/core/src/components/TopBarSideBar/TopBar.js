@@ -1,5 +1,6 @@
-import { Dropdown, Hamburger, TopBar as TopBarComponent } from "@nudmcdgnpm/digit-ui-react-components";
+import { Dropdown, Hamburger } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
+import TopBarComponent from "../../../../../react-components/src/atoms/TopBar";
 import { useLocation } from "react-router-dom";
 import ChangeCity from "../ChangeCity";
 import ChangeLanguage from "../ChangeLanguage";
@@ -23,7 +24,7 @@ const TopBar = ({
   handleUserDropdownSelection,
   logoUrl,
   showLanguageChange = true,
-  setSideBarScrollTop,
+  showSidebar,
 }) => {
   const [profilePic, setProfilePic] = React.useState(null);
 
@@ -64,14 +65,7 @@ const TopBar = ({
     },
   });
 
-  const updateSidebar = () => {
-    if (!Digit.clikOusideFired) {
-      toggleSidebar(true);
-      setSideBarScrollTop(true);
-    } else {
-      Digit.clikOusideFired = false;
-    }
-  };
+  const updateSidebar = () => toggleSidebar((open) => !open);
 
   function onNotificationIconClick() {
     navigate("/sv-ui/citizen/engagement/notifications");
@@ -88,7 +82,8 @@ const TopBar = ({
         <TopBarComponent
           img={stateInfo?.logoUrlWhite}
           isMobile={true}
-          toggleSidebar={updateSidebar}
+          toggleSidebar={showSidebar ? updateSidebar : undefined}
+          isSidebarOpen={isSidebarOpen}
           logoUrl={stateInfo?.logoUrlWhite}
           onLogout={handleLogout}
           userDetails={userDetails}
@@ -105,7 +100,7 @@ const TopBar = ({
   const loggedin = userDetails?.access_token ? true : false;
   return (
     <div className="topbar">
-      {mobileView ? <Hamburger handleClick={toggleSidebar} color="#9E9E9E" /> : null}
+      {mobileView ? <Hamburger handleClick={updateSidebar} color="#9E9E9E" /> : null}
       <img className="city" src="https://in-egov-assets.s3.ap-south-1.amazonaws.com/images/Upyog-logo.png" />
       <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
         {loggedin &&

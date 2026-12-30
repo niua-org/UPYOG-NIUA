@@ -23,6 +23,19 @@ export const SVService = {
       params: { tenantId, ...filters },
     }),
 
+  detailSearch: async ({ tenantId, filters }) => {
+    const response = await Request({
+      url: Urls.sv.detailSearch,
+      useCache: false,
+      method: "POST",
+      auth: true,
+      userService: true,
+      params: { tenantId, ...filters },
+    });
+    const detail = response?.SVDetail;
+    return { ...response, SVDetail: Array.isArray(detail) ? detail : detail ? [detail] : [] };
+  },
+
   update: (details) =>
     Request({
       url: Urls.sv.update,

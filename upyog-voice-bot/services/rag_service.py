@@ -22,7 +22,7 @@ from services.llm_client import get_llm_client
 from services.voice_service import (
     translate_text,
     text_to_speech,
-    stop_generation
+    is_stop_requested,
 )
 
 load_dotenv(override=True)
@@ -265,6 +265,10 @@ def get_rag_response(query: str, history: list, lang: str, search_lang: str = No
 
     # Step 1: Try FAISS for supporting context
     context = ""
+    if is_stop_requested(session_id):
+        logger.info(f"[RAG] Stop requested for session={session_id} before FAISS/contextualization")
+        return ""
+
     try:
         # Contextualize follow-up queries using history
         contextual_query = contextualize_query_for_search(query, history)
@@ -349,6 +353,10 @@ Keep the answer accurate, professional, and helpful.
     messages.extend(history_messages)
     messages.append({"role": "user", "content": query})
 
+    if is_stop_requested(session_id):
+        logger.info(f"[RAG] Stop requested for session={session_id} before LLM call")
+        return ""
+
     logger.info(f"[RAG] Calling LLM with {len(messages)} messages (history turns: {len(history_messages)})")
     start_time = time.time()
 
@@ -366,6 +374,10 @@ Keep the answer accurate, professional, and helpful.
         ans = response.choices[0].message.content.strip()
         elapsed = time.time() - start_time
         logger.info(f"[RAG] Received answer in {elapsed:.2f}s (len: {len(ans)} chars)")
+
+        if is_stop_requested(session_id):
+            logger.info(f"[RAG] Stop requested for session={session_id} after LLM call")
+            return ""
 
         if lang == 'en' and any('ऀ' <= c <= 'ॿ' for c in ans):
             logger.info("[GROQ RAG] Output contained Devanagari for English query — translating to English")
@@ -403,14 +415,16 @@ Keep the answer accurate, professional, and helpful.
 
 def retrieve_document(query: str, user_lang: str, history: list, session_id: str = "default") -> str:
     """Retrieves relevant documents using an LLM-first approach with FAISS as optional context."""
-    stop_generation.clear()
+    if is_stop_requested(session_id):
+        logger.info(f"[RAG] Stop requested for session={session_id} in retrieve_document")
+        return ""
     return get_rag_response(query, history, user_lang, search_lang=user_lang, session_id=session_id)
 
 
-def retrieve_document_stream(query: str, user_lang: str, history: list, phone_anchor: str = "default"):
+def retrieve_document_stream(query: str, user_lang: str, history: list, phone_anchor: str = "default", session_id: str = None):
     """Streaming version of document retrieval that yields text chunks for SSE rendering."""
-    stop_generation.clear()
-    logger.info(f"[STREAMING] Starting SSE stream for query='{query}', lang='{user_lang}'")
+    sid = session_id or phone_anchor or "default"
+    logger.info(f"[STREAMING] Starting SSE stream for session='{sid}', query='{query}', lang='{user_lang}'")
 
     try:
         contextual_query = contextualize_query_for_search(query, history)
@@ -494,8 +508,8 @@ def retrieve_document_stream(query: str, user_lang: str, history: list, phone_an
 
             full_response = ""
             for chunk in response:
-                if stop_generation.is_set():
-                    logger.info("Stream interrupted by stop signal")
+                if is_stop_requested(sid):
+                    logger.info(f"[STREAMING] Stream interrupted by per-session stop signal for session={sid}")
                     break
 
                 if chunk.choices and chunk.choices[0].delta.content:
@@ -504,7 +518,7 @@ def retrieve_document_stream(query: str, user_lang: str, history: list, phone_an
                     yield f"data: {json.dumps({'type': 'text', 'text': content})}\n\n"
 
             # Generate TTS after full response
-            if not stop_generation.is_set() and full_response:
+            if not is_stop_requested(sid) and full_response:
                 audio_output = text_to_speech(full_response, user_lang)
                 if audio_output:
                     yield f"data: {json.dumps({'type': 'audio', 'audio': audio_output})}\n\n"
