@@ -12,11 +12,10 @@ import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.repository.IdGenRepository;
 import org.upyog.tp.repository.ServiceRequestRepository;
 import org.upyog.tp.util.UserUtil;
-import org.upyog.tp.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
-import org.upyog.tp.web.models.user.AddressV2;
 
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -101,7 +100,7 @@ class EnrichmentServiceTest {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(User.builder().uuid("citizen-1").build())
                 .build();
-        Address address = Address.builder().localityCode("LOC-9").build();
+        AddressV2 address = AddressV2.builder().locality("LOC-9").build();
         TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
                 .tenantId("pg.citya")
                 .applicantUuid("citizen-1")
@@ -119,8 +118,6 @@ class EnrichmentServiceTest {
         assertEquals("citizen-1", detail.getApplicantUuid());
         assertEquals("202", detail.getAddressDetailId());
         assertEquals("LOC-9", detail.getLocalityCode());
-        assertNotNull(address.getAddressId());
-        assertNull(address.getApplicantId());
         assertEquals("", detail.getBookingCreatedBy());
         assertEquals(0, userServiceCalls.get());
     }

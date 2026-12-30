@@ -19,7 +19,7 @@ import org.upyog.chb.service.EnrichmentService;
 import org.upyog.chb.service.WorkflowService;
 import org.upyog.chb.util.MdmsUtil;
 import org.upyog.chb.validator.CommunityHallBookingValidator;
-import org.upyog.chb.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.web.models.ApplicantDetail;
 import org.upyog.chb.web.models.VenueBookingDetail;
 import org.upyog.chb.web.models.VenueBookingRequest;
@@ -193,7 +193,7 @@ class CommunityHallBookingServiceImplTest {
                         .applicantEmailId("a@b.c")
                         .accountNumber("123456789012")
                         .build())
-                .address(Address.builder().city("Mohali").houseNo("12A").build())
+                .address(AddressV2.builder().city("Mohali").houseNumber("12A").build())
                 .build();
 
         lenient().doNothing().when(hallBookingValidator).validateSearch(any(RequestInfo.class), any(VenueBookingSearchCriteria.class));

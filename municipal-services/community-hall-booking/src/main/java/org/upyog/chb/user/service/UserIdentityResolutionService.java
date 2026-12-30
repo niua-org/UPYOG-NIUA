@@ -17,7 +17,7 @@ import org.upyog.chb.repository.ServiceRequestRepository;
 import org.upyog.chb.user.model.AddressRequest;
 import org.upyog.chb.user.model.AddressResponse;
 import org.upyog.chb.user.model.AddressSearchRequest;
-import org.upyog.chb.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.user.model.CreateUserV2Request;
 import org.upyog.chb.user.model.UserV2;
 import org.upyog.chb.user.model.UserV2DetailResponse;
@@ -209,8 +209,8 @@ public class UserIdentityResolutionService {
         if (StringUtils.isBlank(addressInput.getTenantId())) {
             addressInput.setTenantId(tenantId);
         }
-        if (StringUtils.isBlank(addressInput.getType())) {
-            addressInput.setType(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER);
+        if (StringUtils.isBlank(addressInput.getAddressType())) {
+            addressInput.setType(digit.models.coremodels.user.enums.AddressType.fromValue(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER));
         }
         if (StringUtils.isBlank(addressInput.getAddressType())) {
             addressInput.setAddressType(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER);
@@ -375,7 +375,7 @@ public class UserIdentityResolutionService {
             AddressResponse response = raw == null ? null : objectMapper.convertValue(raw, AddressResponse.class);
             return response != null && response.getAddress() != null ? response.getAddress() : Collections.emptyList();
         } catch (Exception ex) {
-            log.warn("Address search failed for addressId={}: {}", id, ex.getMessage());
+            log.warn("AddressV2 search failed for addressId={}: {}", id, ex.getMessage());
             return Collections.emptyList();
         }
     }

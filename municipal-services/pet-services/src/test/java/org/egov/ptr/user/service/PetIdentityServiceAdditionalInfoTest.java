@@ -1,5 +1,6 @@
 package org.egov.ptr.user.service;
 
+import digit.models.coremodels.user.AddressV2;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;

@@ -254,7 +254,7 @@
         <dependency>
             <groupId>org.egov.services</groupId>
             <artifactId>digit-models</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
+            <version>1.0.1-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>org.egov</groupId>
@@ -373,6 +373,14 @@
             <url>
                 https://upyog-nexus.niua.org/nexus/content/repositories/snapshots/
             </url>
+        </repository>
+        <repository>
+            <id>niuatt-upyog-snapshots</id>
+            <name>NIUATT UPYOG Snapshot Repository</name>
+            <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
         </repository>
     </repositories>
 

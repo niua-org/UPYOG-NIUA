@@ -15,7 +15,7 @@ import java.util.UUID;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.ptr.config.PetConfiguration;
-import org.egov.ptr.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.models.AuditDetails;
 import org.egov.ptr.models.PetDetails;
 import org.egov.ptr.models.PetRegistrationApplication;
@@ -119,12 +119,10 @@ public class EnrichmentService {
 	 * Enriches the address details in the application.
 	 */
 	private void enrichAddress(PetRegistrationApplication application) {
-		Address address = application.getAddress();
+		AddressV2 address = application.getAddress();
 		if (address == null) {
 			return;
 		}
-		address.setRegistrationId(application.getId());
-		address.setId(UUID.randomUUID().toString());
 	}
 	/**
 	 * Enriches pet details within the application.

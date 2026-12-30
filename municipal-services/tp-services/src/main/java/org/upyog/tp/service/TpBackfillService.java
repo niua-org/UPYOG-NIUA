@@ -12,10 +12,10 @@ import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.TpBackfillRepository;
 import org.upyog.tp.repository.TpBackfillRepository.BackfillBookingRow;
-import org.upyog.tp.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
-import org.upyog.tp.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 
 import java.util.List;
 import java.util.Objects;
@@ -118,7 +118,7 @@ public class TpBackfillService {
      */
     private String resolveAddressDetailId(RequestInfo requestInfo, String bookingId, String applicantUuid, String tenantId) {
         TreePruningBookingDetail legacyDetail = backfillRepository.fetchLegacyAddressDetail(bookingId);
-        Address legacyAddress = legacyDetail != null ? legacyDetail.getAddress() : null;
+        AddressV2 legacyAddress = legacyDetail != null ? legacyDetail.getAddress() : null;
         List<AddressV2> addresses = userIdentityResolutionService.searchAddresses(requestInfo, applicantUuid, tenantId);
 
         if (legacyAddress != null) {
@@ -144,18 +144,18 @@ public class TpBackfillService {
     /**
      * Finds the first profile address whose populated fields match the legacy booking address.
      */
-    private Long findMatchingAddressId(List<AddressV2> addresses, Address legacyAddress) {
+    private Long findMatchingAddressId(List<AddressV2> addresses, AddressV2 legacyAddress) {
         if (addresses == null || addresses.isEmpty() || legacyAddress == null) {
             return null;
         }
-        String legacyLocality = StringUtils.hasText(legacyAddress.getLocalityCode())
-                ? legacyAddress.getLocalityCode()
+        String legacyLocality = StringUtils.hasText(legacyAddress.getLocality())
+                ? legacyAddress.getLocality()
                 : legacyAddress.getLocality();
-        boolean hasComparableField = StringUtils.hasText(legacyAddress.getHouseNo())
+        boolean hasComparableField = StringUtils.hasText(legacyAddress.getHouseNumber())
                 || StringUtils.hasText(legacyAddress.getStreetName())
-                || StringUtils.hasText(legacyAddress.getAddressLine1())
+                || StringUtils.hasText(legacyAddress.getAddress())
                 || StringUtils.hasText(legacyLocality)
-                || StringUtils.hasText(legacyAddress.getPincode())
+                || StringUtils.hasText(legacyAddress.getPinCode())
                 || StringUtils.hasText(legacyAddress.getCity());
         if (!hasComparableField) {
             return null;
@@ -164,11 +164,11 @@ public class TpBackfillService {
             if (candidate == null || candidate.getId() == null) {
                 continue;
             }
-            if (fieldMatchesIfPresent(legacyAddress.getHouseNo(), candidate.getHouseNumber())
+            if (fieldMatchesIfPresent(legacyAddress.getHouseNumber(), candidate.getHouseNumber())
                     && fieldMatchesIfPresent(legacyAddress.getStreetName(), candidate.getStreetName())
-                    && fieldMatchesIfPresent(legacyAddress.getAddressLine1(), candidate.getAddress())
+                    && fieldMatchesIfPresent(legacyAddress.getAddress(), candidate.getAddress())
                     && fieldMatchesIfPresent(legacyLocality, candidate.getLocality())
-                    && fieldMatchesIfPresent(legacyAddress.getPincode(), candidate.getPinCode())
+                    && fieldMatchesIfPresent(legacyAddress.getPinCode(), candidate.getPinCode())
                     && fieldMatchesIfPresent(legacyAddress.getCity(), candidate.getCity())) {
                 return candidate.getId();
             }

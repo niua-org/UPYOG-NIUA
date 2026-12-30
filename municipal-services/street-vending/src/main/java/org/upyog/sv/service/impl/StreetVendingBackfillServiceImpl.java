@@ -19,7 +19,7 @@ import org.upyog.sv.service.StreetVendingBackfillService;
 import org.upyog.sv.service.StreetVendingEncryptionService;
 import org.upyog.sv.user.mapper.UserAddressMapper;
 import org.upyog.sv.user.service.UserIdentityResolutionService;
-import org.upyog.sv.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.sv.web.models.StreetVendingDetail;
 import org.upyog.sv.web.models.StreetVendingSearchCriteria;
 import org.upyog.sv.web.models.VendorDetail;
@@ -106,8 +106,8 @@ public class StreetVendingBackfillServiceImpl implements StreetVendingBackfillSe
 				Long permId = candidate.getPermanentAddressId();
 				Long corrId = candidate.getCorrespondenceAddressId();
 				if ((permId == null || corrId == null) && primaryVendor != null) {
-					List<Address> archived = backfillRepository.findArchiveAddressesByVendorId(primaryVendor.getId());
-					for (Address addr : archived) {
+					List<AddressV2> archived = backfillRepository.findArchiveAddressesByVendorId(primaryVendor.getId());
+					for (AddressV2 addr : archived) {
 						if (permId == null && StreetVendingConstants.ADDRESS_TYPE_PERMANENT
 								.equalsIgnoreCase(addr.getAddressType())) {
 							permId = userIdentityResolutionService.createAddress(requestInfo, vendorUuid,

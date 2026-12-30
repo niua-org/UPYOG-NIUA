@@ -3,9 +3,9 @@ package org.upyog.chb.user.mapper;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
-import org.upyog.chb.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.user.model.UserV2;
-import org.upyog.chb.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.web.models.ApplicantDetail;
 
 /**
@@ -51,33 +51,33 @@ public class UserAddressMapper {
     }
 
     /**
-     * Maps a CHB {@link Address} input into an {@code egov-user} {@link AddressV2} payload.
+     * Maps a CHB {@link AddressV2} input into an {@code egov-user} {@link AddressV2} payload.
      *
      * @param addr     address details from the CHB booking request
      * @param tenantId tenant identifier
      * @return {@link AddressV2} payload, or {@code null} if {@code addr} is {@code null}
      */
-    public AddressV2 toAddressV2Input(Address addr, String tenantId) {
+    public AddressV2 toAddressV2Input(AddressV2 addr, String tenantId) {
         if (addr == null) {
             return null;
         }
         return AddressV2.builder()
-                .type(StringUtils.isNotBlank(addr.getType())
+                .type(StringUtils.isNotBlank(addr.getAddressType())
                         ? addr.getType()
-                        : CommunityHallBookingConstants.ADDRESS_TYPE_OTHER)
+                        : digit.models.coremodels.user.enums.AddressType.fromValue(CommunityHallBookingConstants.ADDRESS_TYPE_OTHER))
                 .addressType(StringUtils.isNotBlank(addr.getAddressType())
                         ? addr.getAddressType()
                         : CommunityHallBookingConstants.ADDRESS_TYPE_OTHER)
-                .houseNumber(addr.getHouseNo())
+                .houseNumber(addr.getHouseNumber())
                 .houseName(addr.getHouseName())
                 .streetName(addr.getStreetName())
-                .address(addr.getAddressLine1())
-                .address2(addr.getAddressLine2())
+                .address(addr.getAddress())
+                .address2(addr.getAddress2())
                 .landmark(addr.getLandmark())
                 .locality(addr.getLocality())
                 .ward(addr.getWard())
                 .city(addr.getCity())
-                .pinCode(addr.getPincode())
+                .pinCode(addr.getPinCode())
                 .latitude(addr.getLatitude())
                 .longitude(addr.getLongitude())
                 .tenantId(tenantId)
@@ -85,27 +85,27 @@ public class UserAddressMapper {
     }
 
     /**
-     * Maps an {@code egov-user} {@link AddressV2} record into a CHB {@link Address}.
+     * Maps an {@code egov-user} {@link AddressV2} record into a CHB {@link AddressV2}.
      *
      * @param addr {@link AddressV2} record returned by {@code egov-user}
-     * @return mapped {@link Address}, or {@code null} if {@code addr} is {@code null}
+     * @return mapped {@link AddressV2}, or {@code null} if {@code addr} is {@code null}
      */
-    public Address toChbAddress(AddressV2 addr) {
+    public AddressV2 toChbAddress(AddressV2 addr) {
         if (addr == null) {
             return null;
         }
-        return Address.builder()
-                .addressId(addr.getId() != null ? String.valueOf(addr.getId()) : null)
-                .houseNo(addr.getHouseNumber())
+        return AddressV2.builder()
+                .uuid(addr.getId() != null ? String.valueOf(addr.getId()) : null)
+                .houseNumber(addr.getHouseNumber())
                 .houseName(addr.getHouseName())
                 .streetName(addr.getStreetName())
-                .addressLine1(addr.getAddress())
-                .addressLine2(addr.getAddress2())
+                .address(addr.getAddress())
+                .address2(addr.getAddress2())
                 .landmark(addr.getLandmark())
                 .ward(addr.getWard())
                 .city(addr.getCity())
                 .locality(addr.getLocality())
-                .pincode(addr.getPinCode())
+                .pinCode(addr.getPinCode())
                 .latitude(addr.getLatitude())
                 .longitude(addr.getLongitude())
                 .type(addr.getType())

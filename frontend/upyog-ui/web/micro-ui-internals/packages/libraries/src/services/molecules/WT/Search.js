@@ -1,4 +1,5 @@
 import { WTService } from "../../elements/WT";
+import { getAddressDisplayRows } from "../../../utils/address";
 import { format } from "date-fns";
 import React from "react";
 
@@ -44,14 +45,7 @@ export const WTSearch = {
       {
         title: "WT_ADDRESS_DETAILS",
         asSectionHeader: true,
-        values: [
-          { title: "WT_PINCODE", value: response?.address?.pincode || t("CS_NA")},
-          { title: "WT_CITY", value: response?.address?.city  || t("CS_NA")},
-          { title: "WT_LOCALITY", value: response?.address?.localityCode || response?.address?.locality?.code || response?.address?.locality || t("CS_NA")},
-          { title: "WT_STREET_NAME", value: response?.address?.streetName  || t("CS_NA")},
-          { title: "WT_HOUSE_NO", value: response?.address?.houseNo  || t("CS_NA")},
-          { title: "WT_LANDMARK", value: response?.address?.landmark  || t("CS_NA")}
-        ],
+        values: getAddressDisplayRows(response?.address, t).map(({ title, value }) => ({ title, value })),
       },
       {
         title: "WT_REQUEST_DETAILS",

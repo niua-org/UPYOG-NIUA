@@ -153,11 +153,9 @@ import {
       
                 <CardSubHeader className="wt-mt-application-details-subheader-title-lg">{t("ES_TITLE_ADDRESS_DETAILS")}</CardSubHeader>
                 <StatusTable>
-                  <Row className="border-none" label={t("PINCODE")} text={mt_details?.address?.pincode || t("CS_NA")} />
-                  <Row className="border-none" label={t("CITY")} text={mt_details?.address?.city || t("CS_NA")} />
-                  <Row className="border-none" label={t("LOCALITY")} text={mt_details?.address?.localityCode || mt_details?.address?.locality?.code || mt_details?.address?.locality || t("CS_NA")} />
-                  <Row className="border-none" label={t("STREET_NAME")} text={mt_details?.address?.streetName || t("CS_NA")} />
-                  <Row className="border-none" label={t("HOUSE_NO")} text={mt_details?.address?.houseNo || t("CS_NA")} />
+                  {Digit.Utils.getAddressDisplayRows(mt_details?.address, t).map(({ key, title, value }) => (
+                    <Row key={key} className="border-none" label={title} text={value} />
+                  ))}
                 </StatusTable>
       
                 <CardSubHeader className="wt-mt-application-details-subheader-title-lg">{t("ES_REQUEST_DETAILS")}</CardSubHeader>

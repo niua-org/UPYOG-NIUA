@@ -12,7 +12,7 @@ import java.util.Objects;
 import org.upyog.cdwm.web.models.CNDAddressDetail;
 import org.upyog.cdwm.web.models.CNDApplicantDetail;
 import org.upyog.cdwm.web.models.CNDApplicationDetail;
-import org.upyog.cdwm.web.models.user.enums.AddressType;
+import digit.models.coremodels.user.enums.AddressType;
 import org.upyog.cdwm.config.CNDConfiguration;
 import org.upyog.cdwm.repository.CndBackfillRepository;
 

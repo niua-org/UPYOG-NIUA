@@ -1,4 +1,5 @@
 import { TPService } from "../../elements/TP";
+import { getAddressDisplayRows } from "../../../utils/address";
 import format from "date-fns/format";
 import React from "react";
 
@@ -43,14 +44,7 @@ export const TPSearch = {
       {
         title: "ES_TITLE_ADDRESS_DETAILS",
         asSectionHeader: true,
-        values: [
-          { title: "PINCODE", value: response?.address?.pincode || t("CS_NA")},
-          { title: "CITY", value: response?.address?.city  || t("CS_NA")},
-          { title: "LOCALITY", value: response?.address?.localityCode || response?.address?.locality?.code || response?.address?.locality || t("CS_NA")},
-          { title: "STREET_NAME", value: response?.address?.streetName || t("CS_NA")},
-          { title: "HOUSE_NO", value: response?.address?.houseNo || t("CS_NA")},
-          { title: "LANDMARK", value: response?.address?.landmark || t("CS_NA")}
-        ],
+        values: getAddressDisplayRows(response?.address, t).map(({ title, value }) => ({ title, value })),
       },
       {
         title: "TP_REQUEST_DETAILS",

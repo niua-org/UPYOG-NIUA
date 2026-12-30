@@ -160,11 +160,9 @@ import {
       
                 <CardSubHeader className="wt-tp-application-details-subheader-title-lg">{t("ES_TITLE_ADDRESS_DETAILS")}</CardSubHeader>
                 <StatusTable>
-                  <Row className="border-none" label={t("PINCODE")} text={tp_details?.address?.pincode || t("CS_NA")} />
-                  <Row className="border-none" label={t("CITY")} text={tp_details?.address?.city || t("CS_NA")} />
-                  <Row className="border-none" label={t("LOCALITY")} text={tp_details?.address?.localityCode || tp_details?.address?.locality?.code || tp_details?.address?.locality || t("CS_NA")} />
-                  <Row className="border-none" label={t("STREET_NAME")} text={tp_details?.address?.streetName || t("CS_NA")} />
-                  <Row className="border-none" label={t("HOUSE_NO")} text={tp_details?.address?.houseNo || t("CS_NA")} />
+                  {Digit.Utils.getAddressDisplayRows(tp_details?.address, t).map(({ key, title, value }) => (
+                    <Row key={key} className="border-none" label={title} text={value} />
+                  ))}
                 </StatusTable>
       
                 <CardSubHeader className="wt-tp-application-details-subheader-title-lg">{t("TP_REQUEST_DETAILS")}</CardSubHeader>

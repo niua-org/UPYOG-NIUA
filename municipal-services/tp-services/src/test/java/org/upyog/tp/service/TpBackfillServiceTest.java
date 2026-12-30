@@ -11,10 +11,10 @@ import org.upyog.tp.repository.ServiceRequestRepository;
 import org.upyog.tp.repository.TpBackfillRepository;
 import org.upyog.tp.repository.TpBackfillRepository.BackfillBookingRow;
 import org.upyog.tp.service.TpBackfillService.BackfillBatchResult;
-import org.upyog.tp.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
-import org.upyog.tp.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -123,7 +123,7 @@ class TpBackfillServiceTest {
             @Override
             public TreePruningBookingDetail fetchLegacyAddressDetail(String bookingId) {
                 return TreePruningBookingDetail.builder()
-                        .address(Address.builder().localityCode("LOC-1").build())
+                        .address(AddressV2.builder().locality("LOC-1").build())
                         .build();
             }
         };
@@ -330,7 +330,7 @@ class TpBackfillServiceTest {
             public TreePruningBookingDetail fetchLegacyAddressDetail(String bookingId) {
                 String house = "bk-match".equals(bookingId) ? "46" : "99";
                 return TreePruningBookingDetail.builder()
-                        .address(Address.builder().houseNo(house).localityCode("OTH6").pincode("143004").build())
+                        .address(AddressV2.builder().houseNumber(house).locality("OTH6").pinCode("143004").build())
                         .build();
             }
 

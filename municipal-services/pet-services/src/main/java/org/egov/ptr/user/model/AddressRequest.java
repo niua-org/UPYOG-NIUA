@@ -1,5 +1,6 @@
 package org.egov.ptr.user.model;
 
+import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -23,6 +24,6 @@ public class AddressRequest {
     /** Citizen UUID the address belongs to. */
     private String uuid;
 
-    /** Address payload persisted in egov-user. */
+    /** AddressV2 payload persisted in egov-user. */
     private AddressV2 address;
 }

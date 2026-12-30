@@ -8,6 +8,7 @@
 */
 
 import { PTRService } from "../../elements/PTR";
+import { getAddressDisplayRows } from "../../../utils/address";
 export const PTRSearch = {
   all: async (tenantId, filters = {}) => {
     const response = await PTRService.detailSearch({ tenantId, filters });
@@ -84,15 +85,7 @@ export const PTRSearch = {
       {
         title: "PTR_ADDRESS_HEADER",
         asSectionHeader: true,
-        values: [
-          { title: "PTR_ADDRESS_PINCODE", value: response?.address?.pincode },
-          { title: "PTR_ADDRESS_CITY", value: response?.address?.city },
-          { title: "PTR_STREET_NAME",value: response?.address?.street },
-          { title: "PTR_HOUSE_NO",value: response?.address?.houseNo},
-          { title: "PTR_HOUSE_NAME",value: response?.address?.buildingName},
-          { title: "PTR_LOCALITY",value: response?.address?.locality?.code},
-          { title: "PTR_LANDMARK",value: response?.address?.landmark},
-        ],
+        values: getAddressDisplayRows(response?.address, t).map(({ title, value }) => ({ title, value })),
       },
 
       {
