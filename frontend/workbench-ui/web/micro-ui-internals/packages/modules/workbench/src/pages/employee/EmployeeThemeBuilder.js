@@ -440,7 +440,6 @@ const EmployeeThemeBuilder = () => {
             configType: "THEME",
             themeName: themeName || "Employee Theme",
             environment,
-            isActive: true,
             setAsDefault: isDefaultTheme,
             config: {
                 theme: {

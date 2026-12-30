@@ -179,7 +179,7 @@ export const ThemeService = {
           configType: "THEME",
           environment: getThemeEnvironment(),
           ...(resolvedThemeId && { themeId: resolvedThemeId }),
-          isActive: true,
+          isActive: !resolvedThemeId,
         },
       };
 
