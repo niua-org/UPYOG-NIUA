@@ -74,7 +74,6 @@
                 <artifactId>enc-client</artifactId>
                 <version>2.9.0</version>
             </dependency>
-<<<<<<< HEAD
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
@@ -90,8 +89,6 @@
                 <artifactId>swagger-annotations</artifactId>
                 <version>1.5.18</version>
             </dependency>
-=======
->>>>>>> b07babd5c1e9f96728c15a5ac0c085a52d409010
         </dependencies>
     </dependencyManagement>
 </project>
