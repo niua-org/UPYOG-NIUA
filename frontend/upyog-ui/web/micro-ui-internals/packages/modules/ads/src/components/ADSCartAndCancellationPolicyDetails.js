@@ -135,16 +135,16 @@ const ADSCartAndCancellationPolicyDetails = ({ embedded = false }) => {
       {embedded ? (
         <div className="ads-sidebar-policy">
           <CustomButton className="ads-sidebar-amount-btn" onClick={handlePriceBreakupClick}>
-            <span>Total Booking Amount</span>
+            <span>{t("ADS_TOTAL_BOOKING_AMOUNT")}</span>
             <strong>{totalBookingAmount ?? 0} INR</strong>
           </CustomButton>
           <div className="ads-sidebar-actions">
             <CustomButton className="ads-sidebar-action-btn" onClick={handleCartClick}>
-              <span>View Cart</span>
+              <span>{t("ADS_VIEW_CART")}</span>
               <span className="ads-sidebar-count">{params?.adslist?.cartDetails?.length || 0}</span>
             </CustomButton>
             <CustomButton className="ads-sidebar-action-btn" onClick={handleCancellationPolicyClick}>
-              <span>Terms and Conditions</span>
+              <span>{t("ADS_TERMS_AND_CONDITIONS")}</span>
             </CustomButton>
           </div>
         </div>

@@ -5,6 +5,11 @@ import { shouldHideBackButton } from "../../utils";
 
 const hideBackButtonConfig = [];
 
+/**
+ * Shared citizen layout shell for non-wizard ADS routes (My Bookings and Application Details).
+ *
+ * @returns {React.ReactElement} Citizen layout wrapper.
+ */
 function CitizenADSLayout() {
   return (
     <span className="ads-citizen ads-index-fullwidth">

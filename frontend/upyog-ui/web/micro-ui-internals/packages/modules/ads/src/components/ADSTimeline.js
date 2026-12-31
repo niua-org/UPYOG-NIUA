@@ -9,11 +9,15 @@ const defaultSteps = [
   { route: "summary", title: "ADS_SUMMARY" },
 ];
 
-/*
- * Timeline component to display progress in a multi-step process.
- * Displays checkpoints based on the current step and step list.
+/**
+ * Timeline component to display progress in the multi-step ADS booking process.
+ *
+ * @param {Object} props Component props.
+ * @param {number} [props.currentStep=1] 1-based active step index.
+ * @param {Array<{ route: string, title: string }>} [props.steps=defaultSteps] Ordered step definitions.
+ * @param {string} [props.className=""] Optional container CSS class.
+ * @returns {React.ReactElement} Step progress indicator.
  */
-
 const Timeline = ({ currentStep = 1, steps = defaultSteps, className = "" }) => {
   const { t } = useTranslation();
 

@@ -180,12 +180,18 @@
 }
 
 /* Static cards and collapsible accordion panels share the same surface and header palette. */
-.ads-flow-card {
+.ads-flow-card,
+.ads-flow-card.card {
   min-width: 0;
-  margin-bottom: 16px;
+  margin: 0 0 16px;
   border: 1px solid var(--ads-border);
   border-radius: 8px;
   background: var(--ads-surface);
+  box-shadow: none;
+
+  &:not(.ads-flow-panel) {
+    padding: 0;
+  }
 
   & + .ads-flow-card {
     margin-top: 1rem;

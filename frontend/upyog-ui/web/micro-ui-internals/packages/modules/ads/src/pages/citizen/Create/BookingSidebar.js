@@ -1,5 +1,5 @@
 import React from "react";
-import { CardSubHeader, LinkButton } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardSubHeader, LinkButton } from "@nudmcdgnpm/digit-ui-react-components";
 import ADSCartAndCancellationPolicyDetails from "../../../components/ADSCartAndCancellationPolicyDetails";
 import ADSRequiredDoc from "../../../pageComponents/ADSRequiredDoc";
 
@@ -18,7 +18,7 @@ export default function BookingSidebar({ adslist, t, onSearch }) {
 
   return (
     <aside className="ads-flow-aside">
-      <section className="ads-flow-card ads-flow-panel">
+      <Card className="ads-flow-card ads-flow-panel">
         <small className="ads-flow-accent">
           {t("ADS_SELECTED_SLOTS")}
         </small>
@@ -33,7 +33,7 @@ export default function BookingSidebar({ adslist, t, onSearch }) {
         </dl>
         <ADSCartAndCancellationPolicyDetails embedded />
         <LinkButton label={t("ADS_CHANGE_SLOT_OR_DATE")} className="ads-flow-link" onClick={onSearch} />
-      </section>
+      </Card>
       <ADSRequiredDoc embedded t={t} formData={{ adslist }} />
     </aside>
   );

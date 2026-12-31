@@ -4,6 +4,15 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { getSlotSearchCriteria } from "../../../utils";
 
+/**
+ * Renders an individual advertisement booking summary card in My Bookings with payment and detail links.
+ *
+ * @param {Object} props Component props.
+ * @param {Object} props.application Advertisement booking application record.
+ * @param {string} props.tenantId Current tenant ID.
+ * @param {string} props.buttonLabel Label for the view-details action button.
+ * @returns {React.ReactElement} Booking summary card.
+ */
 const AdsApplication = ({ application, tenantId, buttonLabel }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();

@@ -15,8 +15,15 @@ export const ADSSearch = {
     const response = await ADSServices.detailSearch({ tenantId, filters });
     return response.bookingApplication[0];
   },
+  /**
+   * Formats an advertisement booking record into display sections for application details.
+   *
+   * @param {Object} params Formatter inputs.
+   * @param {Object} params.bookingApplication Advertisement booking record.
+   * @param {Function} params.t Translation function.
+   * @returns {Array<Object>} Formatted detail sections (booking, applicant, address, cart, documents).
+   */
   BookingDetails: ({ bookingApplication: response, t }) => {
-    console.log("response :: ", response)
     const adslistRows =
     response?.cartDetails?.map((slot) => (
       [`${t(slot.addType)}`,

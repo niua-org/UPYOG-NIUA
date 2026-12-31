@@ -1,4 +1,4 @@
-import { Loader, SubmitBar, CardHeader, CardSubHeader, CardSectionHeader, CardText } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, Loader, SubmitBar, CardHeader, CardSubHeader, CardSectionHeader, CardText } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import { stringReplaceAll } from "../utils";
 import { TimerValues } from "../components/TimerValues";
@@ -37,7 +37,7 @@ const ADSRequiredDoc = ({
   // Embedded mode renders a compact proof checklist in BookingSidebar; standalone mode renders the full wizard step.
   if (embedded) {
     return (
-      <section className="ads-flow-card ads-flow-panel">
+      <Card className="ads-flow-card ads-flow-panel">
         <CardSubHeader>{t("ADS_REQ_SCREEN_LABEL")}</CardSubHeader>
         <div className="ads-flow-notice">
           {t("ADS_UPLOAD_RESTRICTIONS_TYPES")}
@@ -57,12 +57,12 @@ const ADSRequiredDoc = ({
             </ul>
           </div>
         ))}
-      </section>
+      </Card>
     );
   }
 
   return (
-    <section className="ads-flow-card ads-required-documents" aria-labelledby="ads-required-documents-title">
+    <Card className="ads-flow-card ads-required-documents" aria-labelledby="ads-required-documents-title">
       <div className="ads-flow-card-heading ads-flow-actions">
         <CardHeader>{t("ADS_REQ_SCREEN_LABEL")}</CardHeader>
         {showTimer && (
@@ -102,7 +102,7 @@ const ADSRequiredDoc = ({
           <SubmitBar label={t("ADS_COMMON_NEXT")} className="ads-flow-primary" onSubmit={onSelect} />
         </div>
       </div>
-    </section>
+    </Card>
   );
 };
 

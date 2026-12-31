@@ -152,7 +152,7 @@ function ADSSelectDocument({
   }, [file]);
   return <div className="ads-document-group-card" data-ads-mandatory-missing={doc?.required && !uploadedFile ? "true" : undefined}>
       <LabelFieldPair>
-          <CardLabel className="card-label-smaller">{t("ADS_" + doc?.code.replaceAll(".", "_"))} <span className="check-page-link-button">*</span></CardLabel>
+          <CardLabel className="card-label-smaller">{t("ADS_" + doc?.code.replaceAll(".", "_"))} {doc?.required && <span className="check-page-link-button">*</span>}</CardLabel>
           <Dropdown className={`form-field ads-wizard-dropdown ${isEmployee ? "field-width--employee-50" : "field-width--full"}`} selected={selectedDocument} placeholder="Select" option={dropdownData.map(e => ({
         ...e,
         i18nKey: "ADS_" + e.code?.replaceAll(".", "_")

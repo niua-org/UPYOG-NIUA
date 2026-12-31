@@ -1,4 +1,4 @@
-import { CardHeader, CardSectionHeader, CardText, CheckBox, CustomButton, DeleteIcon, LinkButton, ProfileUpdateConsentModal, Row, StatusTable, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardHeader, CardSectionHeader, CardText, CheckBox, CustomButton, DeleteIcon, LinkButton, ProfileUpdateConsentModal, Row, StatusTable, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ADSDocument from "../../../pageComponents/ADSDocument";
@@ -84,7 +84,7 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
       </div>
       <div className="ads-flow-columns">
         <div>
-          <section className="ads-flow-card">
+          <Card className="ads-flow-card">
             <div className="ads-flow-card-heading ads-flow-actions">
               <CardSectionHeader>{t("ADS_APPLICANT_DETAILS")}</CardSectionHeader>
               <LinkButton label={t("CS_COMMON_EDIT")} className="ads-flow-link" onClick={() => onEdit("applicant-details")} />
@@ -106,9 +106,9 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
                 ))}
               </StatusTable>
             </div>
-          </section>
+          </Card>
 
-          <section className="ads-flow-card">
+          <Card className="ads-flow-card">
             <div className="ads-flow-card-heading ads-flow-actions">
               <CardSectionHeader>{t("ADS_ADDRESS_DETAILS")}</CardSectionHeader>
               <LinkButton label={t("CS_COMMON_EDIT")} className="ads-flow-link" onClick={() => onEdit("address-details")} />
@@ -120,9 +120,9 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
                 ))}
               </StatusTable>
             </div>
-          </section>
+          </Card>
 
-          <section className="ads-flow-card">
+          <Card className="ads-flow-card">
             <div className="ads-flow-card-heading ads-flow-actions">
               <CardSectionHeader>{t("ADS_CART_DETAILS")}</CardSectionHeader>
             </div>
@@ -136,9 +136,9 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
                 totalRecords={params?.adslist?.cartDetails?.length || 0}
               />
             </div>
-          </section>
+          </Card>
 
-          <section className="ads-flow-card">
+          <Card className="ads-flow-card">
             <div className="ads-flow-card-heading ads-flow-actions">
               <CardSectionHeader>{t("ADS_DOCUMENTS_DETAILS")}</CardSectionHeader>
               <LinkButton label={t("CS_COMMON_EDIT")} className="ads-flow-link" onClick={() => onEdit("document-details")} />
@@ -148,9 +148,9 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
                 <ADSDocument value={value} Code={doc?.documentType} index={idx} key={doc?.documentType || idx} />
               ))}
             </div>
-          </section>
+          </Card>
 
-          <section className="ads-flow-card ads-flow-panel">
+          <Card className="ads-flow-card ads-flow-panel">
             <CheckBox
               label={t("ADS_FINAL_DECLARATION_MESSAGE")}
               onChange={() => setAgree(!agree)}
@@ -165,7 +165,7 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
                 onSubmit={handleSubmitClick}
               />
             </div>
-          </section>
+          </Card>
         </div>
         <BookingSidebar adslist={adslist} t={t} onSearch={onBack} />
       </div>

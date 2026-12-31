@@ -8,12 +8,11 @@ import { pdfDownloadLink, downloadADSAcknowledgement } from "../../utils";
 import get from "lodash/get";
 import { size } from "lodash";
 
-/*
- * ADSApplicationDetails includes hooks for data fetching, translation, and state management.
- * The component displays various application details, such as applicant information,
- * booking data, and related documents, using components  ApplicationTable.
+/**
+ * Displays citizen advertisement booking details, payment status, address, slot cart, and documents.
+ *
+ * @returns {React.ReactElement} Citizen application details page.
  */
-
 const ADSApplicationDetails = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();

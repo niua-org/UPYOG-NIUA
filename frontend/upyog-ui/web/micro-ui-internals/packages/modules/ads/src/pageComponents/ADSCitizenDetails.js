@@ -61,7 +61,7 @@ const ADSCitizenDetails = ({
         <div className={embedded ? "ads-detail-fields" : undefined}>
           {/* Employee flow requires verifying the citizen via OTP before unlocking address lookup. */}
           {isEmployee && (
-            <div>
+            <div className="ads-flow-wide">
               <EmployeeCitizenVerification
                 t={t}
                 mobileNumber={mobileNumber}
@@ -131,7 +131,7 @@ const ADSCitizenDetails = ({
               isMandatory={false}
               optionKey="i18nKey"
               name="applicantName"
-              placeholder={"Enter Applicant Name"}
+              placeholder={t("ADS_ENTER_APPLICANT_NAME")}
               value={applicantName}
               onChange={setApplicantName}
               disable={!isEmployee || isCitizenVerified}
@@ -157,7 +157,7 @@ const ADSCitizenDetails = ({
                 value={mobileNumber}
                 name="mobileNumber"
                 disable={!isEmployee}
-                placeholder={"Enter Applicant Register Mobile Number"}
+                placeholder={t("ADS_ENTER_MOBILE_NUMBER")}
                 onChange={setMobileNumber}
                 pattern="[6-9]{1}[0-9]{9}"
                 type="tel"
@@ -177,7 +177,7 @@ const ADSCitizenDetails = ({
               value={alternateNumber}
               name="alternateNumber"
               className={isEmployee ? "form-field-width--employee-50" : ""}
-              placeholder={"Enter Alternate Mobile Number"}
+              placeholder={t("ADS_ENTER_ALT_MOBILE_NUMBER")}
               onChange={setAltMobileNumber}
               required={false}
               pattern="[6-9]{1}[0-9]{9}"
@@ -197,13 +197,13 @@ const ADSCitizenDetails = ({
               optionKey="i18nKey"
               name="emailId"
               value={emailId}
-              placeholder={"Enter Applicant Email Id"}
+              placeholder={t("ADS_ENTER_EMAIL_ID")}
               className={isEmployee ? "form-field-width--employee-51-6" : ""}
               onChange={(e) => setEmail(e.target.value)}
               ValidationRequired={true}
               required={true}
               pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
-              title={t("ADS_NAME_ERROR_MESSAGE")}
+              title={t("ADS_EMAIL_ERROR_MESSAGE")}
             />
             {!emailId?.trim() && (
               <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">

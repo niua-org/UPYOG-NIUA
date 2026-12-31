@@ -352,7 +352,9 @@ const ADSSearch = ({
   }];
   const resultsRef = useRef(null);
   const pendingScrollRef = useRef(false);
-  const minDate = new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().split("T")[0];
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const minDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
 
   const getDateError = (val, minAllowed) => {
     if (!val) return null;
@@ -407,7 +409,6 @@ const ADSSearch = ({
         <CheckBox
           label=""
           value="all"
-          styles={{ margin: 0 }}
           checked={data.length > 0 && selectedCheckboxes.length === data.length}
           onChange={() => {
             if (selectedCheckboxes.length === data.length) {
@@ -425,7 +426,6 @@ const ADSSearch = ({
         <CheckBox
           label=""
           value={row.original.slotId}
-          styles={{ margin: 0 }}
           checked={selectedCheckboxes.includes(row.original.slotId)}
           onChange={() => handleRowSelection(row.index)}
           disable={row.original.status.props.children !== "Available"}
@@ -734,7 +734,7 @@ const ADSSearch = ({
           </CardLabel>
           <Controller
             control={control}
-            name={"adsType"}
+            name={"selectedFace"}
             defaultValue={selectedFace}
             rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
             render={({ field }) => (
