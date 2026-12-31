@@ -213,12 +213,7 @@ const ADSCartAndCancellationPolicyDetails = ({ embedded = false }) => {
               t={t}
               data={params?.adslist?.cartDetails}
               columns={columns}
-              getCellProps={() => ({
-                style: {
-                  padding: "12px 14px",
-                  fontSize: "14px",
-                },
-              })}
+              getCellProps={() => ({})}
               isPaginationRequired={false}
               totalRecords={params?.adslist?.cartDetails?.length || 0}
             />

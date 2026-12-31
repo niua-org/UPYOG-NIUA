@@ -92,12 +92,7 @@ const ADSCartDetails = ({
             t={t}
             data={cartDetails}
             columns={columns}
-            getCellProps={() => ({
-              style: {
-                padding: "10px 8px",
-                fontSize: "13px"
-              }
-            })}
+            getCellProps={() => ({})}
             isPaginationRequired={false}
             pageSizeLimit={Math.max(cartDetails?.length || 10, 10)}
             totalRecords={cartDetails.length}

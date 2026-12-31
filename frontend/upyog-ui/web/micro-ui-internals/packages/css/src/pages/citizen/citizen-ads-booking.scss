@@ -1186,6 +1186,89 @@
   padding: 12px 14px;
   border-color: var(--ads-divider);
   color: var(--ads-text);
+  font-size: 14px;
+  min-width: 120px;
+}
+
+.ads-cart-details-table-container :is(th, td) {
+  padding: 10px 8px;
+  font-size: 13px;
+}
+
+.ads-ad-search-link-full-width-scrollable :is(th, td) {
+  min-width: 120px;
+  padding: 14px 16px;
+  font-size: 15px;
+}
+
+.ads-ad-search-link-full-width-scrollable .ads-slot-col-selection {
+  width: 48px;
+  min-width: 48px;
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.ads-ad-search-link-full-width-scrollable .ads-slot-col-nightLight {
+  width: 145px;
+  min-width: 130px;
+  max-width: 155px;
+  padding: 14px 8px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.ads-ad-search-link-full-width-scrollable .ads-slot-col-status {
+  min-width: 120px;
+  padding: 14px 12px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.existing-booking-card {
+  padding: 10px;
+  margin: 10px 0;
+  border: 1px solid #ccc;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+
+  &:hover {
+    box-shadow: 1px 4px 4px 7px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.ads-inbox-cell {
+  padding: 20px 18px;
+  font-size: 16px;
+}
+
+.ads-inbox-cell--appno {
+  min-width: 240px;
+}
+
+.ads-app-details-cart-cell {
+  min-width: 150px;
+  padding: 10px 10px 10px 20px;
+  font-size: 16px;
+}
+
+.ads-employee-details-root .employee-application-details > header {
+  margin-left: 0;
+  padding-top: 10px;
+  font-size: 32px;
+}
+
+.ads-employee-details-root .menu-wrap {
+  color: var(--white);
+  font-size: 18px;
+}
+
+.ads-employee-back-wrap {
+  display: flex;
+  align-items: center;
+  margin-left: -4px;
+}
+
+.ads-employee-back-wrap--wide {
+  margin-left: 12px;
 }
 
 .ads-flow-table th {

@@ -245,13 +245,8 @@ const ADSApplicationDetails = () => {
           ))}
         </StatusTable>
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_CART_DETAILS")}</CardSubHeader>
-        <ApplicationTable t={t} data={adslistRows} columns={columns} getCellProps={cellInfo => ({
-          style: {
-            minWidth: "150px",
-            padding: "10px",
-            fontSize: "16px",
-            paddingLeft: "20px"
-          }
+        <ApplicationTable t={t} data={adslistRows} columns={columns} getCellProps={() => ({
+          className: "ads-app-details-cart-cell"
         })} isPaginationRequired={false} totalRecords={adslistRows.length} />
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_DOCUMENTS_DETAILS")}</CardSubHeader>
         <StatusTable>

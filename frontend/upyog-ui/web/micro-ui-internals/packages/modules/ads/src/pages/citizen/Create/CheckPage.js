@@ -131,9 +131,7 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
                 t={t}
                 data={adslistRows}
                 columns={columns}
-                getCellProps={() => ({
-                  style: { minWidth: "120px", padding: "10px 12px", fontSize: "14px" },
-                })}
+                getCellProps={() => ({})}
                 isPaginationRequired={false}
                 totalRecords={params?.adslist?.cartDetails?.length || 0}
               />

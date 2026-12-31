@@ -16,10 +16,6 @@ const GetActionMessage = props => {
     return !window.location.href.includes("editbookads") ? t("CS_ADS_BOOKING_FAILED") : t("CS_ADS_UPDATE_BOOKING_FAILED");
   }
 };
-const rowContainerStyle = {
-  padding: "4px 0px",
-  justifyContent: "space-between"
-};
 const BannerPicker = props => {
   return <Banner message={GetActionMessage(props)} applicationNumber={props.data?.bookingApplication[0].bookingNo} info={props.isSuccess ? props.t("ADS_BOOKING_NO") : ""} successful={props.isSuccess} className="ads-acknowledgement-link-full-width" />;
 };
@@ -121,10 +117,7 @@ const ADSAcknowledgement = ({ mutation }) => {
       <Card className="ads-flow-card">
         <BannerPicker t={t} data={mutation.data} isSuccess={mutation.isSuccess} isLoading={mutation.isIdle || mutation.isLoading} />
         <StatusTable>
-          {mutation.isSuccess && <Row rowContainerStyle={rowContainerStyle} last textStyle={{
-            whiteSpace: "pre",
-            width: "60%"
-          }} />}
+          {mutation.isSuccess && <Row last />}
         </StatusTable>
         {mutation.isSuccess && <div className="ads-ack-buttons-row">
           {user.type === "EMPLOYEE" && <Link to={`/upyog-ui/employee`}>

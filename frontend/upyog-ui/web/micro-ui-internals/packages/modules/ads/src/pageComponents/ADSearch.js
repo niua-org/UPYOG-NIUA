@@ -819,19 +819,9 @@ const ADSSearch = ({
     {showTable && (
       <div ref={resultsRef}>
         <Card className="ads-ad-search-card-scrollable">
-          <ApplicationTable t={t} data={data} columns={enhancedColumns} getCellProps={cellInfo => {
-            const colId = cellInfo?.column?.id;
-            if (colId === "selection") {
-              return { style: { width: "48px", minWidth: "48px", padding: "12px 8px", textAlign: "center" } };
-            }
-            if (colId === "nightLight") {
-              return { style: { width: "145px", minWidth: "130px", maxWidth: "155px", padding: "14px 8px", fontSize: "15px", textAlign: "center" } };
-            }
-            if (colId === "status") {
-              return { style: { minWidth: "120px", padding: "14px 12px", fontSize: "15px", textAlign: "center" } };
-            }
-            return { style: { minWidth: "120px", padding: "14px 16px", fontSize: "15px" } };
-          }} isPaginationRequired={false} totalRecords={data.length} className="ads-ad-search-link-full-width-scrollable" />
+          <ApplicationTable t={t} data={data} columns={enhancedColumns} getCellProps={(cellInfo) => ({
+            className: cellInfo?.column?.id ? `ads-slot-col-${cellInfo.column.id}` : "",
+          })} isPaginationRequired={false} totalRecords={data.length} className="ads-ad-search-link-full-width-scrollable" />
         </Card>
         {/* Keep cart/booking actions right-aligned directly below the slot results table. */}
         <div className="ads-search-cart-actions">

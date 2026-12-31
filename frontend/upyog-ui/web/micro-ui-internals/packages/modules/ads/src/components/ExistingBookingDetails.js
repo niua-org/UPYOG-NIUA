@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Loader, Card, KeyNote } from "@nudmcdgnpm/digit-ui-react-components";
+import { Loader, Card, CardText, KeyNote } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import { getSlotSearchCriteria } from "../utils";
 
@@ -124,26 +124,11 @@ export const ExistingBookingDetails = ({
     return <Loader />;
   }
   const filteredApplications = data?.bookingApplication || [];
-  const applicationContainerStyle = {
-    padding: '10px',
-    margin: '10px 0',
-    border: '1px solid #ccc',
-    transition: 'background-color 0.3s ease, box-shadow 0.3s ease'
-  };
-  const applicationContainerHoverStyle = {
-    boxShadow: '1px 4px 4px 7px rgba(0, 0, 0, 0.5)' // Black shadow with 50% opacity
-  };
   return <React.Fragment>
       <div>
         {filteredApplications.length > 0 && filteredApplications.map((application, index) => <div key={index}>
               
-  <Card className="existing-booking-card" style={applicationContainerStyle} onMouseEnter={e => {
-          e.currentTarget.style.backgroundColor = applicationContainerHoverStyle.backgroundColor;
-          e.currentTarget.style.boxShadow = applicationContainerHoverStyle.boxShadow;
-        }} onMouseLeave={e => {
-          e.currentTarget.style.backgroundColor = '';
-          e.currentTarget.style.boxShadow = '';
-        }} onClick={() => {
+  <Card className="existing-booking-card" onClick={() => {
           // Trigger the setchbData function with the clicked application data
           setchbData(application);
         }}>
@@ -152,9 +137,9 @@ export const ExistingBookingDetails = ({
                 <KeyNote keyValue={t("PT_COMMON_TABLE_COL_STATUS_LABEL")} note={t(`${application?.bookingStatus}`)} />
               </Card>
             </div>)}
-        {filteredApplications.length === 0 && !isLoading && <p className="ads-existing-booking-details-mt-md-ml-md">
+        {filteredApplications.length === 0 && !isLoading && <CardText className="ads-existing-booking-details-mt-md-ml-md">
             {t("ADS_NO_APPLICATION_FOUND_MSG")}
-          </p>}
+          </CardText>}
       </div>
     </React.Fragment>;
 };
