@@ -50,14 +50,16 @@ from services.user_service import (
     get_user_profile_info,
 )
 
+# Initialize once for both WSGI workers and the local Flask server.
+from services.rag_service import load_resources
+load_resources()
+
 if __name__ == "__main__":
     from storage.qdrant_manager import init_collections
     from services.intent_service import load_plugins
-    from services.rag_service import load_resources
     try:
         init_collections()
         load_plugins()
-        load_resources()
         logger.info("Starting UPYOG Voice Assistant v2 on port 8090...")
         app.run(host='0.0.0.0', port=8090)
     except Exception as e:

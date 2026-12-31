@@ -95,7 +95,7 @@ class TestChatBargeInBackend(unittest.TestCase):
 
         with patch.dict("services.intent_service._SYSTEM_CONFIG", {"barge_in_v2": {"enabled": True}}):
             client = app.test_client()
-            resp = client.post("/chat", json={"query": "help", "session_id": "sess_v2_on"})
+            resp = client.post("/upyog-voice-bot/chat", json={"query": "help", "session_id": "sess_v2_on"})
 
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()
@@ -128,7 +128,7 @@ class TestChatBargeInBackend(unittest.TestCase):
 
         with patch.dict("services.intent_service._SYSTEM_CONFIG", {"barge_in_v2": {"enabled": False}}):
             client = app.test_client()
-            resp = client.post("/chat", json={"query": "hello", "session_id": "sess_v2_off"})
+            resp = client.post("/upyog-voice-bot/chat", json={"query": "hello", "session_id": "sess_v2_off"})
 
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()
@@ -168,7 +168,7 @@ class TestChatBargeInBackend(unittest.TestCase):
 
         with patch.dict("services.intent_service._SYSTEM_CONFIG", {"barge_in_v2": {"enabled": True}}):
             client = app.test_client()
-            resp = client.post("/chat", json={"query": "help", "session_id": "sess_abort"})
+            resp = client.post("/upyog-voice-bot/chat", json={"query": "help", "session_id": "sess_abort"})
 
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()

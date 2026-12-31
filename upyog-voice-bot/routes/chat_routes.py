@@ -1,10 +1,8 @@
 import os
-import re
 import json
 import time
 import logging
 import threading
-from typing import Dict, Any, Optional
 from flask import Blueprint, request, jsonify, Response
 from dotenv import load_dotenv
 
@@ -16,9 +14,7 @@ logger = logging.getLogger(__name__)
 
 chat_bp = Blueprint("chat_routes", __name__)
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
-groq_client = None
 
 # Import modular handlers from chat_handlers
 from services.chat_handlers import (
@@ -31,7 +27,6 @@ from services.chat_handlers import (
 
 # Summarizes a block of older chat messages and archives them in Qdrant long-term memory
 def summarize_and_store_memory(phone_anchor, messages_to_summarize):
-    global groq_client
     try:
         from storage.qdrant_manager import MemoryManager
         from services.rag_service import model
@@ -135,21 +130,11 @@ def _attach_sentence_audio_chunks(resp_payload: dict, lang: str, session_id: str
     return resp_payload
 
 """
-Main chat endpoint — three route aliases registered:
-  /chat                  → direct local access (localhost:8090)
-  /upyog-voice-bot/chat  → production via niautt EKS ingress
-  /upyog-voice/chat      → backward compatibility with old deployment path
-GET requests return a health check response for Kubernetes liveness probes.
+Main chat endpoint. Local and deployed clients use the same POST path.
 """
-@chat_bp.route("/chat", methods=["GET", "POST"])
-@chat_bp.route("/upyog-voice-bot/chat", methods=["GET", "POST"])
-@chat_bp.route("/upyog-voice/chat", methods=["GET", "POST"])
+@chat_bp.route("/upyog-voice-bot/chat", methods=["POST"])
 def chat():
     """Handles citizen chat/voice turns, auth resolution, document uploads, intent dispatch, and TTS chunking."""
-    if request.method == "GET":
-        logger.info("[ENDPOINT /chat GET] Health check ping")
-        return jsonify({"status": "ok", "message": "UPYOG Voice Bot Chat Endpoint"}), 200
-
     import services.rag_service as rag_service
     from services.rag_service import is_hard_blocked
     from services.voice_service import (
@@ -172,22 +157,15 @@ def chat():
 
     try:
         t0 = time.perf_counter()
-        # 1. Warm-up wait for RAG models
-        if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-            logger.warning("[ENDPOINT /chat POST] Resources still warming up — waiting up to 10s...")
-            rag_service.resources_ready_event.wait(timeout=10)
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                rag_service.load_resources()
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                logger.error("[ENDPOINT /chat POST] Resources unavailable (503 Service Unavailable)")
-                return jsonify({"error": "Loading resources..."}), 503
+        # Chat needs the model but can run without the MDMS index.
+        if not rag_service.resources_ready_event.is_set() or rag_service.model is None:
+            return jsonify({"error": "Loading resources..."}), 503
 
         # 2. Extract request parameters
         user_input = user_data.get("query") or user_data.get("user_input") or ""
         request_info = user_data.get("request_info") or user_data.get("RequestInfo", {})
         file_name = user_data.get("file_name")
         file_data = user_data.get("file_data")
-        skip_tts = bool(user_data.get("skip_tts", False))
 
         # 3. Dynamic Authentication & Identity Resolution
         phone_anchor, token, cached_info, is_authenticated = resolve_auth_and_profile(session_id, request_info, user_data)
@@ -367,14 +345,10 @@ def log_chat_to_redis(response):
 
 
 """
-Streaming SSE endpoint — two route aliases:
-  /stream                  → direct local access
-  /upyog-voice-bot/stream  → production via niautt EKS ingress
+Streaming SSE endpoint. Local and deployed clients use /upyog-voice-bot/stream.
 GET requests return a health check response for Kubernetes liveness probes.
 """
-@chat_bp.route("/stream", methods=["GET", "POST"])
 @chat_bp.route("/upyog-voice-bot/stream", methods=["GET", "POST"])
-@chat_bp.route("/upyog-voice/stream", methods=["GET", "POST"])
 def stream():
     """Streams SSE RAG token/audio events for a query with per-session stop-event cleanup."""
     if request.method == "GET":
@@ -388,12 +362,9 @@ def stream():
     from storage.redis_manager import get_chat_history
 
     try:
-        if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-            rag_service.resources_ready_event.wait(timeout=10)
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                rag_service.load_resources()
-            if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-                return Response("data: {\"error\": \"Loading resources...\"}\n\n", mimetype='text/event-stream'), 503
+        # Send a streaming error while the model is loading.
+        if not rag_service.resources_ready_event.is_set() or rag_service.model is None:
+            return Response('data: {"error": "Loading resources..."}\n\n', mimetype='text/event-stream'), 503
 
         user_data = request.json or {}
         user_input = user_data.get("query", "")
@@ -432,9 +403,7 @@ Stop endpoint — called when the user interrupts (barges in) while the bot is s
 # dummy-instance deployment isolation for now.
 # TODO(prod-readiness): Enforce auth/session-ownership verification and per-IP/session
 # rate limiting on /stop, /transcribe_preroll, and /tts before public production rollout.
-@chat_bp.route("/stop", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/stop", methods=["POST"])
-@chat_bp.route("/upyog-voice/stop", methods=["POST"])
 def stop():
     """Stop endpoint - called when user barges in or cancels a turn.
 
@@ -452,9 +421,7 @@ def stop():
     return jsonify({"ok": True, "session_id": session_id}), 200
 
 
-@chat_bp.route("/transcribe_preroll", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/transcribe_preroll", methods=["POST"])
-@chat_bp.route("/upyog-voice/transcribe_preroll", methods=["POST"])
 def transcribe_preroll():
     """Transcribes short mic pre-roll WAV captured during barge-in onset so opening words aren't lost.
 
@@ -486,9 +453,7 @@ def transcribe_preroll():
         return jsonify({"text": ""}), 200
 
 
-@chat_bp.route("/tts", methods=["POST"])
 @chat_bp.route("/upyog-voice-bot/tts", methods=["POST"])
-@chat_bp.route("/upyog-voice/tts", methods=["POST"])
 def synthesize_tts():
     """Synthesizes TTS audio separately so the UI can show distinct thinking vs voice-generation progress.
 

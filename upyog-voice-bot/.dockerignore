@@ -9,3 +9,4 @@ qdrant_storage/
 .pytest_cache/
 .mypy_cache/
 .DS_Store
+.rag_cache/
