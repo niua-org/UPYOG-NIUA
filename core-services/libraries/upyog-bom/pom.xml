@@ -12,15 +12,40 @@
     <description>Bill of Materials for shared DIGIT/UPYOG libraries</description>
 
     <distributionManagement>
-        <repository>
-            <id>niuatt-upyog-releases</id>
-            <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/releases/</url>
-        </repository>
         <snapshotRepository>
             <id>niuatt-upyog-snapshots</id>
             <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
         </snapshotRepository>
     </distributionManagement>
+
+    <repositories>
+        <repository>
+            <id>repo.egovernments.org</id>
+            <name>eGov ERP Releases Repository</name>
+            <url>https://upyog-nexus.niua.org/nexus/content/repositories/releases/</url>
+        </repository>
+        <repository>
+            <id>repo.egovernments.org.snapshots</id>
+            <name>eGov ERP Snapshots Repository</name>
+            <url>https://upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>niuatt-upyog-releases</id>
+            <name>NIUATT UPYOG Release Repository</name>
+            <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/releases/</url>
+        </repository>
+        <repository>
+            <id>niuatt-upyog-snapshots</id>
+            <name>NIUATT UPYOG Snapshot Repository</name>
+            <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 
     <dependencyManagement>
         <dependencies>
@@ -49,6 +74,24 @@
                 <artifactId>enc-client</artifactId>
                 <version>2.9.0</version>
             </dependency>
+<<<<<<< HEAD
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>20.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger</groupId>
+                <artifactId>swagger-models</artifactId>
+                <version>1.5.18</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger</groupId>
+                <artifactId>swagger-annotations</artifactId>
+                <version>1.5.18</version>
+            </dependency>
+=======
+>>>>>>> b07babd5c1e9f96728c15a5ac0c085a52d409010
         </dependencies>
     </dependencyManagement>
 </project>

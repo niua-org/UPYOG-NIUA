@@ -40,7 +40,25 @@
                         <artifactId>jacoco-maven-plugin</artifactId>
                         <version>0.8.11</version>
                     </plugin>
-                </plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>enforce-dependency-convergence</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <dependencyConvergence/>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
             </pluginManagement>
         <plugins>
             <plugin>
@@ -222,6 +240,17 @@
             </plugin>
         </plugins>
     </build>
+        <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.egov.services</groupId>
+                <artifactId>upyog-bom</artifactId>
+                <version>1.0.0-SNAPSHOT</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -249,17 +278,14 @@
         <dependency>
             <groupId>org.egov.services</groupId>
             <artifactId>tracer</artifactId>
-            <version>2.9.0-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>org.egov.services</groupId>
             <artifactId>digit-models</artifactId>
-            <version>1.0.1-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>org.egov</groupId>
             <artifactId>mdms-client</artifactId>
-            <version>2.9.0-SNAPSHOT</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
@@ -287,7 +313,6 @@
         <dependency>
             <groupId>org.egov</groupId>
             <artifactId>enc-client</artifactId>
-            <version>2.9.0</version>
             <exclusions>
                 <exclusion>
                     <groupId>org.springframework.kafka</groupId>
