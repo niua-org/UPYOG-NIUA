@@ -776,6 +776,7 @@ public class BookingServiceImpl implements BookingService {
 		}
 		return BookingDetail.builder()
 				.bookingId(bookingDetail.getBookingId())
+				.tenantId(bookingDetail.getTenantId())
 				.bookingNo(bookingDetail.getBookingNo())
 				.userUuid(bookingDetail.getUserUuid())
 				.bookingStatus(bookingDetail.getBookingStatus())

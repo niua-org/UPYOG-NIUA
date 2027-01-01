@@ -86,9 +86,6 @@ public class EnrichmentService {
             cndApplicationDetails.getApplicantDetail().setAuditDetails(auditDetails);
         }
         if (cndApplicationDetails.getAddressDetail() != null) {
-            cndApplicationDetails.getAddressDetail().setApplicationId(applicationId);
-        }
-        if (cndApplicationDetails.getAddressDetail() != null) {
             cndApplicationDetails.setLocality(cndApplicationDetails.getAddressDetail().getLocality());
         }
         if (cndApplicationDetails.getApplicantDetail() != null) {
