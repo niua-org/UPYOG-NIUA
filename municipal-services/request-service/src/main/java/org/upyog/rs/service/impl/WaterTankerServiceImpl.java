@@ -190,6 +190,7 @@ public class WaterTankerServiceImpl implements WaterTankerService {
 					mobile = "*".repeat(mobile.length() - 4) + mobile.substring(mobile.length() - 4);
 				}
 				summaries.add(WaterTankerBookingDetail.builder()
+						.tenantId(b.getTenantId())
 						.bookingNo(b.getBookingNo())
 						.mobileNumber(mobile)
 						.localityCode(b.getLocalityCode())

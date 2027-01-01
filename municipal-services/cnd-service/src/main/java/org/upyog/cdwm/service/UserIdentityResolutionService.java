@@ -17,7 +17,6 @@ import org.springframework.util.StringUtils;
 import org.upyog.cdwm.config.CNDConfiguration;
 import org.upyog.cdwm.constants.CNDConstants;
 import org.upyog.cdwm.repository.ServiceRequestRepository;
-import org.upyog.cdwm.web.models.CNDAddressDetail;
 import org.upyog.cdwm.web.models.CNDApplicantDetail;
 import org.upyog.cdwm.web.models.CNDApplicationDetail;
 import org.upyog.cdwm.web.models.user.AddressRequestV2;
@@ -41,7 +40,6 @@ public class UserIdentityResolutionService {
     private final ServiceRequestRepository serviceRequestRepository;
     private final ObjectMapper objectMapper;
     private final UserService userService;
-    private final UserAddressMapper userAddressMapper;
 
     /**
      * Constructs a {@link UserIdentityResolutionService}.
@@ -50,18 +48,15 @@ public class UserIdentityResolutionService {
      * @param serviceRequestRepository Repository for HTTP calls.
      * @param objectMapper             JSON object mapper.
      * @param userService              Legacy user service for user creation/lookup.
-     * @param userAddressMapper        Mapper between CND and {@code egov-user} models.
      */
     public UserIdentityResolutionService(CNDConfiguration config,
                                          ServiceRequestRepository serviceRequestRepository,
                                          ObjectMapper objectMapper,
-                                         UserService userService,
-                                         UserAddressMapper userAddressMapper) {
+                                         UserService userService) {
         this.config = config;
         this.serviceRequestRepository = serviceRequestRepository;
         this.objectMapper = objectMapper;
         this.userService = userService;
-        this.userAddressMapper = userAddressMapper;
     }
 
     /**
@@ -279,14 +274,16 @@ public class UserIdentityResolutionService {
         return name.trim().replaceAll("\\s+", " ").toLowerCase();
     }
 
-    private AddressV2 createAddressForUser(RequestInfo requestInfo, CNDAddressDetail addressDetail,
+    private AddressV2 createAddressForUser(RequestInfo requestInfo, AddressV2 addressDetail,
                                            String userUuid, String stateLevelTenant) {
-        AddressV2 addressV2 = userAddressMapper.toAddressV2(addressDetail, stateLevelTenant);
+        if (addressDetail != null && !StringUtils.hasText(addressDetail.getTenantId())) {
+            addressDetail.setTenantId(stateLevelTenant);
+        }
         AddressRequestV2 request = AddressRequestV2.builder()
                 .requestInfo(requestInfo)
                 .userUuid(userUuid)
                 .uuid(userUuid)
-                .address(addressV2)
+                .address(addressDetail)
                 .build();
         String uri = config.getUserHost() + config.getUserCreateAddressEndpointV2();
         try {
@@ -322,15 +319,15 @@ public class UserIdentityResolutionService {
                             : objectMapper.convertValue(searchRes, AddressResponseV2.class);
                     if (addrRes != null && !CollectionUtils.isEmpty(addrRes.getAddress())) {
                         return addrRes.getAddress().stream()
-                                .filter(a -> java.util.Objects.equals(addressV2.getType(), a.getType())
-                                        && java.util.Objects.equals(addressV2.getHouseNumber(), a.getHouseNumber())
-                                        && java.util.Objects.equals(addressV2.getAddress(), a.getAddress())
-                                        && java.util.Objects.equals(addressV2.getAddress2(), a.getAddress2())
-                                        && java.util.Objects.equals(addressV2.getStreetName(), a.getStreetName())
-                                        && java.util.Objects.equals(addressV2.getLandmark(), a.getLandmark())
-                                        && java.util.Objects.equals(addressV2.getLocality(), a.getLocality())
-                                        && java.util.Objects.equals(addressV2.getCity(), a.getCity())
-                                        && java.util.Objects.equals(addressV2.getPinCode(), a.getPinCode()))
+                                .filter(a -> java.util.Objects.equals(addressDetail.getType(), a.getType())
+                                        && java.util.Objects.equals(addressDetail.getHouseNumber(), a.getHouseNumber())
+                                        && java.util.Objects.equals(addressDetail.getAddress(), a.getAddress())
+                                        && java.util.Objects.equals(addressDetail.getAddress2(), a.getAddress2())
+                                        && java.util.Objects.equals(addressDetail.getStreetName(), a.getStreetName())
+                                        && java.util.Objects.equals(addressDetail.getLandmark(), a.getLandmark())
+                                        && java.util.Objects.equals(addressDetail.getLocality(), a.getLocality())
+                                        && java.util.Objects.equals(addressDetail.getCity(), a.getCity())
+                                        && java.util.Objects.equals(addressDetail.getPinCode(), a.getPinCode()))
                                 .findFirst()
                                 .orElseThrow(() -> new CustomException("ADDRESS_CREATE_FAILED",
                                         "Duplicate address reported by egov-user but no matching address found"));

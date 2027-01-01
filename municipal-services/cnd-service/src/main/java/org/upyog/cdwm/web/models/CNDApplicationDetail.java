@@ -8,6 +8,7 @@ import java.util.List;
 
 import jakarta.validation.Valid;
 
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.util.CNDServiceUtil;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -102,7 +103,7 @@ public class CNDApplicationDetail {
 
     private CNDApplicantDetail applicantDetail;
 
-    private CNDAddressDetail addressDetail;
+    private AddressV2 addressDetail;
 
     private String applicantMobileNumber;
 

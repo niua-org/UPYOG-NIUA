@@ -20,7 +20,6 @@ import org.upyog.cdwm.constants.CNDConstants;
 import org.upyog.cdwm.repository.ServiceRequestRepository;
 import org.upyog.cdwm.util.CNDServiceUtil;
 import org.upyog.cdwm.util.UserUtil;
-import org.upyog.cdwm.web.models.CNDAddressDetail;
 import org.upyog.cdwm.web.models.CNDApplicantDetail;
 import org.upyog.cdwm.web.models.CNDApplicationDetail;
 import org.upyog.cdwm.web.models.CNDApplicationRequest;
@@ -69,7 +68,7 @@ public class UserService {
      * @param tenantId        The tenant ID.
      * @return The created user.
      */
-    public User createUserHandler(RequestInfo requestInfo, CNDApplicantDetail applicantDetail, CNDAddressDetail cndAddressDetail, String tenantId) {
+    public User createUserHandler(RequestInfo requestInfo, CNDApplicantDetail applicantDetail, AddressV2 cndAddressDetail, String tenantId) {
         Role role = getCitizenRole();
         User user = convertApplicantToUserRequest(applicantDetail, role, tenantId);
         AddressV2 address = convertApplicantAddressToUserAddress(cndAddressDetail, tenantId);
@@ -134,21 +133,20 @@ public class UserService {
      * @param tenantId         The tenant ID.
      * @return The converted User address object.
      */
-    private AddressV2 convertApplicantAddressToUserAddress(CNDAddressDetail cndAddressDetail, String tenantId) {
+    private AddressV2 convertApplicantAddressToUserAddress(AddressV2 cndAddressDetail, String tenantId) {
         if (cndAddressDetail == null) {
             log.info("The address details are empty or null");
             return null;
         }
-        // Check if address type is null or empty throw exception
-        if (cndAddressDetail.getAddressType() == null || !StringUtils.hasText(cndAddressDetail.getAddressType().toString())) {
+        if (cndAddressDetail.getType() == null && !StringUtils.hasText(cndAddressDetail.getAddressType())) {
             throw new CustomException("INVALID ADDRESS TYPE", "The address type is empty or null");
         }
         String streetName = StringUtils.hasText(cndAddressDetail.getStreetName())
                 ? cndAddressDetail.getStreetName()
-                : cndAddressDetail.getAddressLine1();
+                : cndAddressDetail.getAddress();
         return AddressV2.builder().
-                address(cndAddressDetail.getAddressLine1()).
-                address2(cndAddressDetail.getAddressLine2()).
+                address(cndAddressDetail.getAddress()).
+                address2(cndAddressDetail.getAddress2()).
                 streetName(streetName).
                 city(cndAddressDetail.getCity()).
                 landmark(cndAddressDetail.getLandmark()).
@@ -156,7 +154,8 @@ public class UserService {
                 pinCode(cndAddressDetail.getPinCode()).
                 houseNumber(cndAddressDetail.getHouseNumber()).
                 tenantId(tenantId).
-                addressType(cndAddressDetail.getAddressType() != null ? cndAddressDetail.getAddressType().name() : null).
+                type(cndAddressDetail.getType()).
+                addressType(cndAddressDetail.getType() != null ? cndAddressDetail.getType().name() : cndAddressDetail.getAddressType()).
                 build();
     }
 
@@ -339,23 +338,11 @@ public class UserService {
      * @param addresses The set of addresses.
      * @return The converted address detail.
      */
-    public CNDAddressDetail convertUserAddressToAddressDetail(Set<AddressV2> addresses) {
+    public AddressV2 convertUserAddressToAddressDetail(Set<AddressV2> addresses) {
         if (CollectionUtils.isEmpty(addresses)) {
             return null;
         }
-        //Below line will get the first address from the set of addresses
-        AddressV2 address = addresses.iterator().next();
-        return CNDAddressDetail.builder()
-                .addressLine1(address.getAddress())
-                .addressLine2(address.getAddress2())
-                .city(address.getCity())
-                .landmark(address.getLandmark())
-                .locality(address.getLocality())
-                .pinCode(address.getPinCode())
-                .houseNumber(address.getHouseNumber())
-                .addressType(address.getType() != null ? AddressType.fromValue(address.getType().toString()) : null)
-                .build();
-
+        return addresses.iterator().next();
     }
 
     /**

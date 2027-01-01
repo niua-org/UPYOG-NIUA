@@ -40,7 +40,7 @@ class UserIdentityResolutionServiceTest {
     @BeforeEach
     void setUp() {
         service = new UserIdentityResolutionService(
-                config, serviceRequestRepository, objectMapper, userService, new UserAddressMapper());
+                config, serviceRequestRepository, objectMapper, userService);
     }
 
     @Test
