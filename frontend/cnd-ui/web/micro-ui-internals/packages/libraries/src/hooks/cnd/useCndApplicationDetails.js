@@ -14,18 +14,17 @@
 import { queryTemplate } from "../../common/queryTemplate";
 import { CNDSearch } from "../../services/molecules/CND/Search";
 
-const useCndApplicationDetails = (t, tenantId, applicationNumber, isUserDetailRequired, config = {}, userType, args) => {
+const useCndApplicationDetails = (t, tenantId, applicationNumber, config = {}, userType, args) => {
   const queryKey = [
     "APPLICATION_SEARCH",
     "CND_SEARCH",
     applicationNumber,
-    isUserDetailRequired,
     userType,
     JSON.stringify(args)
   ];
 
   const queryFn = () =>
-    CNDSearch.applicationDetails(t, tenantId, applicationNumber, isUserDetailRequired, userType, args);
+    CNDSearch.applicationDetails(t, tenantId, applicationNumber, userType, args);
 
   const select = (data) => {
     let applicationDetails = data.applicationDetails.map((obj) => {

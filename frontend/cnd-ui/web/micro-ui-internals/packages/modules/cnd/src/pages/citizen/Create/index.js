@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { Route, useLocation, Routes, Navigate } from "react-router-dom";
@@ -15,6 +15,7 @@ const CndCreate = ({ parentRoute }) => {
   let config = [];
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
   const mutation = Digit.Hooks.cnd.useCndCreateApi(tenantId);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [params, setParams, clearParams] = Digit.Hooks.useSessionStorage("CND_Creates", {});
 
   // function used for traversing through form screens 
@@ -75,11 +76,34 @@ const CndCreate = ({ parentRoute }) => {
     queryClient.invalidateQueries("CND_Creates");
   };
 
-   const cndCreate = () => {
-      const formdata = cndPayload(params);
+   const cndCreate = async ({ updateProfileConsent = false } = {}) => {
+      if (isSubmitting) return;
+      setIsSubmitting(true);
+      let shouldIncludeApplicant = !updateProfileConsent;
+
+      if (updateProfileConsent) {
+        const userInfo = Digit.UserService.getUser()?.info;
+        try {
+          await Digit.UserService.updateUser(
+            {
+              ...userInfo,
+              emailId: params?.owner?.emailId,
+              alternateMobileNumber: params?.owner?.alternateNumber,
+            },
+            stateId
+          );
+        } catch (e) {
+          shouldIncludeApplicant = true;
+        }
+      }
+
+      const formdata = cndPayload(params, {
+        includeApplicant: shouldIncludeApplicant,
+      });
       formdata.cndApplication.tenantId = tenantId;
       mutation.mutate(formdata, {
         onSuccess: (response) => {
+          setIsSubmitting(false);
           clearSession();
           navigate("acknowledgement", {
             state: {
@@ -90,6 +114,7 @@ const CndCreate = ({ parentRoute }) => {
         },
 
         onError: (error) => {
+          setIsSubmitting(false);
           console.log("error");
           navigate("acknowledgement", {
             state: {
@@ -145,18 +170,29 @@ const CndCreate = ({ parentRoute }) => {
       <Timeline config={config} />
       <Routes>
         {config.map((routeObj, index) => {
-          const { component, texts, inputs, key } = routeObj;
+          const { component, texts, inputs, key, disableFields, requiredFields } = routeObj;
           const Component = typeof component === "string" ? Digit.ComponentRegistryService.getComponent(component) : component;
           const user = Digit.UserService.getUser().info.type;
           return (
             <Route path={`${routeObj.route}/*`} key={index} element={
-              <Component config={{ texts, inputs, key }} onSelect={handleSelect} onSkip={handleSkip} t={t} formData={params} onAdd={handleMultiple} userType={user} />
+              <Component
+                config={{ texts, inputs, key }}
+                disableFields={user === "CITIZEN" ? disableFields : undefined}
+                requiredFields={requiredFields}
+                addressData={component === "UserAddressDetails" ? params?.address : undefined}
+                onSelect={handleSelect}
+                onSkip={handleSkip}
+                t={t}
+                formData={params}
+                onAdd={handleMultiple}
+                userType={user}
+              />
             } />
           );
         })}
 
         <Route path={`check`} element={
-          <CndCheckPage onSubmit={cndCreate} value={params} />
+          <CndCheckPage onSubmit={cndCreate} value={params} isSubmitting={isSubmitting} />
         } />
         <Route path={`acknowledgement`} element={
           <CndAcknowledgement />

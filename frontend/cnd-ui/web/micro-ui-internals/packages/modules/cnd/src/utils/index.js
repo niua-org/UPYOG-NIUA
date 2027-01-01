@@ -37,8 +37,9 @@ export const checkForNA = (value = "") => {
 
 
 // Create Payload for the CND Application
-export const cndPayload = (data) => {
+export const cndPayload = (data, { includeApplicant = true } = {}) => {
   const user = Digit.UserService.getUser();
+  const addressId = data?.address?.addressId;
   const formData =
   {
     cndApplication: {
@@ -57,7 +58,7 @@ export const cndPayload = (data) => {
       propertyType: data?.propertyNature?.propertyUsage?.code,
       houseArea: data?.propertyNature?.houseArea,
       applicantDetailId: (user?.info?.mobileNumber === data?.owner?.mobileNumber) ? user?.info?.uuid : null,
-      addressDetailId: (user?.info?.mobileNumber === data?.owner?.mobileNumber) && data?.addressDetails ? data?.addressDetails?.selectedAddressStatement?.id : null,
+      addressDetailId: addressId || null,
       totalWasteQuantity: data?.wasteType?.wasteQuantity,
       typeOfConstruction: data?.propertyNature?.constructionType?.code,
       noOfTrips: 0,
@@ -97,23 +98,17 @@ export const cndPayload = (data) => {
         businessService: "cnd",
         moduleName: "cnd-service"
       },
-      applicantDetail: {
-        nameOfApplicant: data?.owner?.applicantName,
-        mobileNumber: data?.owner?.mobileNumber,
-        alternateMobileNumber: data?.owner?.alternateNumber,
-        emailId: data?.owner?.emailId
-      },
-      addressDetail: {
-        houseNumber: data?.addressDetails?.selectedAddressStatement?.houseNumber || data?.address?.houseNo,
-        addressLine1: data?.addressDetails?.selectedAddressStatement?.address || data?.address?.addressLine1,
-        addressLine2: data?.addressDetails?.selectedAddressStatement?.address2 || data?.address?.addressLine2,
-        landmark: data?.addressDetails?.selectedAddressStatement?.landmark || data?.address?.landmark,
-        floorNumber: "",
-        locality: data?.addressDetails?.selectedAddressStatement?.locality || data?.address?.locality?.i18nKey,
-        city: data?.addressDetails?.selectedAddressStatement?.city || data?.address?.city?.city?.name,
-        pinCode: data?.addressDetails?.selectedAddressStatement?.pinCode || data?.address?.pincode,
-        addressType: data?.addressDetails?.selectedAddressStatement?.type || data?.address?.addressType?.code
-      }
+      ...(includeApplicant
+        ? {
+            applicantDetail: {
+              nameOfApplicant: data?.owner?.applicantName,
+              mobileNumber: data?.owner?.mobileNumber,
+              alternateMobileNumber: data?.owner?.alternateNumber,
+              emailId: data?.owner?.emailId,
+            },
+          }
+        : {}),
+      addressDetail: addressId ? null : Digit.Utils.getAddressPayload(data?.address),
     }
   };
   return formData;

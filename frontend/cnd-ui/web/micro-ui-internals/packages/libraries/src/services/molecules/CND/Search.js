@@ -1,4 +1,5 @@
 import { CNDService } from "../../elements/CND";
+import { getAddressDisplayRows } from "../../../utils/address";
 
 /**
  * This CNDSearch component returns its input data after structuring it to be rendered as application's Data
@@ -13,8 +14,10 @@ export const CNDSearch = {
     return response;
   },
 
-  application: async (tenantId, filters = {}) => {
-    const response = await CNDService.search({ tenantId, filters });
+  application: async (tenantId, filters = {}, isDetailSearch = false) => {
+    const response = isDetailSearch
+      ? await CNDService.detailSearch({ tenantId, filters })
+      : await CNDService.search({ tenantId, filters });
     return response.cndApplicationDetail[0];
   },
 
@@ -77,15 +80,7 @@ export const CNDSearch = {
       {
         title: "CND_WASTE_PICKUP_ADDRESS",
         asSectionHeader: true,
-        values: filterEmptyValues([
-          { title: "HOUSE_NO", value: response?.addressDetail?.houseNumber },
-          { title: "ADDRESS_LINE1", value: response?.addressDetail?.addressLine1 },
-          { title: "ADDRESS_LINE2", value: response?.addressDetail?.addressLine2 },
-          { title: "LANDMARK", value: response?.addressDetail?.landmark },
-          { title: "CITY", value: response?.addressDetail?.city },
-          { title: "LOCALITY", value: response?.addressDetail?.locality },
-          { title: "PINCODE", value: response?.addressDetail?.pinCode },
-        ]),
+        values: getAddressDisplayRows(response?.addressDetail, t),
       },
       {
         title: "CND_WASTE_DETAILS",
@@ -120,9 +115,9 @@ export const CNDSearch = {
     ];
   },
 
-  applicationDetails: async (t, tenantId, applicationNumber,isUserDetailRequired, userType, args) => {
-    const filter = { applicationNumber, ...args,isUserDetailRequired };
-    const response = await CNDSearch.application(tenantId, filter);
+  applicationDetails: async (t, tenantId, applicationNumber, userType, args) => {
+    const filter = { applicationNumber, ...args };
+    const response = await CNDSearch.application(tenantId, filter, true);
 
     return {
       tenantId: response.tenantId,

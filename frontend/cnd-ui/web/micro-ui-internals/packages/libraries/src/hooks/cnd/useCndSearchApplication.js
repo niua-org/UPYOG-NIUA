@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { queryTemplate } from "../../common/queryTemplate";
 
 
-const useCndSearchApplication = ({ tenantId, filters, auth, searchedFrom = "" }, config = {}) => {
+const useCndSearchApplication = ({ tenantId, filters, auth, isDetailSearch = false }, config = {}) => {
   const client = useQueryClient();
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
 
@@ -14,10 +14,11 @@ const useCndSearchApplication = ({ tenantId, filters, auth, searchedFrom = "" },
     "cndSearchList",
     tenantId,
     JSON.stringify(filters),
-    JSON.stringify(auth)
+    JSON.stringify(auth),
+    isDetailSearch
   ];
 
-  const queryFn = () => Digit.CNDService.search(args);
+  const queryFn = () => (isDetailSearch ? Digit.CNDService.detailSearch(args) : Digit.CNDService.search(args));
 
   const select = (data) => {
     if (data.cndApplicationDetail.length > 0) {
