@@ -19,7 +19,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.upyog.cdwm.service.CndEncryptionService;
-import org.upyog.cdwm.service.UserAddressMapper;
 import org.upyog.cdwm.service.UserIdentityResolutionService;
 import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.config.CNDConfiguration;
@@ -59,14 +58,12 @@ public class CNDServiceImpl implements CNDService {
     private final CNDConfiguration config;
     private final UserIdentityResolutionService userIdentityResolutionService;
     private final CndEncryptionService cndEncryptionService;
-    private final UserAddressMapper userAddressMapper;
 
     public CNDServiceImpl(EnrichmentService enrichmentService, WorkflowService workflowService,
             CalculationService calculationService, CNDServiceRepositoryImpl cndApplicationRepository,
             UserService userService, CNDConfiguration config,
             UserIdentityResolutionService userIdentityResolutionService,
-            CndEncryptionService cndEncryptionService,
-            UserAddressMapper userAddressMapper) {
+            CndEncryptionService cndEncryptionService) {
         this.enrichmentService = enrichmentService;
         this.workflowService = workflowService;
         this.calculationService = calculationService;
@@ -75,7 +72,6 @@ public class CNDServiceImpl implements CNDService {
         this.config = config;
         this.userIdentityResolutionService = userIdentityResolutionService;
         this.cndEncryptionService = cndEncryptionService;
-        this.userAddressMapper = userAddressMapper;
     }
 	
     /**
@@ -119,11 +115,11 @@ public class CNDServiceImpl implements CNDService {
                     log.warn("Failed to hydrate applicantDetail on create response: {}", ex.getMessage());
                 }
             }
-            if (detail.getAddressDetail() == null && detail.getAddressId() != null && userAddressMapper != null) {
+            if (detail.getAddressDetail() == null && detail.getAddressId() != null) {
                 try {
                     AddressV2 addr = userIdentityResolutionService.fetchAddressById(
                             cndApplicationRequest.getRequestInfo(), detail.getAddressId(), resolvedUuid, detail.getTenantId());
-                    detail.setAddressDetail(userAddressMapper.toCNDAddressDetail(addr));
+                    detail.setAddressDetail(addr);
                 } catch (Exception ex) {
                     log.warn("Failed to hydrate addressDetail on create response: {}", ex.getMessage());
                 }
@@ -165,6 +161,7 @@ public class CNDServiceImpl implements CNDService {
 
         return applications.stream()
                 .map(app -> CNDApplicationDetail.builder()
+                        .tenantId(app.getTenantId())
                         .applicationNumber(app.getApplicationNumber())
                         .applicationType(app.getApplicationType())
                         .totalWasteQuantity(app.getTotalWasteQuantity())
@@ -215,9 +212,6 @@ public class CNDServiceImpl implements CNDService {
             if (application.getApplicantDetail() != null) {
                 application.getApplicantDetail().setAuditDetails(application.getAuditDetails());
                 application.getApplicantDetail().setApplicationId(application.getApplicationId());
-            }
-            if (application.getAddressDetail() != null) {
-                application.getAddressDetail().setApplicationId(application.getApplicationId());
             }
         }
     }
@@ -390,7 +384,7 @@ public class CNDServiceImpl implements CNDService {
 
 		Map<Long, AddressV2> addressCache = new HashMap<>();
 		for (CNDApplicationDetail app : applications) {
-			if (app.getAddressId() != null && userIdentityResolutionService != null && userAddressMapper != null) {
+			if (app.getAddressId() != null && userIdentityResolutionService != null) {
 				try {
 					AddressV2 address = addressCache.get(app.getAddressId());
 					if (address == null) {
@@ -400,7 +394,7 @@ public class CNDServiceImpl implements CNDService {
 							addressCache.put(app.getAddressId(), address);
 						}
 					}
-					app.setAddressDetail(userAddressMapper.toCNDAddressDetail(address));
+					app.setAddressDetail(address);
 				} catch (Exception ex) {
 					log.warn("Failed to fetch addressId {} for application {}: {}",
 							app.getAddressId(), app.getApplicationNumber(), ex.getMessage());

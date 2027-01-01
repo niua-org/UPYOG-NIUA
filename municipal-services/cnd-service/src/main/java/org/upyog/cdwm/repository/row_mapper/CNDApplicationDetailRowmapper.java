@@ -14,6 +14,7 @@ import org.upyog.cdwm.util.CNDServiceUtil;
 import org.upyog.cdwm.web.models.*;
 
 import lombok.extern.slf4j.Slf4j;
+import digit.models.coremodels.user.AddressV2;
 import digit.models.coremodels.user.enums.AddressType;
 
 /**
@@ -129,13 +130,11 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
         applicantDetail.setEmailId(rs.getString("email_id"));
         applicantDetail.setAlternateMobileNumber(rs.getString("alternate_mobile_number"));
 
-        CNDAddressDetail addressDetail = new CNDAddressDetail();
-        addressDetail.setApplicationId(applicationId);
+        AddressV2 addressDetail = new AddressV2();
         addressDetail.setHouseNumber(rs.getString("house_number"));
-        addressDetail.setAddressLine1(rs.getString("address_line_1"));
-        addressDetail.setAddressLine2(rs.getString("address_line_2"));
-        addressDetail.setFloorNumber(rs.getString("floor_number"));
-        addressDetail.setAddressType(AddressType.fromValue(rs.getString("address_type")));
+        addressDetail.setAddress(rs.getString("address_line_1"));
+        addressDetail.setAddress2(rs.getString("address_line_2"));
+        addressDetail.setType(AddressType.fromValue(rs.getString("address_type")));
         addressDetail.setLandmark(rs.getString("landmark"));
         addressDetail.setCity(rs.getString("city"));
         addressDetail.setLocality(rs.getString("locality"));

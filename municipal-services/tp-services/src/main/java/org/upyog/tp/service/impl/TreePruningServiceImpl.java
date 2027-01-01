@@ -201,6 +201,7 @@ public class TreePruningServiceImpl implements TreePruningService {
                         .build()
                 : null;
         return TreePruningBookingDetail.builder()
+                .tenantId(booking.getTenantId())
                 .bookingNo(booking.getBookingNo())
                 .bookingStatus(booking.getBookingStatus())
                 .mobileNumber(booking.getMobileNumber())

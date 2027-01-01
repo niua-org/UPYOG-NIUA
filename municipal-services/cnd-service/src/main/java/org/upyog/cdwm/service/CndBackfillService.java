@@ -9,7 +9,7 @@ import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import java.util.Objects;
-import org.upyog.cdwm.web.models.CNDAddressDetail;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.web.models.CNDApplicantDetail;
 import org.upyog.cdwm.web.models.CNDApplicationDetail;
 import digit.models.coremodels.user.enums.AddressType;
@@ -91,7 +91,7 @@ public class CndBackfillService {
                                 .emailId((String) row.get("email_id"))
                                 .alternateMobileNumber((String) row.get("alternate_mobile_number"))
                                 .build();
-                        CNDAddressDetail addr = buildLegacyAddress(row);
+                        AddressV2 addr = buildLegacyAddress(row);
                         CNDApplicationDetail detail = CNDApplicationDetail.builder()
                                 .tenantId(tenantId)
                                 .applicantDetail(applicant)
@@ -105,7 +105,7 @@ public class CndBackfillService {
                     }
                 }
                 if (addressId == null && StringUtils.hasText(userUuid) && config.isAddressAutoCreate()) {
-                    CNDAddressDetail addr = buildLegacyAddress(row);
+                    AddressV2 addr = buildLegacyAddress(row);
                     if (addr != null) {
                         CNDApplicationDetail detail = CNDApplicationDetail.builder()
                                 .tenantId(tenantId)
@@ -148,7 +148,7 @@ public class CndBackfillService {
      * @param row backfill result row map
      * @return mapped {@link org.upyog.cdwm.web.models.CNDAddressDetail}, or {@code null}
      */
-    private CNDAddressDetail buildLegacyAddress(Map<String, Object> row) {
+    private AddressV2 buildLegacyAddress(Map<String, Object> row) {
         String addressLine1 = (String) row.get("address_line_1");
         String locality = (String) row.get("locality");
         if (!StringUtils.hasText(addressLine1) && !StringUtils.hasText(locality)) {
@@ -162,15 +162,15 @@ public class CndBackfillService {
                 type = AddressType.CORRESPONDENCE;
             }
         }
-        return CNDAddressDetail.builder()
+        return AddressV2.builder()
                 .houseNumber((String) row.get("house_number"))
-                .addressLine1(addressLine1)
-                .addressLine2((String) row.get("address_line_2"))
+                .address(addressLine1)
+                .address2((String) row.get("address_line_2"))
                 .landmark((String) row.get("landmark"))
                 .city((String) row.get("city"))
                 .locality(locality)
                 .pinCode((String) row.get("pincode"))
-                .addressType(type)
+                .type(type)
                 .build();
     }
 }
