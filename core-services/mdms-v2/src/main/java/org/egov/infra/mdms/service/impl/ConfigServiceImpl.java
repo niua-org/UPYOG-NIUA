@@ -307,33 +307,69 @@ public class ConfigServiceImpl implements ConfigService {
         String searchId = isBlank(id) ? null : validateSearchId(id);
         String safeStatus = isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
         boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(configType);
-        boolean previewStatus = safeStatus == null || DRAFT.equals(safeStatus) || PENDING.equals(safeStatus);
-        boolean preview = theme && (searchId != null || safeStatus != null) && previewStatus
-                && !APPROVED.equals(safeStatus) && !Boolean.TRUE.equals(isActive);
+
+        // When an exact id is supplied (with or without status), return directly — no auth needed.
+        // If status is not given, resolve it from DB so the correct record is returned.
+        // The API is whitelisted at gateway level; service-level auth is skipped for all id-based lookups.
+        if (theme && searchId != null) {
+            if (safeStatus == null) {
+                Config existing = configRepository.findByIdAndTenantId(searchId, tenantId);
+                if (existing != null && existing.getStatus() != null) {
+                    safeStatus = existing.getStatus().trim().toUpperCase(Locale.ROOT);
+                }
+            }
+            String searchEnvironment = isBlank(environment) ? null : environment.trim().toUpperCase(Locale.ROOT);
+            return configRepository.search(searchId, tenantId, configType, searchEnvironment,
+                    themeType, businessService, module, safeStatus, isActive, offset, limit);
+        }
+
+        // preview=true only when the resolved or explicit status is DRAFT or PENDING on a THEME config.
+        boolean previewStatus = DRAFT.equals(safeStatus) || PENDING.equals(safeStatus);
+        boolean preview = theme && previewStatus && !Boolean.TRUE.equals(isActive);
+
+        // themeSelection: unauthenticated listing of all themes (no status filter, no id) — resolved to APPROVED below
+        // unless the caller holds THEME_ADMIN, in which case APPROVED themes are shown for selection.
         boolean themeSelection = theme && searchId == null && safeStatus == null && !Boolean.TRUE.equals(isActive);
+
+        // unpublished covers any case where non-DEPLOYED records may be returned.
         boolean unpublished = preview || APPROVED.equals(safeStatus) || themeSelection;
+
+        // Attempt token verification only for THEME configs that may return non-DEPLOYED records,
+        // or for open listings where role-based filtering (THEME_ADMIN / CONFIG_ADMIN) may apply.
         boolean verifyLogin = theme && (unpublished || (searchId == null && safeStatus == null
                 && !Boolean.TRUE.equals(isActive)));
         User verifiedUser = verifyLogin && requestInfo != null && !isBlank(requestInfo.getAuthToken())
                 ? configAuthService.authenticate(requestInfo.getAuthToken()) : null;
+
         boolean admin = theme ? verifiedUser != null && hasConfigAdminRole(verifiedUser)
                 : hasConfigAdminRole(requestInfo);
         boolean themeAdmin = theme && verifiedUser != null && hasThemeAdminRole(verifiedUser);
+
+        // allowedOrigin: browser origin matches the configured preview whitelist.
         boolean allowedOrigin = preview && isPreviewOriginAllowed(origin);
         String actorId = verifiedUser == null ? null : verifiedUser.getUuid();
+
+        // authenticatedPreview: logged-in non-admin creator previewing their own DRAFT/PENDING.
+        // Allowed when the request comes from a whitelisted origin OR directly (no Origin header — e.g. Postman / internal call).
         boolean authenticatedPreview = preview && !admin && !isBlank(actorId)
                 && (allowedOrigin || isBlank(origin));
+
         if (!admin) {
             if (themeSelection && themeAdmin) {
+                // THEME_ADMIN browsing available themes — show APPROVED ones for selection.
                 safeStatus = APPROVED;
             } else if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !authenticatedPreview) {
+                // Caller requested a non-DEPLOYED status but is neither CONFIG_ADMIN nor an authenticated creator.
                 if (verifiedUser == null) {
+                    // No valid token supplied — require login before exposing unpublished configs.
                     throw configError(ConfigConstants.CONFIG_AUTH_REQUIRED, ConfigConstants.CONFIG_AUTH_REQUIRED_MESSAGE);
                 }
+                // Token is valid but the role is insufficient.
                 throw configError(
                         ConfigConstants.CONFIG_ADMIN_REQUIRED,
                         "CONFIG_ADMIN role is required to search unpublished configs");
             } else if (!authenticatedPreview) {
+                // Default public access — restrict results to DEPLOYED configs only.
                 safeStatus = DEPLOYED;
             }
         }
