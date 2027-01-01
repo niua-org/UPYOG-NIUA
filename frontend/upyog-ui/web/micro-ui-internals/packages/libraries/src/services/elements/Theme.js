@@ -90,33 +90,8 @@ const getCurrentTenantId = () => (typeof window !== "undefined" ? window.globalC
 const getThemeEnvironment = () =>
   typeof window !== "undefined" ? window.globalConfigs?.getConfig?.("THEME_ENVIRONMENT") || undefined : undefined;
 
-/**
- * Checks whether the current user (or logged-in employee session on the same origin)
- * has the `CONFIG_ADMIN` role, so theme preview by `?themeId=` is restricted to admins.
- *
- * @returns {boolean} True when the user has `CONFIG_ADMIN` access
- */
-const isConfigAdmin = () => {
-  if (typeof window === "undefined") return false;
-  if (window.Digit?.UserService?.hasAccess?.(["CONFIG_ADMIN"])) return true;
-  try {
-    const empInfo = JSON.parse(window.localStorage.getItem("Employee.user-info"));
-    return Array.isArray(empInfo?.roles) && empInfo.roles.some((r) => r?.code === "CONFIG_ADMIN");
-  } catch (e) {
-    return false;
-  }
-};
-
-/**
- * Reads an optional `themeId` from the current URL query string (`?themeId=...`)
- * only for `CONFIG_ADMIN` users previewing a theme from Workbench.
- *
- * @returns {string|undefined} The themeId for CONFIG_ADMIN users, otherwise undefined
- */
-export const getThemeIdFromQuery = () => {
-  if (typeof window === "undefined" || !isConfigAdmin()) return undefined;
-  return new URLSearchParams(window.location.search).get("themeId") || undefined;
-};
+const getThemeIdFromQuery = () =>
+  typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("themeId") || undefined : undefined;
 
 const getCacheKey = (tenantId, themeType) => `${THEME_CACHE_KEY_PREFIX}${tenantId || "default"}.${themeType}`;
 
@@ -189,7 +164,7 @@ export const ThemeService = {
    * @param {Object} [params]
    * @param {string} [params.tenantId] - Tenant to search; defaults to `Digit.ULBService.getStateId()`
    * @param {string} [params.themeType] - ThemeTypes.CITIZEN or ThemeTypes.EMPLOYEE; defaults to the current route
-   * @param {string} [params.themeId] - Optional theme record ID; defaults to `?themeId=` query param when previewing
+   * @param {string} [params.themeId] - Optional theme record ID; defaults to `?themeId=` query param
    * @returns {Promise<Object>} The MDMS response when a theme was applied, otherwise the bundled default
    */
   getTheme: async ({ tenantId, themeType, themeId } = {}) => {
@@ -203,9 +178,8 @@ export const ThemeService = {
           themeType: resolvedThemeType,
           configType: "THEME",
           environment: getThemeEnvironment(),
-          // Include themeId only when provided (e.g., Workbench theme preview redirect)
           ...(resolvedThemeId && { themeId: resolvedThemeId }),
-          isActive: true,
+          isActive: !resolvedThemeId,
         },
       };
 
@@ -215,12 +189,15 @@ export const ThemeService = {
         method: "POST",
         userService: true,
         auth: true,
-        useCache: true,
+        useCache: !resolvedThemeId,
       });
       const extend = getThemeExtend(response);
       if (extend) {
-        // Do not cache preview themes (when resolvedThemeId is set) in localStorage
-        ThemeService.applyTheme(response, { tenantId: payload.config.tenantId, themeType: resolvedThemeType, cache: !resolvedThemeId });
+        ThemeService.applyTheme(response, {
+          tenantId: payload.config.tenantId,
+          themeType: resolvedThemeType,
+          cache: !resolvedThemeId,
+        });
         return response;
       }
 

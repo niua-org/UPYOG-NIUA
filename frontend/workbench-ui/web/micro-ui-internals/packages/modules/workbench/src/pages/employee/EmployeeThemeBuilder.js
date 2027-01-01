@@ -79,16 +79,23 @@ const PALETTE_DESCRIPTIONS = {
     Color15: "Color15",
 };
 
+// Environment this deployment reads themes from (THEME_ENVIRONMENT globalConfig); mdms-v2 calls production PROD
+const CONFIGURED_ENVIRONMENT = (window?.globalConfigs?.getConfig?.("THEME_ENVIRONMENT") || "PROD").toUpperCase();
+const DEFAULT_ENVIRONMENT = CONFIGURED_ENVIRONMENT === "PRODUCTION" ? "PROD" : CONFIGURED_ENVIRONMENT;
+
 /**
  * Target MDMS environments selectable in the Save Theme modal (matching `mdms-v2` codes).
+ * The configured environment is added when it is not one of the standard three (for example DEV).
  *
  * @type {Array<{code: string, name: string}>}
  */
-const ENVIRONMENT_OPTIONS = [
-    { code: "PROD", name: "PROD" },
-    { code: "UAT", name: "UAT" },
-    { code: "TEST", name: "TEST" },
-];
+const ENVIRONMENT_OPTIONS = [...new Set(["PROD", "UAT", "TEST", DEFAULT_ENVIRONMENT])].map((code) => ({ code, name: code }));
+
+// Login page of each upyog-ui area, opened by Preview
+const PREVIEW_LOGIN_PATHS = {
+    CITIZEN: "/upyog-ui/citizen/login",
+    EMPLOYEE: "/upyog-ui/employee/user/login",
+};
 
 /**
  * LiveThemePreviewPanel Component
@@ -314,11 +321,9 @@ const EmployeeThemeBuilder = () => {
     const [isDefaultTheme, setIsDefaultTheme] = useState(true);
     // Who the theme is for (CITIZEN / EMPLOYEE), chosen in the save popup. Defaults to EMPLOYEE to preserve earlier behaviour.
     const [themeType, setThemeType] = useState(() => USER_TYPE_OPTIONS.find((opt) => opt.code === "EMPLOYEE")?.code || "EMPLOYEE");
-    const [environment, setEnvironment] = useState(() => {
-        const configuredEnv = window?.globalConfigs?.getConfig?.("THEME_ENVIRONMENT");
-        const normalizedEnv = configuredEnv === "PRODUCTION" ? "PROD" : configuredEnv;
-        return ENVIRONMENT_OPTIONS.some((opt) => opt.code === normalizedEnv) ? normalizedEnv : "PROD";
-    });
+    const [environment, setEnvironment] = useState(DEFAULT_ENVIRONMENT);
+    // Stores the created theme's ID so subsequent Save/Preview clicks call _update instead of _create
+    const [savedThemeId, setSavedThemeId] = useState(null);
     const [copiedJson, setCopiedJson] = useState(false);
     const [toast, setToast] = useState(null);
 
@@ -435,7 +440,6 @@ const EmployeeThemeBuilder = () => {
             configType: "THEME",
             themeName: themeName || "Employee Theme",
             environment,
-            isActive: true,
             setAsDefault: isDefaultTheme,
             config: {
                 theme: {
@@ -453,19 +457,19 @@ const EmployeeThemeBuilder = () => {
         });
     }, [compiledFullConfig]);
 
-    // upyog-ui URL for preview: uses UPYOG_UI_ORIGIN if configured; otherwise only falls back in dev/testing
-    // (localhost:3001 on local dev, current origin on UAT/TEST). Disabled in PROD when UPYOG_UI_ORIGIN is unset.
+    // upyog-ui URL for preview: uses UPYOG_UI_ORIGIN (or the older UPYOG_EMPLOYEE_URL) if configured, for deployments
+    // on separate hosts. Otherwise the current origin, where /workbench-ui and /upyog-ui are served together
+    // (localhost:3001 on local dev).
     const isLocalhost =
         typeof window !== "undefined" &&
         (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-    const configuredOrigin = (window?.globalConfigs?.getConfig?.("UPYOG_UI_ORIGIN") || "").replace(/\/$/, "");
-    const fallbackOrigin = isLocalhost
-        ? "http://localhost:3001"
-        : environment !== "PROD" && typeof window !== "undefined"
-          ? window.location.origin
-          : "";
-    const upyogUiOrigin = configuredOrigin || fallbackOrigin;
-    const previewUrl = upyogUiOrigin ? `${upyogUiOrigin}/upyog-ui/${themeType.toLowerCase()}/login` : "";
+    const configuredOrigin = (
+        window?.globalConfigs?.getConfig?.("UPYOG_UI_ORIGIN") ||
+        window?.globalConfigs?.getConfig?.("UPYOG_EMPLOYEE_URL")?.split("/upyog-ui")[0] ||
+        ""
+    ).replace(/\/$/, "");
+    const upyogUiOrigin = configuredOrigin || (isLocalhost ? "http://localhost:3001" : window.location.origin);
+    const previewUrl = `${upyogUiOrigin}${PREVIEW_LOGIN_PATHS[themeType]}`;
 
     /**
      * Opens the Save Theme confirmation modal for either plain Save or Save & Preview.
@@ -484,7 +488,8 @@ const EmployeeThemeBuilder = () => {
     const handlePreviewTheme = useCallback(() => openSaveThemeModal(true), [openSaveThemeModal]);
 
     /**
-     * Validates the modal form, submits the compiled theme config to MDMS (`/mdms-v2/v1/config/_create`),
+     * Validates the modal form, submits the compiled theme config to MDMS
+     * (`/mdms-v2/v1/config/_create` on first save, `/mdms-v2/v1/config/_update` once `savedThemeId` exists),
      * and opens the upyog-ui preview tab with `?themeId=` when triggered via Preview.
      *
      * @returns {Promise<void>}
@@ -506,15 +511,29 @@ const EmployeeThemeBuilder = () => {
             return;
         }
 
-        const payload = { config: compiledFullConfig };
+        const isUpdate = Boolean(savedThemeId);
+        const status = openPreviewAfterSave ? "DRAFT" : "PUBLISH";
+        const payload = {
+            config: {
+                ...compiledFullConfig,
+                status,
+                ...(isUpdate && { id: savedThemeId }),
+            },
+            action: openPreviewAfterSave ? "DRAFT" : "PUBLISH"
+        };
 
         try {
             const response = await Digit.CustomService.getResponse({
-                url: "/mdms-v2/v1/config/_create",
+                url: isUpdate ? "/mdms-v2/v1/config/_update" : "/mdms-v2/v1/config/_create",
                 method: "POST",
                 userService: true,
                 body: payload,
             });
+
+            const resolvedThemeId = response?.Configs?.[0]?.id || response?.config?.id || response?.id || savedThemeId;
+            if (resolvedThemeId) {
+                setSavedThemeId(resolvedThemeId);
+            }
 
             setShowSaveModal(false);
             setToast({
@@ -524,19 +543,9 @@ const EmployeeThemeBuilder = () => {
 
             if (openPreviewAfterSave) {
                 setOpenPreviewAfterSave(false);
-                if (previewUrl) {
-                    // Pass the newly created theme's ID in the query string so upyog-ui previews that specific theme
-                    const themeId = response?.Configs?.[0]?.id || response?.config?.id || response?.id;
-                    const targetUrl = themeId
-                        ? `${previewUrl}?themeId=${encodeURIComponent(themeId)}`
-                        : previewUrl;
-                    window.open(targetUrl, "_blank", "noopener,noreferrer");
-                } else {
-                    setToast({
-                        key: "error",
-                        label: t("WBH_PREVIEW_URL_NOT_CONFIGURED"),
-                    });
-                }
+                // Pass the theme's ID in the query string so upyog-ui previews that specific theme
+                const targetUrl = resolvedThemeId ? `${previewUrl}?themeId=${encodeURIComponent(resolvedThemeId)}` : previewUrl;
+                window.open(targetUrl, "_blank", "noopener,noreferrer");
             }
         } catch (err) {
             console.error("Save Theme API Error:", err);
@@ -551,7 +560,7 @@ const EmployeeThemeBuilder = () => {
                 label: errorMessage,
             });
         }
-    }, [themeName, isDefaultTheme, compiledFullConfig, t, openPreviewAfterSave, previewUrl]);
+    }, [themeName, isDefaultTheme, compiledFullConfig, savedThemeId, t, openPreviewAfterSave, previewUrl]);
     return (
         <div className="employee-theme-builder-wrapper">
             {/* Modern Header Banner */}
@@ -570,8 +579,6 @@ const EmployeeThemeBuilder = () => {
                         onClick={handlePreviewTheme}
                         className="preview-json-btn"
                         type="button"
-                        disabled={!previewUrl}
-                        title={previewUrl ? undefined : t("WBH_PREVIEW_URL_NOT_CONFIGURED")}
                     >
                         <ThemePreviewIcon fill="#FFFFFF" width="16" height="16" />
                         {t("WBH_PREVIEW")}
