@@ -75,7 +75,7 @@ upyog:
     request-info-api-id: ${UPYOG_MCP_REQUEST_INFO_API_ID:Rainmaker}
     user-session-tenant-id: ${UPYOG_MCP_USER_SESSION_TENANT_ID:pg}
     redis:
-      enabled: ${REDIS_ENABLED:true}
+      enabled: ${REDIS_ENABLED:false}
       uri: ${REDIS_URI:redis://localhost:6379}
     allowed-gateway-prefixes:
       - /pgr-services/

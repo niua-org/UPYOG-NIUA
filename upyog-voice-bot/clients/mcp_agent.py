@@ -53,7 +53,7 @@ def pgr_categories(phone: Optional[str]) -> dict:
         "service": "pgr",
         "master": "ServiceDefs",
         "tenantId": _state_tenant(user),
-    }, token)
+    }, token, user_uuid=user.get("uuid"))
     defs = (((result.get("data") or {}).get("RAINMAKER-PGR") or {}).get("ServiceDefs") or [])
     structured: Dict[str, List[dict]] = {}
     for item in defs:
@@ -81,7 +81,7 @@ def pgr_search(phone: Optional[str], complaint_id: Optional[str]) -> List[dict]:
         "filters": filters,
         "page": 0,
         "size": 10,
-    }, token)
+    }, token, user_uuid=user.get("uuid"))
     rows = []
     for item in result.get("items") or []:
         service = item.get("service") or item
@@ -117,7 +117,7 @@ def pgr_create(details: Dict[str, Any], phone: Optional[str]) -> str:
             },
         },
     }
-    confirmed = _prepare_and_confirm("pgr", "create", payload, token)
+    confirmed = _prepare_and_confirm("pgr", "create", payload, token, user_uuid=user.get("uuid"))
     items = confirmed.get("items") or []
     ticket = None
     if items:
@@ -148,7 +148,7 @@ def master_names(module_name: str, master_name: str, phone: Optional[str] = None
         "service": service,
         "master": master_name,
         "tenantId": _state_tenant(user),
-    }, token)
+    }, token, user_uuid=user.get("uuid"))
     module_data = (result.get("data") or {}).get(module_name) or {}
     items = module_data.get(master_name) or []
     names = []
@@ -176,7 +176,7 @@ def search_bookings(mobile_number: str, booking_no: Optional[str], status: Optio
         "filters": filters,
         "page": 0,
         "size": 4,
-    }, token)
+    }, token, user_uuid=user.get("uuid"))
     items = result.get("items") or []
     if latest and items:
         items = items[:1]
@@ -190,7 +190,7 @@ def bill_text(booking_no: str, mobile_number: Optional[str]) -> str:
         "businessService": "adv-services",
         "consumerCode": booking_no,
         "tenantId": _city_tenant(user),
-    }, token)
+    }, token, user_uuid=user.get("uuid"))
     if not result.get("hasPendingBill"):
         return "Could not find a bill for this booking."
     bills = (result.get("billingResponse") or {}).get("Bill") or []
@@ -231,7 +231,7 @@ def create_advertisement(details: Dict[str, Any]) -> str:
             "pincode": details.get("pincode") or _bd.get("default_pincode") or "",
         },
     }
-    confirmed = _prepare_and_confirm("advertisement", "create", payload, token)
+    confirmed = _prepare_and_confirm("advertisement", "create", payload, token, user_uuid=user.get("uuid"))
     items = confirmed.get("items") or []
     booking_no = None
     if items:
@@ -243,20 +243,20 @@ def create_advertisement(details: Dict[str, Any]) -> str:
     return "The booking was sent, but no application number was returned."
 
 
-def _prepare_and_confirm(service: str, operation: str, payload: Dict[str, Any], token: str) -> Dict[str, Any]:
+def _prepare_and_confirm(service: str, operation: str, payload: Dict[str, Any], token: str, user_uuid: Optional[str] = None) -> Dict[str, Any]:
     """prepare_action never writes. confirm_action sends only the body stored in the token."""
     client = _client()
     prepared = client.call_tool("prepare_action", {
         "service": service,
         "operation": operation,
         "payload": payload,
-    }, token)
+    }, token, user_uuid=user_uuid)
     confirmation = prepared.get("confirmationToken")
     if not confirmation:
         logger.info("MCP prepare did not return a token: %s", prepared.get("code"))
         return prepared
     logger.info("MCP prepared %s %s; confirming after the citizen already agreed in the voice flow", service, operation)
-    return client.call_tool("confirm_action", {"confirmationToken": confirmation}, token)
+    return client.call_tool("confirm_action", {"confirmationToken": confirmation}, token, user_uuid=user_uuid)
 
 
 def friendly(exc: Exception, fallback: str) -> str:

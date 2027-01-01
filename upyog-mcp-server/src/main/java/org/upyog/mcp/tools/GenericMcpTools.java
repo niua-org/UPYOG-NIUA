@@ -131,6 +131,15 @@ public class GenericMcpTools {
                 () -> operations.paymentLink(businessService, consumerCode, tenantId));
     }
 
+    /**
+     * Checks slot availability for booking services that expose a {@code slot_search} operation
+     * (currently {@code advertisement} and {@code venue-booking}).
+     *
+     * @param service  service id from {@code list_services}
+     * @param criteria slot search criteria matching the service descriptor's {@code slot_search} schema
+     * @return projected slot availability items with {@code untrustedData} and {@code correlationId},
+     *         or a standard error map when the service or criteria are invalid
+     */
     @McpTool(name= "slot_search", description = "Check slot availability for a booking service such as advertisement or venue-booking. Only descriptor fields are accepted.",
             annotations=@McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true))
     public Map<String, Object> slotSearch(

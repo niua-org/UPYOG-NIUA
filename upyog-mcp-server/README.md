@@ -41,7 +41,7 @@ If you omit `x-correlation-id`, the server creates one and returns it on the HTT
 }
 ```
 
-Use the environment gateway base URL. For local MCP-only debugging without the gateway, use `http://localhost:8088/mcp`, `auth-token`, and `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false`.
+Use the environment gateway base URL. For local MCP-only debugging without the gateway, use `http://localhost:8080/mcp`, `auth-token`, and `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false`.
 
 ## Request flow
 
@@ -138,7 +138,7 @@ A **create** flow adds `lookup_master` / `prepare_action` (hop 2 reads only), us
 | Mode | MCP URL | Headers | MCP env |
 |------|---------|---------|---------|
 | Production-like | `{gateway}/upyog-mcp-server/mcp` | `auth-token` | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=true` (default) |
-| Direct MCP | `http://localhost:8088/mcp` | `auth-token` | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false` |
+| Direct MCP | `http://localhost:8080/mcp` | `auth-token` | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false` |
 
 Hop 2 still uses the gateway for business APIs unless you change that separately.
 
