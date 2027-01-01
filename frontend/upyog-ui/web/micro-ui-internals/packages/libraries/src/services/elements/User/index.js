@@ -103,8 +103,8 @@ export const UserService = {
       userService: true,
       data: {
         user: details,
-      },
-      params: { tenantId: stateCode },
+        tenantId:stateCode
+      }
     }),
 
   hasAccess: (accessTo) => {
