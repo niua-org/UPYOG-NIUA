@@ -14,6 +14,14 @@ export const CNDSearch = {
     return response;
   },
 
+  /**
+   * Fetches the first matching CND application from `/_search` or `/_detailsearch`.
+   *
+   * @param {string} tenantId Tenant identifier.
+   * @param {Object} [filters={}] Query filters forwarded to the endpoint.
+   * @param {boolean} [isDetailSearch=false] When `true`, queries `/_detailsearch` instead of `/_search`.
+   * @returns {Promise<Object>} First CND application record from the response.
+   */
   application: async (tenantId, filters = {}, isDetailSearch = false) => {
     const response = isDetailSearch
       ? await CNDService.detailSearch({ tenantId, filters })
@@ -115,6 +123,16 @@ export const CNDSearch = {
     ];
   },
 
+  /**
+   * Fetches full CND application details via `/_detailsearch` and transforms them for employee views.
+   *
+   * @param {Function} t Translation function.
+   * @param {string} tenantId Tenant identifier.
+   * @param {string} applicationNumber Unique application number.
+   * @param {string} [userType] User type requesting the details.
+   * @param {Object} [args] Additional search filters forwarded to `/_detailsearch`.
+   * @returns {Promise<Object>} Transformed application details payload.
+   */
   applicationDetails: async (t, tenantId, applicationNumber, userType, args) => {
     const filter = { applicationNumber, ...args };
     const response = await CNDSearch.application(tenantId, filter, true);

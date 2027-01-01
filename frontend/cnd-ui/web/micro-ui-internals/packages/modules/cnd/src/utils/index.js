@@ -36,7 +36,14 @@ export const checkForNA = (value = "") => {
 };
 
 
-// Create Payload for the CND Application
+/**
+ * Builds the request payload for creating a CND pickup application.
+ *
+ * @param {Object} data Collected form session data (`tenantId`, `owner`, `address`, `propertyNature`, `wasteType`).
+ * @param {Object} [options={}] Optional payload flags.
+ * @param {boolean} [options.includeApplicant=true] Whether to include `applicantDetail` on `cndApplication`.
+ * @returns {{ cndApplication: Object }} Formatted CND application create payload.
+ */
 export const cndPayload = (data, { includeApplicant = true } = {}) => {
   const user = Digit.UserService.getUser();
   const addressId = data?.address?.addressId;
@@ -59,6 +66,7 @@ export const cndPayload = (data, { includeApplicant = true } = {}) => {
       houseArea: data?.propertyNature?.houseArea,
       applicantDetailId: (user?.info?.mobileNumber === data?.owner?.mobileNumber) ? user?.info?.uuid : null,
       addressDetailId: addressId || null,
+      locality: data?.address?.locality?.code || data?.address?.locality || null,
       totalWasteQuantity: data?.wasteType?.wasteQuantity,
       typeOfConstruction: data?.propertyNature?.constructionType?.code,
       noOfTrips: 0,

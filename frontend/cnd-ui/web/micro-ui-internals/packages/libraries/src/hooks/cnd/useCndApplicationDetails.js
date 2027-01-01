@@ -14,6 +14,17 @@
 import { queryTemplate } from "../../common/queryTemplate";
 import { CNDSearch } from "../../services/molecules/CND/Search";
 
+/**
+ * Hook to fetch and structure CND application details via the `/_detailsearch` endpoint.
+ *
+ * @param {Function} t Translation function for internationalization.
+ * @param {string} tenantId Tenant identifier for the application.
+ * @param {string} applicationNumber Unique application number to fetch.
+ * @param {Object} [config={}] Optional configuration object for React Query.
+ * @param {string} [userType] User type accessing the application details.
+ * @param {Object} [args] Additional query arguments forwarded to the search request.
+ * @returns {Object} React Query result object containing `applicationData` and `applicationDetails`.
+ */
 const useCndApplicationDetails = (t, tenantId, applicationNumber, config = {}, userType, args) => {
   const queryKey = [
     "APPLICATION_SEARCH",

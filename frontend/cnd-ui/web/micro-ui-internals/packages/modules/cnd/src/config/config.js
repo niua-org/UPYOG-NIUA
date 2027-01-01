@@ -98,6 +98,7 @@ export const Config =
                 "requiredFields": {
                     "landmark": false,
                     "addressLine2": false,
+                    "streetName": false,
                 },
                 "timeLine":[{
                     "currentStep":5,

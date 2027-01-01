@@ -21,6 +21,17 @@ In Parent Component,  we are passing the data as a props coming through params (
   };
 
 
+  /**
+   * Summary / review screen rendered before submitting a CND pickup request.
+   * Prompts citizen users for profile-update consent when editable applicant fields differ
+   * from their logged-in profile; employees always submit `applicantDetail` directly.
+   *
+   * @param {Object} props Component props.
+   * @param {Function} props.onSubmit Submission callback invoked with `{ updateProfileConsent }`.
+   * @param {Object} [props.value={}] Session form data (`owner`, `address`, `propertyNature`, `wasteType`).
+   * @param {boolean} [props.isSubmitting=false] Disables submit and modal actions while submission is in flight.
+   * @returns {React.ReactElement} Summary card and optional profile consent modal.
+   */
   const CndCheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
     const { t } = useTranslation();
     const {owner, address, propertyNature, wasteType} = value;
@@ -32,7 +43,8 @@ In Parent Component,  we are passing the data as a props coming through params (
     };
 
     const userInfo = Digit.UserService.getUser()?.info || {};
-    const isApplicantModified = Digit.Utils.isApplicantDetailsModified(owner, userInfo);
+    const isCitizen = userInfo?.type === "CITIZEN";
+    const isApplicantModified = isCitizen && Digit.Utils.isApplicantDetailsModified(owner, userInfo);
 
     const handleSubmitClick = () => {
       if (isApplicantModified) {
