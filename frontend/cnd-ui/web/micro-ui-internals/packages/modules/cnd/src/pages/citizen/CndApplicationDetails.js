@@ -28,7 +28,8 @@ const CndApplicationDetails = () => {
   const { isLoading, data } = Digit.Hooks.cnd.useCndSearchApplication(
     {
       tenantId,
-      filters: { applicationNumber: applicationNumber, isUserDetailRequired:true},
+      filters: { applicationNumber: applicationNumber },
+      isDetailSearch: true,
     },
   ); 
 
@@ -225,13 +226,9 @@ const operationRows = cndData.wasteTypeDetails.map((items, index) => ({
           </StatusTable>
           <CardSubHeader className="cnd-citizen-app-details-sub-header">{t("CND_WASTE_PICKUP_ADDRESS")}</CardSubHeader>
           <StatusTable>
-            <Row className="border-none" label={t("HOUSE_NO")} text={cndData?.addressDetail?.houseNumber || t("CS_NA")} />
-            <Row className="border-none" label={t("ADDRESS_LINE1")} text={cndData?.addressDetail?.addressLine1 || t("CS_NA")} />
-            <Row className="border-none" label={t("ADDRESS_LINE2")} text={cndData?.addressDetail?.addressLine2|| t("CS_NA")} />
-            <Row className="border-none" label={t("LANDMARK")} text={cndData?.addressDetail?.landmark || t("CS_NA")} />
-            <Row className="border-none" label={t("CITY")} text={cndData?.addressDetail?.city|| t("CS_NA")} />
-            <Row className="border-none" label={t("LOCALITY")} text={cndData?.addressDetail?.locality|| t("CS_NA")} />
-            <Row className="border-none" label={t("PINCODE")} text={cndData?.addressDetail?.pinCode|| t("CS_NA")} />
+            {Digit.Utils.getAddressDisplayRows(cndData?.addressDetail, t).map(({ key, title, value }) => (
+              <Row key={key} className="border-none" label={title} text={value} />
+            ))}
           </StatusTable>
 
           <CardSubHeader className="cnd-citizen-app-details-sub-header">{t("CND_WASTE_DETAILS")}</CardSubHeader>
