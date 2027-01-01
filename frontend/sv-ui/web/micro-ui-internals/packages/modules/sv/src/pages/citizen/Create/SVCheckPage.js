@@ -86,16 +86,16 @@ const WizardReview = ({ value, documents, previews, agree, onDeclarationChange, 
   const nameWithInvolvement = (name, involved) => hasReviewValue(name) ? (
     <span>{name} <span className="astericColor">({t(involved ? "INVOLVED" : "NOT INVOLVED")})</span></span>
   ) : undefined;
-  const addressFields = (details) => [
-    ["SV_HOUSE_NO", details.houseNo],
-    ["SV_ADDRESS_LINE1", details.addressline1],
-    ["SV_ADDRESS_LINE2", details.addressline2],
-    ["STREET_NAME", details.streetName],
-    ["SV_CITY", option(details.city?.city || details.city)],
-    ["SV_LOCALITY", option(details.locality)],
-    ["SV_ADDRESS_PINCODE", details.pincode],
-    ["SV_LANDMARK", details.landmark],
-  ];
+  const addressFields = (details) =>
+    Digit.Utils.getAddressDisplayRows(
+      Digit.Utils.getAddressPayload({
+        ...details,
+        addressLine1: details?.addressline1,
+        addressLine2: details?.addressline2,
+        city: { city: { name: details?.city?.city?.name || details?.city?.name } },
+      }),
+      t
+    ).map(({ title, value: val }) => [title, val]);
   const documentValue = (document) => {
     const name = translated(document.documentType) || t("SV_DOCUMENT_DETAILS_LABEL");
     const url = previews.find(({ fileStoreId }) => fileStoreId === document.fileStoreId)?.url;
@@ -501,37 +501,24 @@ const SVCheckPage = ({ onSubmit, editdata, value = {}, renewalData, applicationW
             )}
           <CardSubHeader>{t("SV_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable style={applicationWizard ? undefined : { marginTop: "30px", marginBottom: "30px" }}>
-            <Row
-              label={t("SV_ADDRESS_LINE1")}
-              text={`${t(checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.addressLine1 : address?.addressline1))}`}
-              actionButton={(isRenew) ? null : <ActionButton applicationWizard={applicationWizard} step="address-details" />}
-            />
-            <Row
-              label={t("SV_ADDRESS_LINE2")}
-              text={`${t(checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.addressLine2 : address?.addressline2))}`}
-            />
-            <Row
-              label={t("STREET_NAME")}
-              text={checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.streetName : address?.streetName)}
-            />
-            <Row
-              label={t("SV_CITY")}
-              text={`${t(checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.city : address?.city?.city?.name))}`}
-            />
-            <Row
-              label={t("SV_LOCALITY")}
-              text={`${t(checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.locality : address?.locality?.i18nKey))}`}
-            />
-            <Row
-              label={t("SV_ADDRESS_PINCODE")}
-              text={`${t(checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.pincode : address?.pincode))}`}
-            />
-            {(renewalData?.addressDetails?.[0]?.landmark || address?.landmark) ?
+            {Digit.Utils.getAddressDisplayRows(
+              (isRenew && isMakePayment)
+                ? renewalData?.addressDetails?.[0]
+                : Digit.Utils.getAddressPayload({
+                    ...address,
+                    addressLine1: address?.addressline1,
+                    addressLine2: address?.addressline2,
+                    city: { city: { name: address?.city?.city?.name || address?.city?.name } },
+                  }),
+              t
+            ).map(({ key, title, value }, index) => (
               <Row
-                label={t("SV_LANDMARK")}
-                text={`${t(checkForNA((isRenew && isMakePayment) ? renewalData?.addressDetails?.[0]?.landmark : address?.landmark))}`}
-              /> : null
-            }
+                key={key}
+                label={title}
+                text={value}
+                actionButton={index === 0 && !isRenew ? <ActionButton applicationWizard={applicationWizard} step="address-details" /> : undefined}
+              />
+            ))}
           </StatusTable>
 
           <CardSubHeader>{t("SV_ADDITIONAL_DETAILS")}</CardSubHeader>

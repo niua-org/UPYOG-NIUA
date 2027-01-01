@@ -82,15 +82,7 @@ const getSVAcknowledgementData = async (application, tenantInfo, t) => {
       {
         title: t("SV_ADDRESS_DETAILS"),
         asSectionHeader: true,
-        values: filterEmptyValues([
-          { title: t("SV_ADDRESS_LINE1"), value: application?.addressDetails[0]?.addressLine1 },
-          { title: t("SV_ADDRESS_LINE2"), value: application?.addressDetails[0]?.addressLine2 },
-          { title: t("STREET_NAME"), value: application?.addressDetails[0]?.streetName },
-          { title: t("SV_CITY"), value: application?.addressDetails[0]?.city },
-          { title: t("SV_LOCALITY"), value: application?.addressDetails[0]?.locality },
-          { title: t("SV_ADDRESS_PINCODE"), value: application?.addressDetails[0]?.pincode },
-          { title: t("SV_LANDMARK"), value: application?.addressDetails[0]?.landmark },
-        ]),
+        values: Digit.Utils.getAddressDisplayRows(application?.addressDetails?.[0], t),
       },
       // Add additional details section if beneficiary social schemes exist
       ...(application?.benificiaryOfSocialSchemes.length > 0 ? [{

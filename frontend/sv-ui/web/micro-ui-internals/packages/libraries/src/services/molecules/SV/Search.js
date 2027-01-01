@@ -112,14 +112,7 @@ export const SVSearch = {
       {
         title: "SV_ADDRESS_DETAILS",
         asSectionHeader: true,
-        values: filterEmptyValues([
-          { title: "SV_ADDRESS_LINE1", value: response?.addressDetails[0]?.addressLine1 },
-          { title: "SV_ADDRESS_LINE2", value: response?.addressDetails[0]?.addressLine2 },
-          { title: "SV_CITY",value: response?.addressDetails[0]?.city },
-          { title: "SV_LOCALITY",value: response?.addressDetails[0]?.locality},
-          { title: "SV_ADDRESS_PINCODE",value: response?.addressDetails[0]?.pincode},
-          { title: "SV_LANDMARK",value: response?.addressDetails[0]?.landmark},  
-        ]),
+        values: Digit.Utils.getAddressDisplayRows(response?.addressDetails?.[0], t),
       },
       {
         title: "SV_DOCUMENT_DETAILS_LABEL",
