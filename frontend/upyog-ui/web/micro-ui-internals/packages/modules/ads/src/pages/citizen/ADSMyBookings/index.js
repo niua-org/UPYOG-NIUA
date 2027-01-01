@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { CardHeader, CardLabel, CardSectionHeader, CardSubHeader, CardText, Dropdown, LinkButton, Loader, SectionAccordion, SubmitBar, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardHeader, CardLabel, CardSectionHeader, CardSubHeader, CardText, Dropdown, Loader, SearchIconSvg, SectionAccordion, SubmitBar, TextInput } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import AdsApplication from "./ads-application";
@@ -121,14 +121,17 @@ export const ADSMyApplications = () => {
             </div>
           </div>
           <div className="ads-flow-actions ads-flow-form-actions">
-            <LinkButton
-              label={t("ES_COMMON_CLEAR_ALL")}
+            <button
+              type="button"
+              className="ads-flow-button"
               onClick={() => {
                 setSearchTerm("");
                 setStatus(null);
               }}
-            />
-            <SubmitBar className="ads-flow-primary" submit label={t("ES_COMMON_SEARCH")} />
+            >
+              {t("ES_COMMON_CLEAR_ALL")}
+            </button>
+            <SubmitBar className="ads-flow-primary" submit label={<><span className="ads-flow-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}</>} />
           </div>
         </form>
       </SectionAccordion>

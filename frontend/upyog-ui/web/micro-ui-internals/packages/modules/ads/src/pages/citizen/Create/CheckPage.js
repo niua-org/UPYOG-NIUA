@@ -151,12 +151,13 @@ const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desk
           </Card>
 
           <Card className="ads-flow-card ads-flow-panel">
-            <CheckBox
-              label={t("ADS_FINAL_DECLARATION_MESSAGE")}
-              onChange={() => setAgree(!agree)}
-              checked={agree}
-              styles={{ height: "auto", marginBottom: "16px" }}
-            />
+            <div className="ads-declaration-checkbox">
+              <CheckBox
+                label={t("ADS_FINAL_DECLARATION_MESSAGE")}
+                onChange={() => setAgree(!agree)}
+                checked={agree}
+              />
+            </div>
             <div className="ads-flow-actions ads-flow-form-actions">
               <SubmitBar
                 className="ads-flow-primary"

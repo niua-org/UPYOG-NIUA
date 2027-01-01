@@ -174,23 +174,104 @@ function BookingDetails({ params, update, navigate, t, desktopTimer, bookingPath
           {message}
         </div>
       )}
-      <div className="ads-flow-columns">
-        <div ref={container}>
+      <div ref={container}>
+        <div className="ads-flow-columns">
+          <div>
+            {bookingSections.map(({ component, title, description, key, route }, index) => {
+              if (key === "documents") return null;
+              const Component = Digit.ComponentRegistryService.getComponent(component);
+              return (
+                <SectionAccordion
+                  key={key}
+                  id={`ads-section-${route}`}
+                  className="ads-flow-card"
+                  open={!editSection || editSection === route}
+                  summary={
+                    <>
+                      <span className="ads-flow-number">{index + 1}</span>
+                      <span>
+                        <strong>
+                          {t(title)} {key === "address" && <span className="check-page-link-button">*</span>}
+                        </strong>
+                        <small>{t(description)}</small>
+                      </span>
+                      <span className="ads-accordion-arrow" aria-hidden="true">
+                        <ArrowDown />
+                      </span>
+                    </>
+                  }
+                >
+                  {key === "address" && isEmployee && !params?.applicant?.isCitizenVerified ? (
+                    <CardText className="ads-flow-notice">
+                      {t("ADS_VERIFY_CITIZEN_FOR_ADDRESS")}
+                    </CardText>
+                  ) : key === "address" ? (
+                    <div className="ads-address-step-wrap">
+                      {/* Keep UserAddressDetails (FormStep) wrapped so CSS can hide its chrome and align padding across citizen/employee. */}
+                      <Component
+                        key={params?.applicant?.userUuid || "citizen"}
+                        t={t}
+                        config={{ key, texts: { submitBarLabel: "COMMON_NEXT" } }}
+                        formData={params}
+                        userUuid={params?.applicant?.userUuid}
+                        tenantId={tenantId}
+                        addressData={params?.address}
+                        onAddressSelect={(addr) => {
+                          update({ ...params, address: { ...params?.address, ...addr } });
+                          setMissingAddressFields(getMissingSavedAddressFields(addr));
+                        }}
+                        onSelect={(field, data) => {
+                          if (capture.current && field) {
+                            capture.current[field] = { ...params[field], ...data };
+                          }
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <Component
+                      embedded
+                      t={t}
+                      config={{ key }}
+                      formData={params}
+                      onCitizenUpdate={(applicantPatch) => {
+                        const nextUuid = applicantPatch?.userUuid || null;
+                        const prevUuid = params?.applicant?.userUuid || null;
+                        const citizenChanged = nextUuid !== prevUuid;
+                        if (citizenChanged) {
+                          setMissingAddressFields([]);
+                        }
+                        update({
+                          ...params,
+                          applicant: { ...params.applicant, ...applicantPatch },
+                          ...(citizenChanged ? { address: undefined, documents: undefined } : {}),
+                        });
+                      }}
+                      onSelect={(field, data) => {
+                        if (capture.current && field) {
+                          capture.current[field] = { ...params[field], ...data };
+                        }
+                      }}
+                    />
+                  )}
+                </SectionAccordion>
+              );
+            })}
+          </div>
+          <BookingSidebar adslist={adslist} t={t} onSearch={() => navigate(bookingPath())} />
           {bookingSections.map(({ component, title, description, key, route }, index) => {
+            if (key !== "documents") return null;
             const Component = Digit.ComponentRegistryService.getComponent(component);
             return (
               <SectionAccordion
                 key={key}
                 id={`ads-section-${route}`}
-                className="ads-flow-card"
+                className="ads-flow-card ads-flow-wide"
                 open={!editSection || editSection === route}
                 summary={
                   <>
                     <span className="ads-flow-number">{index + 1}</span>
                     <span>
-                      <strong>
-                        {t(title)} {key === "address" && <span className="check-page-link-button">*</span>}
-                      </strong>
+                      <strong>{t(title)}</strong>
                       <small>{t(description)}</small>
                     </span>
                     <span className="ads-accordion-arrow" aria-hidden="true">
@@ -199,71 +280,29 @@ function BookingDetails({ params, update, navigate, t, desktopTimer, bookingPath
                   </>
                 }
               >
-                {key === "address" && isEmployee && !params?.applicant?.isCitizenVerified ? (
-                  <CardText className="ads-flow-notice">
-                    {t("ADS_VERIFY_CITIZEN_FOR_ADDRESS")}
-                  </CardText>
-                ) : key === "address" ? (
-                  <div className="ads-address-step-wrap">
-                    {/* Keep UserAddressDetails (FormStep) wrapped so CSS can hide its chrome and align padding across citizen/employee. */}
-                    <Component
-                      key={params?.applicant?.userUuid || "citizen"}
-                      t={t}
-                      config={{ key, texts: { submitBarLabel: "COMMON_NEXT" } }}
-                      formData={params}
-                      userUuid={params?.applicant?.userUuid}
-                      tenantId={tenantId}
-                      addressData={params?.address}
-                      onAddressSelect={(addr) => {
-                        update({ ...params, address: { ...params?.address, ...addr } });
-                        setMissingAddressFields(getMissingSavedAddressFields(addr));
-                      }}
-                      onSelect={(field, data) => {
-                        if (capture.current && field) {
-                          capture.current[field] = { ...params[field], ...data };
-                        }
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <Component
-                    key={key === "documents" && isEmployee ? params?.applicant?.userUuid || "unverified" : undefined}
-                    embedded
-                    t={t}
-                    config={{ key }}
-                    formData={params}
-                    onCitizenUpdate={(applicantPatch) => {
-                      const nextUuid = applicantPatch?.userUuid || null;
-                      const prevUuid = params?.applicant?.userUuid || null;
-                      const citizenChanged = nextUuid !== prevUuid;
-                      if (citizenChanged) {
-                        setMissingAddressFields([]);
-                      }
-                      update({
-                        ...params,
-                        applicant: { ...params.applicant, ...applicantPatch },
-                        ...(citizenChanged ? { address: undefined, documents: undefined } : {}),
-                      });
-                    }}
-                    onSelect={(field, data) => {
-                      if (capture.current && field) {
-                        capture.current[field] = { ...params[field], ...data };
-                      }
-                    }}
-                  />
-                )}
+                <Component
+                  key={isEmployee ? params?.applicant?.userUuid || "unverified" : undefined}
+                  embedded
+                  t={t}
+                  config={{ key }}
+                  formData={params}
+                  onSelect={(field, data) => {
+                    if (capture.current && field) {
+                      capture.current[field] = { ...params[field], ...data };
+                    }
+                  }}
+                />
               </SectionAccordion>
             );
           })}
-          <ReviewApplicationButton
-            sectionsRef={container}
-            onReview={review}
-            label={t("ADS_COMMON_NEXT")}
-            t={t}
-            isCitizenVerified={Boolean(params?.applicant?.isCitizenVerified)}
-          />
         </div>
-        <BookingSidebar adslist={adslist} t={t} onSearch={() => navigate(bookingPath())} />
+        <ReviewApplicationButton
+          sectionsRef={container}
+          onReview={review}
+          label={t("ADS_COMMON_NEXT")}
+          t={t}
+          isCitizenVerified={Boolean(params?.applicant?.isCitizenVerified)}
+        />
       </div>
       {/* Show a popup listing missing mandatory fields when an incomplete saved address is selected. */}
       {missingAddressFields.length > 0 && (

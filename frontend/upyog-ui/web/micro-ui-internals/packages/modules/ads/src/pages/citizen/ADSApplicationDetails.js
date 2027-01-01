@@ -212,9 +212,7 @@ const ADSApplicationDetails = () => {
   return <React.Fragment>
     <div>
       <div className="cardHeaderWithOptions ads-application-details-item">
-        <Header styles={{
-          fontSize: "32px"
-        }}>{t("ADS_BOOKING_DETAILS")}</Header>
+        <Header>{t("ADS_BOOKING_DETAILS")}</Header>
         {dowloadOptions && dowloadOptions.length > 0 && <MultiLink className="multilinkWrapper" onHeadClick={() => setShowOptions(!showOptions)} displayOptions={showOptions} options={dowloadOptions} />}
       </div>
       <Card>
@@ -224,10 +222,10 @@ const ADSApplicationDetails = () => {
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_PAYMENT_DETAILS")}</CardSubHeader>
         <StatusTable>
           <Row className="border-none" label={t("ADS_TOTAL_AMOUNT")} text={billData?.Bill?.[0]?.totalAmount > 0 ? <span>
-            ₹ {billData?.Bill?.[0]?.totalAmount || t("CS_NA")}  <strong className="ads-application-details-subheader-red">({t("PENDING_PAYMENT")})</strong>
-          </span> : <span>
-            ₹ {reciept_data?.Payments?.[0]?.totalAmountPaid || t("CS_NA")}   <strong className="ads-application-details-green">({t("PAYMENT_PAID")})</strong>
-          </span>} />
+            ₹ {billData?.Bill?.[0]?.totalAmount}  <strong className="ads-application-details-subheader-red">({t("PENDING_PAYMENT")})</strong>
+          </span> : reciept_data?.Payments?.[0]?.totalAmountPaid > 0 ? <span>
+            ₹ {reciept_data?.Payments?.[0]?.totalAmountPaid}   <strong className="ads-application-details-green">({t("PAYMENT_PAID")})</strong>
+          </span> : t("CS_NA")} />
         </StatusTable>
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_APPLICANT_DETAILS")}</CardSubHeader>
         <StatusTable>
@@ -249,7 +247,7 @@ const ADSApplicationDetails = () => {
         })} isPaginationRequired={false} totalRecords={adslistRows.length} />
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_DOCUMENTS_DETAILS")}</CardSubHeader>
         <StatusTable>
-          {docs.map((doc, index) => <ADSDocument value={docs} Code={doc?.documentType} index={index} />)}
+          {docs.map((doc, index) => <ADSDocument key={doc?.documentType || index} value={docs} Code={doc?.documentType} index={index} />)}
         </StatusTable>
       </Card>
     </div>
