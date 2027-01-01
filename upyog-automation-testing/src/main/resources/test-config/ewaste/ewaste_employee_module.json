@@ -3,6 +3,14 @@
   "description": "E-Waste employee approval workflow",
   "baseUrl": "${selected.url}",
   "instructions": [
+     {
+      "stepName": "Select city from dropdown",
+      "locatorStrategy": "CSS",
+      "locatorValue": "input.employee-select-wrap--elipses",
+      "action": "SELECT_DROPDOWN_BY_INDEX",
+      "inputValue": "0:0",
+      "dynamicSleep": 500
+    },
     {
       "stepName": "Enter username",
       "locatorStrategy": "NAME",
@@ -20,29 +28,21 @@
       "dynamicSleep": 300
     },
     {
-      "stepName": "Select city from dropdown",
-      "locatorStrategy": "CSS",
-      "locatorValue": "input.employee-select-wrap--elipses",
-      "action": "SELECT_DROPDOWN_BY_INDEX",
-      "inputValue": "0:0",
-      "dynamicSleep": 500
-    },
-    {
       "stepName": "Click Continue button",
       "locatorStrategy": "XPATH",
-      "locatorValue": "//button[contains(@class, 'submit-bar') and .//header[text()='Continue']]",
+      "locatorValue": "//button[@type='submit' and contains(@class,'login-primary-button') and normalize-space()='Continue']",
       "action": "CLICK",
-      "inputValue": null,
       "dynamicSleep": 2000
     },
-    {
-      "stepName": "Navigate to E-Waste inbox",
+     {
+      "stepName": "Click E-Waste Inbox",
       "locatorStrategy": "XPATH",
-      "locatorValue": "//span[normalize-space()='E WASTE MANAGEMENT']/ancestor::div[contains(@class,'employeeCustomCard')]//a",
+      "locatorValue": "//a[@href='/upyog-ui/employee/ew/inbox' and normalize-space()='Inbox']",
       "action": "CLICK_JS",
       "inputValue": null,
       "dynamicSleep": 2000
     },
+
     {
       "stepName": "Enter request ID in search",
       "locatorStrategy": "XPATH",

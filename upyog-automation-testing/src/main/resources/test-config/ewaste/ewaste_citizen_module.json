@@ -69,29 +69,101 @@
       "inputValue": null,
       "dynamicSleep": 500
     },
-    {
-      "stepName": "Enter applicant name",
+
+     {
+      "stepName": "Alt Mobile Number",
       "locatorStrategy": "NAME",
-      "locatorValue": "applicantName",
+      "locatorValue": "alternateNumber",
       "action": "TYPE",
-      "inputValue": "${applicant.name}",
-      "dynamicSleep": 300
+      "inputValue": "${alternate.Number}",
+      "dynamicSleep": 2000
     },
+
     {
-      "stepName": "Enter email ID",
-      "locatorStrategy": "NAME",
-      "locatorValue": "emailId",
-      "action": "TYPE",
-      "inputValue": "${applicant.email}",
-      "dynamicSleep": 300
-    },
-    {
-      "stepName": "Click Next after applicant details",
+      "stepName": "Next",
       "locatorStrategy": "XPATH",
       "locatorValue": "//button[contains(@class,'submit-bar') and .//header[text()='Next']]",
       "action": "CLICK",
       "inputValue": null,
       "dynamicSleep": 500
+    },
+
+    {
+      "stepName":"Add Address",
+      "locatorStrategy":"XPATH",
+      "locatorValue":"//button[contains(.,'Add Address')]",
+      "action":"CLICK_JS",
+      "dynamicSleep": 2000
+    },
+
+    {  
+      "stepName": "House No",
+      "locatorStrategy": "NAME",
+      "locatorValue": "houseNo",
+      "action": "TYPE",
+      "inputValue": "${house.number}",
+      "dynamicSleep": 1000
+    },
+
+    {  
+      "stepName": "House Name",
+      "locatorStrategy": "NAME",
+      "locatorValue": "houseName",
+      "action": "TYPE",
+      "inputValue": "${house.name}",
+      "dynamicSleep": 1000
+    },
+    {  
+      "stepName": "Street Name",
+      "locatorStrategy": "NAME",
+      "locatorValue": "streetName",
+      "action": "TYPE",
+      "inputValue": "${street.name}",
+      "dynamicSleep": 1000
+    },
+
+   {  
+      "stepName": "Address Line1 ",
+      "locatorStrategy": "NAME",
+      "locatorValue": "addressLine1",
+      "action": "TYPE",
+      "inputValue": "${address.line1}",
+      "dynamicSleep": 1000
+    },
+    {  
+      "stepName": "Address Line2",
+      "locatorStrategy": "NAME",
+      "locatorValue": "addressLine2",
+      "action": "TYPE",
+      "inputValue": "${address.line2}",
+      "dynamicSleep": 1000
+    },
+
+    {
+      "stepName": "City",
+      "locatorStrategy": "CSS",
+      "locatorValue": "div.select svg.cp",
+      "action": "SELECT_DROPDOWN_BY_INDEX",
+      "inputValue": "0:0",
+      "dynamicSleep": 2000
+    },
+
+    {
+      "stepName": "Locality ",
+      "locatorStrategy": "CSS",
+      "locatorValue": "div.select svg.cp",
+      "action": "SELECT_DROPDOWN_BY_INDEX",
+      "inputValue": "1:0",
+      "dynamicSleep": 2000
+    },
+
+    {  
+      "stepName": "Ward",
+      "locatorStrategy": "NAME",
+      "locatorValue": "ward",
+      "action": "TYPE",
+      "inputValue": "${enter.ward}",
+      "dynamicSleep": 1000
     },
     {
       "stepName": "Enter pincode",
@@ -101,94 +173,25 @@
       "inputValue": "${address.pincode}",
       "dynamicSleep": 1000
     },
-    {
-      "stepName": "Click Next after pincode",
-      "locatorStrategy": "XPATH",
-      "locatorValue": "//button[contains(@class,'submit-bar') and .//header[text()='Next']]",
-      "action": "CLICK",
-      "inputValue": null,
-      "dynamicSleep": 1000
-    },
-    {
-      "stepName": "Select city radio button",
-      "locatorStrategy": "XPATH",
-      "locatorValue": "//*[normalize-space()='${selected.city}']",
-      "action": "CLICK_JS",
-      "inputValue": null,
-      "dynamicSleep": 500
-    },
-    {
-      "stepName": "Select locality radio button",
-      "locatorStrategy": "XPATH",
-      "locatorValue": "//*[normalize-space()='${locality.name}']",
-      "action": "CLICK_JS",
-      "inputValue": null,
-      "dynamicSleep": 500
-    },
-    {
-      "stepName": "Click Next after city selection",
-      "locatorStrategy": "XPATH",
-      "locatorValue": "//button[contains(@class,'submit-bar') and .//header[text()='Next']]",
-      "action": "CLICK",
-      "inputValue": null,
-      "dynamicSleep": 1000
-    },
-    {
-      "stepName": "Enter street",
-      "locatorStrategy": "NAME",
-      "locatorValue": "street",
-      "action": "TYPE",
-      "inputValue": "${address.street}",
-      "dynamicSleep": 300
-    },
-    {
-      "stepName": "Enter door number",
-      "locatorStrategy": "NAME",
-      "locatorValue": "doorNo",
-      "action": "TYPE",
-      "inputValue": "${address.doorNo}",
-      "dynamicSleep": 300
-    },
-    {
-      "stepName": "Enter building name",
-      "locatorStrategy": "NAME",
-      "locatorValue": "buildingName",
-      "action": "TYPE",
-      "inputValue": "${address.building}",
-      "dynamicSleep": 300
-    },
-    {
-      "stepName": "Enter address line 1",
-      "locatorStrategy": "NAME",
-      "locatorValue": "addressLine1",
-      "action": "TYPE",
-      "inputValue": "${address.line1}",
-      "dynamicSleep": 300
-    },
-    {
-      "stepName": "Enter address line 2",
-      "locatorStrategy": "NAME",
-      "locatorValue": "addressLine2",
-      "action": "TYPE",
-      "inputValue": "${address.line2}",
-      "dynamicSleep": 300
-    },
-    {
-      "stepName": "Enter landmark",
+
+    {  
+      "stepName": "Landmark",
       "locatorStrategy": "NAME",
       "locatorValue": "landmark",
       "action": "TYPE",
       "inputValue": "${address.landmark}",
-      "dynamicSleep": 300
+      "dynamicSleep": 1000
     },
+
     {
-      "stepName": "Click Next after address",
+      "stepName": "Next",
       "locatorStrategy": "XPATH",
       "locatorValue": "//button[contains(@class,'submit-bar') and .//header[text()='Next']]",
       "action": "CLICK",
       "inputValue": null,
-      "dynamicSleep": 500
+      "dynamicSleep": 1000
     },
+    
     {
       "stepName": "Check declaration checkbox",
       "locatorStrategy": "CSS",
@@ -203,6 +206,14 @@
       "locatorValue": "//button[@class='submit-bar ' and @type='button'][.//header[text()='Submit']]",
       "action": "CLICK",
       "inputValue": null,
+      "dynamicSleep": 2000
+    },
+
+    {
+      "stepName":"YES",
+      "locatorStrategy":"XPATH",
+      "locatorValue":"//button[contains(.,'Yes')]",
+      "action":"CLICK_JS",
       "dynamicSleep": 2000
     },
     {
