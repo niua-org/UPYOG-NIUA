@@ -1,5 +1,9 @@
 // assets/audio-asr.js — Browser-Only 16kHz Mic Capture + Silence Endpointing for Bhashini Multilingual ASR
 
+const _asrDeps = (typeof VOICE_CONFIG === 'undefined' && typeof require === 'function')
+  ? require('./constants.js')
+  : null;
+
 /**
  * Captures raw 16kHz mono microphone audio from the browser (no Web Speech API),
  * detects speech onset and end-of-utterance silence, and sends WAV audio to POST /asr
@@ -7,16 +11,22 @@
  */
 class BhashiniAsrRecorder {
   /**
-   * Initializes BhashiniAsrRecorder with callbacks and threshold settings.
+   * Initializes BhashiniAsrRecorder with callbacks and threshold settings from VOICE_CONFIG / constants.js.
    *
    * @param {Object} [options={}] - Lifecycle callbacks and timing options.
    */
   constructor(options = {}) {
-    this.sampleRate = options.sampleRate || (typeof BHASHINI_ASR !== 'undefined' ? BHASHINI_ASR.sampleRate : 16000);
-    this.silenceTimeoutMs = options.silenceTimeoutMs || (typeof BHASHINI_ASR !== 'undefined' ? BHASHINI_ASR.silenceTimeoutMs : 1400);
-    this.maxUtteranceMs = options.maxUtteranceMs || (typeof BHASHINI_ASR !== 'undefined' ? BHASHINI_ASR.maxUtteranceMs : 12000);
-    this.minSpeechMs = options.minSpeechMs || (typeof BHASHINI_ASR !== 'undefined' ? BHASHINI_ASR.minSpeechMs : 250);
-    this.baseThreshold = options.speechRmsThreshold || (typeof BHASHINI_ASR !== 'undefined' ? BHASHINI_ASR.speechRmsThreshold : 0.015);
+    const voiceCfg = (typeof VOICE_CONFIG !== 'undefined') ? VOICE_CONFIG : _asrDeps.VOICE_CONFIG;
+    const audioCfg = voiceCfg.audio;
+    const vadCfg = voiceCfg.vad;
+
+    this.sampleRate = options.sampleRate || audioCfg.sampleRate;
+    this.channels = options.channels || audioCfg.channels;
+    this.frameSize = options.frameSize || audioCfg.frameSize;
+    this.silenceTimeoutMs = options.silenceTimeoutMs || vadCfg.silenceTimeoutMs;
+    this.maxUtteranceMs = options.maxUtteranceMs || vadCfg.maxUtteranceMs;
+    this.minSpeechMs = options.minSpeechMs || vadCfg.minSpeechMs;
+    this.baseThreshold = options.speechRmsThreshold || vadCfg.speechRmsThreshold;
 
     this.onSpeechStart = options.onSpeechStart || null;
     this.onTranscribing = options.onTranscribing || null;
@@ -35,14 +45,14 @@ class BhashiniAsrRecorder {
     this._startGen = 0;
 
     this._preBuffer = [];
-    this._maxPreFrames = 12; // ~384ms at 512 samples / 16kHz
+    this._maxPreFrames = (typeof options.maxPreFrames === 'number') ? options.maxPreFrames : vadCfg.maxPreFrames;
     this._utteranceFrames = [];
     this._speechStartedAt = 0;
     this._lastSpeechAt = 0;
     this._voicedMs = 0;
     this._voicedFrameCount = 0;
     this._hasSeededAudio = false;
-    this._noiseFloor = 0.006;
+    this._noiseFloor = (typeof options.initialNoiseFloor === 'number') ? options.initialNoiseFloor : vadCfg.initialNoiseFloor;
   }
 
   /**
@@ -69,14 +79,14 @@ class BhashiniAsrRecorder {
     const startGen = this._startGen;
     this._transcribing = false;
     this._preBuffer = [];
-    if (seedSamples && seedSamples.length >= 512) {
+    if (seedSamples && seedSamples.length >= this.frameSize) {
       const now = performance.now();
       this._utteranceFrames = [new Float32Array(seedSamples)];
       this._speechStartedAt = now;
       this._lastSpeechAt = now;
       this._hasSeededAudio = true;
       this._voicedMs = (seedSamples.length / this.sampleRate) * 1000;
-      this._voicedFrameCount = Math.max(1, Math.round(seedSamples.length / 512));
+      this._voicedFrameCount = Math.max(1, Math.round(seedSamples.length / this.frameSize));
       console.info(`[BHASHINI ASR] Seeded utterance with ${seedSamples.length} pre-roll samples (${(seedSamples.length / this.sampleRate).toFixed(2)}s)`);
       if (typeof this.onSpeechStart === 'function') this.onSpeechStart();
     } else {
@@ -131,14 +141,12 @@ class BhashiniAsrRecorder {
         throw unsupErr;
       }
 
+      const audioConst = (typeof AUDIO_CONSTANTS !== 'undefined') ? AUDIO_CONSTANTS : _asrDeps.AUDIO_CONSTANTS;
       acquiredStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: false,
-          channelCount: 1,
+        audio: Object.assign({}, audioConst.micConstraints, {
+          channelCount: this.channels,
           sampleRate: this.sampleRate
-        }
+        })
       });
       if (this._startGen !== startGen || !this._active) {
         releaseAcquired();
@@ -172,7 +180,8 @@ class BhashiniAsrRecorder {
       this._sourceNode = acquiredSource;
 
       if (acquiredCtx.audioWorklet && typeof VAD_WORKLET_CODE !== 'undefined') {
-        const blob = new Blob([VAD_WORKLET_CODE], { type: 'application/javascript' });
+        const audioConst = (typeof AUDIO_CONSTANTS !== 'undefined') ? AUDIO_CONSTANTS : _asrDeps.AUDIO_CONSTANTS;
+        const blob = new Blob([VAD_WORKLET_CODE], { type: audioConst.workletBlobMimeType });
         acquiredBlobUrl = URL.createObjectURL(blob);
         this._workletBlobUrl = acquiredBlobUrl;
         await acquiredCtx.audioWorklet.addModule(acquiredBlobUrl);
@@ -181,8 +190,8 @@ class BhashiniAsrRecorder {
           return false;
         }
 
-        acquiredWorklet = new AudioWorkletNode(acquiredCtx, 'upyog-vad-processor', {
-          processorOptions: { targetSampleRate: this.sampleRate, frameSize: 512 }
+        acquiredWorklet = new AudioWorkletNode(acquiredCtx, audioConst.vadProcessorName, {
+          processorOptions: { targetSampleRate: this.sampleRate, frameSize: this.frameSize }
         });
         acquiredWorklet.port.onmessage = (ev) => {
           if (!this._active || this._transcribing || this._startGen !== startGen) return;
@@ -226,14 +235,15 @@ class BhashiniAsrRecorder {
    * @returns {void}
    */
   _handleFrame(frame, rms) {
+    const asrConst = (typeof ASR_CONSTANTS !== 'undefined') ? ASR_CONSTANTS : _asrDeps.ASR_CONSTANTS;
     const now = performance.now();
     const frameMs = (frame.length / Math.max(1, this.sampleRate)) * 1000;
-    const threshold = Math.max(this.baseThreshold, this._noiseFloor * 2.5);
+    const threshold = Math.max(this.baseThreshold, this._noiseFloor * asrConst.noiseFloorMultiplier);
     const isSpeech = rms > threshold;
 
     if (!this._speechStartedAt) {
       if (!isSpeech) {
-        this._noiseFloor = 0.96 * this._noiseFloor + 0.04 * rms;
+        this._noiseFloor = asrConst.noiseFloorDecay * this._noiseFloor + asrConst.noiseFloorAlpha * rms;
       }
       this._preBuffer.push(new Float32Array(frame));
       if (this._preBuffer.length > this._maxPreFrames) {
@@ -264,7 +274,10 @@ class BhashiniAsrRecorder {
     if (silenceMs >= this.silenceTimeoutMs || totalMs >= this.maxUtteranceMs) {
       const speechSpanMs = this._lastSpeechAt - this._speechStartedAt;
       const effectiveSpeechMs = Math.max(speechSpanMs, this._voicedMs);
-      const isShortGenuineSpeech = this._voicedFrameCount >= 3 && this._voicedMs >= 90;
+      const isShortGenuineSpeech = (
+        this._voicedFrameCount >= asrConst.shortSpeechMinFrames &&
+        this._voicedMs >= asrConst.shortSpeechMinMs
+      );
       if (!this._hasSeededAudio && effectiveSpeechMs < this.minSpeechMs && !isShortGenuineSpeech) {
         this._speechStartedAt = 0;
         this._lastSpeechAt = 0;
@@ -284,6 +297,10 @@ class BhashiniAsrRecorder {
    */
   async _flushUtterance() {
     if (!this._active || this._transcribing) return;
+    const asrConst = (typeof ASR_CONSTANTS !== 'undefined') ? ASR_CONSTANTS : _asrDeps.ASR_CONSTANTS;
+    const audioConst = (typeof AUDIO_CONSTANTS !== 'undefined') ? AUDIO_CONSTANTS : _asrDeps.AUDIO_CONSTANTS;
+    const endpoints = (typeof API_ENDPOINTS !== 'undefined') ? API_ENDPOINTS : _asrDeps.API_ENDPOINTS;
+
     const frames = this._utteranceFrames;
     this._utteranceFrames = [];
     this._speechStartedAt = 0;
@@ -294,7 +311,8 @@ class BhashiniAsrRecorder {
 
     let totalLen = 0;
     for (const f of frames) totalLen += f.length;
-    if (totalLen < 1600) return;
+    const minSamples = Math.round(this.sampleRate * asrConst.minUtteranceSec);
+    if (totalLen < minSamples) return;
 
     const merged = new Float32Array(totalLen);
     let offset = 0;
@@ -312,12 +330,12 @@ class BhashiniAsrRecorder {
     if (typeof this.onTranscribing === 'function') this.onTranscribing();
 
     const base = (typeof API_URL !== 'undefined') ? API_URL : '';
-    const sid = (typeof getSessionIdSafe === 'function') ? getSessionIdSafe() : 'default';
+    const sid = (typeof getSessionIdSafe === 'function') ? getSessionIdSafe() : audioConst.defaultSessionId;
     this._fetchAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
 
-    console.info(`[BHASHINI ASR] Sending ${merged.length} samples (${(merged.length / this.sampleRate).toFixed(2)}s) to POST /asr`);
+    console.info(`[BHASHINI ASR] Sending ${merged.length} samples (${(merged.length / this.sampleRate).toFixed(2)}s) to POST ${endpoints.asr}`);
     try {
-      const resp = await fetch(`${base}/asr`, {
+      const resp = await fetch(`${base}${endpoints.asr}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -346,7 +364,7 @@ class BhashiniAsrRecorder {
       }
 
       const text = (data && data.text) ? String(data.text).trim() : '';
-      const lang = (data && data.lang) ? String(data.lang) : 'en';
+      const lang = (data && data.lang) ? String(data.lang) : audioConst.defaultLang;
       console.info(`[BHASHINI ASR] Transcript ready (len=${text.length}, lang=${lang}, asr_ms=${data ? data.asr_ms : 0})`);
       if (typeof this.onTranscript === 'function') {
         this.onTranscript(text, lang);

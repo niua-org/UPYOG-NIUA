@@ -32,6 +32,22 @@ bhashini_asr:
   debug_log_transcript: false
 
 # ============================================================
+# Voice Capture & VAD Configuration (served via GET /voice/config)
+# ============================================================
+voice:
+  audio:
+    sample_rate: 16000
+    channels: 1
+    frame_size: 512
+  vad:
+    silence_timeout_ms: 1400
+    max_utterance_ms: 12000
+    min_speech_ms: 250
+    speech_rms_threshold: 0.015
+    max_pre_frames: 12
+    initial_noise_floor: 0.006
+
+# ============================================================
 # TTS Limits, Rate Limiting & Worker Pool Configuration
 # ============================================================
 tts:

@@ -11,6 +11,27 @@ from flask import Blueprint, request, jsonify, Response, stream_with_context
 from dotenv import load_dotenv
 
 from services.llm_client import get_llm_client
+from services.constants import (
+    DEFAULT_SESSION_ID,
+    DEFAULT_BHASHINI_ASR_CONFIG,
+    DEFAULT_TTS_CONFIG,
+    DEFAULT_GROQ_MODEL,
+    MEMORY_SUMMARY_MAX_TOKENS,
+    MEMORY_SUMMARY_TEMPERATURE,
+    RAG_WARMUP_WAIT_TIMEOUT_SEC,
+    CHAT_HISTORY_SUMMARY_TRIGGER,
+    CHAT_HISTORY_SUMMARY_BATCH,
+    RATE_LIMIT_WINDOW_SEC,
+    RATE_LIMIT_MAX_KEYS,
+    WAV_HEADER_BYTES,
+    MAX_SESSION_ID_LEN,
+    ASR_MAX_REQUEST_OVERHEAD_BYTES,
+    TTS_MAX_WORKERS_CAP,
+    TTS_FIRST_PACKET_MIN_CHARS,
+    TTS_STREAM_LOOKAHEAD_WINDOW,
+    MAX_SENTENCE_CHARS,
+    PREROLL_DEFAULT_MAX_B64_CHARS,
+)
 
 load_dotenv()
 
@@ -19,7 +40,7 @@ logger = logging.getLogger(__name__)
 chat_bp = Blueprint("chat_routes", __name__)
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", DEFAULT_GROQ_MODEL)
 groq_client = None
 
 # Import modular handlers from chat_handlers
@@ -53,8 +74,8 @@ def summarize_and_store_memory(phone_anchor, messages_to_summarize):
         response = client.chat.completions.create(
             messages=[{"role": "user", "content": prompt}],
             model=GROQ_MODEL,
-            max_tokens=400,
-            temperature=0.3
+            max_tokens=MEMORY_SUMMARY_MAX_TOKENS,
+            temperature=MEMORY_SUMMARY_TEMPERATURE
         )
         summary_text = response.choices[0].message.content.strip()
 
@@ -166,7 +187,7 @@ def chat():
     from storage.redis_manager import get_chat_history
 
     user_data = request.json or {}
-    session_id = str(user_data.get("session_id") or "default").strip() or "default"
+    session_id = str(user_data.get("session_id") or DEFAULT_SESSION_ID).strip() or DEFAULT_SESSION_ID
     barge_in_v2_enabled = _is_barge_in_v2_enabled(_SYSTEM_CONFIG)
     user_language = "en"
     skip_tts = bool(user_data.get("skip_tts", False))
@@ -176,8 +197,8 @@ def chat():
         t0 = time.perf_counter()
         # 1. Warm-up wait for RAG models
         if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-            logger.warning("[ENDPOINT /chat POST] Resources still warming up — waiting up to 10s...")
-            rag_service.resources_ready_event.wait(timeout=10)
+            logger.warning(f"[ENDPOINT /chat POST] Resources still warming up — waiting up to {RAG_WARMUP_WAIT_TIMEOUT_SEC}s...")
+            rag_service.resources_ready_event.wait(timeout=RAG_WARMUP_WAIT_TIMEOUT_SEC)
             if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
                 rag_service.load_resources()
             if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
@@ -347,7 +368,7 @@ def log_chat_to_redis(response):
             if session_id and user_input and response_text:
                 from services.user_service import extract_phone_from_session
                 phone_anchor = extract_phone_from_session(session_id)
-                storage_key = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
+                storage_key = phone_anchor if (phone_anchor and phone_anchor != DEFAULT_SESSION_ID) else session_id
                 if storage_key:
                     from storage.redis_manager import get_chat_history, save_chat_history
                     redis_chat = get_chat_history(storage_key) or []
@@ -355,9 +376,9 @@ def log_chat_to_redis(response):
                         redis_chat.append({"role": "user", "content": user_input})
                         redis_chat.append({"role": "assistant", "content": response_text})
 
-                        if len(redis_chat) >= 20:
-                            messages_to_summarize = redis_chat[:10]
-                            redis_chat = redis_chat[10:]
+                        if len(redis_chat) >= CHAT_HISTORY_SUMMARY_TRIGGER:
+                            messages_to_summarize = redis_chat[:CHAT_HISTORY_SUMMARY_BATCH]
+                            redis_chat = redis_chat[CHAT_HISTORY_SUMMARY_BATCH:]
                             threading.Thread(target=summarize_and_store_memory, args=(storage_key, messages_to_summarize)).start()
                             logger.info(f"Summarization Triggered for {storage_key}. Truncating Redis chat.")
 
@@ -391,7 +412,7 @@ def stream():
 
     try:
         if not rag_service.resources_ready_event.is_set() or any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
-            rag_service.resources_ready_event.wait(timeout=10)
+            rag_service.resources_ready_event.wait(timeout=RAG_WARMUP_WAIT_TIMEOUT_SEC)
             if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
                 rag_service.load_resources()
             if any(x is None for x in [rag_service.model, rag_service.data, rag_service.index]):
@@ -399,7 +420,7 @@ def stream():
 
         user_data = request.json or {}
         user_input = user_data.get("query", "")
-        session_id = user_data.get("session_id", "default")
+        session_id = user_data.get("session_id", DEFAULT_SESSION_ID)
         phone_anchor = extract_phone_from_session(session_id)
         history_key = phone_anchor if (phone_anchor and phone_anchor != "default") else session_id
         history = get_chat_history(history_key) if history_key else []
@@ -457,12 +478,12 @@ def stop():
 class _SlidingWindowRateLimiter:
     """Thread-safe, bounded-memory per-key sliding-window rate limiter."""
 
-    def __init__(self, max_keys: int = 4096):
+    def __init__(self, max_keys: int = RATE_LIMIT_MAX_KEYS):
         self._buckets: "OrderedDict[str, deque]" = OrderedDict()
         self._lock = threading.Lock()
         self._max_keys = max_keys
 
-    def allow(self, key: str, limit: int, window_sec: float = 60.0) -> bool:
+    def allow(self, key: str, limit: int, window_sec: float = RATE_LIMIT_WINDOW_SEC) -> bool:
         """Returns True if key is under limit within window_sec, recording the request."""
         if limit <= 0:
             return True
@@ -504,7 +525,7 @@ _TTS_SHARED_POOL_WORKERS: int = 0
 def _get_tts_executor(max_workers: int) -> ThreadPoolExecutor:
     """Returns the shared bounded ThreadPoolExecutor used across streaming /tts requests."""
     global _TTS_SHARED_POOL, _TTS_SHARED_POOL_WORKERS
-    workers = max(1, min(int(max_workers), 16))
+    workers = max(1, min(int(max_workers), TTS_MAX_WORKERS_CAP))
     with _TTS_POOL_LOCK:
         if _TTS_SHARED_POOL is None or _TTS_SHARED_POOL_WORKERS != workers:
             old_pool = _TTS_SHARED_POOL
@@ -517,7 +538,7 @@ def _get_tts_executor(max_workers: int) -> ThreadPoolExecutor:
 
 def _rate_limit_key(namespace: str, session_id: str) -> str:
     """Computes rate-limit key using session_id when non-default, else client IP."""
-    if session_id and session_id != "default":
+    if session_id and session_id != DEFAULT_SESSION_ID:
         return f"{namespace}:sid:{session_id}"
     xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
     ip = xff or request.remote_addr or "unknown"
@@ -525,10 +546,10 @@ def _rate_limit_key(namespace: str, session_id: str) -> str:
 
 
 def _is_valid_wav_header(wav_bytes: bytes) -> bool:
-    """Returns True when wav_bytes starts with a valid RIFF/WAVE header (>= 44 bytes)."""
+    """Returns True when wav_bytes starts with a valid RIFF/WAVE header (>= WAV_HEADER_BYTES bytes)."""
     return (
         isinstance(wav_bytes, (bytes, bytearray))
-        and len(wav_bytes) >= 44
+        and len(wav_bytes) >= WAV_HEADER_BYTES
         and wav_bytes[:4] == b"RIFF"
         and wav_bytes[8:12] == b"WAVE"
     )
@@ -554,9 +575,9 @@ def transcribe_asr():
     if not bool(asr_cfg.get("enabled", False)):
         return jsonify({"text": "", "lang": "en", "error": "ASR_DISABLED"}), 403
 
-    max_wav_bytes = int(os.environ.get("ASR_MAX_WAV_BYTES", str(asr_cfg.get("max_wav_bytes", 655360))))
+    max_wav_bytes = int(os.environ.get("ASR_MAX_WAV_BYTES", str(asr_cfg.get("max_wav_bytes", DEFAULT_BHASHINI_ASR_CONFIG["max_wav_bytes"]))))
     max_b64_chars = ((max_wav_bytes + 2) // 3) * 4 + 16
-    max_request_bytes = max_b64_chars + 16384
+    max_request_bytes = max_b64_chars + ASR_MAX_REQUEST_OVERHEAD_BYTES
     if request.content_length is not None and request.content_length > max_request_bytes:
         return jsonify({"text": "", "lang": "en", "error": "PAYLOAD_TOO_LARGE"}), 400
 
@@ -564,21 +585,21 @@ def transcribe_asr():
     is_multipart = "multipart/form-data" in content_type or bool(request.files)
 
     lang = None
-    session_id = "default"
+    session_id = DEFAULT_SESSION_ID
     wav_bytes = b""
 
     if is_multipart:
         raw_sid = request.form.get("session_id")
         raw_lang = request.form.get("language") or request.form.get("lang")
         if raw_sid is not None:
-            session_id = raw_sid.strip() or "default"
+            session_id = raw_sid.strip() or DEFAULT_SESSION_ID
         if raw_lang is not None:
             lang = raw_lang.strip() or None
-        if len(session_id) > 128 or any(ord(c) < 32 for c in session_id):
+        if len(session_id) > MAX_SESSION_ID_LEN or any(ord(c) < 32 for c in session_id):
             return jsonify({"text": "", "lang": "en", "error": "INVALID_SESSION_ID"}), 400
 
-        asr_limit = int(os.environ.get("ASR_RATE_LIMIT_PER_MIN", str(asr_cfg.get("rate_limit_per_min", 30))))
-        if not _ENDPOINT_RATE_LIMITER.allow(_rate_limit_key("asr", session_id), asr_limit, 60.0):
+        asr_limit = int(os.environ.get("ASR_RATE_LIMIT_PER_MIN", str(asr_cfg.get("rate_limit_per_min", DEFAULT_BHASHINI_ASR_CONFIG["rate_limit_per_min"]))))
+        if not _ENDPOINT_RATE_LIMITER.allow(_rate_limit_key("asr", session_id), asr_limit, RATE_LIMIT_WINDOW_SEC):
             return jsonify({"text": "", "lang": "en", "error": "RATE_LIMIT_EXCEEDED"}), 429
 
         if "audio" not in request.files:
@@ -603,12 +624,12 @@ def transcribe_asr():
                 return jsonify({"text": "", "lang": "en", "error": "INVALID_FIELD_TYPE"}), 400
 
         raw_sid = data.get("session_id")
-        session_id = (raw_sid.strip() if isinstance(raw_sid, str) else "") or "default"
-        if len(session_id) > 128 or any(ord(c) < 32 for c in session_id):
+        session_id = (raw_sid.strip() if isinstance(raw_sid, str) else "") or DEFAULT_SESSION_ID
+        if len(session_id) > MAX_SESSION_ID_LEN or any(ord(c) < 32 for c in session_id):
             return jsonify({"text": "", "lang": "en", "error": "INVALID_SESSION_ID"}), 400
 
-        asr_limit = int(os.environ.get("ASR_RATE_LIMIT_PER_MIN", str(asr_cfg.get("rate_limit_per_min", 30))))
-        if not _ENDPOINT_RATE_LIMITER.allow(_rate_limit_key("asr", session_id), asr_limit, 60.0):
+        asr_limit = int(os.environ.get("ASR_RATE_LIMIT_PER_MIN", str(asr_cfg.get("rate_limit_per_min", DEFAULT_BHASHINI_ASR_CONFIG["rate_limit_per_min"]))))
+        if not _ENDPOINT_RATE_LIMITER.allow(_rate_limit_key("asr", session_id), asr_limit, RATE_LIMIT_WINDOW_SEC):
             return jsonify({"text": "", "lang": "en", "error": "RATE_LIMIT_EXCEEDED"}), 429
 
         raw_lang = data.get("language") if data.get("language") is not None else data.get("lang")
@@ -662,7 +683,7 @@ def transcribe_preroll():
     if not audio_b64:
         return jsonify({"text": ""}), 200
 
-    max_b64_chars = int(os.environ.get("PREROLL_MAX_B64_CHARS", "262144"))
+    max_b64_chars = int(os.environ.get("PREROLL_MAX_B64_CHARS", PREROLL_DEFAULT_MAX_B64_CHARS))
     if not isinstance(audio_b64, str) or len(audio_b64) > max_b64_chars:
         logger.warning(f"[ENDPOINT /transcribe_preroll] Rejected oversized payload (len={len(audio_b64) if isinstance(audio_b64, str) else 'invalid'})")
         return jsonify({"text": "", "error": "PAYLOAD_TOO_LARGE"}), 413
@@ -706,7 +727,7 @@ def synthesize_tts():
     text = (data.get("text") or "").strip()
     lang = (data.get("lang") or "en").strip().lower()
     gender = (data.get("gender") or "female").strip().lower()
-    session_id = str(data.get("session_id") or "default").strip() or "default"
+    session_id = str(data.get("session_id") or DEFAULT_SESSION_ID).strip() or DEFAULT_SESSION_ID
     chunked = bool(data.get("chunked", False))
     stream = bool(data.get("stream", False))
 
@@ -714,11 +735,11 @@ def synthesize_tts():
         return jsonify({"audio": None, "audio_chunks": [] if (chunked or stream) else None, "tts_ms": 0}), 200
 
     tts_cfg = _get_tts_config()
-    tts_rate_limit = int(tts_cfg.get("rate_limit_per_min", 60))
-    if not _ENDPOINT_RATE_LIMITER.allow(_rate_limit_key("tts", session_id), tts_rate_limit, 60.0):
+    tts_rate_limit = int(tts_cfg.get("rate_limit_per_min", DEFAULT_TTS_CONFIG["rate_limit_per_min"]))
+    if not _ENDPOINT_RATE_LIMITER.allow(_rate_limit_key("tts", session_id), tts_rate_limit, RATE_LIMIT_WINDOW_SEC):
         return jsonify({"error": "RATE_LIMIT_EXCEEDED", "audio": None, "audio_chunks": [] if (chunked or stream) else None}), 429
 
-    tts_max_chars = int(tts_cfg.get("max_chars", 8000))
+    tts_max_chars = int(tts_cfg.get("max_chars", DEFAULT_TTS_CONFIG["max_chars"]))
     if tts_max_chars > 0 and len(text) > tts_max_chars:
         logger.warning(f"[ENDPOINT /tts POST] Text exceeded cap ({len(text)} > {tts_max_chars}) sid={redact_session_id(session_id)}")
         return jsonify({
@@ -736,12 +757,12 @@ def synthesize_tts():
         if not sentences:
             return jsonify({"audio": None, "audio_chunks": [], "tts_ms": 0}), 200
 
-        # Keep packet 0 small for instant time-to-first-audio; group tiny fragments afterwards (<= 180 chars)
+        # Keep packet 0 small for instant time-to-first-audio; group tiny fragments afterwards (<= MAX_SENTENCE_CHARS)
         # so playback doesn't have choppy silences between short labels/list markers.
         packets = []
         first_pkt = sentences[0]
         s_idx = 1
-        while s_idx < len(sentences) and len(first_pkt) < 12 and len(first_pkt) + 1 + len(sentences[s_idx]) <= 180:
+        while s_idx < len(sentences) and len(first_pkt) < TTS_FIRST_PACKET_MIN_CHARS and len(first_pkt) + 1 + len(sentences[s_idx]) <= MAX_SENTENCE_CHARS:
             first_pkt = f"{first_pkt} {sentences[s_idx]}"
             s_idx += 1
         packets.append(first_pkt)
@@ -751,7 +772,7 @@ def synthesize_tts():
             sent = sentences[s_idx]
             if not buf:
                 buf = sent
-            elif len(buf) + 1 + len(sent) <= 180:
+            elif len(buf) + 1 + len(sent) <= MAX_SENTENCE_CHARS:
                 buf = f"{buf} {sent}"
             else:
                 packets.append(buf)
@@ -760,7 +781,7 @@ def synthesize_tts():
         if buf:
             packets.append(buf)
 
-        pool_workers = int(tts_cfg.get("max_concurrent_workers", 6))
+        pool_workers = int(tts_cfg.get("max_concurrent_workers", DEFAULT_TTS_CONFIG["max_concurrent_workers"]))
 
         def _stream_ndjson():
             """Streams NDJSON sentence audio chunks sequentially as parallel workers finish synthesis."""
@@ -798,7 +819,7 @@ def synthesize_tts():
 
                 remaining = packets[1:]
                 if remaining:
-                    window_size = min(3, len(remaining))
+                    window_size = min(TTS_STREAM_LOOKAHEAD_WINDOW, len(remaining))
                     pool = _get_tts_executor(pool_workers)
                     next_submit = 0
                     next_emit = 0

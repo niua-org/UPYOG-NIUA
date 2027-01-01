@@ -23,7 +23,141 @@ TTS_SERVICE_ID_DRAVIDIAN = "ai4bharat/indic-tts-coqui-dravidian-gpu--t4"
 TTS_SERVICE_ID_MISC = "ai4bharat/indic-tts-coqui-misc-gpu--t4"
 ASR_SERVICE_ID_MULTILINGUAL = "bhashini/bodhan/asr-transcribe-flex"
 
+# ============== CONFIG & DEFAULT VOICE / ASR / TTS SETTINGS ==============
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONFIG_YAML_PATH = os.path.join(BASE_DIR, "config.yml")
+
+DEFAULT_SESSION_ID = "default"
+SESSION_ID_REDACT_HASH_LEN = 8
+DEFAULT_STOP_EVENT_TTL_SEC = "600"
+DEFAULT_STOP_EVENT_MAX_ENTRIES = "2048"
+
+DEFAULT_VOICE_CONFIG = {
+    "audio": {
+        "sampleRate": 16000,
+        "channels": 1,
+        "frameSize": 512,
+    },
+    "vad": {
+        "silenceTimeoutMs": 1400,
+        "maxUtteranceMs": 12000,
+        "minSpeechMs": 250,
+        "speechRmsThreshold": 0.015,
+        "maxPreFrames": 12,
+        "initialNoiseFloor": 0.006,
+    },
+}
+
+DEFAULT_BHASHINI_ASR_CONFIG = {
+    "enabled": False,
+    "service_id": ASR_SERVICE_ID_MULTILINGUAL,
+    "source_language": "hi",
+    "sampling_rate": 16000,
+    "timeout_sec": 15,
+    "hinglish_output": True,
+    "post_processors": ["itn", "transliteration"],
+    "rate_limit_per_min": 30,
+    "max_wav_bytes": 655360,
+    "debug_log_transcript": False,
+}
+
+DEFAULT_TTS_CONFIG = {
+    "max_chars": 8000,
+    "rate_limit_per_min": 60,
+    "max_concurrent_workers": 6,
+}
+
+EDGE_TTS_LANGS = ("en", "hi")
+EDGE_TTS_DEFAULT_VOICE = "en-IN-NeerjaNeural"
+EDGE_TTS_VOICE_MAP = {
+    "en": {
+        "female": "en-IN-NeerjaNeural",
+        "male": "en-IN-PrabhatNeural",
+    },
+    "hi": {
+        "female": "hi-IN-SwaraNeural",
+        "male": "hi-IN-MadhurNeural",
+    },
+}
+TTS_INDO_ARYAN_LANGS = ("hi", "mr", "bn", "gu", "pa", "as", "or")
+TTS_DRAVIDIAN_LANGS = ("kn", "ml", "ta", "te")
+TTS_MIN_AUDIO_BYTES = 100
+BHASHINI_TTS_SAMPLING_RATE = 8000
+BHASHINI_TTS_TIMEOUT_SEC = 15
+BHASHINI_TRANSLATE_TIMEOUT_SEC = 10
+
+ASR_MIN_WAV_BYTES = 100
+ASR_LLM_NORMALIZER_MAX_TOKENS = 256
+ASR_LLM_NORMALIZER_TEMPERATURE = 0.0
+ASR_LLM_NORMALIZER_SYSTEM_PROMPT = (
+    "Convert the given raw speech transcript into clean Hinglish or English text.\n"
+    "Rules:\n"
+    "1. If the spoken utterance is English written phonetically in Devanagari "
+    "(e.g., 'व्हाट इज़ द पर्पस ऑफ़ उपयोग'), output proper English spelling "
+    "('What is the purpose of UPYOG').\n"
+    "2. If the spoken utterance is Hindi or Hindi+English mix "
+    "(e.g., 'मेरा प्रॉपर्टी टैक्स स्टेटस बताओ'), output natural Hinglish in Roman script "
+    "('Mera property tax status batao'). Keep Hindi grammar words in natural Hinglish; "
+    "do NOT translate Hindi sentences into English.\n"
+    "3. Preserve all numbers, digits, phone numbers, dates, amounts, and IDs verbatim.\n"
+    "4. Always spell municipal/UPYOG terms properly:\n"
+    "   - 'ई वेस्ट' / 'ई-वेस्ट' -> E-Waste (NEVER 'E West')\n"
+    "   - UPYOG, e-challan, property tax, trade license, water and sewerage, advertisement booking, complaint, grievance.\n"
+    "5. Reply with ONLY the transliteration/cleaned text — no reasoning, quotes, labels, or explanation."
+)
+
+PREROLL_MIN_WAV_BYTES = 100
+PREROLL_WHISPER_MODEL = "whisper-large-v3-turbo"
+PREROLL_WHISPER_TIMEOUT_SEC = 3.0
+PREROLL_DEFAULT_MAX_B64_CHARS = "262144"
+
+# ============== ROUTE & RATE-LIMIT CONSTANTS ==============
+RATE_LIMIT_WINDOW_SEC = 60.0
+RATE_LIMIT_MAX_KEYS = 4096
+WAV_HEADER_BYTES = 44
+MAX_SESSION_ID_LEN = 128
+ASR_MAX_REQUEST_OVERHEAD_BYTES = 16384
+TTS_MAX_WORKERS_CAP = 16
+TTS_FIRST_PACKET_MIN_CHARS = 12
+TTS_STREAM_LOOKAHEAD_WINDOW = 3
+RAG_WARMUP_WAIT_TIMEOUT_SEC = 10
+CHAT_HISTORY_SUMMARY_TRIGGER = 20
+CHAT_HISTORY_SUMMARY_BATCH = 10
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
+MEMORY_SUMMARY_MAX_TOKENS = 400
+MEMORY_SUMMARY_TEMPERATURE = 0.3
+OTP_RATE_LIMIT_WINDOW_SEC = 600
+OTP_RATE_LIMIT_MAX_ATTEMPTS = 5
+MOBILE_NUMBER_LENGTH = 10
+
 # ============== LANGUAGE DETECTION & TRANSLITERATION CONSTANTS ==============
+DEVANAGARI_ENGLISH_Q_WORDS = [
+    "व्हाट", "वॉट", "हाउ", "व्हेन", "वेयर", "व्हाई", "हू", "विच",
+]
+HINDI_DEV_WORDS = [
+    "है", "हैं", "था", "थी", "करोगे", "करो", "नहीं", "दो", "काम", "खराब", "चाहिए",
+    "बताओ", "बताएं", "करना", "करते", "सकते", "सकता", "सकती", "कृपया", "भरें", "भरने", "करें", "किसे",
+]
+DEVANAGARI_ENGLISH_RATIO_THRESHOLD = 0.3
+DEVANAGARI_RATIO_THRESHOLD = 0.5
+ROMAN_HINDI_MIN_MATCHES = 2
+ROMAN_HINDI_SHORT_MAX_WORDS = 3
+ROMAN_HINDI_DISTINCT_WORDS = {
+    "kya", "kaise", "kahan", "kyun", "kaun", "kab", "kitna", "kitni",
+    "mujhe", "aapko", "mera", "meri", "mere", "humara", "hamare", "apna", "apni",
+    "nahin", "nahi", "haan", "theek", "accha", "achha",
+    "batao", "chahiye", "milega", "karo", "karein", "dijiye", "bataye", "bataiye",
+    "dikhao", "dikhaye", "hatao", "mitado", "shikayat", "namaste", "dhanyawad",
+    "samasya", "paani", "sadak", "kachra", "bijli",
+}
+HINGLISH_PHRASE_PATTERNS = [
+    r"\bkya\s+hai\b", r"\bkaise\s+kare\b", r"\bkaise\s+karein\b",
+    r"\bmujhe\s+", r"\bmera\s+", r"\bmeri\s+", r"\bmere\s+",
+    r"\bshikayat\s+darj\b", r"\bpaani\s+ki\b", r"\bkaro\b", r"\bkarein\b",
+    r"\bbatao\b", r"\bbataiye\b", r"\bdikhao\b", r"\bchahiye\b",
+    r"\btheek\s+hai\b", r"\baapka\s+", r"\baapke\s+",
+]
+
 ENGLISH_IN_DEVANAGARI = [
     "व्हाट", "वॉट", "हाउ", "व्हेन", "व्हेयर", "वेयर", "व्हाई", "हू", "विच",
     "इज", "आर", "वॉज", "वेयर", "हैव", "हैज", "डू", "डज",
@@ -137,3 +271,14 @@ NO_CACHE_ASSET_FILES = {
     "constants.js",
     "chat.js",
 }
+BUNDLED_JS_FILES = [
+    "constants.js",
+    "icons.js",
+    "chat.js",
+    "avatar.js",
+    "audio-vad-fallback.js",
+    "audio-barge-in.js",
+    "audio-asr.js",
+    "audio.js",
+]
+AVATAR_EMOTIONS = ("idle", "listening", "thinking", "talking")

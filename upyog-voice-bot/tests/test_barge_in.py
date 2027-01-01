@@ -462,17 +462,18 @@ global.Audio = FakeAudio;
   ctrl.onConfirmTranscript('stop talking', 0.85);
   assert.strictEqual(hardCancels, 2);
 
-  // Auto-disable after 3 false pauses in 60s
+  // Auto-disable after BARGE_IN_V2.maxFalsePausesPerMinute false pauses in 60s
+  const maxFalse = ctrl.config.maxFalsePausesPerMinute;
   ctrl.monitoring = true;
   ctrl.ttsStartTime = 5000;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < maxFalse; i++) {
     const base = 6000 + i * 2000;
     nowMs = base; ctrl.processVadFrame(0.9, 0.08, nowMs);
     nowMs = base + 260; ctrl.processVadFrame(0.9, 0.08, nowMs);
     nowMs = base + 300; ctrl.processVadFrame(0.1, 0.005, nowMs);
     nowMs = base + 810; ctrl.processVadFrame(0.1, 0.005, nowMs);
   }
-  assert.strictEqual(resumes, 3);
+  assert.strictEqual(resumes, maxFalse);
   assert.strictEqual(ctrl.autoDisabled, true);
   assert.strictEqual(autoDisabledCount, 1);
 

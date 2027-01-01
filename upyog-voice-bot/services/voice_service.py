@@ -1,5 +1,6 @@
 import os
 import re
+import copy
 import json
 import logging
 import asyncio
@@ -9,10 +10,46 @@ import hashlib
 import requests
 import threading
 import time
+import yaml
 import edge_tts
 from collections import OrderedDict
 from typing import Dict, List, Optional, Tuple
 from dotenv import load_dotenv
+
+from services.constants import (
+    CONFIG_YAML_PATH,
+    DEFAULT_SESSION_ID,
+    SESSION_ID_REDACT_HASH_LEN,
+    DEFAULT_STOP_EVENT_TTL_SEC,
+    DEFAULT_STOP_EVENT_MAX_ENTRIES,
+    DEFAULT_VOICE_CONFIG,
+    DEFAULT_BHASHINI_ASR_CONFIG,
+    DEFAULT_TTS_CONFIG,
+    EDGE_TTS_LANGS,
+    EDGE_TTS_DEFAULT_VOICE,
+    EDGE_TTS_VOICE_MAP,
+    TTS_INDO_ARYAN_LANGS,
+    TTS_DRAVIDIAN_LANGS,
+    TTS_MIN_AUDIO_BYTES,
+    BHASHINI_TTS_SAMPLING_RATE,
+    BHASHINI_TTS_TIMEOUT_SEC,
+    BHASHINI_TRANSLATE_TIMEOUT_SEC,
+    ASR_MIN_WAV_BYTES,
+    ASR_LLM_NORMALIZER_MAX_TOKENS,
+    ASR_LLM_NORMALIZER_TEMPERATURE,
+    ASR_LLM_NORMALIZER_SYSTEM_PROMPT,
+    PREROLL_MIN_WAV_BYTES,
+    PREROLL_WHISPER_MODEL,
+    PREROLL_WHISPER_TIMEOUT_SEC,
+    DEVANAGARI_ENGLISH_Q_WORDS,
+    HINDI_DEV_WORDS,
+    DEVANAGARI_ENGLISH_RATIO_THRESHOLD,
+    DEVANAGARI_RATIO_THRESHOLD,
+    ROMAN_HINDI_MIN_MATCHES,
+    ROMAN_HINDI_SHORT_MAX_WORDS,
+    ROMAN_HINDI_DISTINCT_WORDS,
+    HINGLISH_PHRASE_PATTERNS,
+)
 
 load_dotenv()
 
@@ -22,8 +59,21 @@ USE_EDGE_TTS = os.environ.get("USE_EDGE_TTS", "True").strip().lower() == "true"
 # Per-session stop events with TTL + max cap (thread-safe, replaces legacy global stop_generation)
 _stop_events: "OrderedDict[str, Tuple[threading.Event, float]]" = OrderedDict()
 _stop_events_lock = threading.Lock()
-_STOP_EVENT_TTL_SEC = float(os.environ.get("STOP_EVENT_TTL_SEC", "600"))
-_STOP_EVENT_MAX_ENTRIES = int(os.environ.get("STOP_EVENT_MAX_ENTRIES", "2048"))
+_STOP_EVENT_TTL_SEC = float(os.environ.get("STOP_EVENT_TTL_SEC", DEFAULT_STOP_EVENT_TTL_SEC))
+_STOP_EVENT_MAX_ENTRIES = int(os.environ.get("STOP_EVENT_MAX_ENTRIES", DEFAULT_STOP_EVENT_MAX_ENTRIES))
+
+
+def load_config_yaml() -> dict:
+    """Safely loads config.yml as a dict, returning an empty dict on missing/invalid file."""
+    if not os.path.exists(CONFIG_YAML_PATH):
+        return {}
+    try:
+        with open(CONFIG_YAML_PATH, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+        return cfg if isinstance(cfg, dict) else {}
+    except Exception as e:
+        logger.warning(f"[CONFIG] Failed reading config.yml: {e}")
+        return {}
 
 
 def _prune_stop_events_locked(now: float) -> None:
@@ -37,15 +87,15 @@ def _prune_stop_events_locked(now: float) -> None:
 
 
 def _normalize_session_id(session_id: Optional[str]) -> str:
-    """Normalizes a raw session_id into a non-empty lookup key (defaults to 'default')."""
-    sid = str(session_id or "default").strip()
-    return sid or "default"
+    """Normalizes a raw session_id into a non-empty lookup key (defaults to DEFAULT_SESSION_ID)."""
+    sid = str(session_id or DEFAULT_SESSION_ID).strip()
+    return sid or DEFAULT_SESSION_ID
 
 
 def redact_session_id(session_id: Optional[str]) -> str:
     """Returns a short non-reversible identifier for logs so raw session/phone IDs are never logged."""
     sid = _normalize_session_id(session_id)
-    digest = hashlib.sha256(sid.encode("utf-8")).hexdigest()[:8]
+    digest = hashlib.sha256(sid.encode("utf-8")).hexdigest()[:SESSION_ID_REDACT_HASH_LEN]
     return f"{digest}(len={len(sid)})"
 
 
@@ -148,16 +198,15 @@ def detect_language(text: str) -> dict:
     devanagari_chars = sum(1 for c in text if 'ऀ' <= c <= 'ॿ')
     devanagari_ratio = devanagari_chars / total_alpha
 
-    if devanagari_ratio > 0.5:
+    if devanagari_ratio > DEVANAGARI_RATIO_THRESHOLD:
         # Check for transliterated English question words first
-        if any(w in text for w in ['व्हाट', 'वॉट', 'हाउ', 'व्हेन', 'वेयर', 'व्हाई', 'हू', 'विच']):
+        if any(w in text for w in DEVANAGARI_ENGLISH_Q_WORDS):
             result = {'lang': 'en', 'script': 'transliterated_english', 'search_lang': 'en'}
             logger.info(f"[LANG DETECT] Devanagari English question word detected in '{text}' -> result: {result}")
             return result
 
         # Check for pure Hindi words in Devanagari script
-        hindi_dev_words = ['है', 'हैं', 'था', 'थी', 'करोगे', 'करो', 'नहीं', 'दो', 'काम', 'खराब', 'चाहिए', 'बताओ', 'बताएं', 'करना', 'करते', 'सकते', 'सकता', 'सकती', 'कृपया', 'भरें', 'भरने', 'करें', 'किसे']
-        if any(w in words for w in hindi_dev_words):
+        if any(w in words for w in HINDI_DEV_WORDS):
             result = {'lang': 'hi', 'script': 'devanagari', 'search_lang': 'hi'}
             logger.info(f"[LANG DETECT] Devanagari Hindi words detected in '{text}' -> result: {result}")
             return result
@@ -165,7 +214,7 @@ def detect_language(text: str) -> dict:
         english_word_count = sum(1 for w in words if any(eng == w for eng in ENGLISH_IN_DEVANAGARI))
         english_ratio = english_word_count / len(words) if words else 0
 
-        if english_ratio >= 0.3:
+        if english_ratio >= DEVANAGARI_ENGLISH_RATIO_THRESHOLD:
             result = {'lang': 'en', 'script': 'transliterated_english', 'search_lang': 'en'}
             logger.info(f"[LANG DETECT] Devanagari English words ratio {english_ratio:.2f} in '{text}' -> result: {result}")
             return result
@@ -178,27 +227,10 @@ def detect_language(text: str) -> dict:
     text_lower = text.lower()
     words_lower = re.findall(r'\b\w+\b', text_lower)
 
-    distinct_hindi = {
-        'kya', 'kaise', 'kahan', 'kyun', 'kaun', 'kab', 'kitna', 'kitni',
-        'mujhe', 'aapko', 'mera', 'meri', 'mere', 'humara', 'hamare', 'apna', 'apni',
-        'nahin', 'nahi', 'haan', 'theek', 'accha', 'achha',
-        'batao', 'chahiye', 'milega', 'karo', 'karein', 'dijiye', 'bataye', 'bataiye',
-        'dikhao', 'dikhaye', 'hatao', 'mitado', 'shikayat', 'namaste', 'dhanyawad',
-        'samasya', 'paani', 'sadak', 'kachra', 'bijli'
-    }
+    has_phrase = any(re.search(p, text_lower) for p in HINGLISH_PHRASE_PATTERNS)
+    hindi_matches = [w for w in words_lower if w in ROMAN_HINDI_DISTINCT_WORDS]
 
-    hinglish_phrases = [
-        r'\bkya\s+hai\b', r'\bkaise\s+kare\b', r'\bkaise\s+karein\b',
-        r'\bmujhe\s+', r'\bmera\s+', r'\bmeri\s+', r'\bmere\s+',
-        r'\bshikayat\s+darj\b', r'\bpaani\s+ki\b', r'\bkaro\b', r'\bkarein\b',
-        r'\bbatao\b', r'\bbataiye\b', r'\bdikhao\b', r'\bchahiye\b',
-        r'\btheek\s+hai\b', r'\baapka\s+', r'\baapke\s+'
-    ]
-
-    has_phrase = any(re.search(p, text_lower) for p in hinglish_phrases)
-    hindi_matches = [w for w in words_lower if w in distinct_hindi]
-
-    if has_phrase or len(hindi_matches) >= 2 or (len(words_lower) <= 3 and len(hindi_matches) >= 1):
+    if has_phrase or len(hindi_matches) >= ROMAN_HINDI_MIN_MATCHES or (len(words_lower) <= ROMAN_HINDI_SHORT_MAX_WORDS and len(hindi_matches) >= 1):
         result = {'lang': 'hi', 'script': 'roman_hindi', 'search_lang': 'hi'}
         logger.info(f"[LANG DETECT] Roman Hindi phonetic words matched ({len(hindi_matches)}) in '{text}' -> result: {result}")
         return result
@@ -236,7 +268,7 @@ def translate_text_bhashini(text: str, source_lang: str, target_lang: str):
     }
 
     try:
-        response = requests.post(BHASHINI_URL, headers=BHASHINI_HEADERS, json=payload, timeout=10)
+        response = requests.post(BHASHINI_URL, headers=BHASHINI_HEADERS, json=payload, timeout=BHASHINI_TRANSLATE_TIMEOUT_SEC)
         if response.status_code == 200:
             translation_output = response.json()["pipelineResponse"][0]["output"][0]["target"]
             logger.info(f"[BHASHINI TRANSLATE] Success: '{text[:30]}...' -> '{translation_output[:30]}...'")
@@ -302,19 +334,9 @@ def text_to_speech(text: str, language_code: str, gender: str = "female"):
     logger.info(f"[TTS] Generating TTS for language: {language_code}")
 
     # Edge TTS is configured here for English and Hindi only.
-    if USE_EDGE_TTS and language_code in ["en", "hi"]:
-        voice_map = {
-            "en": {
-                "female": "en-IN-NeerjaNeural",
-                "male": "en-IN-PrabhatNeural"
-            },
-            "hi": {
-                "female": "hi-IN-SwaraNeural",
-                "male": "hi-IN-MadhurNeural"
-            }
-        }
-        lang_voices = voice_map.get(language_code, {})
-        voice = lang_voices.get(gender, lang_voices.get("female", "en-IN-NeerjaNeural"))
+    if USE_EDGE_TTS and language_code in EDGE_TTS_LANGS:
+        lang_voices = EDGE_TTS_VOICE_MAP.get(language_code, {})
+        voice = lang_voices.get(gender, lang_voices.get("female", EDGE_TTS_DEFAULT_VOICE))
         logger.info(f"[TTS EDGE-TTS] Attempting Edge-TTS with voice '{voice}' (lang={language_code}, gender={gender})")
         try:
             with tempfile.NamedTemporaryFile(delete=False, suffix='.mp3') as temp_audio:
@@ -328,7 +350,7 @@ def text_to_speech(text: str, language_code: str, gender: str = "female"):
                 raw_audio = f.read()
             os.unlink(temp_path)
             
-            if len(raw_audio) > 100:
+            if len(raw_audio) > TTS_MIN_AUDIO_BYTES:
                 logger.info(f"[TTS EDGE-TTS] Successfully generated audio. Payload length: {len(raw_audio)} bytes")
                 return base64.b64encode(raw_audio).decode('utf-8')
             else:
@@ -343,9 +365,9 @@ def text_to_speech(text: str, language_code: str, gender: str = "female"):
     # Use Bhashini when selected or when Edge TTS is unavailable/fails.
     if language_code == "en":
         tts_service_id = TTS_SERVICE_ID_MISC
-    elif language_code in ["hi", "mr", "bn", "gu", "pa", "as", "or"]:
+    elif language_code in TTS_INDO_ARYAN_LANGS:
         tts_service_id = TTS_SERVICE_ID
-    elif language_code in ["kn", "ml", "ta", "te"]:
+    elif language_code in TTS_DRAVIDIAN_LANGS:
         tts_service_id = TTS_SERVICE_ID_DRAVIDIAN
     else:
         tts_service_id = TTS_SERVICE_ID_MISC
@@ -353,12 +375,12 @@ def text_to_speech(text: str, language_code: str, gender: str = "female"):
     logger.info(f"[TTS BHASHINI] Triggering Bhashini TTS with serviceId '{tts_service_id}' for lang '{language_code}'")
 
     payload = {
-        "pipelineTasks": [{"taskType": "tts", "config": {"language": {"sourceLanguage": language_code}, "serviceId": tts_service_id, "gender": gender, "samplingRate": 8000}}],
+        "pipelineTasks": [{"taskType": "tts", "config": {"language": {"sourceLanguage": language_code}, "serviceId": tts_service_id, "gender": gender, "samplingRate": BHASHINI_TTS_SAMPLING_RATE}}],
         "inputData": {"input": [{"source": text}]}
     }
 
     try:
-        response = requests.post(BHASHINI_URL, headers=BHASHINI_HEADERS, json=payload, timeout=15)
+        response = requests.post(BHASHINI_URL, headers=BHASHINI_HEADERS, json=payload, timeout=BHASHINI_TTS_TIMEOUT_SEC)
         if response.status_code == 200:
             audio_data = response.json()["pipelineResponse"][0]["audio"][0]["audioContent"]
             logger.info(f"[TTS BHASHINI] Successfully generated audio. Payload length: {len(audio_data)} chars")
@@ -474,51 +496,63 @@ def synthesize_sentence_chunk(
 
 
 def _get_bhashini_asr_config() -> dict:
-    """Reads bhashini_asr settings from config.yml with safe defaults."""
-    defaults = {
-        "enabled": False,
-        "service_id": ASR_SERVICE_ID_MULTILINGUAL,
-        "source_language": "hi",
-        "sampling_rate": 16000,
-        "timeout_sec": 15,
-        "hinglish_output": True,
-        "post_processors": ["itn", "transliteration"],
-        "rate_limit_per_min": 30,
-        "max_wav_bytes": 655360,
-        "debug_log_transcript": False,
-    }
-    try:
-        import yaml
-        cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.yml")
-        if os.path.exists(cfg_path):
-            with open(cfg_path, "r", encoding="utf-8") as f:
-                cfg = yaml.safe_load(f) or {}
-            asr_cfg = cfg.get("bhashini_asr") or {}
-            if isinstance(asr_cfg, dict):
-                defaults.update({k: v for k, v in asr_cfg.items() if v is not None})
-    except Exception as e:
-        logger.warning(f"[BHASHINI ASR] Failed reading config.yml (using defaults): {e}")
+    """Reads bhashini_asr settings from config.yml with centralized defaults."""
+    defaults = copy.deepcopy(DEFAULT_BHASHINI_ASR_CONFIG)
+    cfg = load_config_yaml()
+    asr_cfg = cfg.get("bhashini_asr") or {}
+    if isinstance(asr_cfg, dict):
+        defaults.update({k: v for k, v in asr_cfg.items() if v is not None})
     return defaults
+
+
+def get_voice_config() -> dict:
+    """Returns audio capture and VAD config from config.yml with centralized defaults."""
+    result = copy.deepcopy(DEFAULT_VOICE_CONFIG)
+    cfg = load_config_yaml()
+    asr_cfg = cfg.get("bhashini_asr") or {}
+    if isinstance(asr_cfg, dict) and asr_cfg.get("sampling_rate") is not None:
+        result["audio"]["sampleRate"] = int(asr_cfg["sampling_rate"])
+
+    voice_cfg = cfg.get("voice") or {}
+    if isinstance(voice_cfg, dict):
+        audio_cfg = voice_cfg.get("audio") or {}
+        if isinstance(audio_cfg, dict):
+            _apply_voice_overrides(result["audio"], audio_cfg, {
+                "sampleRate": ("sample_rate", "sampleRate", int),
+                "channels": ("channels", "channels", int),
+                "frameSize": ("frame_size", "frameSize", int),
+            })
+        vad_cfg = voice_cfg.get("vad") or {}
+        if isinstance(vad_cfg, dict):
+            _apply_voice_overrides(result["vad"], vad_cfg, {
+                "silenceTimeoutMs": ("silence_timeout_ms", "silenceTimeoutMs", int),
+                "maxUtteranceMs": ("max_utterance_ms", "maxUtteranceMs", int),
+                "minSpeechMs": ("min_speech_ms", "minSpeechMs", int),
+                "speechRmsThreshold": ("speech_rms_threshold", "speechRmsThreshold", float),
+                "maxPreFrames": ("max_pre_frames", "maxPreFrames", int),
+                "initialNoiseFloor": ("initial_noise_floor", "initialNoiseFloor", float),
+            })
+    return result
+
+
+def _apply_voice_overrides(target: dict, source: dict, key_map: dict) -> None:
+    """Applies snake_case or camelCase config overrides onto a target voice config section."""
+    for out_key, (snake_key, camel_key, caster) in key_map.items():
+        raw = source.get(snake_key) if source.get(snake_key) is not None else source.get(camel_key)
+        if raw is not None:
+            try:
+                target[out_key] = caster(raw)
+            except (TypeError, ValueError):
+                pass
 
 
 def _get_tts_config() -> dict:
     """Reads tts limit, rate-limit, and pool concurrency settings from config.yml / env."""
-    defaults = {
-        "max_chars": 8000,
-        "rate_limit_per_min": 60,
-        "max_concurrent_workers": 6,
-    }
-    try:
-        import yaml
-        cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.yml")
-        if os.path.exists(cfg_path):
-            with open(cfg_path, "r", encoding="utf-8") as f:
-                cfg = yaml.safe_load(f) or {}
-            tts_cfg = cfg.get("tts") or {}
-            if isinstance(tts_cfg, dict):
-                defaults.update({k: v for k, v in tts_cfg.items() if v is not None})
-    except Exception as e:
-        logger.warning(f"[TTS CONFIG] Failed reading config.yml (using defaults): {e}")
+    defaults = copy.deepcopy(DEFAULT_TTS_CONFIG)
+    cfg = load_config_yaml()
+    tts_cfg = cfg.get("tts") or {}
+    if isinstance(tts_cfg, dict):
+        defaults.update({k: v for k, v in tts_cfg.items() if v is not None})
     if os.environ.get("TTS_MAX_CHARS"):
         try:
             defaults["max_chars"] = int(os.environ["TTS_MAX_CHARS"])
@@ -606,27 +640,12 @@ def _normalize_asr_to_hinglish(raw_text: str) -> str:
                 messages=[
                     {
                         "role": "system",
-                        "content": (
-                            "Convert the given raw speech transcript into clean Hinglish or English text.\n"
-                            "Rules:\n"
-                            "1. If the spoken utterance is English written phonetically in Devanagari "
-                            "(e.g., 'व्हाट इज़ द पर्पस ऑफ़ उपयोग'), output proper English spelling "
-                            "('What is the purpose of UPYOG').\n"
-                            "2. If the spoken utterance is Hindi or Hindi+English mix "
-                            "(e.g., 'मेरा प्रॉपर्टी टैक्स स्टेटस बताओ'), output natural Hinglish in Roman script "
-                            "('Mera property tax status batao'). Keep Hindi grammar words in natural Hinglish; "
-                            "do NOT translate Hindi sentences into English.\n"
-                            "3. Preserve all numbers, digits, phone numbers, dates, amounts, and IDs verbatim.\n"
-                            "4. Always spell municipal/UPYOG terms properly:\n"
-                            "   - 'ई वेस्ट' / 'ई-वेस्ट' -> E-Waste (NEVER 'E West')\n"
-                            "   - UPYOG, e-challan, property tax, trade license, water and sewerage, advertisement booking, complaint, grievance.\n"
-                            "5. Reply with ONLY the transliteration/cleaned text — no reasoning, quotes, labels, or explanation."
-                        ),
+                        "content": ASR_LLM_NORMALIZER_SYSTEM_PROMPT,
                     },
                     {"role": "user", "content": raw_text},
                 ],
-                temperature=0.0,
-                max_tokens=256,
+                temperature=ASR_LLM_NORMALIZER_TEMPERATURE,
+                max_tokens=ASR_LLM_NORMALIZER_MAX_TOKENS,
             )
             choice = resp.choices[0]
             if getattr(choice, "finish_reason", None) == "length":
@@ -652,16 +671,16 @@ def transcribe_bhashini_asr(
     and converts any remaining Devanagari spans into Hinglish so existing detect_language(),
     normalizer, RAG, and TTS logic work identically to previous multilingual speech input.
     """
-    if not wav_bytes or len(wav_bytes) < 100:
+    if not wav_bytes or len(wav_bytes) < ASR_MIN_WAV_BYTES:
         return {"text": "", "lang": "en", "service_id": ""}
 
     cfg = _get_bhashini_asr_config()
-    rate = int(sampling_rate or cfg.get("sampling_rate", 16000))
-    timeout = int(cfg.get("timeout_sec", 15))
+    rate = int(sampling_rate or cfg.get("sampling_rate", DEFAULT_BHASHINI_ASR_CONFIG["sampling_rate"]))
+    timeout = int(cfg.get("timeout_sec", DEFAULT_BHASHINI_ASR_CONFIG["timeout_sec"]))
     service_id = str(cfg.get("service_id") or ASR_SERVICE_ID_MULTILINGUAL)
-    src_lang = str(language or cfg.get("source_language") or "hi").strip().lower()
-    post_procs = cfg.get("post_processors") or ["itn", "transliteration"]
-    hinglish_output = bool(cfg.get("hinglish_output", True))
+    src_lang = str(language or cfg.get("source_language") or DEFAULT_BHASHINI_ASR_CONFIG["source_language"]).strip().lower()
+    post_procs = cfg.get("post_processors") or DEFAULT_BHASHINI_ASR_CONFIG["post_processors"]
+    hinglish_output = bool(cfg.get("hinglish_output", DEFAULT_BHASHINI_ASR_CONFIG["hinglish_output"]))
 
     audio_b64 = base64.b64encode(wav_bytes).decode("utf-8")
     payload = {
@@ -726,7 +745,7 @@ def transcribe_bhashini_asr(
 
 def transcribe_preroll_audio(wav_bytes: bytes) -> str:
     """Transcribes a short (~1s) 16kHz WAV pre-roll buffer captured during barge-in onset."""
-    if not wav_bytes or len(wav_bytes) < 100:
+    if not wav_bytes or len(wav_bytes) < PREROLL_MIN_WAV_BYTES:
         return ""
     cfg = _get_bhashini_asr_config()
     if cfg.get("enabled"):
@@ -738,10 +757,10 @@ def transcribe_preroll_audio(wav_bytes: bytes) -> str:
         return ""
     try:
         from groq import Groq
-        client = Groq(api_key=api_key, timeout=3.0)
+        client = Groq(api_key=api_key, timeout=PREROLL_WHISPER_TIMEOUT_SEC)
         resp = client.audio.transcriptions.create(
             file=("preroll.wav", wav_bytes, "audio/wav"),
-            model="whisper-large-v3-turbo",
+            model=PREROLL_WHISPER_MODEL,
             response_format="text",
         )
         text = resp.strip() if isinstance(resp, str) else str(getattr(resp, "text", "") or "").strip()

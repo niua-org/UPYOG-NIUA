@@ -307,6 +307,107 @@ const { BhashiniAsrRecorder } = require('./assets/audio-asr.js');
         self.assertEqual(proc.returncode, 0, f"Node ASR test failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}")
         self.assertIn("ASR_NODE_OK", proc.stdout)
 
+    def test_voice_config_endpoint_and_bundled_injection(self):
+        """Verifies GET /voice/config returns config.yml values and bundled HTML injects VOICE_CONFIG."""
+        import json
+        import routes.static_routes as sr
+
+        custom_cfg = {
+            "bhashini_asr": {"enabled": True, "sampling_rate": 16000},
+            "voice": {
+                "audio": {"sample_rate": 16000, "channels": 1, "frame_size": 512},
+                "vad": {
+                    "silence_timeout_ms": 1650,
+                    "max_utterance_ms": 11000,
+                    "min_speech_ms": 300,
+                    "speech_rms_threshold": 0.02,
+                    "max_pre_frames": 10,
+                    "initial_noise_floor": 0.008,
+                },
+            },
+        }
+        client = app.test_client()
+        with patch("services.voice_service.load_config_yaml", return_value=custom_cfg):
+            for path in ("/voice/config", "/upyog-voice-bot/voice/config", "/upyog-voice/voice/config"):
+                resp = client.get(path)
+                self.assertEqual(resp.status_code, 200)
+                data = resp.get_json()
+                self.assertEqual(data["audio"], {"sampleRate": 16000, "channels": 1, "frameSize": 512})
+                self.assertEqual(
+                    data["vad"],
+                    {
+                        "silenceTimeoutMs": 1650,
+                        "maxUtteranceMs": 11000,
+                        "minSpeechMs": 300,
+                        "speechRmsThreshold": 0.02,
+                        "maxPreFrames": 10,
+                        "initialNoiseFloor": 0.008,
+                    },
+                )
+
+            sr._cached_bundled_html = None
+            sr._cached_bundled_sig = None
+            html = sr.get_bundled_index()
+            self.assertIn("window.VOICE_CONFIG = ", html)
+            self.assertIn(json.dumps(1650), html)
+
+    def test_frontend_loads_voice_config_without_hardcoded_overrides(self):
+        """Verifies loadVoiceConfig() and applyVoiceConfig() update BhashiniAsrRecorder and BHASHINI_ASR."""
+        script = r"""
+const assert = require('assert');
+const { VOICE_CONFIG, BHASHINI_ASR, applyVoiceConfig, loadVoiceConfig } = require('./assets/constants.js');
+const { BhashiniAsrRecorder } = require('./assets/audio-asr.js');
+
+(async () => {
+  global.fetch = async (url) => {
+    assert.strictEqual(url, '/voice/config');
+    return {
+      ok: true,
+      json: async () => ({
+        audio: { sampleRate: 8000, channels: 1, frameSize: 256 },
+        vad: {
+          silenceTimeoutMs: 1750,
+          maxUtteranceMs: 9500,
+          minSpeechMs: 320,
+          speechRmsThreshold: 0.022,
+          maxPreFrames: 8,
+          initialNoiseFloor: 0.009
+        }
+      })
+    };
+  };
+
+  await loadVoiceConfig('');
+  assert.strictEqual(VOICE_CONFIG.audio.sampleRate, 8000);
+  assert.strictEqual(VOICE_CONFIG.audio.frameSize, 256);
+  assert.strictEqual(BHASHINI_ASR.silenceTimeoutMs, 1750);
+  assert.strictEqual(BHASHINI_ASR.maxPreFrames, 8);
+  assert.strictEqual(BHASHINI_ASR.initialNoiseFloor, 0.009);
+
+  const rec = new BhashiniAsrRecorder();
+  assert.strictEqual(rec.sampleRate, 8000);
+  assert.strictEqual(rec.channels, 1);
+  assert.strictEqual(rec.frameSize, 256);
+  assert.strictEqual(rec.silenceTimeoutMs, 1750);
+  assert.strictEqual(rec.maxUtteranceMs, 9500);
+  assert.strictEqual(rec.minSpeechMs, 320);
+  assert.strictEqual(rec.baseThreshold, 0.022);
+  assert.strictEqual(rec._maxPreFrames, 8);
+  assert.strictEqual(rec._noiseFloor, 0.009);
+
+  console.log('VOICE_CONFIG_NODE_OK');
+})();
+"""
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(proc.returncode, 0, f"Node VOICE_CONFIG test failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}")
+        self.assertIn("VOICE_CONFIG_NODE_OK", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
