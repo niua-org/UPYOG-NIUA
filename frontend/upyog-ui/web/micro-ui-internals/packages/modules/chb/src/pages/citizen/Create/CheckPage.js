@@ -102,14 +102,9 @@ const CheckPage = ({ onEdit, onBack, pending, onSubmit, value = {}, desktopTimer
       ["CHB_PURPOSE", optionLabel(slots?.purpose)],
       ["CHB_PURPOSE_DESCRIPTION", slots?.purposeDescription],
     ]} />,
-    "address-details": <SummaryFields t={t} fields={[
-      ["CHB_HOUSE_NO", address?.houseNo],
-      ["CHB_STREET_NAME", address?.streetName],
-      ["CHB_LOCALITY", address?.locality?.name],
-      ["CHB_CITY", address?.city?.city?.name],
-      ["CHB_PINCODE", address?.pincode],
-      ["CHB_LANDMARK", address?.landmark],
-    ]} />,
+    "address-details": <SummaryFields t={t} fields={
+      Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ title, value: val }) => [title, val])
+    } />,
     "bank-details": <SummaryFields t={t} fields={[
       ["CHB_ACCOUNT_HOLDER_NAME", bankdetails?.accountHolderName],
       ["CHB_BANK_NAME", bankdetails?.bankName],

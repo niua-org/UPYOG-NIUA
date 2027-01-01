@@ -261,7 +261,8 @@ const Urls = {
     search: "/chb-services/booking/v1/_search",
     update: "/chb-services/booking/v1/_update",
     slot_search: "/chb-services/booking/v1/_slot-search",
-    estimateCreate: "/chb-services/booking/v1/_estimate"
+    estimateCreate: "/chb-services/booking/v1/_estimate",
+    detailSearch: "/chb-services/booking/v1/_detailsearch"
   },
   ads: {
     create: "/adv-services/booking/v1/_create",
@@ -270,7 +271,6 @@ const Urls = {
     slot_search: "/adv-services/booking/v1/_slot-search",
     estimateCreate: "/adv-services/booking/v1/_estimate",
     detailSearch: "/adv-services/booking/v1/_detailsearch"
-
   },
 
   cm: {

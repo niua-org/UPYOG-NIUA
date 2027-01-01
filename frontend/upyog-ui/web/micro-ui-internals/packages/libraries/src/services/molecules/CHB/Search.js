@@ -27,7 +27,7 @@ export const CHBSearch = {
 
   
   application: async (tenantId, filters = {}) => {
-    const response = await CHBServices.search({ tenantId, filters });
+    const response = await CHBServices.detailSearch({ tenantId, filters });
     return response.hallsBookingApplication[0];
   },
   BookingDetails: ({ hallsBookingApplication: response, t }) => {
@@ -71,14 +71,7 @@ export const CHBSearch = {
       {
         title: "CHB_ADDRESS_DETAILS",
         asSectionHeader: true,
-        values: [
-          { title: "CHB_PINCODE", value: response?.address?.pincode || t("CS_NA")},
-          { title: "CHB_CITY", value: response?.address?.city  || t("CS_NA")},
-          { title: "CHB_LOCALITY", value: response?.address?.locality  || t("CS_NA")},
-          { title: "CHB_STREET_NAME", value: response?.address?.streetName  || t("CS_NA")},
-          { title: "CHB_HOUSE_NO", value: response?.address?.houseNo  || t("CS_NA")},
-          { title: "CHB_LANDMARK", value: response?.address?.landmark  || t("CS_NA")},
-        ],
+        values: Digit.Utils.getAddressDisplayRows(response?.address, t),
       },
       {
         title: "CHB_BANK_DETAILS",

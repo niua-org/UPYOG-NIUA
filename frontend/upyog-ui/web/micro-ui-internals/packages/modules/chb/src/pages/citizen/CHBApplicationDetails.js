@@ -38,6 +38,7 @@ const CHBApplicationDetails = () => {
   const { isLoading, isError, error, data, refetch } = Digit.Hooks.chb.useChbSearch({
     tenantId,
     filters: { bookingNo: acknowledgementIds },
+    isDetailSearch: true,
   });
   const mutation = Digit.Hooks.chb.useChbCreateAPI(tenantId, false);
 
@@ -260,12 +261,9 @@ const CHBApplicationDetails = () => {
 
           <CardSubHeader className="chb-subheader-lg">{t("CHB_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable>
-            <Row className="border-none" label={t("CHB_PINCODE")} text={chb_details?.address?.pincode || t("CS_NA")} />
-            <Row className="border-none" label={t("CHB_CITY")} text={chb_details?.address?.city || t("CS_NA")} />
-            <Row className="border-none" label={t("CHB_LOCALITY")} text={chb_details?.address?.locality || t("CS_NA")} />
-            <Row className="border-none" label={t("CHB_STREET_NAME")} text={chb_details?.address?.streetName || t("CS_NA")} />
-            <Row className="border-none" label={t("CHB_HOUSE_NO")} text={chb_details?.address?.houseNo || t("CS_NA")} />
-            <Row className="border-none" label={t("CHB_LANDMARK")} text={chb_details?.address?.landmark || t("CS_NA")} />
+            {Digit.Utils.getAddressDisplayRows(chb_details?.address, t).map(({ key, title, value }) => (
+              <Row key={key} className="border-none" label={title} text={value} />
+            ))}
           </StatusTable>
           <CardSubHeader className="chb-subheader-lg">{t("CHB_BANK_DETAILS")}</CardSubHeader>
           <StatusTable>
@@ -291,7 +289,7 @@ const CHBApplicationDetails = () => {
           <CardSubHeader className="chb-subheader-lg">{t("CHB_DOCUMENTS_DETAILS")}</CardSubHeader>
           <StatusTable>
             <Card className="chb-doc-card">
-              {docs.map((doc, index) => (
+              {(docs || []).map((doc, index) => (
                 <div key={`doc-${index}`} className="chb-doc-item">
                   <div>
                     <CardSectionHeader>{t("CHB_" + (doc?.documentType?.split('.').slice(0, 2).join('_')))}</CardSectionHeader>

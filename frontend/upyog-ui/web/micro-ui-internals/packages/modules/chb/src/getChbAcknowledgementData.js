@@ -85,14 +85,7 @@ const getChbAcknowledgementData = async (application, tenantInfo, t) => {
       },
       {
         title: t("CHB_ADDRESS_DETAILS"),
-        values: [
-          { title: t("CHB_PINCODE"), value: application?.address?.pincode || t("CS_NA") },
-          { title: t("CHB_CITY"), value: application?.address?.city || t("CS_NA") },
-          { title: t("CHB_LOCALITY"), value: application?.address?.locality || t("CS_NA") },
-          { title: t("CHB_STREET_NAME"), value: application?.address?.streetName || t("CS_NA") },
-          { title: t("CHB_HOUSE_NO"), value: application?.address?.houseNo || t("CS_NA") },
-          { title: t("CHB_LANDMARK"), value: application?.address?.landmark || t("CS_NA") },
-        ],
+        values: Digit.Utils.getAddressDisplayRows(application?.address, t),
       }, 
     ],
   };
