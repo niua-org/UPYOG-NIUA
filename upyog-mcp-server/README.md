@@ -16,11 +16,11 @@ Evaluation prompts in English and Hindi are in `docs/chatbot-team-guide.md`.
 |---|---|
 | Transport | Streamable HTTP |
 | Production endpoint | `POST {gateway}/upyog-mcp-server/mcp` |
-| Local direct endpoint | `POST http://localhost:8088/mcp` (set `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false`) |
-| Session header | `Auth-Token: <UPYOG access token>` through the gateway; `auth-token` for direct MCP |
+| Local direct endpoint | `POST http://localhost:8080/mcp` (set `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false`) |
+| Session header | `auth-token: <UPYOG access token>` through the gateway; |
 | Correlation header | `x-correlation-id: <optional uuid>` |
 
-Call MCP **through the API gateway** in deployed environments. The gateway validates the token, runs access-control on `/upyog-mcp-server/mcp`, and forwards `x-user-info` plus `Auth-Token` to MCP. MCP then calls business APIs through the same gateway with server-built `RequestInfo`.
+Call MCP **through the API gateway** in deployed environments. The gateway validates the token, runs access-control on `/upyog-mcp-server/mcp`, and forwards `x-user-info` plus `auth-token` to MCP. MCP then calls business APIs through the same gateway with server-built `RequestInfo`.
 
 Do not put the token, user UUID, roles, or `RequestInfo` in tool arguments.
 
@@ -34,14 +34,14 @@ If you omit `x-correlation-id`, the server creates one and returns it on the HTT
     "upyog": {
       "url": "http://localhost:8080/upyog-mcp-server/mcp",
       "headers": {
-        "Auth-Token": "<upyog-access-token>"
+        "auth-token": "<upyog-access-token>"
       }
     }
   }
 }
 ```
 
-Use the environment gateway base URL. For local MCP-only debugging without the gateway, use `http://localhost:8088/mcp`, `auth-token`, and `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false`.
+Use the environment gateway base URL. For local MCP-only debugging without the gateway, use `http://localhost:8080/mcp`, `auth-token`, and `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false`.
 
 ## Request flow
 
@@ -54,9 +54,9 @@ sequenceDiagram
     participant MCP as upyog-mcp-server
     participant Svc as UPYOG services
 
-    Bot->>GW: POST /upyog-mcp-server/mcp (Auth-Token, JSON-RPC)
+    Bot->>GW: POST /upyog-mcp-server/mcp (auth-token, JSON-RPC)
     Note over GW: Hop 1: token, user, RBAC on /upyog-mcp-server/mcp
-    GW->>MCP: /mcp (x-user-info, x-pass-through-gateway, Auth-Token)
+    GW->>MCP: /mcp (x-user-info, x-pass-through-gateway, auth-token)
     Note over MCP: Tool call: validate, tenant, descriptors
     MCP->>GW: POST e.g. /property-services/property/_search (RequestInfo)
     Note over GW: Hop 2: enrich userInfo, RBAC on business path
@@ -67,7 +67,7 @@ sequenceDiagram
 ASCII overview:
 
 ```text
-Chatbot  --Auth-Token-->  Gateway  --x-user-info + Auth-Token-->  MCP (/mcp)
+Chatbot  --auth-token-->  Gateway  --x-user-info + auth-token-->  MCP (/mcp)
 MCP      --RequestInfo.authToken-->  Gateway (RBAC)  -->  PGR / property / billing / …
 ```
 
@@ -76,10 +76,10 @@ MCP      --RequestInfo.authToken-->  Gateway (RBAC)  -->  PGR / property / billi
 | Step | What happens |
 |------|----------------|
 | URL | `POST {gateway}/upyog-mcp-server/mcp` (Streamable HTTP / JSON-RPC: `initialize`, `tools/call`, …) |
-| Headers | `Auth-Token` (citizen session, same as UI), optional `x-correlation-id` |
+| Headers | `auth-token` (citizen session, same as UI), optional `x-correlation-id` |
 | Gateway auth | Token from header; MCP JSON-RPC body has **no** `RequestInfo` |
 | Gateway RBAC | Access-control on URI **`/upyog-mcp-server/mcp`** (needs MDMS role-action for chatbot roles) |
-| To MCP | Gateway does **not** inject `RequestInfo` into JSON-RPC; forwards `Auth-Token`, `x-user-info`, `x-pass-through-gateway: true` |
+| To MCP | Gateway does **not** inject `RequestInfo` into JSON-RPC; forwards `auth-token`, `x-user-info`, `x-pass-through-gateway: true` |
 | Routing | Gateway `StripPrefix=1`: `/upyog-mcp-server/mcp` → MCP `/mcp` |
 | MCP inbound | With `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=true`, MCP trusts gateway headers and skips `/user/_details` on this hop |
 
@@ -137,8 +137,8 @@ A **create** flow adds `lookup_master` / `prepare_action` (hop 2 reads only), us
 
 | Mode | MCP URL | Headers | MCP env |
 |------|---------|---------|---------|
-| Production-like | `{gateway}/upyog-mcp-server/mcp` | `Auth-Token` | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=true` (default) |
-| Direct MCP | `http://localhost:8088/mcp` | `auth-token` | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false` |
+| Production-like | `{gateway}/upyog-mcp-server/mcp` | `auth-token` | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=true` (default) |
+| Direct MCP | `http://localhost:8080/mcp` | `auth-token` | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=false` |
 
 Hop 2 still uses the gateway for business APIs unless you change that separately.
 
@@ -275,7 +275,7 @@ Show `message` and `suggestedNextStep`. Do not retry when `retryable` is false. 
 
 | `code` | What to do |
 |---|---|
-| `AUTHENTICATION_REQUIRED` / `AUTHENTICATION_FAILED` | Ask the user to sign in again; use a fresh `Auth-Token` on the gateway MCP URL |
+| `AUTHENTICATION_REQUIRED` / `AUTHENTICATION_FAILED` | Ask the user to sign in again; use a fresh `auth-token` on the gateway MCP URL |
 | `NOT_AUTHORIZED` | Stop. Do not try another tenant |
 | `INVALID_INPUT` | Ask only for the missing business fields |
 | `UNKNOWN_SERVICE` / `UNKNOWN_OPERATION` | Call `list_services` or `describe_operation` |
@@ -298,7 +298,7 @@ Show `message` and `suggestedNextStep`. Do not retry when `retryable` is false. 
 
 See [Request flow](#request-flow) for the full two-hop diagram, tool pipeline, and walkthrough.
 
-Gateway route (in `core-services/gateway/src/main/resources/routes.properties`): **`/upyog-mcp-server/**`** → `upyog-mcp-server:8088` with `StripPrefix=1`.
+Gateway route (in `core-services/gateway/src/main/resources/routes.properties`): **`/upyog-mcp-server/**`** → `upyog-mcp-server:8080` with `StripPrefix=1`.
 
 Register an access-control action for **`/upyog-mcp-server/mcp`** (or `/upyog-mcp-server/**`) for roles that may use the chatbot (for example `CITIZEN`).
 
@@ -309,7 +309,7 @@ Descriptors in `src/main/resources/descriptors/` choose the gateway path, method
 | Variable | Purpose |
 |---|---|
 | `UPYOG_GATEWAY_BASE_URL` | API gateway for downstream business calls, default `http://localhost:8080` |
-| `UPYOG_MCP_TRUST_GATEWAY_IDENTITY` | `true` when chatbot reaches MCP via gateway (default). `false` for direct `:8088/mcp` dev |
+| `UPYOG_MCP_TRUST_GATEWAY_IDENTITY` | `true` when chatbot reaches MCP via gateway (default). `false` for direct `:8080/mcp` dev |
 | `UPYOG_UI_BASE_URL` | Host prefixed on payment links |
 | `UPYOG_MCP_TOKEN_SECRET` | HMAC secret, at least 32 characters. Startup fails without it |
 | `REDIS_ENABLED` | `true` required before `confirm_action` works |
@@ -333,7 +333,7 @@ Add `src/main/resources/descriptors/<module>.yaml`. Keep the gateway path on `up
 |---|---|
 | Gateway (downstream calls) | `https://niuatt.niua.in` |
 | UI (payment links) | `https://niuatt.niua.in` (citizen page is `/upyog-ui/citizen/`) |
-| Trust gateway identity | `false` so Postman can hit `http://localhost:8088/mcp` directly |
+| Trust gateway identity | `false` so Postman can hit `http://localhost:8080/mcp` directly |
 
 ```bash
 cd upyog-mcp-server
@@ -341,15 +341,15 @@ export UPYOG_MCP_TOKEN_SECRET='local-dev-only-change-me-32chars'
 mvn spring-boot:run
 ```
 
-MCP listens on `http://localhost:8088/mcp`. It still calls UAT through `https://niuatt.niua.in/...` for session validation (`POST /user/_search`) and business APIs. The UAT gateway route `/upyog-mcp-server/**` is not required for this local test.
+MCP listens on `http://localhost:8080/mcp`. It still calls UAT through `https://niuatt.niua.in/...` for session validation (`POST /user/_search`) and business APIs. The UAT gateway route `/upyog-mcp-server/**` is not required for this local test.
 
-Get a citizen token from [NIUA UAT citizen](https://niuatt.niua.in/upyog-ui/citizen/): log in, then copy `Auth-Token` (or access token) from DevTools → Network on any API call.
+Get a citizen token from [NIUA UAT citizen](https://niuatt.niua.in/upyog-ui/citizen/): log in, then copy `auth-token` (or access token) from DevTools → Network on any API call.
 
 #### Postman / manual testing
 
 Full numbered test cases (TC-01–TC-16), headers, curl, negative tests, and sign-off checklist: **[`docs/mcp-manual-test-plan.md`](docs/mcp-manual-test-plan.md)**.
 
-Quick start: `POST http://localhost:8088/mcp` with headers `Content-Type`, `Accept: application/json, text/event-stream`, `auth-token`, `x-user-uuid`, optional `x-correlation-id`; then JSON-RPC **`initialize`** (copy response header **`Mcp-Session-Id`**) → **`notifications/initialized`** → **`tools/call`** / `list_services`. **Every request after `initialize` must include `Mcp-Session-Id`** or the transport returns `Session ID missing`.
+Quick start: `POST http://localhost:8080/mcp` with headers `Content-Type`, `Accept: application/json, text/event-stream`, `auth-token`, `x-user-uuid`, optional `x-correlation-id`; then JSON-RPC **`initialize`** (copy response header **`Mcp-Session-Id`**) → **`notifications/initialized`** → **`tools/call`** / `list_services`. **Every request after `initialize` must include `Mcp-Session-Id`** or the transport returns `Session ID missing`.
 
 Assistant-oriented JSON examples remain in `docs/chatbot-team-guide.md` section 6.1.
 
@@ -375,7 +375,7 @@ cp scripts/mcp-smoke-test.env.example scripts/mcp-smoke-test.env
 Edit **`scripts/mcp-smoke-test.env`** with a fresh NIUA UAT citizen token and uuid (from DevTools → Network after login on [citizen UI](https://niuatt.niua.in/upyog-ui/citizen/)):
 
 ```bash
-export MCP_URL='http://localhost:8088/mcp'
+export MCP_URL='http://localhost:8080/mcp'
 export MCP_AUTH_TOKEN='<citizen access token>'
 export MCP_USER_UUID='<RequestInfo.userInfo.uuid>'
 export MCP_MOBILE='<logged-in mobile>'   # optional; used for PGR search

@@ -131,6 +131,25 @@ public class GenericMcpTools {
                 () -> operations.paymentLink(businessService, consumerCode, tenantId));
     }
 
+    /**
+     * Checks slot availability for booking services that expose a {@code slot_search} operation
+     * (currently {@code advertisement} and {@code venue-booking}).
+     *
+     * @param service  service id from {@code list_services}
+     * @param criteria slot search criteria matching the service descriptor's {@code slot_search} schema
+     * @return projected slot availability items with {@code untrustedData} and {@code correlationId},
+     *         or a standard error map when the service or criteria are invalid
+     */
+    @McpTool(name= "slot_search", description = "Check slot availability for a booking service such as advertisement or venue-booking. Only descriptor fields are accepted.",
+            annotations=@McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true))
+    public Map<String, Object> slotSearch(
+        @McpToolParam(description = "Service id from list_services (for example advertisement or venue-booking)", required = true) String service,
+        @McpToolParam(description = "Slot search criteria. Use describe_operation for slot_search to see accepted fields.", required=true) Map<String, Object> criteria){
+                JsonNode node = objectMapper.valueToTree(criteria);
+                return invoke(service, "slot_search", node.path("tenantId").asText(""),node,
+                ()-> operations.slotSearch(service,node));
+        }
+
     private Map<String, Object> invoke(String service, String operation, String tenant, Object arguments, SupplierCall call) {
         long started = System.nanoTime();
         try {

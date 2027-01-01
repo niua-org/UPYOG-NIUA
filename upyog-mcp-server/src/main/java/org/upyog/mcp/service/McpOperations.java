@@ -147,17 +147,45 @@ public class McpOperations {
      * @return projected {@code items}, optional {@code count}, {@code untrustedData}, and {@code correlationId}
      */
     public Map<String, Object> search(String serviceId, JsonNode filters, Integer page, Integer size) {
+        return executeRead(serviceId, "search", filters, page, size);
+    }
+
+    /**
+     * Runs a descriptor {@code slot_search} read operation using either query parameters or a JSON request body.
+     *
+     * @return projected {@code items}, {@code untrustedData}, and {@code correlationId}
+     */
+    public Map<String, Object> slotSearch(String serviceId, JsonNode criteria){
+        return executeRead(serviceId, "slot_search", criteria, null, null);
+    }
+
+    /**
+     * Validates a read operation's input payload, builds any descriptor-configured {@code query}
+     * parameters and {@code requestBody} wrapped with {@code RequestInfo}, calls the gateway,
+     * and projects the response through {@link ResponseProjector}.
+     *
+     * @param serviceId     descriptor service id (for example {@code advertisement}, {@code venue-booking})
+     * @param operationName read operation key in the descriptor (for example {@code search}, {@code slot_search})
+     * @param filters       caller-supplied filter or criteria JSON
+     * @param page          optional zero-based page index for {@code $page} pagination directives
+     * @param size          optional page size capped by {@code upyog.mcp.max-page-size}
+     * @return projected {@code items}, optional {@code count}, {@code untrustedData}, and {@code correlationId}
+     */
+
+    private Map<String, Object> executeRead(String serviceId, String operationName, JsonNode filters, Integer page, Integer size){
         AuthenticatedUser user = currentUser();
-        ServiceDescriptor.OperationDescriptor operation = readOperation(serviceId, "search");
+        ServiceDescriptor.OperationDescriptor operation = readOperation(serviceId, operationName);
         JsonNode payload = validatePayload(user, operation, filters);
         int limit = size == null ? properties.getMaxPageSize() : Math.min(size, properties.getMaxPageSize());
-        int offset = Math.max(page == null ? 0 : page, 0) * limit;
-        Map<String, List<String>> query = query(operation, payload, user, limit, offset);
-        ObjectNode body = requestInfoBuilder.wrap(user, objectMapper.createObjectNode());
+        int offset = Math.max(page == null ? 0 : page, 0)*limit;
+        Map<String, List<String>> query = operation.getQuery() != null ? query(operation, payload, user, limit, offset) : Map.of();
+        ObjectNode businessBody = operation.getRequestBody() != null ? bodyBuilder.build(operation.getRequestBody(), payload, user, limit, offset) : objectMapper.createObjectNode();
+        ObjectNode body = requestInfoBuilder.wrap(user, businessBody);
         JsonNode response = gatewayClient.postJson(operation.getGatewayPath(), query, body, true);
         ObjectNode projected = responseProjector.project(response, operation.getResponse());
         projected.put("correlationId", RequestInfoBuilder.correlationId());
         return objectMapper.convertValue(projected, Map.class);
+
     }
 
     /** Delegates to search using the descriptor's status argument (for example {@code serviceRequestId}). */

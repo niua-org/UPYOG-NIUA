@@ -22,7 +22,7 @@ public class EgovUserSearchRequestBuilder {
     }
 
     /**
-     * @param accessToken   session token ({@code auth-token} / {@code Auth-Token})
+     * @param accessToken   session token ({@code auth-token})
      * @param userUuid      citizen uuid (also in {@code uuid[]} body field)
      * @param userInfo      optional full {@code RequestInfo.userInfo} from {@code x-user-info} header
      */

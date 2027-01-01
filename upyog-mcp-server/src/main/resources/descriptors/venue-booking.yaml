@@ -10,7 +10,7 @@ masters:
   - module: CHB
     name: CommunityHalls
   - module: CHB
-    name: VenueType
+    name: Venues
   - module: CHB
     name: Purpose
   - module: CHB
@@ -63,7 +63,7 @@ operations:
       offset:
         "$page": offset
     response:
-      listPath: venueBookingApplication
+      listPath: hallsBookingApplication
       keep:
         - bookingNo
         - bookingId
@@ -71,8 +71,92 @@ operations:
         - tenantId
         - venueCode
     examples:
+      - tenantId: pg.mohali
+        bookingNo: CHB-1508-001015
+
+  slot_search:
+    type: READ
+    description: Check available community hall or venue slots by venue code and date range.
+    readOnly: true
+    destructive: false
+    requiresConfirmation: false
+    httpMethod: POST
+    gatewayPath: /chb-services/booking/v1/_slot-search
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [tenantId, venueCode, unitCode, bookingStartDate, bookingEndDate, fromTime, toTime]
+      properties:
+        tenantId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        venueCode:
+          type: string
+          minLength: 1
+          maxLength: 128
+        unitCode:
+          type: string
+          minLength: 1
+          maxLength: 128
+        bookingStartDate:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bookingEndDate:
+          type: string
+          minLength: 1
+          maxLength: 32
+        fromTime:
+          type: string
+          maxLength: 16
+        toTime:
+          type: string
+          maxLength: 16
+        bookingId:
+          type: string
+          maxLength: 128
+        isTimerRequired:
+          type: boolean
+    query:
+      tenantId:
+        "$payload": tenantId
+      venueCode:
+        "$payload": venueCode
+      unitCode:
+        "$payload": unitCode
+      bookingStartDate:
+        "$payload": bookingStartDate
+      bookingEndDate:
+        "$payload": bookingEndDate
+      fromTime:
+        "$payload": fromTime
+      toTime:
+        "$payload": toTime
+      bookingId:
+        "$payload": bookingId
+      isTimerRequired:
+        "$payload": isTimerRequired
+    response:
+      listPath: hallSlotAvailabiltityDetails
+      keep:
+        - venueCode
+        - code
+        - bookingDate
+        - fromTime
+        - toTime
+        - tenantId
+        - slotStaus
+    examples:
       - tenantId: pg.citya
-        bookingNo: CHB-555
+        venueCode: DAV_SPORTS_GROUND
+        unitCode: Stadium_Code-4002
+        bookingStartDate: "2026-12-23"
+        bookingEndDate: "2026-12-23"
+        fromTime: "06:00"
+        toTime: "12:00"
+        isTimerRequired: false
+
   create:
     type: WRITE
     description: Create a venue booking. Slot and purpose codes must come from lookup_master.
@@ -86,12 +170,22 @@ operations:
     inputSchema:
       type: object
       additionalProperties: false
-      required: [tenantId, purpose, specialCategory, bookingSlotDetails]
+      required: [tenantId, venueCode, venueType, purpose, purposeDescription, specialCategory, bookingSlotDetails, applicantDetail, documents]
+      anyOf:
+        - required: [addressId]
+        - required: [address]
       properties:
         tenantId:
           type: string
           minLength: 1
           maxLength: 128
+        addressId:
+          type: integer
+          description: Existing saved address ID from egov-user. Required if address object is not provided.
+        draftId:
+          type: string
+        alternateMobileNo:
+          type: string
         venueCode:
           type: string
         venueType:
@@ -110,13 +204,15 @@ operations:
           properties:
             category:
               type: string
+        purposeDescription:
+          type: string
         bookingSlotDetails:
           type: array
           minItems: 1
           items:
             type: object
             additionalProperties: false
-            required: [bookingDate, bookingFromTime, bookingToTime]
+            required: [bookingDate, bookingFromTime, bookingToTime, unitCode, capacity, status]
             properties:
               bookingDate:
                 type: string
@@ -126,18 +222,47 @@ operations:
                 type: string
               unitCode:
                 type: string
+              capacity:
+                type: string
+                minLength: 1
+              status:
+                type: string
         applicantDetail:
           type: object
           additionalProperties: false
+          required: [accountNumber, ifscCode, bankName, bankBranchName, accountHolderName]
           properties:
             applicantName:
               type: string
+              maxLength: 100
             applicantMobileNo:
               type: string
+              minLength: 10
+              maxLength: 10
             applicantEmailId:
+              type: string
+            applicantAlternateMobileNo:
+              type: string
+            accountNumber:
+              type: string
+              minLength: 8
+              maxLength: 18
+            ifscCode:
+              type: string
+            bankName:
+              type: string
+            bankBranchName:
+              type: string
+            accountHolderName:
+              type: string
+            refundType:
+              type: string
+            refundStatus:
               type: string
         documents:
           type: array
+          minItems: 3
+          description: "Must provide at least 3 documents: Identity Proof, Address Proof, and Bank Account Proof."
           items:
             type: object
             additionalProperties: false
@@ -145,16 +270,64 @@ operations:
             properties:
               documentType:
                 type: string
+                description: "Must be a valid document code from MDMS (e.g., APPLICANT.IDENTITYPROOF.AADHAAR, APPLICANT.ADDRESSPROOF.ELECTRICITYBILL, APPLICANT.BANKACCOUNTPROOF.BANKPASSBOOK)"
               fileName:
                 type: string
               contentType:
                 type: string
               contentBase64:
                 type: string
+        address:
+          type: object
+          additionalProperties: false
+          required: [houseNumber, streetName, address, city, locality, pinCode, landmark]
+          properties:
+            houseNumber:
+              type: string
+            houseName:
+              type: string
+            streetName:
+              type: string
+            address:
+              type: string
+              maxLength: 300
+            address2:
+              type: string
+            city:
+              type: string
+              maxLength: 300
+            locality:
+              type: string
+            ward:
+              type: string
+            pinCode:
+              type: string
+              maxLength: 10
+            landmark:
+              type: string
+            latitude:
+              type: number
+            longitude:
+              type: number
+            type:
+              type: string
+              enum:  [PERMANENT, CORRESPONDENCE, OTHER]
+            addressType:
+              type: string
+              enum:  [PERMANENT, CORRESPONDENCE, OTHER]
+
     requestBody:
       venueBookingApplication:
         tenantId:
           "$payload": tenantId
+        userUuid:
+          "$user": uuid
+        addressId:
+          "$payload": addressId
+        draftId:
+          "$payload": draftId
+        alternateMobileNo:
+          "$payload": alternateMobileNo
         venueCode:
           "$payload": venueCode
         venueType:
@@ -167,21 +340,65 @@ operations:
           "$payload": bookingSlotDetails
         applicantDetail:
           "$payload": applicantDetail
+        purposeDescription:
+          "$payload": purposeDescription
+        address:
+          "$payload": address
+        bookingStatus:
+          "$constant": "BOOKING_CREATED"
     response:
-      listPath: venueBookingApplication
+      listPath: hallsBookingApplication
       keep:
         - bookingNo
         - bookingId
         - bookingStatus
         - tenantId
     examples:
-      - tenantId: pg.citya
-        venueCode: HALL-1
+      - tenantId: pg.mohali
+        venueCode: CENTRAL_PARK
+        venueType: PARKS
         purpose:
           purpose: Marriage
+        purposeDescription: Family gathering
         specialCategory:
-          category: General
+          category: None
         bookingSlotDetails:
-          - bookingDate: "2026-10-20"
-            bookingFromTime: "10:00:00"
-            bookingToTime: "14:00:00"
+          - bookingDate: "2026-12-15"
+            bookingFromTime: "06:00"
+            bookingToTime: "12:00"
+            unitCode: "CP_Park_Section-2001"
+            capacity: "100"
+            status: "BOOKING_CREATED"
+        applicantDetail:
+          applicantName: Citizen Name
+          applicantMobileNo: "9999999999"
+          applicantEmailId: citizen@example.com
+          accountNumber: "1234567890"
+          ifscCode: SBIN0000001
+          bankName: State Bank of India
+          bankBranchName: Main Branch
+          accountHolderName: Citizen Name
+        address:
+          houseNumber: "1"
+          houseName: "Park View"
+          streetName: "Main Street"
+          address: "1, Main Street, Preet Nagar"
+          address2: "Near Central Park"
+          city: "1013"
+          locality: "JLC478"
+          ward: "WARD_1"
+          pinCode: "110001"
+          landmark: "Opposite Park Gate"
+        documents:
+          - documentType: APPLICANT.IDENTITYPROOF.AADHAAR
+            fileName: identity.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"
+          - documentType: APPLICANT.ADDRESSPROOF.ELECTRICITYBILL
+            fileName: address.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"
+          - documentType: APPLICANT.BANKACCOUNTPROOF.BANKPASSBOOK
+            fileName: bank.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"

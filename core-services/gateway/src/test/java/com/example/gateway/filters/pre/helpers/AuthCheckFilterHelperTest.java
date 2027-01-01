@@ -72,7 +72,7 @@ class AuthCheckFilterHelperTest {
         when(userUtils.getUser("header-token")).thenReturn(user);
         ServerHttpRequest request = mock(ServerHttpRequest.class);
         HttpHeaders headers = new HttpHeaders();
-        headers.add("Auth-Token", "header-token");
+        headers.add("auth-token", "header-token");
         when(exchange.getRequest()).thenReturn(request);
         when(request.getHeaders()).thenReturn(headers);
 

@@ -53,7 +53,7 @@ class UserSessionClientTest {
         assertEquals("u-1", user.getUuid());
 
         verify(postRequestedFor(urlPathEqualTo("/user/_search"))
-                .withHeader("Auth-Token", absent())
+                .withHeader("auth-token", absent())
                 .withRequestBody(containing("\"pageSize\":\"100\""))
                 .withRequestBody(containing("\"tenantId\":\"pg\""))
                 .withRequestBody(containing("8010012414"))
@@ -88,7 +88,7 @@ class UserSessionClientTest {
         assertEquals("u-2", user.getUuid());
 
         verify(postRequestedFor(urlPathEqualTo("/user/_search"))
-                .withHeader("Auth-Token", absent())
+                .withHeader("auth-token", absent())
                 .withRequestBody(containing("\"authToken\":\"216b04af-cfe7-4642-b4b4-2024048a51fb\""))
                 .withRequestBody(containing("\"uuid\":[\"u-2\"]"))
                 // userInfo must always be present (egov-user returns 500 without it)

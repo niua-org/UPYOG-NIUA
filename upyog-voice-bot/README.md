@@ -1126,7 +1126,7 @@ Environment variables override the file:
 | `UPYOG_MCP_URL` | Streamable HTTP endpoint via gateway, default `{UPYOG_GATEWAY_BASE_URL}/upyog-mcp-server/mcp` |
 | `UPYOG_MCP_ENABLED` | `false` keeps the old direct gateway calls |
 
-The header on every MCP call is `Auth-Token` (gateway) with the citizen session token from login. Writes on the MCP server need Redis. Without it, confirm returns `CONFIRMATION_STORE_UNAVAILABLE` and the bot tells the citizen the request was not submitted.
+The header on every MCP call is `auth-token` (gateway) with the citizen session token from login. Writes on the MCP server need Redis. Without it, confirm returns `CONFIRMATION_STORE_UNAVAILABLE` and the bot tells the citizen the request was not submitted.
 
 ### Run both
 

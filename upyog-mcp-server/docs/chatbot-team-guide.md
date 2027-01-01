@@ -16,7 +16,7 @@ Production MCP URL:
 
 Session header on the **gateway** request (same as the UI):
 
-- `Auth-Token: <egov access token>`
+- `auth-token: <egov access token>`
 
 Local direct MCP (developers only, gateway bypass):
 
@@ -178,7 +178,7 @@ Columns:
 All MCP calls use Streamable HTTP on `POST {gateway}/upyog-mcp-server/mcp` with headers:
 
 ```http
-Auth-Token: <upyog-access-token>
+auth-token: <upyog-access-token>
 x-correlation-id: <optional-uuid>
 ```
 

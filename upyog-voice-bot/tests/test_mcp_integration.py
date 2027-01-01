@@ -65,9 +65,21 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["bookingNo"], "ADV-1")
         tool_call = post.call_args_list[2]
         self.assertEqual(tool_call.kwargs["headers"]["auth-token"], "citizen-token")
+        self.assertNotIn("x-user-uuid", tool_call.kwargs["headers"])
         self.assertEqual(tool_call.kwargs["json"]["method"], "tools/call")
         self.assertEqual(tool_call.kwargs["json"]["params"]["name"], "search")
         self.assertNotIn("citizen-token", json.dumps(tool_call.kwargs["json"]))
+    @patch("clients.upyog_mcp_client.requests.post")
+    def test_tool_call_sends_user_uuid_when_provided(self, post):
+        post.side_effect = [
+            _Response({"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-03-26"}}),
+            _Response({}),
+            _tool_response({"items": []}),
+        ]
+        client = UpyogMcpClient("http://mcp.test/mcp")
+        client.call_tool("search", {"service": "pgr"}, "citizen-token", user_uuid="u-123")
+        for call in post.call_args_list:
+            self.assertEqual(call.kwargs["headers"]["x-user-uuid"], "u-123")
 
     @patch("clients.upyog_mcp_client.requests.post")
     def test_business_error_is_raised(self, post):

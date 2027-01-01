@@ -65,6 +65,92 @@ operations:
     examples:
       - tenantId: pg.citya
         bookingNo: ADV-101
+  slot_search:
+    type: READ
+    description: Check available advertisement slots by ad type, location, face area, night light, and date range.
+    readOnly: true
+    destructive: false
+    requiresConfirmation: false
+    httpMethod: POST
+    gatewayPath: /adv-services/booking/v1/_slot-search
+    inputSchema:
+      type: object
+      additionalProperties: false
+      required: [tenantId, addType, location, faceArea, nightLight, bookingStartDate, bookingEndDate]
+      properties:
+        tenantId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        addType:
+          type: string
+          minLength: 1
+          maxLength: 128
+        location :
+          type: string
+          minLength: 1
+          maxLength: 128
+        faceArea :
+          type: string
+          minLength: 1
+          maxLength: 64
+        nightLight:
+          type: boolean
+        bookingStartDate:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bookingEndDate:
+          type: string
+          minLength: 1
+          maxLength: 32
+        bookingId:
+          type: string
+          maxLength: 128
+        isTimerRequired:
+          type: boolean
+    requestBody:
+      advertisementSlotSearchCriteria:
+        - tenantId:
+            "$payload": tenantId
+          addType:
+            "$payload": addType
+          location:
+            "$payload": location
+          faceArea:
+            "$payload": faceArea
+          nightLight:
+            "$payload": nightLight
+          bookingStartDate:
+            "$payload": bookingStartDate
+          bookingEndDate:
+            "$payload": bookingEndDate
+          bookingId:
+            "$payload": bookingId
+          isTimerRequired:
+            "$payload": isTimerRequired
+    response:
+      listPath: advertisementSlotAvailabiltityDetails
+      keep:
+        - addType
+        - location
+        - faceArea
+        - nightLight
+        - bookingDate
+        - bookingStartDate
+        - bookingEndDate
+        - tenantId
+        - slotStaus
+    examples:
+      - tenantId: pg.citya
+        addType: DIGITAL_SCREEN
+        location: HAUZ_KHAS
+        faceArea: DECORATIVE_KIOSK
+        nightLight: true
+        bookingStartDate: "2026-12-22"
+        bookingEndDate: "2026-12-23"
+        isTimerRequired: false
+
   create:
     type: WRITE
     description: Create an advertisement booking. Sample documents are uploaded to filestore during prepare.
@@ -78,18 +164,29 @@ operations:
     inputSchema:
       type: object
       additionalProperties: false
-      required: [tenantId, cartDetails]
+      required: [tenantId, cartDetails, documents]
+      anyOf:
+        - required: [addressId]
+        - required: [address]
       properties:
         tenantId:
           type: string
           minLength: 1
           maxLength: 128
+        addressId:
+          type: integer
+          description: Existing saved address ID from egov-user. Required if address object is not provided.
+        draftId:
+          type: string
+        alternateMobileNo:
+          type: string
         cartDetails:
           type: array
           minItems: 1
           items:
             type: object
             additionalProperties: false
+            required: [addType, location, faceArea, nightLight, bookingDate, bookingFromTime, bookingToTime, status ]
             properties:
               addType:
                 type: string
@@ -105,9 +202,12 @@ operations:
                 type: string
               bookingToTime:
                 type: string
+              status:
+                type: string
         applicantDetail:
           type: object
           additionalProperties: false
+          required: [applicantName, applicantMobileNo, applicantEmailId]
           properties:
             applicantName:
               type: string
@@ -118,15 +218,37 @@ operations:
         address:
           type: object
           additionalProperties: false
+          required: [houseNumber, streetName, address, city, locality, pinCode, landmark]
           properties:
-            addressLine1:
+            houseNumber:
+              type: string
+            houseName:
+              type: string
+            streetName:
+              type: string
+            address:
+              type: string
+              maxLength: 300
+            address2:
               type: string
             city:
               type: string
-            pincode:
+              maxLength: 300
+            locality:
               type: string
+            ward:
+              type: string
+            pinCode:
+              type: string
+              maxLength: 10
+            landmark:
+              type: string
+            type:
+              type: string
+              enum: [PERMANENT, CORRESPONDENCE, OTHER]
         documents:
           type: array
+          minItems: 3
           items:
             type: object
             additionalProperties: false
@@ -140,16 +262,27 @@ operations:
                 type: string
               contentBase64:
                 type: string
+
     requestBody:
       bookingApplication:
         tenantId:
           "$payload": tenantId
+        userUuid:
+          "$user": uuid
+        addressId:
+          "$payload": addressId
+        draftId:
+          "$payload": draftId
+        alternateMobileNo:
+          "$payload": alternateMobileNo
         cartDetails:
           "$payload": cartDetails
         applicantDetail:
           "$payload": applicantDetail
         address:
           "$payload": address
+        bookingStatus:
+          "$constant": "BOOKING_CREATED"
       isDraftApplication:
         "$constant": false
     response:
@@ -162,9 +295,39 @@ operations:
     examples:
       - tenantId: pg.citya
         cartDetails:
-          - addType: Hoarding
-            location: Market
-            faceArea: "20"
-            bookingDate: "2026-10-10"
-            bookingFromTime: "06:00:00"
-            bookingToTime: "18:00:00"
+          - addType: DIGITAL_SCREEN
+            location: HAUZ_KHAS
+            faceArea: DECORATIVE_KIOSK
+            nightLight: true
+            bookingDate: "2026-12-26"
+            bookingFromTime: "06:00"
+            bookingToTime: "05:59"
+            status: BOOKING_CREATED
+        applicantDetail:
+          applicantName: Citizen Name
+          applicantMobileNo: "9999999999"
+          applicantEmailId: citizen@example.com
+        address:
+          houseNumber: "1"
+          houseName: "Park View"
+          streetName: "Main Street"
+          address: "1, Main Street, Preet Nagar"
+          address2: "Near Central Park"
+          city: "1013"
+          locality: "JLC478"
+          ward: "WARD_1"
+          pinCode: "110001"
+          landmark: "Opposite Park Gate"
+        documents:
+          - documentType: APPLICANT.ADVERTISEMENT.SAMPLE.DOC
+            fileName: sample.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"
+          - documentType: APPLICANT.ADDRESSPROOF.ELECTRICITYBILL
+            fileName: address.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"
+          - documentType: APPLICANT.IDENTITYPROOF.AADHAAR
+            fileName: identity.pdf
+            contentType: application/pdf
+            contentBase64: "<base64-encoded-pdf>"

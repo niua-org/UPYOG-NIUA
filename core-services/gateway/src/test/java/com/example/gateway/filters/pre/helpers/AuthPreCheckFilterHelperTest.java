@@ -106,7 +106,7 @@ class AuthPreCheckFilterHelperTest {
     void apply_protectedEndpointWithHeaderTokenAndNullBody_returnsEmpty() {
         ServerWebExchange exchange = exchangeFor("/secure");
         HttpHeaders headers = new HttpHeaders();
-        headers.add("Auth-Token", "header-token");
+        headers.add("auth-token", "header-token");
         when(exchange.getRequest().getHeaders()).thenReturn(headers);
 
         Object published = Mono.from(helper.apply(exchange, null)).block();

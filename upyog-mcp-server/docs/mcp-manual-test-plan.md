@@ -60,8 +60,8 @@ Logs: `logs/mcp-smoke-test.log` (overwritten each run).
 | Item | Value |
 |------|--------|
 | MCP URL | `POST https://<gateway>/upyog-mcp-server/mcp` |
-| Session header | `Auth-Token: <citizen access token>` |
-| Gateway forwards | `x-user-info`, `x-pass-through-gateway: true`, `Auth-Token` |
+| Session header | `auth-token: <citizen access token>` |
+| Gateway forwards | `x-user-info`, `x-pass-through-gateway: true`, `auth-token` |
 | MCP config | `UPYOG_MCP_TRUST_GATEWAY_IDENTITY=true` |
 
 MDMS must allow the caller’s role on **`/upyog-mcp-server/mcp`** (hop 1). Business APIs still use gateway RBAC on hop 2.
@@ -73,7 +73,7 @@ MDMS must allow the caller’s role on **`/upyog-mcp-server/mcp`** (hop 1). Busi
 1. Open [NIUA UAT citizen UI](https://niuatt.niua.in/upyog-ui/citizen/) and sign in.
 2. DevTools → **Network** → any API call after login.
 3. Copy:
-   - **Access token** → use as `auth-token` (local) or `Auth-Token` (via gateway).
+   - **Access token** → use as `auth-token` (local) or `auth-token` (via gateway).
    - **Citizen uuid** → `RequestInfo.userInfo.uuid` → use as `x-user-uuid`.
 4. Optional: copy full **`RequestInfo.userInfo`** JSON from a `POST /user/_search` request body → `x-user-info` header (or Base64 in `x-user-info-base64` if the JSON is large).
 

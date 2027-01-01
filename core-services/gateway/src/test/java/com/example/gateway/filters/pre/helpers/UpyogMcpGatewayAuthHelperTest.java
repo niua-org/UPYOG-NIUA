@@ -62,7 +62,7 @@ class UpyogMcpGatewayAuthHelperTest {
     @Test
     void authenticateAndForward_validToken_forwardsWithGatewayRequestInfo() throws Exception {
         HttpHeaders headers = new HttpHeaders();
-        headers.add("Auth-Token", "token-1");
+        headers.add("auth-token", "token-1");
         when(request.getHeaders()).thenReturn(headers);
         User user = User.builder().uuid("user-1").userName("citizen").build();
         when(userUtils.getUser("token-1")).thenReturn(user);

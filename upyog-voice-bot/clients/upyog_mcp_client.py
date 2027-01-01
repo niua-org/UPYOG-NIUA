@@ -40,13 +40,13 @@ class UpyogMcpClient:
             or os.environ.get("UPYOG_GATEWAY_BASE_URL", "http://localhost:8080").rstrip("/") + "/upyog-mcp-server/mcp"
         ).rstrip("/")
 
-    def call_tool(self, name: str, arguments: Dict[str, Any], auth_token: str) -> Dict[str, Any]:
+    def call_tool(self, name: str, arguments: Dict[str, Any], auth_token: str, user_uuid: Optional[str] = None) -> Dict[str, Any]:
         """Open a short MCP session and call one tool with the citizen token."""
         if not auth_token:
             raise McpCallError("AUTHENTICATION_REQUIRED", "An auth-token is required.", False)
         # Each tool call opens its own session so a dropped connection cannot reuse another citizen's token.
-        session_id = self._initialize(auth_token)
-        result = self._rpc("tools/call", {"name": name, "arguments": arguments or {}}, auth_token, session_id, request_id=2)
+        session_id = self._initialize(auth_token, user_uuid=user_uuid)
+        result = self._rpc("tools/call", {"name": name, "arguments": arguments or {}}, auth_token, session_id, request_id=2, user_uuid=user_uuid)
         parsed = _tool_payload(result)
         # prepare_action and search also contain a "code" field in some success shapes.
         # Treat the body as an error only when it is the error contract and not a tool result.
@@ -58,7 +58,7 @@ class UpyogMcpClient:
             )
         return parsed
 
-    def _initialize(self, auth_token: str) -> Optional[str]:
+    def _initialize(self, auth_token: str, user_uuid: Optional[str]=None) -> Optional[str]:
         session_id, body = self._post({
             "jsonrpc": "2.0",
             "id": 1,
@@ -68,37 +68,38 @@ class UpyogMcpClient:
                 "capabilities": {},
                 "clientInfo": {"name": "upyog-voice-bot", "version": "1.0.0"},
             },
-        }, auth_token, None)
+        }, auth_token, None, user_uuid=user_uuid)
         if body.get("error"):
             raise McpCallError("MCP_INIT_FAILED", str(body["error"]), False)
         # The initialized notification has no id. A missing session id is still usable for a stateless server.
         self._post({
             "jsonrpc": "2.0",
             "method": "notifications/initialized",
-        }, auth_token, session_id)
+        }, auth_token, session_id, user_uuid=user_uuid)
         return session_id
 
-    def _rpc(self, method: str, params: Dict[str, Any], auth_token: str, session_id: Optional[str], request_id: int) -> Dict[str, Any]:
+    def _rpc(self, method: str, params: Dict[str, Any], auth_token: str, session_id: Optional[str], request_id: int, user_uuid: Optional[str]=None) -> Dict[str, Any]:
         _, body = self._post({
             "jsonrpc": "2.0",
             "id": request_id,
             "method": method,
             "params": params,
-        }, auth_token, session_id)
+        }, auth_token, session_id, user_uuid=user_uuid)
         if body.get("error"):
             message = body["error"].get("message") if isinstance(body["error"], dict) else str(body["error"])
             raise McpCallError("MCP_ERROR", message or "MCP call failed", False)
         return body.get("result") or {}
 
-    def _post(self, payload: Dict[str, Any], auth_token: str, session_id: Optional[str]):
+    def _post(self, payload: Dict[str, Any], auth_token: str, session_id: Optional[str], user_uuid: Optional[str]=None):
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
-            # Gateway validates Auth-Token on /upyog-mcp-server/mcp; MCP forwards it on downstream calls.
-            "Auth-Token": auth_token,
+            # Gateway validates auth-token on /upyog-mcp-server/mcp; MCP forwards it on downstream calls.
             "auth-token": auth_token,
             "x-correlation-id": str(uuid.uuid4()),
         }
+        if user_uuid:
+            headers["x-user-uuid"] = user_uuid
         if session_id:
             headers["Mcp-Session-Id"] = session_id
         try:

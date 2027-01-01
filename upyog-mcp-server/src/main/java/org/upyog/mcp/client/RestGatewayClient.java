@@ -116,9 +116,8 @@ public class RestGatewayClient implements GatewayClient {
                         }
                         return builder.build();
                     })
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header("x-correlation-id", correlation());
-            // Inject Auth-Token for gateway RBAC on downstream service calls.
+                    .contentType(MediaType.APPLICATION_JSON);
+            // Inject auth-token for gateway RBAC on downstream service calls.
             // Suppressed for /user/_search — the UI curl proves auth goes only in RequestInfo.authToken body.
             if (injectAuthToken) {
                 String contextToken = currentAuthToken();
@@ -187,7 +186,6 @@ public class RestGatewayClient implements GatewayClient {
                             .queryParam("module", module)
                             .build())
                     .contentType(MediaType.MULTIPART_FORM_DATA)
-                    .header("x-correlation-id", correlation())
                     .body(multipart)
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (request, response) -> {

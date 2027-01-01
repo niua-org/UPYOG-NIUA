@@ -29,7 +29,7 @@ import java.util.Base64;
 /**
  * Resolves the caller on {@code /mcp}.
  * <p>
- * Production path: chatbot → API gateway (auth + RBAC) → MCP, with {@code x-user-info} and {@code Auth-Token}.
+ * Production path: chatbot → API gateway (auth + RBAC) → MCP, with {@code x-user-info} and {@code auth-token}.
  * Developer path: chatbot → MCP directly with {@code auth-token}; MCP validates via {@code POST /user/_search}.
  */
 @Component
@@ -102,7 +102,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         }
         if (user == null) {
             write(response, 401, "AUTHENTICATION_REQUIRED",
-                    "Call MCP through the API gateway with Auth-Token, or pass auth-token for local direct access.",
+                    "Call MCP through the API gateway with auth-token, or pass auth-token for local direct access.",
                     null, false,
                     "Sign in to UPYOG and pass the session auth-token header.");
             return;
