@@ -1,5 +1,6 @@
 package org.upyog.chb.repository.rowmapper;
 
+import digit.models.coremodels.user.AddressV2;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;

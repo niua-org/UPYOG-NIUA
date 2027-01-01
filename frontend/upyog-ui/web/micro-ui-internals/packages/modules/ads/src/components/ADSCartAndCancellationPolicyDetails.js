@@ -1,18 +1,14 @@
 import React, { useState } from "react";
-import { CardLabel, CardLabelDesc, CardSubHeader, Modal,CardText,DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
+import { CardLabel, CardLabelDesc, CardSubHeader, CloseSvg, CustomButton, Modal, CardText, DeleteIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import ApplicationTable from "./ApplicationTable";
 
 // Close button component
 
-const Close = () => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="var(--white)">
-    <path d="M0 0h24v24H0V0z" fill="none" />
-    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
-  </svg>;
 const CloseBtn = ({
   onClick
 }) => <div className="icon-bg-secondary" onClick={onClick}>
-    <Close />
+    <CloseSvg />
   </div>;
 
 /**
@@ -23,7 +19,7 @@ const CloseBtn = ({
  * associated with the booking. The component uses modals to present detailed information and
  */
 
-const ADSCartAndCancellationPolicyDetails = () => {
+const ADSCartAndCancellationPolicyDetails = ({ embedded = false }) => {
   const [showCancellationPolicy, setShowCancellationPolicy] = useState(false);
   const [showViewCart, setShowViewCart] = useState(false);
   const {
@@ -56,14 +52,9 @@ const ADSCartAndCancellationPolicyDetails = () => {
     setParams(updatedParams);
   };
   const columns = [{
-    Header: () => <div className="ads-cart-and-cancellation-policy-details-indent-50">{t("S_NO")}</div>,
-    // Use a function to render header with padding
+    Header: t("S_NO"),
     accessor: "sNo",
-    Cell: ({
-      row
-    }) => <div className="ads-cart-and-cancellation-policy-details-indent-50">
-          {row.index + 1} {/* Display the row index + 1 for S.No */}
-        </div>
+    Cell: ({ row }) => <div>{row.index + 1}</div>
   }, {
     Header: t("ADD_TYPE"),
     accessor: "addType"
@@ -84,14 +75,14 @@ const ADSCartAndCancellationPolicyDetails = () => {
     accessor: "delete",
     Cell: ({
       row
-    }) => <button onClick={() => handleDelete(row.index)}>
-          <DeleteIcon className="delete ads-cart-and-cancellation-policy-details-icon-action-ml-md" fill="var(--primary-main)" />
-        </button>
+    }) => <CustomButton className="ads-cart-details-delete-btn" onClick={() => handleDelete(row.index)}>
+          <DeleteIcon className="delete" fill="var(--primary-main)" />
+        </CustomButton>
   }
   // { Header: t("TOTAL_PRICE"), accessor: "price" },
   ];
   let cartDetails = params?.adslist?.cartDetails?.map((details) => {
-    return { 
+    return {
       addType:details.addTypeCode,
       faceArea:details.faceAreaCode,
       location:details.locationCode,
@@ -139,43 +130,54 @@ const ADSCartAndCancellationPolicyDetails = () => {
   const totalBookingAmount = mutation.data?.demands[0] && mutation.data?.demands[0]?.additionalDetails; // Replace with actual amount
 
   return <div>
-      <CardSubHeader className="ads-cart-and-cancellation-policy-details-subheader-red">Cart Details</CardSubHeader>
+      {!embedded && <CardSubHeader className="ads-cart-and-cancellation-policy-details-subheader-red">Cart Details</CardSubHeader>}
 
-      <div className="ads-cart-and-cancellation-policy-details-subheader-full-width-row-between">
-        <div>
-          <div onClick={handleCartClick} className="ads-cart-and-cancellation-policy-details-btn-title-md-red">
-            <div class="container" className="ads-cart-and-cancellation-policy-details-item">            <div className="ads-cart-and-cancellation-policy-details-relative">
-              <div className="ads-cart-and-cancellation-policy-details-absolute-center-text">
-              <div> {params?.adslist?.cartDetails.length}</div>
+      {embedded ? (
+        <div className="ads-sidebar-policy">
+          <CustomButton className="ads-sidebar-amount-btn" onClick={handlePriceBreakupClick}>
+            <span>{t("ADS_TOTAL_BOOKING_AMOUNT")}</span>
+            <strong>{totalBookingAmount ?? 0} INR</strong>
+          </CustomButton>
+          <div className="ads-sidebar-actions">
+            <CustomButton className="ads-sidebar-action-btn" onClick={handleCartClick}>
+              <span>{t("ADS_VIEW_CART")}</span>
+              <span className="ads-sidebar-count">{params?.adslist?.cartDetails?.length || 0}</span>
+            </CustomButton>
+            <CustomButton className="ads-sidebar-action-btn" onClick={handleCancellationPolicyClick}>
+              <span>{t("ADS_TERMS_AND_CONDITIONS")}</span>
+            </CustomButton>
+          </div>
+        </div>
+      ) : (
+        <div className="ads-cart-and-cancellation-policy-details-subheader-full-width-row-between">
+          <div>
+            <div onClick={handleCartClick} className="ads-cart-and-cancellation-policy-details-btn-title-md-red">
+              <div class="container" className="ads-cart-and-cancellation-policy-details-item">            <div className="ads-cart-and-cancellation-policy-details-relative">
+                <div className="ads-cart-and-cancellation-policy-details-absolute-center-text">
+                <div> {params?.adslist?.cartDetails.length}</div>
 
+                </div>
               </div>
+            </div> 
+              View Cart
+              
             </div>
-          </div> 
-            View Cart
-            
+             
+                    <div onClick={handleCancellationPolicyClick} className="ads-cart-and-cancellation-policy-details-btn-title-md-red">
+              Terms and Conditions
+            </div>
           </div>
-           
-                  <div onClick={handleCancellationPolicyClick} className="ads-cart-and-cancellation-policy-details-btn-title-md-red">
-            Terms and Conditions
+          <div onClick={handlePriceBreakupClick} className="ads-cart-and-cancellation-policy-details-btn-title-md-red-2">
+            Total Booking Amount: <strong>{totalBookingAmount} INR</strong>
           </div>
         </div>
-        <div onClick={handlePriceBreakupClick} className="ads-cart-and-cancellation-policy-details-btn-title-md-red-2">
-          Total Booking Amount: <strong>{totalBookingAmount} INR</strong>
-        </div>
-      </div>
+      )}
       {showCancellationPolicy && (
         <Modal
           headerBarMain={<CardSubHeader className="ads-adscart-and-cancellation-policy-details-header">Terms and Conditions</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handleCancellationPolicyClick} />}
-          popupStyles={{
-            backgroundColor: "var(--white)",
-            position: "relative",
-            maxHeight: "90vh",
-            width: "80%",
-            overflowY: "auto",
-          }}
           children={
-            <div>
+            <div className="ads-policy-modal-body">
               {cancelpolicyData?.length > 0 ? (
                 renderCancellationPolicy(cancelpolicyData[0].termsAndCondition)
               ) : (
@@ -194,10 +196,7 @@ const ADSCartAndCancellationPolicyDetails = () => {
           formId="modalForm"
           isDisabled={false}
           hideSubmit={true}
-          popupModuleMianStyles={{ padding: "10px" }}
-          headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "var(--neutral-100)" }}
           isOBPSFlow={false}
-          popupModuleActionBarStyles={{ display: "none" }}
           isOpen={showCancellationPolicy}
           onClose={handleCancellationPolicyClick}
         />
@@ -206,35 +205,27 @@ const ADSCartAndCancellationPolicyDetails = () => {
         <Modal
           headerBarMain={<CardSubHeader className="ads-adscart-and-cancellation-policy-details-header">My Cart</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handleCartClick} />}
-          popupStyles={{ backgroundColor: "var(--white)", position: "relative", maxHeight: "80vh", width: "80%", overflowY: "auto" }}
-          popupModuleMianStyles={{ padding: "10px" }}
           hideSubmit={true}
-          headerBarMainStyle={{ position: "sticky", top: 0, backgroundColor: "var(--neutral-100)" }}
           formId="modal-action"
         >
-          <ApplicationTable
-            t={t}
-            data={params?.adslist?.cartDetails}
-            columns={columns}
-            getCellProps={(cellInfo) => ({
-              style: {
-                minWidth: "150px",
-                padding: "20px",
-                fontSize: "16px",
-              },
-            })}
-            isPaginationRequired={false}
-            totalRecords={params?.adslist?.cartDetails?.length || 0}
-          />
+          <div className="ads-cart-details-table-container">
+            <ApplicationTable
+              t={t}
+              data={params?.adslist?.cartDetails}
+              columns={columns}
+              getCellProps={() => ({})}
+              isPaginationRequired={false}
+              totalRecords={params?.adslist?.cartDetails?.length || 0}
+            />
+          </div>
         </Modal>
       )}
       {showPriceBreakup && (
         <Modal
           headerBarMain={<CardSubHeader className="ads-adscart-and-cancellation-policy-details-header">Price Breakup</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handlePriceBreakupClick} />}
-          popupStyles={{ backgroundColor: "var(--white)", position: 'relative', maxHeight: '90vh', width: '60%', overflowY: 'auto' }}
           children={
-            <div>
+            <div className="ads-price-breakup-modal-body">
               <CardLabelDesc className="ads-adscart-and-cancellation-policy-details-card-2">Estimate Price Details</CardLabelDesc>
               <ul>
                 {mutation.data?.demands[0]?.demandDetails && mutation.data?.demands[0]?.demandDetails.map((demands, index) => <li key={index} className="ads-cart-and-cancellation-policy-details-label-row-between-flex">
@@ -247,23 +238,16 @@ const ADSCartAndCancellationPolicyDetails = () => {
                 <CardLabelDesc>Total</CardLabelDesc>
                 <CardLabelDesc>Rs {mutation.data?.demands[0]?.demandDetails && calculateTotalAmount(mutation.data?.demands[0]?.demandDetails)}</CardLabelDesc>
               </div>
-            </div>} actionCancelLabel={null} // Hide Cancel button
-    actionCancelOnSubmit={null} // No action for Cancel
-    actionSaveLabel={null} // Hide Save button
-    actionSaveOnSubmit={null} // No action for Save
-    actionSingleLabel={null} // Hide Submit button
-    actionSingleSubmit={null} // No action for Submit
-    error={null} setError={() => {}} formId="modalForm" isDisabled={false} hideSubmit={true} // Ensure submit is hidden
-    // popupModuleMianStyles={{ padding: "10px" }}
-    headerBarMainStyle={{
-      position: "sticky",
-      top: 0,
-      backgroundColor: "var(--neutral-100)"
-    }} isOBPSFlow={false} popupModuleActionBarStyles={{
-      display: 'none'
-    }} // Hide Action Bar
-    isOpen={showPriceBreakup} // Pass isOpen prop
-    onClose={handlePriceBreakupClick} // Pass onClose prop
+            </div>} actionCancelLabel={null}
+    actionCancelOnSubmit={null}
+    actionSaveLabel={null}
+    actionSaveOnSubmit={null}
+    actionSingleLabel={null}
+    actionSingleSubmit={null}
+    error={null} setError={() => {}} formId="modalForm" isDisabled={false} hideSubmit={true}
+    isOBPSFlow={false}
+    isOpen={showPriceBreakup}
+    onClose={handlePriceBreakupClick}
     className="" />)}
     </div>;
 };

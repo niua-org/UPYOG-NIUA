@@ -13,7 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.chb.config.CommunityHallBookingConfiguration;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import org.upyog.chb.repository.ServiceRequestRepository;
-import org.upyog.chb.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.chb.user.model.UserV2;
 
 import java.util.HashMap;

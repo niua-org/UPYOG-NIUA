@@ -21,7 +21,7 @@ import org.springframework.util.CollectionUtils;
 import org.upyog.cdwm.service.CndEncryptionService;
 import org.upyog.cdwm.service.UserAddressMapper;
 import org.upyog.cdwm.service.UserIdentityResolutionService;
-import org.upyog.cdwm.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.config.CNDConfiguration;
 import org.upyog.cdwm.constants.CNDConstants;
 import org.upyog.cdwm.repository.impl.CNDServiceRepositoryImpl;

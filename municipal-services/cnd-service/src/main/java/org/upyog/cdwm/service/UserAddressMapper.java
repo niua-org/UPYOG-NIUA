@@ -4,9 +4,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.upyog.cdwm.web.models.CNDAddressDetail;
 import org.upyog.cdwm.web.models.CNDApplicantDetail;
-import org.upyog.cdwm.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.web.models.user.User;
-import org.upyog.cdwm.web.models.user.enums.AddressType;
+import digit.models.coremodels.user.enums.AddressType;
 
 /**
  * Mapper for converting between CND domain models and {@code egov-user} V2 models.
@@ -39,7 +39,7 @@ public class UserAddressMapper {
                 .locality(detail.getLocality())
                 .city(detail.getCity())
                 .pinCode(detail.getPinCode())
-                .type(type)
+                .type(type != null ? digit.models.coremodels.user.enums.AddressType.fromValue(type.name()) : null)
                 .addressType(type.name())
                 .build();
     }
@@ -54,7 +54,7 @@ public class UserAddressMapper {
         if (address == null) {
             return null;
         }
-        AddressType type = address.getType();
+        AddressType type = address.getType() != null ? AddressType.fromValue(address.getType().name()) : null;
         if (type == null && StringUtils.hasText(address.getAddressType())) {
             try {
                 type = AddressType.valueOf(address.getAddressType());

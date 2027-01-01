@@ -1,7 +1,7 @@
 package org.upyog.cdwm.web.models;
 
 import lombok.*;
-import org.upyog.cdwm.web.models.user.enums.AddressType;
+import digit.models.coremodels.user.enums.AddressType;
 
 @Getter
 @Setter

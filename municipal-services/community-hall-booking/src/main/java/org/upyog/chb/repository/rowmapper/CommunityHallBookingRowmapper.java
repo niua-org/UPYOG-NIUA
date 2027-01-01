@@ -27,20 +27,20 @@ import org.upyog.chb.web.models.SpecialCategory;
  * - Implements the ResultSetExtractor interface to process the ResultSet.
  * - Iterates through the ResultSet and maps each row to a CommunityHallBookingDetail object.
  * - Uses a LinkedHashMap to ensure that booking details are mapped uniquely by booking ID.
- * - Handles nested objects such as ApplicantDetail, Address, BookingPurpose, and SpecialCategory.
+ * - Handles nested objects such as ApplicantDetail, AddressV2, BookingPurpose, and SpecialCategory.
  * - Uses utility methods from CommunityHallBookingUtil for parsing and audit details.
  * 
  * Dependencies:
  * - CommunityHallBookingUtil: Provides utility methods for parsing dates and extracting audit details.
  * - CommunityHallBookingDetail: The model class representing booking details.
- * - ApplicantDetail, Address, BookingPurpose, SpecialCategory: Nested model classes for detailed booking information.
+ * - ApplicantDetail, AddressV2, BookingPurpose, SpecialCategory: Nested model classes for detailed booking information.
  * 
  * Fields Mapped:
  * - booking_id: Maps to the bookingId field in CommunityHallBookingDetail.
  * - booking_no: Maps to the bookingNo field in CommunityHallBookingDetail.
  * - tenant_id: Maps to the tenantId field in CommunityHallBookingDetail.
  * - applicant details: Maps to the ApplicantDetail object in CommunityHallBookingDetail.
- * - address details: Maps to the Address object in CommunityHallBookingDetail.
+ * - address details: Maps to the AddressV2 object in CommunityHallBookingDetail.
  * - booking purpose: Maps to the BookingPurpose object in CommunityHallBookingDetail.
  * - special category: Maps to the SpecialCategory object in CommunityHallBookingDetail.
  * - Audit details: Extracted using CommunityHallBookingUtil and mapped to the auditDetails field.

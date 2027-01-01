@@ -20,7 +20,7 @@ import org.egov.ptr.config.PetConfiguration;
 import org.egov.ptr.repository.ServiceRequestRepository;
 import org.egov.ptr.user.model.AddressResponse;
 import org.egov.ptr.user.model.AddressSearchRequest;
-import org.egov.ptr.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.user.model.CitizenSearchResponse;
 import org.egov.ptr.user.model.CitizenUser;
 import org.egov.ptr.util.PTRConstants;

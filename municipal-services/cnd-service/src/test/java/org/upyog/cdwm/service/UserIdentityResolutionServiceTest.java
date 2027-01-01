@@ -19,7 +19,7 @@ import org.upyog.cdwm.config.CNDConfiguration;
 import org.upyog.cdwm.repository.ServiceRequestRepository;
 import org.upyog.cdwm.web.models.CNDApplicationDetail;
 import org.upyog.cdwm.web.models.user.AddressResponseV2;
-import org.upyog.cdwm.web.models.user.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.cdwm.web.models.user.UserDetailResponseV2;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
