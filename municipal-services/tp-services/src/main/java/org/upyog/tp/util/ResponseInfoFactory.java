@@ -4,9 +4,19 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.springframework.stereotype.Component;
 
+/**
+ * Factory for constructing standardized {@link ResponseInfo} headers.
+ */
 @Component
 public class ResponseInfoFactory {
 
+    /**
+     * Builds a {@link ResponseInfo} contract object from the incoming {@link RequestInfo}.
+     *
+     * @param requestInfo the incoming request info
+     * @param success     whether the operation succeeded
+     * @return the populated {@link ResponseInfo}
+     */
     public ResponseInfo createResponseInfoFromRequestInfo(final RequestInfo requestInfo, final Boolean success) {
 
         final String apiId = requestInfo != null ? requestInfo.getApiId() : "";

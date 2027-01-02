@@ -1,11 +1,16 @@
 package upyog.config;
 
 import lombok.*;
+import java.util.List;
 import org.egov.tracer.config.TracerConfiguration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Import;
 import org.springframework.stereotype.Component;
 
+/**
+ * Externalized configuration properties for estate asset, allotment, user-profile,
+ * encryption, and backfill operations.
+ */
 @Component
 @Data
 @Import({TracerConfiguration.class})
@@ -17,6 +22,9 @@ public class EstateConfiguration {
 
 
     // User Config
+    @Value("${state.level.tenant.id}")
+    private String stateLevelTenantId;
+
     @Value("${egov.user.host}")
     private String userHost;
 
@@ -26,11 +34,37 @@ public class EstateConfiguration {
     @Value("${egov.user.create.path}")
     private String userCreateEndpoint;
 
+    @Value("${egov.user.v2.create.path}")
+    private String userCreateEndpointV2;
+
     @Value("${egov.user.search.path}")
     private String userSearchEndpoint;
 
     @Value("${egov.user.update.path}")
     private String userUpdateEndpoint;
+
+    // Encryption Service Config
+    @Value("${egov.enc.host}")
+    private String encHost;
+
+    @Value("${egov.enc.encrypt.endpoint}")
+    private String encEncryptEndpoint;
+
+    @Value("${egov.enc.decrypt.endpoint}")
+    private String encDecryptEndpoint;
+
+    // On-behalf & Backfill Config
+    @Value("${estate.onbehalf.roles}")
+    private List<String> onBehalfRoles;
+
+    @Value("${estate.backfill.enabled}")
+    private boolean backfillEnabled;
+
+    @Value("${estate.backfill.user.auto.create}")
+    private boolean userAutoCreate;
+
+    @Value("${estate.backfill.max.batch.size}")
+    private int backfillMaxBatchSize;
 
 
     //Idgen Config
@@ -82,16 +116,16 @@ public class EstateConfiguration {
     @Value("${egov.sms.notification.topic}")
     private String smsNotificationTopic;
 
-    @Value("${kafka.topics.notification.email:egov.core.notification.email}")
+    @Value("${kafka.topics.notification.email}")
     private String emailNotificationTopic;
 
-    @Value("${kafka.topics.notification.event:persist-user-events-async}")
+    @Value("${kafka.topics.notification.event}")
     private String eventNotificationTopic;
 
-    @Value("${upyog.notification.enabled:true}")
+    @Value("${upyog.notification.enabled}")
     private Boolean notificationEnabled;
 
-    @Value("${upyog.notification.localization.module:rainmaker-est}")
+    @Value("${upyog.notification.localization.module}")
     private String notificationLocalizationModule;
 
 

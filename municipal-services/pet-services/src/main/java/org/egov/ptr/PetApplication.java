@@ -11,6 +11,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -22,9 +23,10 @@ import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 
+/** Starts the PET service and configures shared JSON and scheduler-lock beans. */
 @SpringBootApplication
 @ComponentScan(basePackages = { "org.egov.ptr", "org.egov.ptr.web.controllers", "org.egov.ptr.config",
-		"org.egov.ptr.repository" })
+		"org.egov.ptr.repository", "org.egov.encryption", "org.egov.common" })
 @Import({ TracerConfiguration.class })
 @EnableScheduling
 public class PetApplication {
@@ -32,7 +34,9 @@ public class PetApplication {
 	@Value("${app.timezone}")
 	private String timeZone;
 
-	@Bean
+	/** Creates the PET mapper without failing on unknown properties. */
+	@Bean("ptrObjectMapper")
+	@Primary
 	public ObjectMapper objectMapper() {
 		return new ObjectMapper()
 //				.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true)
@@ -62,6 +66,12 @@ public class PetApplication {
 		);
 	}
 
+	/**
+	 * Starts the Spring Boot application.
+	 *
+	 * @param args command-line arguments
+	 * @throws Exception if application startup fails
+	 */
 	public static void main(String[] args) throws Exception {
 		SpringApplication.run(PetApplication.class, args);
 	}

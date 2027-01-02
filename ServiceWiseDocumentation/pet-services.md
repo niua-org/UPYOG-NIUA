@@ -66,7 +66,10 @@ Pet registration service.
 | Method | Endpoint | Controller | Input | Output | Authentication | Exceptions |
 | --- | --- | --- | --- | --- | --- | --- |
 | ANY | /pet-registration/_create | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
-| ANY | /pet-registration/_search | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
+| POST | /pet-registration/_search | PetController.java | RequestInfo and tenantId with optional query filters and pagination. | Application summaries and count; contact details are omitted. | Gateway-authenticated; citizen results are scoped to the caller. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
+| POST | /pet-registration/_detailsearch | PetController.java | RequestInfo; tenantId and applicationNumber, listOfApplicationNumbers, or ids query parameters. | Full application details with authorized contact information. | Gateway-authenticated; citizen results are scoped to the caller. | Missing search key, invalid tenant or decryption failures return domain errors. |
+| POST | /pet-registration/_backfill | PetBackfillController.java | RequestInfo plus `batchSize`; optional `lastRegistrationId` query parameter resumes keyset paging. | Processed/updated counts, failed registration IDs, cursor, and remaining count. | Disabled unless `ptr.backfill.enabled=true`; additionally requires an EMPLOYEE with the state-level PTR_APPROVER role. | Disabled feature, invalid batch size, or unauthorized caller returns a domain exception. |
+| POST | /pet-registration/_backfill/count | PetBackfillController.java | RequestInfo. | Count of legacy registrations still missing a user or address reference. | Same feature flag and role checks as `/_backfill`. | Disabled feature or unauthorized caller returns a domain exception. |
 | ANY | /pet-registration/_update | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
 | ANY | /pet-registration/trigger-expire-petapplications | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
 | ANY | /pet-registration/trigger-advance-notification | PetController.java | Request body follows service model/Swagger contract; validation is typically Bean Validation plus service validators. | Response follows DIGIT ResponseInfo pattern or service-specific model. | Gateway-authenticated unless listed in gateway open/mixed whitelist or explicitly anonymous. | Controller/service/repository/custom validation exceptions propagate through tracer/global handlers. |
@@ -118,8 +121,8 @@ sequenceDiagram
 
 ## Database
 
-- **Tables detected from migrations:** eg_ptr_address, eg_ptr_applicationdocuments, eg_ptr_petdetails, eg_ptr_registration, eg_ptr_renewalauditdetails, shedlock
-- **Migration files:** 7
+- **Tables detected from migrations:** eg_ptr_address_archive (legacy), eg_ptr_applicationdocuments, eg_ptr_petdetails, eg_ptr_registration, eg_ptr_renewalauditdetails, shedlock
+- **Migration files:** 8
 - **Repositories/JDBC classes:** 5
 - **Entity/table-mapped classes:** 0
 
@@ -128,6 +131,22 @@ sequenceDiagram
 - `municipal-services/pet-services/src/main/resources/db/migration`
 - `municipal-services/pet-services/src/main/resources/db/migration/main`
 - `municipal-services/pet-services/src/main/resources/db/migration/seed`
+
+### Identity migration rollout
+
+- The identity Flyway migration adds `user_uuid` and `address_id` and renames `eg_ptr_address` to `eg_ptr_address_archive` when it exists. The archive is read-only for legacy reads and backfill; new registrations and renewals do not write it. The second migration adds `additional_info` and `alternate_mobile_no`. The full address, including `doorNo` in `eg_user_address.additional_info` and coordinates in `eg_user_address.latitude`/`longitude`, is stored in egov-user. Deploy the egov-user address metadata migration and service before PET.
+- Pause PET writes for the rollout. Apply both migrations, then switch the new service and the [upyog-configs #82](https://github.com/niua-org/upyog-configs/pull/82) persister together in a maintenance window; restart egov-persister with the new mapping before resuming writes. Do not run the new service with the old persister (identity is stripped and would be lost), or the new persister with the old service/schema (required columns and values are missing). Drain queued PET events and verify a smoke registration before resuming traffic.
+- Enable `ptr.backfill.enabled` only for the migration window. Run `/_backfill/count`, then bounded `/_backfill` batches through port-forwarding as a state-level PTR_APPROVER; review failed IDs and remaining count. Retry failed rows from an empty cursor before disabling the flag. Backfill endpoints are intentionally not mapped in MDMS or exposed through the gateway.
+- Apply [MDMS #380](https://github.com/niua-org/upyog-mdms-data-niuatt/pull/380) before clients use `/_detailsearch`; its role mappings remain in MDMS. Keep the archived address table for legacy reads and backfill only.
+- List search is paginated; detail search requires an application number or IDs and returns all requested matches without pagination. Citizen list, count and detail searches include legacy applications submitted on their behalf when the authenticated mobile matches and the row has no `user_uuid`.
+- The report in configs #82 resolves linked citizen name/mobile and prefers the encrypted application email, then egov-user email and legacy email. The PET report viewer policy grants access to these report fields. Deploy the report changes with the backend; do not release the backend independently of the existing PET frontend's citizen-registration and list/detail integration changes.
+- The submitted root `emailId` is also encrypted in `eg_ptr_registration.additional_info` and restored in detail responses. To withhold the email from egov-user, submit it under `additionalInfo.emailId`; that value takes precedence and the root email is withheld. Alternate mobile is accepted as `alternateMobileNo` or the existing UI's `alternateNumber`, encrypted separately in `eg_ptr_registration.alternate_mobile_no`, and restored in detail responses. List summaries omit both fields. The existing PET UI does not yet collect consent, so it cannot explicitly select the withheld-email flow.
+- Create and detail responses return the decrypted email in `emailId`, not duplicated in `additionalInfo`. Configure `ptr.decryption.abac.enabled` explicitly for the deployment's decryption policy.
+- PET never creates citizen accounts; the former `egov.user.auto.create` setting is no longer used. Register new citizens through the separate user registration flow first. PET can resolve an existing citizen by mobile and name when no UUID is supplied; unmatched legacy backfill rows are reported as failures. Applicant `dob` is not required by PET and is not persisted.
+- In the employee PET UI, search by mobile and verify an existing citizen using an OTP. If search returns no citizen, register through the user service with name, DOB and an OTP before submitting PET. The UI sends the resulting UUID; it does not switch the employee session to the citizen.
+- To reuse an existing citizen without applicant name, mobile or DOB, send `userUuid` and its `addressId`. PET verifies the citizen is active in egov-user and the address belongs to them. Citizens may use only their own UUID; employees need the `PTR_CEMP` role for the city or state tenant.
+- For citizen callers, PET binds the application to the authenticated citizen even when `userUuid` is omitted; submitted name or mobile cannot select another citizen.
+- The PET contact encryption models are included in MDMS PR #380 alongside the detail-search access mappings.
 
 ### Repository locations
 

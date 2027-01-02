@@ -52,6 +52,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
+/**
+ * Request envelope wrapping {@code RequestInfo} and a list of user notification {@link Event} items.
+ */
 @Validated
 @Data
 @Builder
