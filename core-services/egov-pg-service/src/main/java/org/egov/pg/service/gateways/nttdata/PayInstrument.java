@@ -17,7 +17,7 @@ public class PayInstrument {
 	private PayModeSpecificData payModeSpecificData;
 	private Extras extras;
 	private CustDetails custDetails;
-	public ResponseDetails responseDetails;
+	private ResponseDetails responseDetails;
 	private RefundStatusDetails refundStatusDetails;
 	public RefundStatusDetails getRefundStatusDetails() {
 		return refundStatusDetails;
@@ -28,12 +28,6 @@ public class PayInstrument {
 	public ResponseDetails getResponseDetails() {
 		return responseDetails;
 	}
-//	public List<responseDeatails> getResponseDeatil() {
-//		return responseDeatil;
-//	}
-//	public void setResponseDeatil(List<responseDeatails> responseDeatil) {
-//		this.responseDeatil = responseDeatil;
-//	}
 	public void setResponseDetails(ResponseDetails responseDetails) {
 		this.responseDetails = responseDetails;
 	}

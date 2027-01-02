@@ -5,7 +5,6 @@ import org.junit.Test;
 
 import java.math.BigDecimal;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 
 public class CollectionPaymentDetailEqualsTest {
@@ -24,6 +23,6 @@ public class CollectionPaymentDetailEqualsTest {
                 .additionalDetails(null)
                 .build();
         assertNotEquals(left, right);
-        assertFalse(left.equals(null));
+        assertNotEquals(null, left);
     }
 }

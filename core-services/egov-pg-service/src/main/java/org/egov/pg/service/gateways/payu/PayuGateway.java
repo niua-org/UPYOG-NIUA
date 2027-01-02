@@ -37,12 +37,12 @@ import static java.util.Objects.isNull;
 @Slf4j
 public class PayuGateway implements Gateway {
 
-    private static final String gatewayName = "PAYU";
-    private static final String paramTxnId = "txnid";
-    private static final String paramAmount = "amount";
-    private static final String paramProductInfo = "productinfo";
-    private static final String paramFirstName = "firstname";
-    private static final String paramEmail = "email";
+    private static final String GATEWAY_NAME = "PAYU";
+    private static final String PARAM_TXN_ID = "txnid";
+    private static final String PARAM_AMOUNT = "amount";
+    private static final String PARAM_PRODUCT_INFO = "productinfo";
+    private static final String PARAM_FIRST_NAME = "firstname";
+    private static final String PARAM_EMAIL = "email";
     private final String merchantKey;
     private final String merchantSalt;
     private final String merchantUrlPay;
@@ -70,24 +70,24 @@ public class PayuGateway implements Gateway {
     @Override
     public URI generateRedirectURI(Transaction transaction) {
 
-        String hashSequence = "key|" + paramTxnId + "|" + paramAmount + "|" + paramProductInfo + "|" + paramFirstName + "|" + paramEmail + "|||||||||||";
+        String hashSequence = "key|" + PARAM_TXN_ID + "|" + PARAM_AMOUNT + "|" + PARAM_PRODUCT_INFO + "|" + PARAM_FIRST_NAME + "|" + PARAM_EMAIL + "|||||||||||";
         hashSequence = hashSequence.concat(merchantSalt);
         hashSequence = hashSequence.replace("key", merchantKey);
-        hashSequence = hashSequence.replace(paramTxnId, transaction.getTxnId());
-        hashSequence = hashSequence.replace(paramAmount, Utils.formatAmtAsRupee(transaction.getTxnAmount()));
-        hashSequence = hashSequence.replace(paramProductInfo, transaction.getProductInfo());
-        hashSequence = hashSequence.replace(paramFirstName, transaction.getUser().getName());
-        hashSequence = hashSequence.replace(paramEmail, Objects.toString(transaction.getUser().getEmailId(), ""));
+        hashSequence = hashSequence.replace(PARAM_TXN_ID, transaction.getTxnId());
+        hashSequence = hashSequence.replace(PARAM_AMOUNT, Utils.formatAmtAsRupee(transaction.getTxnAmount()));
+        hashSequence = hashSequence.replace(PARAM_PRODUCT_INFO, transaction.getProductInfo());
+        hashSequence = hashSequence.replace(PARAM_FIRST_NAME, transaction.getUser().getName());
+        hashSequence = hashSequence.replace(PARAM_EMAIL, Objects.toString(transaction.getUser().getEmailId(), ""));
 
         String hash = hashCal(hashSequence);
 
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("key", merchantKey);
-        params.add(paramTxnId, transaction.getTxnId());
-        params.add(paramAmount, Utils.formatAmtAsRupee(transaction.getTxnAmount()));
-        params.add(paramProductInfo, transaction.getProductInfo());
-        params.add(paramFirstName, transaction.getUser().getName());
-        params.add(paramEmail, Objects.toString(transaction.getUser().getEmailId(), ""));
+        params.add(PARAM_TXN_ID, transaction.getTxnId());
+        params.add(PARAM_AMOUNT, Utils.formatAmtAsRupee(transaction.getTxnAmount()));
+        params.add(PARAM_PRODUCT_INFO, transaction.getProductInfo());
+        params.add(PARAM_FIRST_NAME, transaction.getUser().getName());
+        params.add(PARAM_EMAIL, Objects.toString(transaction.getUser().getEmailId(), ""));
         params.add("phone", transaction.getUser().getMobileNumber());
         params.add("surl", transaction.getCallbackUrl());
         params.add("furl", transaction.getCallbackUrl());
@@ -125,7 +125,7 @@ public class PayuGateway implements Gateway {
             resp.setTransactionAmount(resp.getAmount());
             String checksum = resp.getHash();
 
-            String hashSequence = "SALT|status||||||udf5|udf4|udf3|udf2|udf1|" + paramEmail + "|" + paramFirstName + "|" + paramProductInfo + "|" + paramAmount + "|" + paramTxnId + "|";
+            String hashSequence = "SALT|status||||||udf5|udf4|udf3|udf2|udf1|" + PARAM_EMAIL + "|" + PARAM_FIRST_NAME + "|" + PARAM_PRODUCT_INFO + "|" + PARAM_AMOUNT + "|" + PARAM_TXN_ID + "|";
             hashSequence = hashSequence.concat(merchantKey);
             hashSequence = hashSequence.replace("SALT", merchantSalt);
             hashSequence = hashSequence.replace("status", resp.getStatus());
@@ -134,11 +134,11 @@ public class PayuGateway implements Gateway {
             hashSequence = hashSequence.replace("udf3", resp.getUdf3());
             hashSequence = hashSequence.replace("udf2", resp.getUdf2());
             hashSequence = hashSequence.replace("udf1", resp.getUdf1());
-            hashSequence = hashSequence.replace(paramEmail, resp.getEmail());
-            hashSequence = hashSequence.replace(paramFirstName, resp.getFirstname());
-            hashSequence = hashSequence.replace(paramProductInfo, resp.getProductinfo());
-            hashSequence = hashSequence.replace(paramAmount, resp.getTransactionAmount());
-            hashSequence = hashSequence.replace(paramTxnId, resp.getTxnid());
+            hashSequence = hashSequence.replace(PARAM_EMAIL, resp.getEmail());
+            hashSequence = hashSequence.replace(PARAM_FIRST_NAME, resp.getFirstname());
+            hashSequence = hashSequence.replace(PARAM_PRODUCT_INFO, resp.getProductinfo());
+            hashSequence = hashSequence.replace(PARAM_AMOUNT, resp.getTransactionAmount());
+            hashSequence = hashSequence.replace(PARAM_TXN_ID, resp.getTxnid());
             String hash = hashCal(hashSequence);
 
             if(checksum.equalsIgnoreCase(hash)){
@@ -160,12 +160,12 @@ public class PayuGateway implements Gateway {
 
     @Override
     public String gatewayName() {
-        return gatewayName;
+        return GATEWAY_NAME;
     }
 
     @Override
     public String transactionIdKeyInResponse() {
-        return paramTxnId;
+        return PARAM_TXN_ID;
     }
 
 

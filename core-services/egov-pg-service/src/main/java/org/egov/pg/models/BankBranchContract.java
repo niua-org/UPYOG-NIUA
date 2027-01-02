@@ -48,6 +48,7 @@ import lombok.*;
 @Builder
 @Getter
 @Setter
+@EqualsAndHashCode(callSuper = false)
 @AllArgsConstructor
 @NoArgsConstructor
 
@@ -66,7 +67,7 @@ public class BankBranchContract extends AuditableContract {
 
     @NotNull
     @Size(max = 50, min = 1)
-    @Pattern(regexp = "^[a-zA-Z0-9_]*$")
+    @Pattern(regexp = "^\\w+$")
     private String name;
 
     @NotNull

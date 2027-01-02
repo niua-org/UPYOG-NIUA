@@ -30,7 +30,7 @@ import static org.egov.pg.constants.PgConstants.PG_NOTIFICATION;
 @RequiredArgsConstructor
 public class NotificationUtil {
 
-    private static final String localizationFetchFailed = "Fetching from localization failed";
+    private static final String LOCALIZATION_FETCH_FAILED = "Fetching from localization failed";
 
     private final ServiceCallRepository serviceCallRepository;
     private final AppProperties appProperties;
@@ -78,7 +78,7 @@ public class NotificationUtil {
                 message = messageObj.get(0);
             }
         } catch (Exception e) {
-            log.warn(localizationFetchFailed, e);
+            log.warn(LOCALIZATION_FETCH_FAILED, e);
         }
         return message;
     }
@@ -96,7 +96,7 @@ public class NotificationUtil {
                 message = messageObj.get(0);
             }
         } catch (Exception e) {
-            log.warn(localizationFetchFailed, e);
+            log.warn(LOCALIZATION_FETCH_FAILED, e);
         }
         return message;
     }
@@ -157,7 +157,7 @@ public class NotificationUtil {
                 service = serviceObj.get(0);
             }
         } catch (Exception e) {
-            log.warn(localizationFetchFailed, e);
+            log.warn(LOCALIZATION_FETCH_FAILED, e);
         }
         return service;
     }

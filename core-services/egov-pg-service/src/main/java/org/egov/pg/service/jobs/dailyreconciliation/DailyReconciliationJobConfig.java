@@ -1,4 +1,4 @@
-package org.egov.pg.service.jobs.dailyReconciliation;
+package org.egov.pg.service.jobs.dailyreconciliation;
 
 import org.quartz.JobDetail;
 import org.springframework.context.annotation.Bean;

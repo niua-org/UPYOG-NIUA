@@ -86,6 +86,7 @@ public class JacocoRemainingModelsCoverageTest {
 
     @Test
     public void lombokEqualsBranches() throws Exception {
+        org.junit.Assert.assertNotNull(clazz);
         LombokEqualsCoverage.exercise(clazz);
         BeanExercise.exercise(clazz);
     }

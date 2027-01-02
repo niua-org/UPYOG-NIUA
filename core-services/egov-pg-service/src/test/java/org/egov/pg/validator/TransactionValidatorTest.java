@@ -5,7 +5,6 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -13,8 +12,6 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.egov.pg.config.AppProperties;
 import org.egov.pg.constants.PgConstants;
-import org.egov.pg.models.Bill;
-import org.egov.pg.models.BillDetail;
 import org.egov.pg.models.TaxAndPayment;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.repository.TransactionRepository;
@@ -48,7 +45,6 @@ public class TransactionValidatorTest {
     private AppProperties props;
 
     private TransactionValidator validator;
-    private List<Bill> bills;
     private Transaction txn;
 
     @Before
@@ -68,9 +64,6 @@ public class TransactionValidatorTest {
                 .consumerCode("PT-21055")
                 .taxAndPayments(Collections.singletonList(taxAndPayment))
                 .build();
-        BillDetail billDetail = BillDetail.builder().amountPaid(new BigDecimal(100)).build();
-        bills = Collections.singletonList(Bill.builder().billDetails(Collections.singletonList(billDetail))
-                .build());
     }
 
     @Test

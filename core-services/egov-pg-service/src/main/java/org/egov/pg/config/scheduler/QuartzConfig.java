@@ -52,13 +52,16 @@ public class QuartzConfig {
         jobFactory.setApplicationContext(applicationContext);
         quartzScheduler.setJobFactory(jobFactory);
 
-        quartzScheduler.setQuartzProperties(quartzProperties());
+        applyQuartzProperties(quartzScheduler, quartzProperties());
         quartzScheduler.setTriggers(triggersList.toArray(new Trigger[0]));
 
         return quartzScheduler;
     }
 
-    @Nullable
+    private void applyQuartzProperties(SchedulerFactoryBean quartzScheduler, @Nullable Properties properties) {
+        quartzScheduler.setQuartzProperties(properties);
+    }
+
     private Properties quartzProperties() {
         PropertiesFactoryBean propertiesFactoryBean = new PropertiesFactoryBean();
         propertiesFactoryBean.setLocation(new ClassPathResource("/quartz.properties"));

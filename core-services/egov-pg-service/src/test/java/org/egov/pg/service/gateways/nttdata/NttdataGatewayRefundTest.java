@@ -19,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import static junit.framework.TestCase.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
@@ -181,13 +180,15 @@ public class NttdataGatewayRefundTest {
     public void fetchRefundStatusWithEmptyRefundStatusListTest() {
         Refund current = Refund.builder().refundId("RF-EMPTY-ST").refundAmount(new BigDecimal("2")).build();
         when(enrichmentService.enrichRefundStatusTransaction(any(), anyString())).thenReturn(new RefundTransaction());
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS0000\", \"message\": \"OK\"},\n"
-                + "  \"payDetails\": {\"atomTxnId\": \"88\"},\n"
-                + "  \"refundStatusDetails\": {\"refundDetails\": [{\"refundStatus\": []}]}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS0000", "message": "OK"},
+                  "payDetails": {"atomTxnId": "88"},
+                  "refundStatusDetails": {"refundDetails": [{"refundStatus": []}]}
+                 }
+                }
+                """;
         String serverResp = "encData=" + AuthEncryption.getAuthEncrypted(json, DECRYPT_KEY) + "&merchId=317156";
         try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
             mocked.when(() -> AipayService.getTransactionStatus(anyString(), anyString(), anyString()))
@@ -235,12 +236,14 @@ public class NttdataGatewayRefundTest {
     public void initiateRefundFailureWithoutPayDetailsAmountTest() {
         Refund request = Refund.builder().refundId("RF-NOAMT").originalTxnId("TXN").refundAmount(new BigDecimal("5")).build();
         when(enrichmentService.enrichRefundTransaction(any(), anyString())).thenReturn(new RefundTransaction());
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS9999\", \"description\": \"fail\"},\n"
-                + "  \"payDetails\": {}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS9999", "description": "fail"},
+                  "payDetails": {}
+                 }
+                }
+                """;
         String serverResp = "encData=" + AuthEncryption.getAuthEncrypted(json, DECRYPT_KEY) + "&merchId=317156";
         try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
             mocked.when(() -> AipayService.processRefund(anyString(), anyString(), anyString())).thenReturn(serverResp);
@@ -254,12 +257,14 @@ public class NttdataGatewayRefundTest {
     public void fetchRefundStatusWithoutNestedRefundDetailsTest() {
         Refund current = Refund.builder().refundId("RF-BARE").originalTxnId("TXN").refundAmount(new BigDecimal("1")).build();
         when(enrichmentService.enrichRefundStatusTransaction(any(), anyString())).thenReturn(new RefundTransaction());
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS0000\", \"message\": \"OK\"},\n"
-                + "  \"payDetails\": {\"atomTxnId\": \"9\"}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS0000", "message": "OK"},
+                  "payDetails": {"atomTxnId": "9"}
+                 }
+                }
+                """;
         String serverResp = "encData=" + AuthEncryption.getAuthEncrypted(json, DECRYPT_KEY) + "&merchId=317156";
         try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
             mocked.when(() -> AipayService.getTransactionStatus(anyString(), anyString(), anyString()))
@@ -302,12 +307,14 @@ public class NttdataGatewayRefundTest {
                 .refundAmount(new BigDecimal("12"))
                 .build();
         when(enrichmentService.enrichRefundStatusTransaction(any(), anyString())).thenReturn(new RefundTransaction());
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS0000\", \"message\": \"OK\"},\n"
-                + "  \"refundStatusDetails\": {\"refundDetails\": [{\"refundStatus\": [{\"refundAmt\": \"12\"}]}]}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS0000", "message": "OK"},
+                  "refundStatusDetails": {"refundDetails": [{"refundStatus": [{"refundAmt": "12"}]}]}
+                 }
+                }
+                """;
         String serverResp = "encData=" + AuthEncryption.getAuthEncrypted(json, DECRYPT_KEY) + "&merchId=317156";
         try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
             mocked.when(() -> AipayService.getTransactionStatus(anyString(), anyString(), anyString()))
@@ -323,12 +330,14 @@ public class NttdataGatewayRefundTest {
         java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod(
                 "transformRawRefundResponse", RefundResponseParser.class, Refund.class);
         method.setAccessible(true);
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS9999\", \"description\": \"fail\"},\n"
-                + "  \"payDetails\": {\"atomTxnId\": \"9\"}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS9999", "description": "fail"},
+                  "payDetails": {"atomTxnId": "9"}
+                 }
+                }
+                """;
         RefundResponseParser parser = objectMapper.readValue(json, RefundResponseParser.class);
         Refund request = Refund.builder().refundAmount(new BigDecimal("2")).build();
         Refund result = (Refund) method.invoke(gateway, parser, request);
@@ -340,11 +349,13 @@ public class NttdataGatewayRefundTest {
         java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod(
                 "transformRawRefundResponse", RefundResponseParser.class, Refund.class);
         method.setAccessible(true);
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS9999\", \"description\": \"fail\"}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS9999", "description": "fail"}
+                 }
+                }
+                """;
         RefundResponseParser parser = objectMapper.readValue(json, RefundResponseParser.class);
         Refund request = Refund.builder().refundId("RF-NPD").refundAmount(new BigDecimal("4")).build();
         Refund result = (Refund) method.invoke(gateway, parser, request);
@@ -357,12 +368,14 @@ public class NttdataGatewayRefundTest {
         java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod(
                 "transformRawRefundResponse", RefundResponseParser.class, Refund.class);
         method.setAccessible(true);
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS9999\", \"description\": \"fail\"},\n"
-                + "  \"payDetails\": {}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS9999", "description": "fail"},
+                  "payDetails": {}
+                 }
+                }
+                """;
         RefundResponseParser parser = objectMapper.readValue(json, RefundResponseParser.class);
         Refund request = Refund.builder().refundId("RF-F").originalTxnId("TXN").refundAmount(new BigDecimal("9")).build();
         Refund result = (Refund) method.invoke(gateway, parser, request);
@@ -486,12 +499,14 @@ public class NttdataGatewayRefundTest {
         java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod(
                 "transformRawRefundResponse", RefundResponseParser.class, Refund.class);
         method.setAccessible(true);
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS9999\", \"description\": \"fail\"},\n"
-                + "  \"payDetails\": {}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS9999", "description": "fail"},
+                  "payDetails": {}
+                 }
+                }
+                """;
         RefundResponseParser parser = objectMapper.readValue(json, RefundResponseParser.class);
         Refund request = Refund.builder().refundAmount(new BigDecimal("6")).build();
         Refund result = (Refund) method.invoke(gateway, parser, request);
@@ -503,12 +518,14 @@ public class NttdataGatewayRefundTest {
         java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod(
                 "transformRefundStatusResponse", RefundResponseParser.class, Refund.class);
         method.setAccessible(true);
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS0000\", \"message\": \"OK\"},\n"
-                + "  \"payDetails\": {\"atomTxnId\": \"1\"}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS0000", "message": "OK"},
+                  "payDetails": {"atomTxnId": "1"}
+                 }
+                }
+                """;
         RefundResponseParser parser = objectMapper.readValue(json, RefundResponseParser.class);
         Refund current = Refund.builder().refundAmount(new BigDecimal("5")).build();
         Refund result = (Refund) method.invoke(gateway, parser, current);
@@ -520,13 +537,15 @@ public class NttdataGatewayRefundTest {
         java.lang.reflect.Method method = NttdataGateway.class.getDeclaredMethod(
                 "transformRefundStatusResponse", RefundResponseParser.class, Refund.class);
         method.setAccessible(true);
-        String json = "{\n"
-                + " \"payInstrument\": {\n"
-                + "  \"responseDetails\": {\"statusCode\": \"OTS0000\", \"message\": \"OK\"},\n"
-                + "  \"payDetails\": {\"atomTxnId\": \"7\"},\n"
-                + "  \"refundStatusDetails\": {\"refundDetails\": [{\"refundStatus\": [{\"refundAmt\": null}]}]}\n"
-                + " }\n"
-                + "}";
+        String json = """
+                {
+                 "payInstrument": {
+                  "responseDetails": {"statusCode": "OTS0000", "message": "OK"},
+                  "payDetails": {"atomTxnId": "7"},
+                  "refundStatusDetails": {"refundDetails": [{"refundStatus": [{"refundAmt": null}]}]}
+                 }
+                }
+                """;
         RefundResponseParser parser = objectMapper.readValue(json, RefundResponseParser.class);
         Refund current = Refund.builder().refundAmount(new BigDecimal("11")).build();
         Refund result = (Refund) method.invoke(gateway, parser, current);

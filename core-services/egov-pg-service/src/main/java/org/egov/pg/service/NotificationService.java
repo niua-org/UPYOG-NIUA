@@ -90,7 +90,7 @@ public class NotificationService {
         String refundStatus = String.valueOf(refundRequest.getRefund().getStatus());
         String finalMsg = getRefundFinalMessage(refundRequest, refundStatus, topic);
         String mobileNumber = refundRequest.getRequestInfo().getUserInfo().getMobileNumber();
-        if (!StringUtils.isEmpty(finalMsg) && !StringUtils.isEmpty(mobileNumber)) {
+        if (StringUtils.hasText(finalMsg) && StringUtils.hasText(mobileNumber)) {
             smsRequests.add(SMSRequest.builder().mobileNumber(mobileNumber).message(finalMsg).build());
         }
         return smsRequests;
@@ -100,7 +100,7 @@ public class NotificationService {
         List<SMSRequest> smsRequests = new ArrayList<>();
         String finalMsg = getPaymentRefundFinalMessage(paymentRequest, topic);
         String mobileNumber = paymentRequest.getPayment().getMobileNumber();
-        if (!StringUtils.isEmpty(finalMsg) && !StringUtils.isEmpty(mobileNumber)) {
+        if (StringUtils.hasText(finalMsg) && StringUtils.hasText(mobileNumber)) {
             smsRequests.add(SMSRequest.builder().mobileNumber(mobileNumber).message(finalMsg).build());
         }
         return smsRequests;

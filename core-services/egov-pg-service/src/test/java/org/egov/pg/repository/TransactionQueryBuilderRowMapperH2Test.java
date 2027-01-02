@@ -69,7 +69,7 @@ public class TransactionQueryBuilderRowMapperH2Test {
         List<Object> params = new ArrayList<>();
         String sql = TransactionQueryBuilder.getPaymentSearchQueryByCreatedTimeRange(criteria, params);
 
-        List<Transaction> rows = jdbcTemplate.query(sql, params.toArray(), new TransactionRowMapper());
+        List<Transaction> rows = jdbcTemplate.query(sql, new TransactionRowMapper(), params.toArray());
 
         assertEquals(1, rows.size());
         Transaction txn = rows.get(0);

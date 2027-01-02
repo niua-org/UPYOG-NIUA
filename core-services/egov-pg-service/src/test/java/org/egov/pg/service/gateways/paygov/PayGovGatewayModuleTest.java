@@ -47,9 +47,7 @@ public class PayGovGatewayModuleTest {
     public void generateRedirectUriMapsModuleCodes() {
         PayGovGateway gateway = new PayGovGateway(
                 Mockito.mock(RestTemplate.class),
-                GatewayTestFixtures.environmentWith(GatewayTestFixtures.paygovEnv()),
-                new ObjectMapper(),
-                Mockito.mock(PgDetailRepository.class));
+                GatewayTestFixtures.environmentWith(GatewayTestFixtures.paygovEnv()));
         Transaction txn = GatewayTestFixtures.sampleTransaction();
         txn.setModule(moduleInput);
         URI uri = gateway.generateRedirectURI(txn);

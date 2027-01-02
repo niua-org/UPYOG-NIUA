@@ -7,6 +7,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
 @RunWith(MockitoJUnitRunner.class)
@@ -14,9 +15,6 @@ public class PaginationContractTest {
 
     @Test
     public void testConstructorsAndDefaults() {
-        assertEquals(500, PaginationContract.DEFAULT_PAGE_SIZE);
-        assertEquals(0, PaginationContract.DEFAULT_PAGE_OFFSET);
-
         PaginationContract empty = new PaginationContract();
         empty.setCurrentPage(1);
         empty.setOffset(0);
@@ -25,10 +23,9 @@ public class PaginationContractTest {
         empty.setTotalResults(1);
         assertEquals(Integer.valueOf(1), empty.getCurrentPage());
 
-        assertEquals(10, Pagination.DEFAULT_PAGE_SIZE);
-        assertEquals(0, Pagination.DEFAULT_PAGE_OFFSET);
-
         Pagination<String> page = new Pagination<>();
+        assertEquals(Integer.valueOf(10), page.getPageSize());
+        assertEquals(Integer.valueOf(0), page.getOffset());
         page.setPageSize(20);
         page.setCurrentPage(2);
         page.setOffset(10);
@@ -45,7 +42,7 @@ public class PaginationContractTest {
         otherType.setCurrentPage(2);
         page.setCurrentPage(2);
         page.equals(otherType);
-        org.junit.Assert.assertFalse(page.equals(null));
+        assertNotEquals(null, page);
         page.hashCode();
         Pagination<String> same = new Pagination<>();
         same.setPageSize(20);

@@ -9,8 +9,7 @@ public class AccountCodePurposeTest {
 
     @Test
     public void testNoArgsConstructorAndSetters() {
-        AccountCodePurpose obj = new AccountCodePurpose();
-        org.junit.Assert.assertTrue(true);
+        org.junit.Assert.assertNotNull(new AccountCodePurpose());
     }
 
 }

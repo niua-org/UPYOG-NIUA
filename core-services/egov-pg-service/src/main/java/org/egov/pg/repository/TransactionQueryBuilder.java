@@ -9,7 +9,7 @@ class TransactionQueryBuilder {
 
     private static final String SQL_AND = " AND ";
 
-    private static final String searchTxnSql =
+    private static final String SEARCH_TXN_SQL =
             "SELECT pg.txn_id, pg.txn_amount, pg.txn_status, pg.txn_status_msg, " +
             "pg.gateway, pg.module, pg.consumer_code, pg.bill_id, pg.product_info, " +
             "pg.user_uuid, pg.user_name, pg.mobile_number, pg.email_id, pg.name, " +
@@ -57,7 +57,7 @@ class TransactionQueryBuilder {
 
 
     private static String buildQuery(TransactionCriteria transactionCriteria, List<Object> preparedStmtList) {
-        StringBuilder builder = new StringBuilder(TransactionQueryBuilder.searchTxnSql);
+        StringBuilder builder = new StringBuilder(TransactionQueryBuilder.SEARCH_TXN_SQL);
         Map<String, Object> queryParams = new HashMap<>();
 
         if (!Objects.isNull(transactionCriteria.getTenantId())) {

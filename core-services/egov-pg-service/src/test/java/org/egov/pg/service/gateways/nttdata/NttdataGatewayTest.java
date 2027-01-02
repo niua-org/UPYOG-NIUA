@@ -12,11 +12,12 @@ import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.core.env.Environment;
-import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static junit.framework.TestCase.assertEquals;
 import static junit.framework.TestCase.assertNotNull;
@@ -380,5 +381,32 @@ public class NttdataGatewayTest {
             json = json.substring(0, json.length() - 1) + ",\"marker\":\"OTS0000\"}";
         }
         return json;
+    }
+
+    @Test(expected = CustomException.class)
+    public void generateRedirectUriInvalidMerchantHostTest() throws Exception {
+        Map<String, String> env = new HashMap<>(GatewayTestFixtures.nttdataEnv());
+        env.put("nttdata.merchant.checkout.host", "ht tp://bad host");
+        nttdataGateway = new NttdataGateway(new ObjectMapper(), GatewayTestFixtures.environmentWith(env),
+                mock(EnrichmentService.class));
+        String tokenJson = "{\"atomTokenId\":\"tok-1\"}";
+        String enc = AuthEncryption.getAuthEncrypted(tokenJson, AUTH_DECRYPT_KEY);
+        String serverResp = "merchId=1&encData=" + enc;
+        try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
+            mocked.when(() -> AipayService.getAtomTokenId(anyString(), anyString(), anyString())).thenReturn(serverResp);
+            nttdataGateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
+        }
+    }
+
+    @Test(expected = CustomException.class)
+    public void fetchStatusInvalidJsonAfterDecryptTest() throws Exception {
+        String badJson = "OTS0000-not-valid-json";
+        String enc = AuthEncryption.getAuthEncrypted(badJson, AUTH_DECRYPT_KEY);
+        String serverResp = "encData=" + enc + "&merchId=1";
+        try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
+            mocked.when(() -> AipayService.getTransactionStatus(anyString(), anyString(), anyString()))
+                    .thenReturn(serverResp);
+            nttdataGateway.fetchStatus(GatewayTestFixtures.sampleTransaction(), Collections.emptyMap());
+        }
     }
 }

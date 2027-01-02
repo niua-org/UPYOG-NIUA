@@ -12,8 +12,8 @@ public class TransactionTypeTest {
     @Test
     public void testValuesAndValueOf() {
         assertEquals(2, TransactionType.values().length);
-        assertNotNull(TransactionType.valueOf("Debit"));
-        assertNotNull(TransactionType.valueOf("Credit"));
+        assertNotNull(TransactionType.valueOf("DEBIT"));
+        assertNotNull(TransactionType.valueOf("CREDIT"));
     }
 
 }

@@ -9,8 +9,7 @@ public class PaginationTest {
 
     @Test
     public void testNoArgsConstructorAndSetters() {
-        Pagination obj = new Pagination();
-        org.junit.Assert.assertTrue(true);
+        org.junit.Assert.assertNotNull(new Pagination<>());
     }
 
 }

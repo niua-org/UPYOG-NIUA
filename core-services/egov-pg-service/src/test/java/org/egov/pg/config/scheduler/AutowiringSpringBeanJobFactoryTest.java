@@ -3,8 +3,8 @@ package org.egov.pg.config.scheduler;
 import org.egov.pg.config.AppProperties;
 import org.egov.pg.repository.TransactionRepository;
 import org.egov.pg.service.TransactionService;
-import org.egov.pg.service.jobs.dailyReconciliation.DailyReconciliationJob;
-import org.egov.pg.service.jobs.earlyReconciliation.EarlyReconciliationJob;
+import org.egov.pg.service.jobs.dailyreconciliation.DailyReconciliationJob;
+import org.egov.pg.service.jobs.earlyreconciliation.EarlyReconciliationJob;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -105,6 +105,7 @@ public class AutowiringSpringBeanJobFactoryTest {
     public static class TestJob implements Job {
         @Override
         public void execute(JobExecutionContext context) {
+            // No-op: only used to verify Quartz job factory wiring in tests.
         }
     }
 }

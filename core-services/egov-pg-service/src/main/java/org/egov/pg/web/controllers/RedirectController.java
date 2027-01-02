@@ -113,59 +113,73 @@ public class RedirectController {
                                              String gateway) {
         HttpHeaders httpHeaders = new HttpHeaders();
         if (gateway != null && gateway.equalsIgnoreCase(GATEWAY_PAYGOV)) {
-            formData.remove(returnUrlKey);
-            if (txnId != null) {
-                formData.add(EG_PG_TXN_ID_PARAM, txnId);
-            }
-            String redirectTarget = returnURL != null ? returnURL : defaultURL;
-            httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
-                    .queryParams(formData).build().encode().toUri());
+            applyPaygovRedirect(httpHeaders, formData, returnURL, txnId);
         } else if (gateway != null && gateway.equalsIgnoreCase(GATEWAY_NTTDATA)) {
-            String redirectTarget;
-            if (returnURL != null) {
-                redirectTarget = returnURL + "&" + EG_PG_TXN_ID_PARAM + "=" + txnId;
-            } else {
-                redirectTarget = defaultURL;
-            }
-            formData.remove(returnUrlKey);
-            formData.remove(ENC_DATA_PARAM);
-            formData.remove(MERCH_ID_PARAM);
-            formData.remove(PgConstants.PG_TXN_IN_LABEL_NTTDATA);
-
-            httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
-                    .queryParams(formData).build().encode().toUri());
+            applyNttdataRedirect(httpHeaders, formData, returnURL, txnId);
         } else if (gateway != null && gateway.equalsIgnoreCase(GATEWAY_ICICI)) {
-            String redirectTarget;
-            if (returnURL != null) {
-                redirectTarget = returnURL;
-                if (txnId != null && !returnURL.contains(EG_PG_TXN_ID_PARAM)) {
-                    redirectTarget = returnURL + (returnURL.contains("?") ? "&" : "?") + EG_PG_TXN_ID_PARAM + "="
-                            + txnId;
-                }
-                log.info("returnUrl in ICICI redirect::::{}", redirectTarget);
-            } else {
-                redirectTarget = defaultURL;
-                log.info("returnUrl is null in ICICI redirect, using default::::{}", defaultURL);
-            }
-            formData.remove(returnUrlKey);
-            formData.remove(SECURE_HASH_PARAM);
-            formData.remove(MERCHANT_ID_PARAM);
-            formData.remove(MERCHANT_TXN_NO_PARAM);
-
-            httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
-                    .build().encode().toUri());
+            applyIciciRedirect(httpHeaders, formData, returnURL, txnId);
         } else {
-            String fallbackUrl = returnURL;
-            if (fallbackUrl == null && formData.get(returnUrlKey) != null) {
-                fallbackUrl = formData.get(returnUrlKey).get(0);
-            }
-            if (fallbackUrl == null) {
-                fallbackUrl = defaultURL;
-            }
-            httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(fallbackUrl)
-                    .queryParams(formData).build().encode().toUri());
+            applyDefaultRedirect(httpHeaders, formData, returnURL);
         }
         return httpHeaders;
+    }
+
+    private void applyPaygovRedirect(HttpHeaders httpHeaders, MultiValueMap<String, String> formData, String returnURL,
+                                     String txnId) {
+        formData.remove(returnUrlKey);
+        if (txnId != null) {
+            formData.add(EG_PG_TXN_ID_PARAM, txnId);
+        }
+        String redirectTarget = returnURL != null ? returnURL : defaultURL;
+        httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
+                .queryParams(formData).build().encode().toUri());
+    }
+
+    private void applyNttdataRedirect(HttpHeaders httpHeaders, MultiValueMap<String, String> formData,
+                                      String returnURL, String txnId) {
+        String redirectTarget = returnURL != null ? returnURL + "&" + EG_PG_TXN_ID_PARAM + "=" + txnId : defaultURL;
+        formData.remove(returnUrlKey);
+        formData.remove(ENC_DATA_PARAM);
+        formData.remove(MERCH_ID_PARAM);
+        formData.remove(PgConstants.PG_TXN_IN_LABEL_NTTDATA);
+        httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget)
+                .queryParams(formData).build().encode().toUri());
+    }
+
+    private void applyIciciRedirect(HttpHeaders httpHeaders, MultiValueMap<String, String> formData, String returnURL,
+                                    String txnId) {
+        String redirectTarget = resolveIciciRedirectTarget(returnURL, txnId);
+        formData.remove(returnUrlKey);
+        formData.remove(SECURE_HASH_PARAM);
+        formData.remove(MERCHANT_ID_PARAM);
+        formData.remove(MERCHANT_TXN_NO_PARAM);
+        httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(redirectTarget).build().encode().toUri());
+    }
+
+    private String resolveIciciRedirectTarget(String returnURL, String txnId) {
+        if (returnURL != null) {
+            String redirectTarget = returnURL;
+            if (txnId != null && !returnURL.contains(EG_PG_TXN_ID_PARAM)) {
+                redirectTarget = returnURL + (returnURL.contains("?") ? "&" : "?") + EG_PG_TXN_ID_PARAM + "=" + txnId;
+            }
+            log.info("returnUrl in ICICI redirect::::{}", redirectTarget);
+            return redirectTarget;
+        }
+        log.info("returnUrl is null in ICICI redirect, using default::::{}", defaultURL);
+        return defaultURL;
+    }
+
+    private void applyDefaultRedirect(HttpHeaders httpHeaders, MultiValueMap<String, String> formData,
+                                        String returnURL) {
+        String fallbackUrl = returnURL;
+        if (fallbackUrl == null && formData.get(returnUrlKey) != null) {
+            fallbackUrl = formData.get(returnUrlKey).get(0);
+        }
+        if (fallbackUrl == null) {
+            fallbackUrl = defaultURL;
+        }
+        httpHeaders.setLocation(UriComponentsBuilder.fromHttpUrl(fallbackUrl)
+                .queryParams(formData).build().encode().toUri());
     }
 
     @ExceptionHandler(Exception.class)

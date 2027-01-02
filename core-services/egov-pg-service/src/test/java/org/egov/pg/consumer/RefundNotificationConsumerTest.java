@@ -44,9 +44,9 @@ public class RefundNotificationConsumerTest {
     public void listenUpdateRefundTopicTest() {
         RefundRequest refundRequest = new RefundRequest();
         refundRequest.setRefund(Refund.builder().refundId("RF-1").build());
-        HashMap<String, Object> record = mapper.convertValue(refundRequest, HashMap.class);
+        HashMap<String, Object> kafkaPayload = mapper.convertValue(refundRequest, HashMap.class);
 
-        consumer.listen(record, "update-pg-refund-txns");
+        consumer.listen(kafkaPayload, "update-pg-refund-txns");
 
         verify(notificationService).refundInitiateSmsNotification(any(RefundRequest.class), eq("update-pg-refund-txns"));
         verify(notificationService, never()).refundSuccessSmsNotification(any(), any());
@@ -57,9 +57,9 @@ public class RefundNotificationConsumerTest {
         CollectionPaymentRequest paymentRequest = CollectionPaymentRequest.builder()
                 .payment(CollectionPayment.builder().transactionNumber("TXN-1").build())
                 .build();
-        HashMap<String, Object> record = mapper.convertValue(paymentRequest, HashMap.class);
+        HashMap<String, Object> kafkaPayload = mapper.convertValue(paymentRequest, HashMap.class);
 
-        consumer.listen(record, "payment-refund-txn");
+        consumer.listen(kafkaPayload, "payment-refund-txn");
 
         verify(notificationService).refundSuccessSmsNotification(any(CollectionPaymentRequest.class), eq("payment-refund-txn"));
     }
@@ -69,10 +69,10 @@ public class RefundNotificationConsumerTest {
         CollectionPaymentRequest paymentRequest = CollectionPaymentRequest.builder()
                 .payment(CollectionPayment.builder().build())
                 .build();
-        HashMap<String, Object> record = mapper.convertValue(paymentRequest, HashMap.class);
+        HashMap<String, Object> kafkaPayload = mapper.convertValue(paymentRequest, HashMap.class);
         doThrow(new RuntimeException("bad")).when(notificationService)
                 .refundSuccessSmsNotification(any(), any());
-        consumer.listen(record, "other-topic");
+        consumer.listen(kafkaPayload, "other-topic");
         org.junit.Assert.assertTrue(true);
     }
 }

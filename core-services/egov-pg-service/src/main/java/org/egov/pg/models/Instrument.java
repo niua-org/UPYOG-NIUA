@@ -161,7 +161,7 @@ public class Instrument {
      * instrument is attached.
      */
     // @DrillDownTable
-    private Set<InstrumentVoucher> instrumentVouchers = new HashSet<InstrumentVoucher>(0);
+    private Set<InstrumentVoucher> instrumentVouchers = new HashSet<>(0);
 
     private String tenantId;
 

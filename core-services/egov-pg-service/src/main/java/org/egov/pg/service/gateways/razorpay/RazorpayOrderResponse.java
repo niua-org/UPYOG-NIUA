@@ -75,7 +75,6 @@ class RazorpayPaymentResponse {
     private String email;
     private String contact;
 
-    //   private Map<String, String> notes;
     private Object notes;
 
 

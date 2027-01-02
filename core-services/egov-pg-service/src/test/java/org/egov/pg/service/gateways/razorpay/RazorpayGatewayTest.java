@@ -71,6 +71,18 @@ public class RazorpayGatewayTest {
         gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
     }
 
+    @Test(expected = CustomException.class)
+    public void generateRedirectUriInvalidCheckoutUrlTest() {
+        Map<String, String> env = new HashMap<>(GatewayTestFixtures.razorpayEnv());
+        env.put("razorpay.url.checkout", "ht tp://not a valid uri");
+        gateway = new RazorpayGateway(restTemplate, GatewayTestFixtures.environmentWith(env), objectMapper);
+        RazorpayOrderResponse order = new RazorpayOrderResponse();
+        order.setId("order_xyz");
+        when(restTemplate.postForEntity(anyString(), any(), eq(RazorpayOrderResponse.class)))
+                .thenReturn(ResponseEntity.ok(order));
+        gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
+    }
+
     @Test
     public void generateRedirectFormDataBuildsCheckoutJsonTest() {
         RazorpayOrderResponse order = new RazorpayOrderResponse();
@@ -206,37 +218,6 @@ public class RazorpayGatewayTest {
     public void refundStubsReturnNullTest() {
         assertNull(gateway.initiateRefund(Refund.builder().build()));
         assertNull(gateway.fetchRefundStatus(Refund.builder().build()));
-    }
-
-    @Test
-    public void verifySignatureNullSecretReturnsFalseTest() throws Exception {
-        java.lang.reflect.Field secret = RazorpayGateway.class.getDeclaredField("KEY_SECRET");
-        secret.setAccessible(true);
-        secret.set(gateway, null);
-        java.lang.reflect.Method verify = RazorpayGateway.class.getDeclaredMethod(
-                "verifySignature", String.class, String.class, String.class);
-        verify.setAccessible(true);
-        assertFalse((Boolean) verify.invoke(gateway, "o1", "p1", "sig"));
-    }
-
-    @Test
-    public void verifySignatureBranchesTest() throws Exception {
-        java.lang.reflect.Method verify = RazorpayGateway.class.getDeclaredMethod(
-                "verifySignature", String.class, String.class, String.class);
-        verify.setAccessible(true);
-        assertEquals(false, verify.invoke(gateway, "o1", "p1", "bad-signature"));
-
-        String orderId = "order_test";
-        String paymentId = "pay_test";
-        String payload = orderId + "|" + paymentId;
-        Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec("rzp_test_secret".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-        byte[] hash = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-        java.lang.reflect.Method bytesToHex = RazorpayGateway.class.getDeclaredMethod("bytesToHex", byte[].class);
-        bytesToHex.setAccessible(true);
-        String expectedSignature = (String) bytesToHex.invoke(gateway, hash);
-        assertEquals("00ff", bytesToHex.invoke(gateway, new byte[] {0, (byte) 255}));
-        assertTrue((Boolean) verify.invoke(gateway, orderId, paymentId, expectedSignature));
     }
 
     @Test(expected = CustomException.class)

@@ -32,7 +32,7 @@ public class PgDetailRepository {
     }
 
     public PgDetail getPgDetailByTenantId( RequestInfo requestInfo, String tenantId) {
-        List<PgDetail> pgDetails = new ArrayList<PgDetail>();
+        List<PgDetail> pgDetails = new ArrayList<>();
         PgDetail pgDetail = new PgDetail();
         pgDetail.setTenantId(tenantId);
         pgDetails.add(pgDetail);

@@ -1,4 +1,4 @@
-package org.egov.pg.service.jobs.earlyReconciliation;
+package org.egov.pg.service.jobs.earlyreconciliation;
 
 import java.time.Duration;
 import java.time.Instant;

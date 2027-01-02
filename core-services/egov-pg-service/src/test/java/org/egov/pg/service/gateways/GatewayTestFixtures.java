@@ -136,6 +136,8 @@ public final class GatewayTestFixtures {
         map.put("nttdata.refund.url.status", "https://paynetzuat.atomtech.in/ots/aipay/refund/status?");
         map.put("nttdata.merchant.api.credential", "uat-merchant-credential");
         map.put("nttdata.refund.signature.hash.key", "test-refund-signature-key");
+        map.put("nttdata.auth.decrypt.key", "75AEF0FA1B94B3C10D4F5B268F757F11");
+        map.put("nttdata.auth.encrypt.key", "A4476C2062FFA58980DC8F79EB6A799E");
         return map;
     }
 

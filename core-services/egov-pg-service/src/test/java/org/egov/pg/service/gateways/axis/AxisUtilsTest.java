@@ -59,21 +59,22 @@ public class AxisUtilsTest {
     }
 
     @Test
-    public void shaHashWithOnlyEmptyValuesTest() {
-        Map<String, String> fields = new HashMap<>();
-        fields.put("vpc_Amount", "");
-        fields.put("vpc_Command", "");
-        String hash = AxisUtils.shaHashAllFields(fields, "0123456789ABCDEF0123456789ABCDEF");
-        assertEquals(64, hash.length());
-    }
+    public void shaHashIgnoresEmptyOrNullFieldValuesTest() {
+        String secret = "0123456789ABCDEF0123456789ABCDEF";
+        Map<String, String> onlyEmpty = new HashMap<>();
+        onlyEmpty.put("vpc_Amount", "");
+        onlyEmpty.put("vpc_Command", "");
+        assertEquals(64, AxisUtils.shaHashAllFields(onlyEmpty, secret).length());
 
-    @Test
-    public void shaHashSkipsEmptyFieldValuesTest() {
-        Map<String, String> fields = new HashMap<>();
-        fields.put("vpc_Amount", "");
-        fields.put("vpc_TxnResponseCode", "0");
-        String hash = AxisUtils.shaHashAllFields(fields, "0123456789ABCDEF0123456789ABCDEF");
-        assertEquals(64, hash.length());
+        Map<String, String> skipsEmpty = new HashMap<>();
+        skipsEmpty.put("vpc_Amount", "");
+        skipsEmpty.put("vpc_TxnResponseCode", "0");
+        assertEquals(64, AxisUtils.shaHashAllFields(skipsEmpty, secret).length());
+
+        Map<String, String> skipsNull = new HashMap<>();
+        skipsNull.put("vpc_Amount", null);
+        skipsNull.put("vpc_TxnResponseCode", "0");
+        assertEquals(64, AxisUtils.shaHashAllFields(skipsNull, secret).length());
     }
 
     @Test(expected = CustomException.class)
@@ -90,23 +91,6 @@ public class AxisUtilsTest {
     public void splitQueryHandlesMalformedPercentEncodingTest() {
         Map<String, List<String>> parsed = AxisUtils.splitQuery("broken=%ZZ");
         assertTrue(parsed.containsKey("broken"));
-    }
-
-    @Test
-    public void fromHexStringOddLengthReturnsEmptyArrayTest() throws Exception {
-        Method method = AxisUtils.class.getDeclaredMethod("fromHexString", String.class, int.class, int.class);
-        method.setAccessible(true);
-        byte[] bytes = (byte[]) method.invoke(null, "ABC", 0, 3);
-        assertEquals(0, bytes.length);
-    }
-
-    @Test
-    public void shaHashSkipsNullFieldValuesTest() {
-        Map<String, String> fields = new HashMap<>();
-        fields.put("vpc_Amount", null);
-        fields.put("vpc_TxnResponseCode", "0");
-        String hash = AxisUtils.shaHashAllFields(fields, "0123456789ABCDEF0123456789ABCDEF");
-        assertEquals(64, hash.length());
     }
 
     @Test
@@ -131,11 +115,14 @@ public class AxisUtilsTest {
     }
 
     @Test
-    public void fromHexStringLowNibbleInvalidReturnsEmptyArrayTest() throws Exception {
+    public void fromHexStringInvalidInputReturnsEmptyArrayTest() throws Exception {
         Method method = AxisUtils.class.getDeclaredMethod("fromHexString", String.class, int.class, int.class);
         method.setAccessible(true);
-        byte[] bytes = (byte[]) method.invoke(null, "A?", 0, 2);
-        assertEquals(0, bytes.length);
+        Object[][] cases = {{"ABC", 0, 3}, {"A?", 0, 2}, {"GG", 0, 2}};
+        for (Object[] args : cases) {
+            byte[] bytes = (byte[]) method.invoke(null, args[0], args[1], args[2]);
+            assertEquals(0, bytes.length);
+        }
     }
 
     @Test(expected = CustomException.class)
@@ -148,13 +135,5 @@ public class AxisUtilsTest {
             doThrow(new java.security.InvalidKeyException("bad key")).when(mac).init(any());
             AxisUtils.shaHashAllFields(fields, "0123456789ABCDEF0123456789ABCDEF");
         }
-    }
-
-    @Test
-    public void fromHexStringInvalidDigitReturnsEmptyArrayTest() throws Exception {
-        Method method = AxisUtils.class.getDeclaredMethod("fromHexString", String.class, int.class, int.class);
-        method.setAccessible(true);
-        byte[] bytes = (byte[]) method.invoke(null, "GG", 0, 2);
-        assertEquals(0, bytes.length);
     }
 }

@@ -330,24 +330,16 @@ public class UserServiceTest {
         UserResponse empty = new UserResponse();
         empty.setUser(Collections.emptyList());
         when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(empty);
-        try {
-            userService.createOrSearchUser(sampleRequest());
-            org.junit.Assert.fail("expected IndexOutOfBoundsException");
-        } catch (IndexOutOfBoundsException expected) {
-            assertNotNull(expected);
-        }
+        org.junit.Assert.assertThrows(IndexOutOfBoundsException.class,
+                () -> userService.createOrSearchUser(sampleRequest()));
     }
 
     @Test
     public void getUserSwallowsExceptionAndThrowsNpeTest() {
         when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class)))
                 .thenThrow(new RestClientException("err"));
-        try {
-            userService.getUser(new RequestInfo(), "9", "pb", "n");
-            org.junit.Assert.fail("expected NPE");
-        } catch (NullPointerException expected) {
-            assertNotNull(expected);
-        }
+        org.junit.Assert.assertThrows(NullPointerException.class,
+                () -> userService.getUser(new RequestInfo(), "9", "pb", "n"));
     }
 
     @Test
@@ -361,12 +353,8 @@ public class UserServiceTest {
     @Test
     public void createUserReturnsEmptyWhenResponseNullTest() {
         when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(null);
-        try {
-            userService.createUser(sampleRequest());
-            org.junit.Assert.fail("expected NPE");
-        } catch (NullPointerException expected) {
-            assertNotNull(expected);
-        }
+        org.junit.Assert.assertThrows(NullPointerException.class,
+                () -> userService.createUser(sampleRequest()));
     }
 
     @Test

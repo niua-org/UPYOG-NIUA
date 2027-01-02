@@ -1,4 +1,4 @@
-package org.egov.pg.service.jobs.dailyReconciliation;
+package org.egov.pg.service.jobs.dailyreconciliation;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;

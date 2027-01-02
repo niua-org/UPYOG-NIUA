@@ -79,48 +79,21 @@ public class TransactionRowMapperTest {
     }
 
     @Test
-    public void mapRowTxnResponseMissingPayDetailsNodeTest() throws Exception {
-        ResultSet rs = mock(ResultSet.class);
-        stubCoreColumns(rs);
-        when(rs.getObject("additional_details")).thenReturn(null);
-        when(rs.getObject("txn_response")).thenReturn("{\"payInstrument\":[{\"other\":1}]}");
-        assertNull(rowMapper.mapRow(rs, 0).getAtomTxnId());
-    }
-
-    @Test
-    public void mapRowTxnResponseWithoutAtomTxnIdTest() throws Exception {
-        ResultSet rs = mock(ResultSet.class);
-        stubCoreColumns(rs);
-        when(rs.getObject("additional_details")).thenReturn(null);
-        when(rs.getObject("txn_response")).thenReturn("{\"payInstrument\":[{\"payDetails\":{}}]}");
-        assertNull(rowMapper.mapRow(rs, 0).getAtomTxnId());
-    }
-
-    @Test
-    public void mapRowTxnResponseObjectPayInstrumentTest() throws Exception {
-        ResultSet rs = mock(ResultSet.class);
-        stubCoreColumns(rs);
-        when(rs.getObject("additional_details")).thenReturn(null);
-        when(rs.getObject("txn_response")).thenReturn("{\"payInstrument\":{}}");
-        assertNull(rowMapper.mapRow(rs, 0).getAtomTxnId());
-    }
-
-    @Test
-    public void mapRowTxnResponseWithoutPayInstrumentKeyTest() throws Exception {
-        ResultSet rs = mock(ResultSet.class);
-        stubCoreColumns(rs);
-        when(rs.getObject("additional_details")).thenReturn(null);
-        when(rs.getObject("txn_response")).thenReturn("{}");
-        assertNull(rowMapper.mapRow(rs, 0).getAtomTxnId());
-    }
-
-    @Test
-    public void mapRowTxnResponseEmptyPayInstrumentTest() throws Exception {
-        ResultSet rs = mock(ResultSet.class);
-        stubCoreColumns(rs);
-        when(rs.getObject("additional_details")).thenReturn(null);
-        when(rs.getObject("txn_response")).thenReturn("{\"payInstrument\":[]}");
-        assertNull(rowMapper.mapRow(rs, 0).getAtomTxnId());
+    public void mapRowTxnResponseWithoutAtomTxnIdCasesTest() throws Exception {
+        String[] txnResponses = {
+                "{\"payInstrument\":[{\"other\":1}]}",
+                "{\"payInstrument\":[{\"payDetails\":{}}]}",
+                "{\"payInstrument\":{}}",
+                "{}",
+                "{\"payInstrument\":[]}"
+        };
+        for (String txnResponse : txnResponses) {
+            ResultSet rs = mock(ResultSet.class);
+            stubCoreColumns(rs);
+            when(rs.getObject("additional_details")).thenReturn(null);
+            when(rs.getObject("txn_response")).thenReturn(txnResponse);
+            assertNull(rowMapper.mapRow(rs, 0).getAtomTxnId());
+        }
     }
 
     @Test

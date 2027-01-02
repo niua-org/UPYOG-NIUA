@@ -52,7 +52,7 @@ public class PayGovGatewayTest {
         Map<String, String> envMap = GatewayTestFixtures.paygovEnv();
         secretKey = envMap.get("paygov.merchant.secret.key");
         Environment environment = GatewayTestFixtures.environmentWith(envMap);
-        payGovGateway = new PayGovGateway(restTemplate, environment, new ObjectMapper(), pgDetailRepository);
+        payGovGateway = new PayGovGateway(restTemplate, environment);
     }
 
     @Test

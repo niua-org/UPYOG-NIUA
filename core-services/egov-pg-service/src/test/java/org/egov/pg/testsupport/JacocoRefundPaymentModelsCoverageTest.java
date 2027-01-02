@@ -53,6 +53,7 @@ public class JacocoRefundPaymentModelsCoverageTest {
 
     @Test
     public void exerciseClass() throws Exception {
+        org.junit.Assert.assertNotNull(clazz);
         BeanExercise.exercise(clazz);
         LombokEqualsCoverage.exercise(clazz);
         if (clazz == Refund.class) {
@@ -63,6 +64,7 @@ public class JacocoRefundPaymentModelsCoverageTest {
             try {
                 Refund.RefundStatusEnum.fromValue("INVALID");
             } catch (IllegalArgumentException ignored) {
+                // expected for unknown refund status codes
             }
         }
     }

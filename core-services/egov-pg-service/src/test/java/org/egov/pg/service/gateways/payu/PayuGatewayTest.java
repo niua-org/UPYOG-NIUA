@@ -276,6 +276,7 @@ public class PayuGatewayTest {
                 case "productinfo" -> payuResponse.setProductinfo(null);
                 case "firstname" -> payuResponse.setFirstname(null);
                 default -> {
+                    // unused switch label for parameterized missing-field cases
                 }
             }
             Map<String, String> params = objectMapper.convertValue(payuResponse, Map.class);

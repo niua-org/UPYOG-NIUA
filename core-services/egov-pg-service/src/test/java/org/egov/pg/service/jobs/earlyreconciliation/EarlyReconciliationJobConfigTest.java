@@ -1,4 +1,4 @@
-package org.egov.pg.service.jobs.earlyReconciliation;
+package org.egov.pg.service.jobs.earlyreconciliation;
 
 import org.egov.pg.AppPropertiesEnvironment;
 import org.egov.pg.config.AppProperties;

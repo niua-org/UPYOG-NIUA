@@ -4,8 +4,6 @@ import static java.util.Collections.singletonMap;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -22,7 +20,6 @@ import org.egov.pg.models.BankAccount;
 import org.egov.pg.models.CollectionPayment;
 import org.egov.pg.models.PaymentRefund;
 import org.egov.pg.models.Refund;
-import org.egov.pg.models.Refund.RefundStatusEnum;
 import org.egov.pg.models.RefundRequest;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.repository.BankAccountRepository;
@@ -94,8 +91,8 @@ public class EnrichmentService {
         else{
             Map<String, Object> additionDetailsMap = objectMapper.convertValue(transaction.getAdditionalDetails(),
                     objectMapper.getTypeFactory().constructMapType(Map.class, String.class, Object.class));
-            additionDetailsMap.put("taxAndPayments",(Object) transaction.getTaxAndPayments());
-            transaction.setAdditionalDetails(objectMapper.convertValue(additionDetailsMap,Object.class));
+            additionDetailsMap.put("taxAndPayments", transaction.getTaxAndPayments());
+            transaction.setAdditionalDetails(objectMapper.valueToTree(additionDetailsMap));
         }
         
         String uri = UriComponentsBuilder
@@ -141,10 +138,6 @@ public class EnrichmentService {
 
 
 	private void setIdFromIdGen(RefundRequest refundRequest) {
-//		int min = 1000;
-//		int max = 10000;
-//		int randomNum = (int)(Math.random() * (max - min + 1) + min);
-//		String refundId = "PG_RF_"+randomNum+"_TEST";
 		String refundId = idGenService.generateRefundId(refundRequest);
 		refundRequest.getRefund().setRefundId(refundId);
 	}
@@ -158,7 +151,6 @@ public class EnrichmentService {
 		}
 
 		String atomTxnId = statuses.get(0).getAtomTxnId();
-		String consumerCode = statuses.get(0).getConsumerCode();
 		currentRefund.setAtomTxnId(atomTxnId);
 		
 	}
@@ -220,7 +212,7 @@ public class EnrichmentService {
 	    prodDetails.setProdName("NSE");
 	    prodDetails.setProdRefundAmount(refundRequest.getRefundAmount().doubleValue());
 
-	    List<ProdDetails> prodDetailsList = new ArrayList();
+	    List<ProdDetails> prodDetailsList = new ArrayList<>();
 	    prodDetailsList.add(prodDetails);
 
 	    // PayDetails
@@ -257,8 +249,6 @@ public class EnrichmentService {
 	}
 	
 	private String formatAmountSmart(BigDecimal bd) {
-	    //BigDecimal bd = new BigDecimal(amount);
-
 	    if (bd.scale() <= 0 || bd.stripTrailingZeros().scale() <= 0) {
 	        return bd.setScale(1, RoundingMode.UNNECESSARY).toPlainString();
 	    }

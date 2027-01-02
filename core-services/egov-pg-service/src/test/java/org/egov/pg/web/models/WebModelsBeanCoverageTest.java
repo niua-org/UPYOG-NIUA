@@ -39,6 +39,7 @@ public class WebModelsBeanCoverageTest {
 
     @Test
     public void exerciseGettersSettersAndEquals() throws Exception {
+        org.junit.Assert.assertNotNull(modelClass);
         BeanExercise.exercise(modelClass);
     }
 }

@@ -5,6 +5,7 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.pg.config.AppProperties;
 import org.egov.pg.models.AuditDetails;
 import org.egov.pg.models.CollectionPayment;
+import org.egov.pg.models.CollectionPaymentDetail;
 import org.egov.pg.models.CollectionPaymentResponse;
 import org.egov.pg.models.TaxAndPayment;
 import org.egov.pg.models.Transaction;
@@ -32,6 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -146,34 +148,18 @@ public class PaymentsServiceTest {
     }
 
     @Test
-    public void refundTransactionSkipsEmptyPaymentDetailsTest() {
+    public void refundTransactionPushesWhenPaymentDetailsEmptyOrNullTest() {
         when(props.getPaymentRefundTopic()).thenReturn("payment-refund-topic");
-        PaymentsService spyService = spy(paymentsService);
-        CollectionPayment bare = CollectionPayment.builder()
-                .tenantId("pb")
-                .paymentDetails(Collections.emptyList())
-                .build();
-        doReturn(bare).when(spyService).getPaymentFromTransaction(any());
-        spyService.refundTransaction(sampleRequest());
-        verify(producer).push(eq("payment-refund-topic"), any());
-    }
-
-    @Test
-    public void refundTransactionSkipsNullPaymentDetailsTest() {
-        when(props.getPaymentRefundTopic()).thenReturn("payment-refund-topic");
-        PaymentsService spyService = spy(paymentsService);
-        CollectionPayment bare = CollectionPayment.builder().tenantId("pb").paymentDetails(null).build();
-        doReturn(bare).when(spyService).getPaymentFromTransaction(any());
-        spyService.refundTransaction(sampleRequest());
-        verify(producer).push(eq("payment-refund-topic"), any());
-    }
-
-    @Test
-    public void refundTransactionPublishesToKafkaTest() {
-        when(props.getPaymentRefundTopic()).thenReturn("payment-refund-topic");
-        TransactionRequest request = sampleRequest();
-        paymentsService.refundTransaction(request);
-        verify(producer).push(eq("payment-refund-topic"), any());
+        java.util.List<java.util.List<CollectionPaymentDetail>> paymentDetailsCases = java.util.Arrays.asList(
+                Collections.emptyList(),
+                null);
+        for (java.util.List<CollectionPaymentDetail> paymentDetails : paymentDetailsCases) {
+            PaymentsService spyService = spy(paymentsService);
+            CollectionPayment bare = CollectionPayment.builder().tenantId("pb").paymentDetails(paymentDetails).build();
+            doReturn(bare).when(spyService).getPaymentFromTransaction(any());
+            spyService.refundTransaction(sampleRequest());
+        }
+        verify(producer, times(2)).push(eq("payment-refund-topic"), any());
     }
 
     @Test

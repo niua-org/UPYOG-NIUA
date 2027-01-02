@@ -62,7 +62,7 @@ public class AccountDetailTypeContract extends AuditableContract implements java
     private Long id;
 
     @JsonProperty(access = Access.WRITE_ONLY)
-    private List<Long> ids = new ArrayList<Long>();
+    private List<Long> ids = new ArrayList<>();
 
     @NotNull
     @Size(max = 50, min = 1)

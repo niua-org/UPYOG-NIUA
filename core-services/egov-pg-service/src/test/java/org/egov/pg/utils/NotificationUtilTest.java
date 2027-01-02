@@ -98,7 +98,7 @@ public class NotificationUtilTest {
         when(appProperties.getSmsNotifTopic()).thenReturn("sms-topic");
         SMSRequest sms = SMSRequest.builder().message("hello").build();
         notificationUtil.sendSMS(Collections.singletonList(sms));
-        verify(producer).push(eq("sms-topic"), eq(sms));
+        verify(producer).push("sms-topic", sms);
     }
 
     @Test
@@ -145,10 +145,12 @@ public class NotificationUtilTest {
     }
 
     @Test
-    public void getUriUsesDefaultLocaleWhenMsgIdMissingPipeTest() {
-        requestInfo.setMsgId("only-id");
-        String uri = notificationUtil.getUri("pb.amritsar", requestInfo, "egov-pg");
-        assertTrue(uri.contains("locale=en_IN"));
+    public void getUriUsesDefaultLocaleForShortOrBlankMsgIdTest() {
+        for (String msgId : new String[] {"only-id", "1", " "}) {
+            requestInfo.setMsgId(msgId);
+            String uri = notificationUtil.getUri("pb.amritsar", requestInfo, "egov-pg");
+            assertTrue(uri.contains("locale=en_IN"));
+        }
     }
 
     @Test
@@ -220,35 +222,12 @@ public class NotificationUtilTest {
     }
 
     @Test
-    public void getUriUsesDefaultLocaleWhenMsgIdShortTest() {
-        requestInfo.setMsgId("1");
-        String uri = notificationUtil.getUri("pb", requestInfo, "egov-pg");
-        assertTrue(uri.contains("locale=en_IN"));
-    }
-
-    @Test
-    public void getUriUsesDefaultLocaleWhenMsgIdBlankTest() {
-        requestInfo.setMsgId(" ");
-        String uri = notificationUtil.getUri("pb", requestInfo, "egov-pg");
-        assertTrue(uri.contains("locale=en_IN"));
-    }
-
-    @Test
-    public void getCustomizedMsgEmptyMatchListReturnsNullTest() {
-        String localization = "{\"messages\":[]}";
-        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", localization));
-    }
-
-    @Test
-    public void getCustomizedMsgClassCastHitsCatchBlockTest() {
-        String localization = "{\"messages\":[{\"code\":\"PG_NOTIFICATION_SUCCESS\",\"message\":123}]}";
-        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", localization));
-    }
-
-    @Test
-    public void getCustomizedMsgPathNotFoundReturnsNullTest() {
-        String localization = "{\"messages\":[{\"code\":\"OTHER\",\"message\":\"x\"}]}";
-        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", localization));
+    public void getCustomizedMsgEmptyOrInvalidMatchReturnsNullTest() {
+        assertNull(notificationUtil.getCustomizedMsg("SUCCESS", "{\"messages\":[]}"));
+        assertNull(notificationUtil.getCustomizedMsg("SUCCESS",
+                "{\"messages\":[{\"code\":\"PG_NOTIFICATION_SUCCESS\",\"message\":123}]}"));
+        assertNull(notificationUtil.getCustomizedMsg("SUCCESS",
+                "{\"messages\":[{\"code\":\"OTHER\",\"message\":\"x\"}]}"));
     }
 
     @Test
@@ -280,37 +259,18 @@ public class NotificationUtilTest {
     }
 
     @Test
-    public void getCustomizedMsgByNotificationTypeEmptyMatchTest() {
-        assertNull(notificationUtil.getCustomizedMsgByNotificationType(
-                "PG_REFUND_NOTIFICATION", "SUCCESS", "{\"messages\":[]}"));
-    }
-
-    @Test
-    public void getCustomizedMsgByNotificationTypeMissingMessageFieldTest() {
-        String localization = "{\"messages\":[{\"code\":\"PG_REFUND_NOTIFICATION_SUCCESS\"}]}";
-        assertNull(notificationUtil.getCustomizedMsgByNotificationType(
-                "PG_REFUND_NOTIFICATION", "SUCCESS", localization));
-    }
-
-    @Test
-    public void getCustomizedMsgByNotificationTypeNullMessageValueTest() {
-        String localization = "{\"messages\":[{\"code\":\"PG_REFUND_NOTIFICATION_SUCCESS\",\"message\":null}]}";
-        assertNull(notificationUtil.getCustomizedMsgByNotificationType(
-                "PG_REFUND_NOTIFICATION", "SUCCESS", localization));
-    }
-
-    @Test
-    public void getCustomizedMsgByNotificationTypeNoMatchingCodeTest() {
-        String localization = "{\"messages\":[{\"code\":\"PG_OTHER\",\"message\":\"Other\"}]}";
-        assertNull(notificationUtil.getCustomizedMsgByNotificationType(
-                "PG_REFUND_NOTIFICATION", "SUCCESS", localization));
-    }
-
-    @Test
-    public void getCustomizedMsgByNotificationTypeNonStringMessageTest() {
-        String localization = "{\"messages\":[{\"code\":\"PG_REFUND_NOTIFICATION_SUCCESS\",\"message\":99}]}";
-        assertNull(notificationUtil.getCustomizedMsgByNotificationType(
-                "PG_REFUND_NOTIFICATION", "SUCCESS", localization));
+    public void getCustomizedMsgByNotificationTypeNullOrMissingMessageCasesTest() {
+        String[] localizations = {
+                "{\"messages\":[]}",
+                "{\"messages\":[{\"code\":\"PG_REFUND_NOTIFICATION_SUCCESS\"}]}",
+                "{\"messages\":[{\"code\":\"PG_REFUND_NOTIFICATION_SUCCESS\",\"message\":null}]}",
+                "{\"messages\":[{\"code\":\"PG_OTHER\",\"message\":\"Other\"}]}",
+                "{\"messages\":[{\"code\":\"PG_REFUND_NOTIFICATION_SUCCESS\",\"message\":99}]}"
+        };
+        for (String localization : localizations) {
+            assertNull(notificationUtil.getCustomizedMsgByNotificationType(
+                    "PG_REFUND_NOTIFICATION", "SUCCESS", localization));
+        }
     }
 
     @Test

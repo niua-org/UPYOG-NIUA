@@ -7,14 +7,14 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class Hex {
 
-	private static final String apiName = "OTS_AIPAY_";
+	private static final String API_NAME = "OTS_AIPAY_";
 
 	long systemMilliseconds = System.currentTimeMillis();
 	public static final String DEFAULT_CHARSET_NAME = "UTF-8";
-	private static final char[] digitsLower = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd',
+	private static final char[] DIGITS_LOWER = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd',
 			'e', 'f' };
 
-	private static final char[] digitsUpper = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D',
+	private static final char[] DIGITS_UPPER = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D',
 			'E', 'F' };
 	private final String charsetName;
 
@@ -38,7 +38,7 @@ public class Hex {
 	}
 
 	public static char[] encodeHex(byte[] data, boolean toLowerCase) {
-		return encodeHex(data, (toLowerCase) ? digitsLower : digitsUpper);
+		return encodeHex(data, (toLowerCase) ? DIGITS_LOWER : DIGITS_UPPER);
 	}
 
 	protected static char[] encodeHex(byte[] data, char[] toDigits) {
@@ -75,7 +75,7 @@ public class Hex {
 			str = decodeHex(new String(array, getCharsetName()).toCharArray());
 			return str;
 		} catch (UnsupportedEncodingException e) {
-			log.warn("{}: EXCEPTION IN DECODING ::{}", apiName + this.systemMilliseconds, e.getMessage());
+			log.warn("{}: EXCEPTION IN DECODING ::{}", API_NAME + this.systemMilliseconds, e.getMessage());
 		}
 		return str;
 	}
@@ -90,7 +90,7 @@ public class Hex {
 			}
 			return decodeHex(charArray);
 		} catch (ClassCastException e) {
-			log.warn("{}: EXCEPTION IN DECODING ::{}", apiName + this.systemMilliseconds, e.getMessage());
+			log.warn("{}: EXCEPTION IN DECODING ::{}", API_NAME + this.systemMilliseconds, e.getMessage());
 		}
 		return charArray;
 	}
@@ -105,7 +105,7 @@ public class Hex {
 			}
 			return encodeHex(byteArray);
 		} catch (ClassCastException e) {
-			log.warn("{}: EXCEPTION IN ENCODING ::{}", apiName + this.systemMilliseconds, e.getMessage());
+			log.warn("{}: EXCEPTION IN ENCODING ::{}", API_NAME + this.systemMilliseconds, e.getMessage());
 		}
 
 		return byteArray;

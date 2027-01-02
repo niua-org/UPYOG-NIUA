@@ -1,4 +1,4 @@
-package org.egov.pg.service.jobs.dailyReconciliation;
+package org.egov.pg.service.jobs.dailyreconciliation;
 
 import org.junit.Test;
 import org.quartz.JobDetail;

@@ -3,7 +3,6 @@ package org.egov.pg.models;
 import org.egov.common.contract.request.RequestInfo;
 import org.junit.Test;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 
 public class CollectionPaymentRequestEqualsTest {
@@ -19,7 +18,7 @@ public class CollectionPaymentRequestEqualsTest {
                 .payment(CollectionPayment.builder().id("p2").build())
                 .build();
         assertNotEquals(left, right);
-        assertFalse(left.equals(null));
-        assertFalse(left.equals(new Object()));
+        assertNotEquals(null, left);
+        assertNotEquals(left, new Object());
     }
 }

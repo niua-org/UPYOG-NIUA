@@ -30,8 +30,8 @@ import java.util.TreeMap;
 @Slf4j
 public class PhonepeGateway implements Gateway {
 
-    private static final String gatewayName = "PHONEPE";
-    private static final String httpsScheme = "https";
+    private static final String GATEWAY_NAME = "PHONEPE";
+    private static final String HTTPS_SCHEME = "https";
 
     private final String merchantHost;
     private final String merchantPathDebit;
@@ -83,7 +83,7 @@ public class PhonepeGateway implements Gateway {
             httpHeaders.add("X-REDIRECT-URL", transaction.getCallbackUrl());
             httpHeaders.add("X-REDIRECT-MODE", "POST");
 
-            String uri = UriComponentsBuilder.newInstance().scheme(httpsScheme).host(merchantHost).path(merchantPathDebit)
+            String uri = UriComponentsBuilder.newInstance().scheme(HTTPS_SCHEME).host(merchantHost).path(merchantPathDebit)
                     .build()
                     .toUriString();
 
@@ -94,7 +94,7 @@ public class PhonepeGateway implements Gateway {
             URI redirectPath = restTemplate.postForLocation(uri, httpEntity);
 
 
-            return new URI(httpsScheme, merchantHost, redirectPath.getPath(), redirectPath.getQuery(), null);
+            return new URI(HTTPS_SCHEME, merchantHost, redirectPath.getPath(), redirectPath.getQuery(), null);
 
         } catch (JsonProcessingException | URISyntaxException | NoSuchAlgorithmException e) {
             log.error("Phonepe Checksum generation failed", e);
@@ -122,7 +122,7 @@ public class PhonepeGateway implements Gateway {
 
             HttpEntity<String> httpEntity = new HttpEntity<>("", httpHeaders);
 
-            String uri = UriComponentsBuilder.newInstance().scheme(httpsScheme).host(merchantHost).path(path.toString())
+            String uri = UriComponentsBuilder.newInstance().scheme(HTTPS_SCHEME).host(merchantHost).path(path.toString())
                     .build()
                     .toUriString();
 
@@ -147,7 +147,7 @@ public class PhonepeGateway implements Gateway {
 
     @Override
     public String gatewayName() {
-        return gatewayName;
+        return GATEWAY_NAME;
     }
 
     @Override

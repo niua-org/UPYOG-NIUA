@@ -36,13 +36,13 @@ public class NotificationConsumerTest {
 
     @Test
     public void listenInvokesSmsNotificationTest() {
-        Map<String, Object> record = new HashMap<>();
-        record.put("RequestInfo", new HashMap<>());
+        Map<String, Object> kafkaPayload = new HashMap<>();
+        kafkaPayload.put("RequestInfo", new HashMap<>());
         Map<String, Object> txn = new HashMap<>();
         txn.put("txnId", "PG_001");
-        record.put("Transaction", txn);
+        kafkaPayload.put("Transaction", txn);
 
-        notificationConsumer.listen(record, "save-pg-txns");
+        notificationConsumer.listen(kafkaPayload, "save-pg-txns");
 
         ArgumentCaptor<TransactionRequest> captor = ArgumentCaptor.forClass(TransactionRequest.class);
         verify(notificationService).smsNotification(captor.capture(), eq("save-pg-txns"));
@@ -51,12 +51,12 @@ public class NotificationConsumerTest {
 
     @Test
     public void listenSwallowsNotificationErrorsTest() {
-        Map<String, Object> record = new HashMap<>();
-        record.put("Transaction", Transaction.builder().txnId("PG_002").build());
+        Map<String, Object> kafkaPayload = new HashMap<>();
+        kafkaPayload.put("Transaction", Transaction.builder().txnId("PG_002").build());
         doThrow(new RuntimeException("sms failed")).when(notificationService)
                 .smsNotification(any(TransactionRequest.class), any(String.class));
 
-        notificationConsumer.listen(record, "update-pg-txns");
+        notificationConsumer.listen(kafkaPayload, "update-pg-txns");
         org.junit.Assert.assertTrue(true);
     }
 }

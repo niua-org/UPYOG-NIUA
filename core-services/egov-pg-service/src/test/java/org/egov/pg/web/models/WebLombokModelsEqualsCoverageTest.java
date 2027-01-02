@@ -35,6 +35,7 @@ public class WebLombokModelsEqualsCoverageTest {
 
     @Test
     public void equalsBranches() throws Exception {
+        org.junit.Assert.assertNotNull(clazz);
         LombokEqualsCoverage.exercise(clazz);
     }
 }

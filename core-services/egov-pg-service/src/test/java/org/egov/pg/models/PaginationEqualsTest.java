@@ -4,7 +4,7 @@ import org.junit.Test;
 
 import java.util.Collections;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 
 public class PaginationEqualsTest {
 
@@ -20,6 +20,6 @@ public class PaginationEqualsTest {
         populated.setCurrentPage(1);
         populated.setPagedData(Collections.singletonList("a"));
         populated.equals(new Pagination<>());
-        assertFalse(populated.equals(null));
+        assertNotEquals(null, populated);
     }
 }

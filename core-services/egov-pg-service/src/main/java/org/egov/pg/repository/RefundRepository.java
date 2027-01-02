@@ -28,13 +28,13 @@ public class RefundRepository {
 		List<Object> params = new ArrayList<>();
 		String query = RefundTransactionQueryBuilder.getRefundSearchQueryByCreatedTimeRange(refundCriteria, params);
 		log.info("QUERY TO FETCH REFUND TXN : {}", query);
-		return jdbcTemplate.query(query, params.toArray(), rowMapper);
+		return jdbcTemplate.query(query, rowMapper, params.toArray());
 	}
 	
 	public List<Refund> fetchRefundTransactionsByTimeRange(RefundCriteria refundCriteria, Long startTime, Long endTime) {
 		List<Object> params = new ArrayList<>();
 		String query = RefundTransactionQueryBuilder.getRefundSearchQueryByCreatedTimeRange(refundCriteria, startTime, endTime, params);
-		return jdbcTemplate.query(query, params.toArray(), rowMapper);
+		return jdbcTemplate.query(query, rowMapper, params.toArray());
 	}
 
 

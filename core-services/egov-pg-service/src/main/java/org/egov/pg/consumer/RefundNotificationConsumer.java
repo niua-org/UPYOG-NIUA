@@ -11,7 +11,7 @@ import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
+import java.util.Map;
 
 @Service
 @Slf4j
@@ -31,22 +31,22 @@ public class RefundNotificationConsumer {
     /**
      * Consumes refund-related records and sends SMS notifications.
      *
-     * @param record incoming kafka payload
-     * @param topic  kafka topic name
+     * @param messagePayload incoming kafka payload
+     * @param topic          kafka topic name
      */
     @KafkaListener(topics = {"${persister.update.pg.refund}", "${egov.collectionservice.payment.refund}"})
-    public void listen(final HashMap<String, Object> record, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic) {
+    public void listen(final Map<String, Object> messagePayload, @Header(KafkaHeaders.RECEIVED_TOPIC) String topic) {
         try {
             if (appProperties.getUpdateRefundTxnsTopic().equals(topic)) {
-                RefundRequest refundRequest = mapper.convertValue(record, RefundRequest.class);
+                RefundRequest refundRequest = mapper.convertValue(messagePayload, RefundRequest.class);
                 notificationService.refundInitiateSmsNotification(refundRequest, topic);
                 return;
             }  
 
-            CollectionPaymentRequest paymentRequest = mapper.convertValue(record, CollectionPaymentRequest.class);
+            CollectionPaymentRequest paymentRequest = mapper.convertValue(messagePayload, CollectionPaymentRequest.class);
             notificationService.refundSuccessSmsNotification(paymentRequest, topic);
         } catch (Exception ex) {
-            StringBuilder builder = new StringBuilder("Error while listening to value: ").append(record)
+            StringBuilder builder = new StringBuilder("Error while listening to value: ").append(messagePayload)
                     .append(" on topic: ").append(topic);
             log.error(builder.toString(), ex);
         }

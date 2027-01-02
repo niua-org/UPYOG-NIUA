@@ -104,57 +104,63 @@ public class RefundService {
 		Refund currentRefund = refundValidator.validateUpdateRefundTransaction(requestParams);
 
 		enrichmentService.enrichupdateRefundTransaction(currentRefund);
-		Refund newRefundTxn = null;
-		if (refundValidator.skipGateway(currentRefund)) {
-			newRefundTxn = currentRefund;
-
-		} else {
-			newRefundTxn = gatewayService.getRefundLiveStatus(currentRefund);
-			
-			log.info("Current Refund: {}", currentRefund);
-	        log.info("Gateway Refund Response: {}", newRefundTxn);
-
-	        if (newRefundTxn == null) {
-	            log.info("Gateway returned null refund response for refundId: {}", currentRefund.getId());
-	            return Collections.emptyList();
-	        }
-
-			if (newRefundTxn.getStatus().equals(RefundStatusEnum.SUCCESS)) {
-				TransactionCriteria criteria = TransactionCriteria.builder().txnId(newRefundTxn.getOriginalTxnId())
-						.build();
-				List<Transaction> transactions = transactionRepository.fetchTransactions(criteria);
-				if (transactions == null || transactions.isEmpty()) {
-					log.info("No transaction found for txnId: {}", newRefundTxn.getOriginalTxnId());
-				} else {
-
-					TransactionRequest txnRequest = TransactionRequest.builder().requestInfo(requestInfo)
-							.transaction(transactions.get(0)).build();
-
-					Transaction transaction = txnRequest.getTransaction();
-
-					AuditDetails auditDetails = transaction.getAuditDetails();
-
-					if (auditDetails == null) {
-						auditDetails = new AuditDetails();
-					}
-
-					auditDetails.setLastModifiedBy(
-							requestInfo.getUserInfo() != null ? requestInfo.getUserInfo().getUuid() : null);
-
-					auditDetails.setLastModifiedTime(System.currentTimeMillis());
-
-					transaction.setAuditDetails(auditDetails);
-					newRefundTxn.setAuditDetails(auditDetails);
-					log.info("txnAudit  setAuditDetails :: {}", auditDetails);
-					log.info("newRefundTxn  refundTransaction :: {}", newRefundTxn);
-					paymentsService.refundTransaction(txnRequest);
-				}
-			}
+		Refund newRefundTxn = resolveRefundAfterGateway(requestInfo, currentRefund);
+		if (newRefundTxn == null) {
+			return Collections.emptyList();
 		}
 
 		producer.push(appProperties.getUpdateRefundTxnsTopic(), new RefundRequest(requestInfo, newRefundTxn));
 
 		return Collections.singletonList(newRefundTxn);
+	}
+
+	private Refund resolveRefundAfterGateway(RequestInfo requestInfo, Refund currentRefund) {
+		if (refundValidator.skipGateway(currentRefund)) {
+			return currentRefund;
+		}
+
+		Refund newRefundTxn = gatewayService.getRefundLiveStatus(currentRefund);
+
+		log.info("Current Refund: {}", currentRefund);
+		log.info("Gateway Refund Response: {}", newRefundTxn);
+
+		if (newRefundTxn == null) {
+			log.info("Gateway returned null refund response for refundId: {}", currentRefund.getId());
+			return null;
+		}
+
+		if (newRefundTxn.getStatus().equals(RefundStatusEnum.SUCCESS)) {
+			processSuccessfulGatewayRefund(requestInfo, newRefundTxn);
+		}
+		return newRefundTxn;
+	}
+
+	private void processSuccessfulGatewayRefund(RequestInfo requestInfo, Refund newRefundTxn) {
+		TransactionCriteria criteria = TransactionCriteria.builder().txnId(newRefundTxn.getOriginalTxnId()).build();
+		List<Transaction> transactions = transactionRepository.fetchTransactions(criteria);
+		if (transactions == null || transactions.isEmpty()) {
+			log.info("No transaction found for txnId: {}", newRefundTxn.getOriginalTxnId());
+			return;
+		}
+
+		TransactionRequest txnRequest = TransactionRequest.builder().requestInfo(requestInfo)
+				.transaction(transactions.get(0)).build();
+
+		Transaction transaction = txnRequest.getTransaction();
+		AuditDetails auditDetails = transaction.getAuditDetails();
+		if (auditDetails == null) {
+			auditDetails = new AuditDetails();
+		}
+
+		auditDetails.setLastModifiedBy(
+				requestInfo.getUserInfo() != null ? requestInfo.getUserInfo().getUuid() : null);
+		auditDetails.setLastModifiedTime(System.currentTimeMillis());
+
+		transaction.setAuditDetails(auditDetails);
+		newRefundTxn.setAuditDetails(auditDetails);
+		log.info("txnAudit  setAuditDetails :: {}", auditDetails);
+		log.info("newRefundTxn  refundTransaction :: {}", newRefundTxn);
+		paymentsService.refundTransaction(txnRequest);
 	}
 
 	public PaymentRefund processRefund(PaymentRequest payment) {

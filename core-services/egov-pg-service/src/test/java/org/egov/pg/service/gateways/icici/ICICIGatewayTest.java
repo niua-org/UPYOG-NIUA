@@ -50,18 +50,6 @@ public class ICICIGatewayTest {
         assertNull(gateway.generateRedirectFormData(GatewayTestFixtures.sampleTransaction()));
     }
 
-    @Test(expected = RuntimeException.class)
-    public void generateRedirectUriMissingTranCtxOnlyTest() {
-        when(restTemplate.exchange(
-                eq("https://example.org/icici/initiate"),
-                eq(HttpMethod.POST),
-                ArgumentMatchers.<HttpEntity<Map<String, Object>>>any(),
-                eq(byte[].class)))
-                .thenReturn(ResponseEntity.ok(
-                        "{\"responseCode\":\"R1000\",\"redirectURI\":\"https://icici/pay\"}".getBytes(StandardCharsets.UTF_8)));
-        gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
-    }
-
     @Test
     public void generateRedirectUriSuccessTest() {
         String body = "{\"responseCode\":\"R1000\",\"redirectURI\":\"https://icici/pay\",\"tranCtx\":\"CTX1\"}";
@@ -77,37 +65,24 @@ public class ICICIGatewayTest {
         assertTrue(uri.toString().contains("tranCtx=CTX1"));
     }
 
-    @Test(expected = RuntimeException.class)
-    public void generateRedirectUriMissingRedirectFieldsTest() {
-        when(restTemplate.exchange(
-                eq("https://example.org/icici/initiate"),
-                eq(HttpMethod.POST),
-                ArgumentMatchers.<HttpEntity<Map<String, Object>>>any(),
-                eq(byte[].class)))
-                .thenReturn(ResponseEntity.ok("{\"responseCode\":\"R1000\"}".getBytes(StandardCharsets.UTF_8)));
-        gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
-    }
-
-    @Test(expected = RuntimeException.class)
-    public void generateRedirectUriFailureResponseCodeTest() {
-        when(restTemplate.exchange(
-                eq("https://example.org/icici/initiate"),
-                eq(HttpMethod.POST),
-                ArgumentMatchers.<HttpEntity<Map<String, Object>>>any(),
-                eq(byte[].class)))
-                .thenReturn(ResponseEntity.ok("{\"responseCode\":\"R9999\"}".getBytes(StandardCharsets.UTF_8)));
-        gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
-    }
-
-    @Test(expected = RuntimeException.class)
-    public void generateRedirectUriInvalidJsonTest() {
-        when(restTemplate.exchange(
-                eq("https://example.org/icici/initiate"),
-                eq(HttpMethod.POST),
-                ArgumentMatchers.<HttpEntity<Map<String, Object>>>any(),
-                eq(byte[].class)))
-                .thenReturn(ResponseEntity.ok("not-json".getBytes(StandardCharsets.UTF_8)));
-        gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());
+    @Test
+    public void generateRedirectUriFailureResponsesThrowTest() {
+        String[] bodies = {
+                "{\"responseCode\":\"R1000\",\"redirectURI\":\"https://icici/pay\"}",
+                "{\"responseCode\":\"R1000\"}",
+                "{\"responseCode\":\"R9999\"}",
+                "not-json"
+        };
+        for (String body : bodies) {
+            when(restTemplate.exchange(
+                    eq("https://example.org/icici/initiate"),
+                    eq(HttpMethod.POST),
+                    ArgumentMatchers.<HttpEntity<Map<String, Object>>>any(),
+                    eq(byte[].class)))
+                    .thenReturn(ResponseEntity.ok(body.getBytes(StandardCharsets.UTF_8)));
+            org.junit.Assert.assertThrows(RuntimeException.class,
+                    () -> gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction()));
+        }
     }
 
     @Test(expected = RuntimeException.class)

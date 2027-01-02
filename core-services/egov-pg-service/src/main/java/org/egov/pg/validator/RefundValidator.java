@@ -74,30 +74,6 @@ public class RefundValidator {
 		}
 	}
 
-//	private void validateRefundAmount(RefundRequest refundRequest, Map<String, String> errorMap) {
-//		Refund refund = refundRequest.getRefund();
-//		BigDecimal totalPaid = BigDecimal.ZERO;
-//		BigDecimal originalAmt = new BigDecimal(refund.getOriginalAmount());
-//		BigDecimal refundAmt = new BigDecimal(refund.getRefundAmount());
-//
-//		if (refund.getOriginalAmount() == null || refund.getRefundAmount() == null) {
-//			errorMap.put("REFUND_CREATE_INVALID_REFUND_AMT", "Refund amount or Original should not be Null");
-//		}
-//
-//		if (totalPaid.compareTo(new BigDecimal(refund.getOriginalAmount())) != 0)
-//			errorMap.put("REFUND_CREATE_INVALID_REFUND_AMT", "Refund amount should be greater than 0");
-//
-//		if (refundAmt.compareTo(originalAmt) > 0) {
-//			errorMap.put("REFUND_CREATE_INVALID_REFUND_AMT", "Refund Amount cannot be greater than originalAmount");
-//		}
-//
-//	}
-
-//	private void isGatewayActive(Refund refund, Map<String, String> errorMap) {
-//		if (!gatewayService.isGatewayActive(refund.getGateway()))
-//			errorMap.put("INVALID_PAYMENT_GATEWAY", "Invalid or inactive payment gateway provided");
-//	}
-
 	public Refund validateUpdateRefundTransaction(Map<String, String> params) {
 		String refundId = params.get("refundId");
 		if (refundId == null || refundId.isEmpty()) {

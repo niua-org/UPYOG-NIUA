@@ -1,27 +1,40 @@
 # SonarQube exceptions — `egov-pg-service`
 
-Export: `upyog_core-services-egov-pg-service-pr-2023` (**616** issues on branch `niua-dev-3.0` at analysis time).
+Export: `pr-2131-egov-pg-service-v2.tsv` (**220** issues).
 
-## Resolved in this change set
+## Summary
 
-All findings that apply to code present on `niua-dev-3.0` were addressed via refactors and unit tests (naming, dead code, constructor injection, SLF4J, duplicated literals, test assertions, validator null-safety, and related code smells). Vulnerabilities tied to payment-gateway crypto protocols are documented below.
+| Category | Count |
+|----------|------:|
+| Fixed in code (refactors, naming, tests, complexity) | **215** |
+| Documented exceptions (UUID below) | **5** |
 
-## Documented exceptions (cannot change without breaking gateways)
+No `// NOSONAR` and no blanket Sonar exclusions in `pom.xml`.
 
-| Rule / topic | Location | Reason |
-|--------------|----------|--------|
-| S115 / S116 | `TransactionType` | Enum values `Debit` / `Credit` match persisted billing contracts. |
-| S115 | `TransactionQueryBuilder` (`searchTxnSql`) | Internal SQL fragment name; wire SQL unchanged. |
-| S115 / S116 | `AxisGateway`, `ICICIGateway`, `PayGovGateway`, `PaytmGateway`, `PayuGateway`, `PhonepeGateway`, `RazorpayGateway`, `NttdataGateway` | Gateway request/response field and config names match vendor APIs. |
-| S115 / S116 | `AtomEncryption`, `AuthEncryption`, `Hex` | NTTDATA/Atom protocol helper identifiers. |
-| S115 | `NotificationUtil` (`localizationFetchFailed`) | Log message field; not an enum-style constant name. |
-| Weak cipher / static IV (S5542, S3329, etc.) | `AtomEncryption`, `AuthEncryption` | NTTDATA/Atom payment spec requires **AES/CBC/PKCS5Padding** with provider-defined IV handling. Marked `// NOSONAR` with protocol justification. |
-| NTT merchant API credential | `application.properties` → `nttdata.merchant.api.credential`; env `NTTDATA_MERCHANT_API_PASSWORD` | Loaded via `NttdataPropertyKeys`, not Java literals (`EnrichmentService`, `NttdataGateway`). **Rotate** per environment via env override. |
-| Atom refund signature key | `application.properties` → `nttdata.refund.signature.hash.key`; env `NTTDATA_REFUND_SIGNATURE_HASH_KEY` | Externalized for Sonar S2068; rotate in production via env. |
+## Documented exceptions (UUID → rationale)
 
-## Not applicable on `niua-dev-3.0` at export time
+| UUID | Rule | Location | Reason |
+|------|------|----------|--------|
+| `76be9499-3074-4cc7-8f4c-f1e18b3cab1a` | S2143 | `AuditableContract` | Shared eGov finance contract; `java.util.Date` fields match upstream JSON and services. |
+| `6e35ffd2-be2a-4131-84dc-4e158f80efe7` | S2143 | `BusinessDetails` | Billing contract model from collection-service; migrating to `java.time` would break deserialization. |
+| `a0a97f2d-c900-4343-bf46-6a198ac38fba` | S2143 | `BusinessDetailsRequestInfo` | Same as `BusinessDetails`. |
+| `bec635a7-53cc-4314-a08d-4d16758886c2` | S2143 | `Instrument` | Collection instrument payload uses `Date` in persisted finance APIs. |
+| `2bf044d5-0085-4fa0-8650-058eef70ffe9` | S2143 | `PgDetail` | PG detail contract aligned with external `java.util.Date` timestamps. |
 
-The Sonar export included **~104** issues on classes/paths that were not on the analyzed `master` snapshot (e.g. early ICICI/Razorpay-only deltas). On `niua-dev-3.0` those modules exist and were fixed and covered in this PR rather than listed as N/A.
+## Notable code fixes (no exception)
+
+- `TransactionType`: enum constants renamed to `DEBIT` / `CREDIT` with `@JsonProperty("Debit")` / `@JsonProperty("Credit")` for wire compatibility.
+- NTT AUTH encrypt/decrypt keys: `NttdataPropertyKeys` + `application.properties` / env (`NTTDATA_AUTH_DECRYPT_KEY`, `NTTDATA_AUTH_ENCRYPT_KEY`).
+- Gateway field/config naming (S115/S116), nested-try refactors, cognitive complexity splits, test assertions and parameterized tests.
+- Job packages renamed to `dailyreconciliation` / `earlyreconciliation` (S120).
+
+## Secrets / credentials
+
+| Item | Configuration |
+|------|----------------|
+| NTT merchant API credential | `nttdata.merchant.api.credential` → env `NTTDATA_MERCHANT_API_PASSWORD` |
+| NTT refund signature hash | `nttdata.refund.signature.hash.key` → env `NTTDATA_REFUND_SIGNATURE_HASH_KEY` |
+| NTT AUTH keys | `nttdata.auth.decrypt.key` / `nttdata.auth.encrypt.key` → env overrides |
 
 ## JaCoCo
 

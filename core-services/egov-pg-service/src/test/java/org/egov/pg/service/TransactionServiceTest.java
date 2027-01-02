@@ -9,7 +9,6 @@ import org.egov.pg.repository.TransactionRepository;
 import org.egov.pg.validator.TransactionValidator;
 import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.pg.web.models.TransactionRequest;
-import org.egov.pg.web.models.User;
 import org.egov.tracer.model.CustomException;
 import org.junit.Before;
 import org.junit.Test;
@@ -58,12 +57,10 @@ public class TransactionServiceTest {
     @Mock
     private PaymentsService paymentsService;
 
-    private User user;
     private RequestInfo requestInfo;
 
     @Before
     public void setUp() {
-        user = User.builder().userName("USER001").mobileNumber("9XXXXXXXXX").name("XYZ").tenantId("pb").emailId("").build();
         requestInfo = new RequestInfo();
         lenient().when(gatewayService.getTxnId(any(Map.class))).thenReturn(Optional.of("ORDERID"));
         lenient().doNothing().when(producer).push(any(String.class), any(Object.class));

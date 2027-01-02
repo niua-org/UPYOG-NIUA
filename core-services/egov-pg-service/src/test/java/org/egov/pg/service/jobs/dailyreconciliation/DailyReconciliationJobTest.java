@@ -1,4 +1,4 @@
-package org.egov.pg.service.jobs.dailyReconciliation;
+package org.egov.pg.service.jobs.dailyreconciliation;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.pg.config.AppProperties;

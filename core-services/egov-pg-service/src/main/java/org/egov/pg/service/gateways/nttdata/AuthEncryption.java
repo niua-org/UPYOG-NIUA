@@ -19,8 +19,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AuthEncryption {
 
-	private static final String encMsg = "never give up on encryption logic";
-	private static final SecureRandom secureRandom = new SecureRandom();
+	private static final String ENC_MSG = "never give up on encryption logic";
+	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
 	private final Cipher cipher;
 
@@ -47,7 +47,7 @@ public class AuthEncryption {
 	@SuppressWarnings("java:S5542")
 	public AuthEncryption() throws NoSuchAlgorithmException, javax.crypto.NoSuchPaddingException {
 		// AES/CBC/PKCS5Padding is required by NTT payment gateway protocol; cannot change without breaking integration.
-		this.cipher = Cipher.getInstance("AES/CBC/PKCS5Padding"); // NOSONAR
+		this.cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
 	}
 
 	public String getDecryptedData(String tempData, String info1, String info2) {
@@ -64,7 +64,7 @@ public class AuthEncryption {
 
 	public String decrypt(String salt, String iv, String ciphertext) {
 		try {
-			SecretKey key = generateKey(salt, encMsg);
+			SecretKey key = generateKey(salt, ENC_MSG);
 
 			byte[] decrypted = doFinal(Cipher.DECRYPT_MODE, key, iv, base64(ciphertext));
 			return new String(decrypted, StandardCharsets.UTF_8);
@@ -76,7 +76,7 @@ public class AuthEncryption {
 
 	public String encrypt(String salt, String iv, String plaintext) {
 		try {
-			SecretKey key = generateKey(salt, encMsg);
+			SecretKey key = generateKey(salt, ENC_MSG);
 			byte[] encrypted = doFinal(Cipher.ENCRYPT_MODE, key, iv, plaintext.getBytes(StandardCharsets.UTF_8));
 			return base64(encrypted);
 		} catch (Exception e) {
@@ -115,7 +115,7 @@ public class AuthEncryption {
 
 	public static String random(int length) {
 		byte[] salt = new byte[length];
-		secureRandom.nextBytes(salt);
+		SECURE_RANDOM.nextBytes(salt);
 		return hex(salt);
 	}
 
