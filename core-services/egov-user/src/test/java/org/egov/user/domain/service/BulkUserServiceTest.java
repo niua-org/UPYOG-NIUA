@@ -95,7 +95,8 @@ class BulkUserServiceTest {
         ReflectionTestUtils.setField(bulkUserService, "maxBulkSize", 1);
         List<User> users = List.of(sampleUser("u1"), sampleUser("u2"));
 
-        assertThatThrownBy(() -> bulkUserService.createUsersBulk(users, requestInfo()))
+        RequestInfo requestInfo = requestInfo();
+        assertThatThrownBy(() -> bulkUserService.createUsersBulk(users, requestInfo))
                 .isInstanceOf(CustomException.class);
     }
 

@@ -105,8 +105,9 @@ class CustomAuthenticationProviderTest {
         when(userService.getUniqueUser(any(), any(), any(), any()))
                 .thenReturn(null);
 
-        assertThatThrownBy(() -> provider.authenticate(
-                authToken("ghost", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "ghost", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("User not found");
     }
@@ -116,8 +117,9 @@ class CustomAuthenticationProviderTest {
         User inactive = SecurityTestFixtures.activeEmployee("emp", "pb").toBuilder().active(false).build();
         when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(inactive);
 
-        assertThatThrownBy(() -> provider.authenticate(
-                authToken("emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("inactive");
     }
@@ -128,8 +130,9 @@ class CustomAuthenticationProviderTest {
         when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(locked);
         when(userService.isAccountUnlockAble(locked)).thenReturn(false);
 
-        assertThatThrownBy(() -> provider.authenticate(
-                authToken("emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("locked");
     }
@@ -159,8 +162,9 @@ class CustomAuthenticationProviderTest {
         when(userService.getUniqueUser(any(), any(), any(), any())).thenReturn(user);
         when(passwordEncoder.matches("wrong", user.getPassword())).thenReturn(false);
 
-        assertThatThrownBy(() -> provider.authenticate(
-                authToken("emp", "wrong", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "emp", "wrong", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("Invalid password");
     }
@@ -170,8 +174,9 @@ class CustomAuthenticationProviderTest {
         when(userService.getUniqueUser(any(), any(), any(), any()))
                 .thenThrow(new UserNotFoundException(UserSearchCriteria.builder().build()));
 
-        assertThatThrownBy(() -> provider.authenticate(
-                authToken("emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("User not found");
     }
@@ -181,8 +186,9 @@ class CustomAuthenticationProviderTest {
         when(userService.getUniqueUser(any(), any(), any(), any()))
                 .thenThrow(new DuplicateUserNameException(UserSearchCriteria.builder().build()));
 
-        assertThatThrownBy(() -> provider.authenticate(
-                authToken("emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "emp", "pwd", SecurityTestFixtures.authDetails("pb", "EMPLOYEE"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("Duplicate user");
     }
@@ -207,7 +213,8 @@ class CustomAuthenticationProviderTest {
         details.put("selectedUserUuid", "missing");
         when(userService.getUserByUuid("missing")).thenReturn(null);
 
-        assertThatThrownBy(() -> provider.authenticate(authToken("emp", "pwd", details)))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken("emp", "pwd", details);
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("Selected user account not found");
     }
@@ -254,8 +261,9 @@ class CustomAuthenticationProviderTest {
         when(encryptionDecryptionUtil.encryptObject(any(), any(), eq(UserSearchCriteria.class)))
                 .thenReturn(UserSearchCriteria.builder().mobileNumber("9876543210").build());
 
-        assertThatThrownBy(() -> provider.authenticate(authToken(
-                "9876543210", "123456", SecurityTestFixtures.authDetails("pb", "CITIZEN"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "9876543210", "123456", SecurityTestFixtures.authDetails("pb", "CITIZEN"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class);
     }
 
@@ -279,8 +287,9 @@ class CustomAuthenticationProviderTest {
         when(userService.getUniqueUser(any(), any(), eq(UserType.CITIZEN), any())).thenReturn(citizen);
         when(userService.validateOtp(any())).thenThrow(new ServiceCallException("otp down"));
 
-        assertThatThrownBy(() -> provider.authenticate(authToken(
-                "9876543210", "bad", SecurityTestFixtures.authDetails("pb", "CITIZEN"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "9876543210", "bad", SecurityTestFixtures.authDetails("pb", "CITIZEN"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class);
     }
 
@@ -297,8 +306,9 @@ class CustomAuthenticationProviderTest {
         when(encryptionDecryptionUtil.decryptObject(any(), eq("UserSelf"), eq(User.class), any()))
                 .thenReturn(List.of(first, second));
 
-        assertThatThrownBy(() -> provider.authenticate(authToken(
-                "9876543210", "123456", SecurityTestFixtures.authDetails("pb", "CITIZEN"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "9876543210", "123456", SecurityTestFixtures.authDetails("pb", "CITIZEN"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(MultipleUsersFoundException.class)
                 .extracting("userAccounts")
                 .asList()
@@ -316,8 +326,9 @@ class CustomAuthenticationProviderTest {
         when(userRepository.findAll(any())).thenReturn(List.of(first, second));
         when(userService.validateOtp(any())).thenReturn(false);
 
-        assertThatThrownBy(() -> provider.authenticate(authToken(
-                "9876543210", "bad", SecurityTestFixtures.authDetails("pb", "CITIZEN"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "9876543210", "bad", SecurityTestFixtures.authDetails("pb", "CITIZEN"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class);
     }
 
@@ -329,8 +340,9 @@ class CustomAuthenticationProviderTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(userRepository.findAll(any())).thenReturn(List.of(inactive, inactive.toBuilder().uuid("u2").build()));
 
-        assertThatThrownBy(() -> provider.authenticate(authToken(
-                "9876543210", "otp", SecurityTestFixtures.authDetails("pb", "CITIZEN"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "9876543210", "otp", SecurityTestFixtures.authDetails("pb", "CITIZEN"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("inactive");
     }
@@ -365,8 +377,9 @@ class CustomAuthenticationProviderTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
         when(userRepository.findAll(any())).thenReturn(List.of(other, inactivePrimary));
 
-        assertThatThrownBy(() -> provider.authenticate(authToken(
-                "9876543210", "otp", SecurityTestFixtures.authDetails("pb", "CITIZEN"))))
+        UsernamePasswordAuthenticationToken authenticationToken = authToken(
+                "9876543210", "otp", SecurityTestFixtures.authDetails("pb", "CITIZEN"));
+        assertThatThrownBy(() -> provider.authenticate(authenticationToken))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("inactive");
     }

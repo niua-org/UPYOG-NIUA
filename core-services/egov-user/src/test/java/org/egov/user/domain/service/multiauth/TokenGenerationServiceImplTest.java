@@ -110,8 +110,9 @@ class TokenGenerationServiceImplTest {
         TokenGenerationServiceImpl withoutConfig = new TokenGenerationServiceImpl(
                 redisTemplate, jwtEncoder, userService);
 
+        User user = completeUser();
         assertThatThrownBy(() -> withoutConfig.generateTokensAndResponse(
-                completeUser(), "read", AuthType.MOBILE_NUMBER, false))
+                user, "read", AuthType.MOBILE_NUMBER, false))
                 .isInstanceOf(CustomException.class);
     }
 

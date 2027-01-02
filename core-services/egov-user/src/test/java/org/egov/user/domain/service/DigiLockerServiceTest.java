@@ -115,7 +115,8 @@ class DigiLockerServiceTest {
                 .build();
         when(userService.searchUsers(any(), anyBoolean(), any())).thenReturn(Collections.singletonList(inactive));
 
-        assertThatThrownBy(() -> digiLockerService.authDigiLocker(request, new HttpHeaders()))
+        HttpHeaders headers = new HttpHeaders();
+        assertThatThrownBy(() -> digiLockerService.authDigiLocker(request, headers))
                 .isInstanceOf(CustomException.class);
     }
 

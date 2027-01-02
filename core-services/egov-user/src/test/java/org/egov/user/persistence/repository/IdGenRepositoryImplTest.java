@@ -89,7 +89,8 @@ class IdGenRepositoryImplTest {
     void testGenerateCitizenId_MissingName_ThrowsCustomException() {
         when(configuration.getIdGenCitizenIdName()).thenReturn(null);
 
-        assertThrows(CustomException.class, () -> idGenRepository.generateCitizenId(new RequestInfo(), "pg.citya"));
+        RequestInfo requestInfo = new RequestInfo();
+        assertThrows(CustomException.class, () -> idGenRepository.generateCitizenId(requestInfo, "pg.citya"));
     }
 
     @Test
@@ -97,8 +98,9 @@ class IdGenRepositoryImplTest {
     void testGetIdList_MissingHost_ThrowsCustomException() {
         when(configuration.getIdGenHost()).thenReturn("");
 
+        RequestInfo requestInfo = new RequestInfo();
         assertThrows(CustomException.class, () ->
-                idGenRepository.getIdList(new RequestInfo(), "pg.citya", "user.citizen.id", null, 1));
+                idGenRepository.getIdList(requestInfo, "pg.citya", "user.citizen.id", null, 1));
     }
 
     @Test

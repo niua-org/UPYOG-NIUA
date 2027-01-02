@@ -172,8 +172,9 @@ class UserCreateDeduplicationTest {
                 .roles(Collections.singleton(Role.builder().code("EMPLOYEE").tenantId("pg").build()))
                 .build();
 
+        RequestInfo requestInfo = createSampleRequestInfo();
         CustomException exception = assertThrows(CustomException.class, () ->
-                userService.createUser(incomingEmployee, createSampleRequestInfo())
+                userService.createUser(incomingEmployee, requestInfo)
         );
 
         assertEquals(UserConstants.ERROR_EMPLOYEE_ALREADY_EXISTS_WITH_MOBILE, exception.getCode());
@@ -211,8 +212,9 @@ class UserCreateDeduplicationTest {
                 .roles(Collections.singleton(Role.builder().code("CITIZEN").tenantId("pg").build()))
                 .build();
 
+        RequestInfo requestInfo = createSampleRequestInfo();
         CustomException exception = assertThrows(CustomException.class, () ->
-                userService.createUser(incomingUnverifiedCitizen, createSampleRequestInfo())
+                userService.createUser(incomingUnverifiedCitizen, requestInfo)
         );
 
         assertEquals(UserConstants.ERROR_UNVERIFIED_CITIZEN_EXISTS, exception.getCode());
@@ -296,8 +298,9 @@ class UserCreateDeduplicationTest {
                 .roles(Collections.singleton(Role.builder().code("CITIZEN").tenantId("pg").build()))
                 .build();
 
+        RequestInfo requestInfo = createSampleRequestInfo();
         CustomException exception = assertThrows(CustomException.class, () ->
-                userService.createUser(incomingDuplicateAadhaar, createSampleRequestInfo())
+                userService.createUser(incomingDuplicateAadhaar, requestInfo)
         );
 
         assertEquals(UserConstants.ERROR_USER_ALREADY_EXISTS, exception.getCode());
@@ -454,8 +457,9 @@ class UserCreateDeduplicationTest {
                 .roles(Collections.singleton(Role.builder().code("CITIZEN").tenantId("pg").build()))
                 .build();
 
+        RequestInfo requestInfo = createSampleRequestInfo();
         assertThrows(DuplicateUserNameException.class, () ->
-                userService.createUser(incomingUser, createSampleRequestInfo())
+                userService.createUser(incomingUser, requestInfo)
         );
 
         verify(userRepository, never()).create(any(User.class));

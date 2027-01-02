@@ -135,7 +135,8 @@ class UserServiceTest {
 
     @Test
     void getUniqueUser_blankUserName_throwsUserNotFoundException() {
-        assertThatThrownBy(() -> userService.getUniqueUser("", "pb", UserType.CITIZEN, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> userService.getUniqueUser("", "pb", UserType.CITIZEN, requestInfo))
                 .isInstanceOf(UserNotFoundException.class);
         verify(userRepository, never()).findAll(any());
     }
@@ -144,7 +145,8 @@ class UserServiceTest {
     void getUniqueUser_noMatchingUser_throwsUserNotFoundException() {
         when(userRepository.findAll(any())).thenReturn(Collections.emptyList());
 
-        assertThatThrownBy(() -> userService.getUniqueUser("alice", "pb", UserType.EMPLOYEE, requestWithUser()))
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> userService.getUniqueUser("alice", "pb", UserType.EMPLOYEE, requestInfo))
                 .isInstanceOf(UserNotFoundException.class);
     }
 
@@ -153,7 +155,8 @@ class UserServiceTest {
         when(userRepository.findAll(any())).thenReturn(Arrays.asList(storedUser("alice", UserType.EMPLOYEE),
                 storedUser("alice", UserType.EMPLOYEE)));
 
-        assertThatThrownBy(() -> userService.getUniqueUser("alice", "pb", UserType.EMPLOYEE, requestWithUser()))
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> userService.getUniqueUser("alice", "pb", UserType.EMPLOYEE, requestInfo))
                 .isInstanceOf(DuplicateUserNameException.class);
     }
 
@@ -237,7 +240,8 @@ class UserServiceTest {
     void searchUsers_userNameWithoutTenant_throwsInvalidUserSearchCriteriaException() {
         UserSearchCriteria criteria = UserSearchCriteria.builder().userName("alice").build();
 
-        assertThatThrownBy(() -> userService.searchUsers(criteria, false, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> userService.searchUsers(criteria, false, requestInfo))
                 .isInstanceOf(InvalidUserSearchCriteriaException.class);
         verifyNoInteractions(userRepository);
     }
@@ -275,7 +279,9 @@ class UserServiceTest {
     void createUser_duplicateUsername_throwsDuplicateUserNameException() {
         when(userRepository.isUserPresent(anyString(), anyString(), any())).thenReturn(true);
 
-        assertThatThrownBy(() -> userService.createUser(validNewUser(), requestWithUser()))
+        User newUser = validNewUser();
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> userService.createUser(newUser, requestInfo))
                 .isInstanceOf(DuplicateUserNameException.class);
         verify(userRepository, never()).create(any());
     }
@@ -287,7 +293,8 @@ class UserServiceTest {
         user.setName(null);
 
         lenient().when(userRepository.findAll(any())).thenReturn(Collections.emptyList());
-        assertThatThrownBy(() -> userService.createUser(user, requestWithUser()))
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> userService.createUser(user, requestInfo))
                 .isInstanceOf(InvalidUserCreateException.class);
         verify(userRepository, org.mockito.Mockito.never()).create(any());
     }
@@ -299,7 +306,8 @@ class UserServiceTest {
         user.setOtpReference("111111");
         when(otpRepository.validateOtp(any())).thenReturn(false);
 
-        assertThatThrownBy(() -> userService.createUser(user, requestWithUser()))
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> userService.createUser(user, requestInfo))
                 .isInstanceOf(OtpValidationPendingException.class);
         verify(userRepository, never()).create(any());
     }
@@ -308,7 +316,8 @@ class UserServiceTest {
     void createCitizen_nonNumericUsernameWhenOtpEnabled_throwsUserNameNotValidException() {
         User user = User.builder().username("alice").build();
 
-        assertThatThrownBy(() -> userService.createCitizen(user, requestWithUser()))
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> userService.createCitizen(user, requestInfo))
                 .isInstanceOf(UserNameNotValidException.class);
         verifyNoInteractions(userRepository);
     }
@@ -466,8 +475,9 @@ class UserServiceTest {
         doReturn(storedUser("alice", UserType.CITIZEN)).when(spyService)
                 .updateWithoutOtpValidation(any(User.class), any());
 
-        assertThatThrownBy(() -> spyService.handleFailedLogin(storedUser("alice", UserType.CITIZEN), "10.0.0.1",
-                requestWithUser()))
+        User loginUser = storedUser("alice", UserType.CITIZEN);
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> spyService.handleFailedLogin(loginUser, "10.0.0.1", requestInfo))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Account locked");
         verify(userRepository, never()).insertFailedLoginAttempt(any());
@@ -493,7 +503,8 @@ class UserServiceTest {
     void createAddress_unknownUserUuid_throwsIllegalArgumentException() {
         when(userRepository.getUserIdByUuid("missing")).thenReturn(null);
 
-        assertThatThrownBy(() -> userService.createAddress("missing", Address.builder().city("City").build()))
+        Address address = Address.builder().city("City").build();
+        assertThatThrownBy(() -> userService.createAddress("missing", address))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("USER_UUID_NOT_VALID");
     }
@@ -630,7 +641,8 @@ class UserServiceTest {
                 .build();
         when(userRepository.findAll(any())).thenReturn(Collections.singletonList(existing));
 
-        assertThatThrownBy(() -> userService.partialUpdate(patch, requestWithUser()))
+        RequestInfo requestInfo = requestWithUser();
+        assertThatThrownBy(() -> userService.partialUpdate(patch, requestInfo))
                 .isInstanceOf(UserProfileUpdateDeniedException.class);
         verify(userRepository, never()).update(any(), any(), anyLong(), any());
     }

@@ -88,7 +88,8 @@ class OtpRepositoryTest {
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withBadRequest().body("{\"error\":\"invalid otp\"}"));
 
-        assertThatThrownBy(() -> otpRepository.validateOtp(buildValidateRequest()))
+        OtpValidateRequest validateRequest = buildValidateRequest();
+        assertThatThrownBy(() -> otpRepository.validateOtp(validateRequest))
                 .isInstanceOf(ServiceCallException.class);
         server.verify();
     }

@@ -106,8 +106,9 @@ class AddressMasterDataServiceTest {
     @Test
     @DisplayName("Should throw CustomException when address type is invalid")
     void testValidateAddressType_Invalid() {
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                addressMasterDataService.validateAddressType(new RequestInfo(), "pg.citya", "INVALID_TYPE")
+                addressMasterDataService.validateAddressType(requestInfo, "pg.citya", "INVALID_TYPE")
         );
         assertEquals("INVALID_ADDRESS_TYPE", ex.getCode());
     }
@@ -115,8 +116,9 @@ class AddressMasterDataServiceTest {
     @Test
     @DisplayName("Should throw CustomException when address type is null or blank")
     void testValidateAddressType_NullOrBlank() {
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                addressMasterDataService.validateAddressType(new RequestInfo(), "pg.citya", "")
+                addressMasterDataService.validateAddressType(requestInfo, "pg.citya", "")
         );
         assertEquals("MANDATORY_FIELD_MISSING", ex.getCode());
     }
@@ -131,8 +133,9 @@ class AddressMasterDataServiceTest {
                 .build();
         AddressMasterDataServiceImpl serviceWithNullConfig = new AddressMasterDataServiceImpl(restTemplate, objectMapper, emptyConfig);
 
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                serviceWithNullConfig.getAllowedAddressTypes(new RequestInfo(), null)
+                serviceWithNullConfig.getAllowedAddressTypes(requestInfo, null)
         );
         assertEquals("TENANT_ID_REQUIRED", ex.getCode());
         assertTrue(ex.getMessage().contains("state-level tenant ID is not configured"));

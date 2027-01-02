@@ -92,7 +92,8 @@ class UserDocumentServiceImplTest {
 
     @Test
     void searchDocuments_nullCriteria_throwsCustomException() {
-        assertThatThrownBy(() -> service.searchDocuments(null, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.searchDocuments(null, requestInfo))
                 .isInstanceOf(CustomException.class);
     }
 

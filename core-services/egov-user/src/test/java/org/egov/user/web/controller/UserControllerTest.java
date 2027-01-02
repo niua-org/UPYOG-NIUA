@@ -217,8 +217,9 @@ class UserControllerTest {
         when(userService.createUser(any(User.class), any()))
                 .thenThrow(new DuplicateUserNameException(UserSearchCriteria.builder().userName("alice").build()));
 
-        assertThatThrownBy(() -> controller.createUserWithoutValidation(createRequest(RequestInfo.builder().build()),
-                gatewayHeaders()))
+        CreateUserRequest createUserRequest = createRequest(RequestInfo.builder().build());
+        HttpHeaders headers = gatewayHeaders();
+        assertThatThrownBy(() -> controller.createUserWithoutValidation(createUserRequest, headers))
                 .isInstanceOf(DuplicateUserNameException.class);
     }
 
@@ -274,7 +275,8 @@ class UserControllerTest {
         when(userService.searchUsers(any(), anyBoolean(), any()))
                 .thenThrow(new UserNotFoundException(UserSearchCriteria.builder().userName("alice").build()));
 
-        assertThatThrownBy(() -> controller.get(request, gatewayHeaders()))
+        HttpHeaders headers = gatewayHeaders();
+        assertThatThrownBy(() -> controller.get(request, headers))
                 .isInstanceOf(UserNotFoundException.class);
     }
 

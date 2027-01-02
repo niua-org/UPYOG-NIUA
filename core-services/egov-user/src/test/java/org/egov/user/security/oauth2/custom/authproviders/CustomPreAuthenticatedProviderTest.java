@@ -73,7 +73,8 @@ class CustomPreAuthenticatedProviderTest {
                 new UsernamePasswordAuthenticationToken(secureUser, null);
         inner.setDetails(SecurityTestFixtures.linkedDetails("", "EMPLOYEE"));
 
-        assertThatThrownBy(() -> provider.authenticate(new PreAuthenticatedAuthenticationToken(inner, null)))
+        PreAuthenticatedAuthenticationToken token = new PreAuthenticatedAuthenticationToken(inner, null);
+        assertThatThrownBy(() -> provider.authenticate(token))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("TenantId");
     }
@@ -86,7 +87,8 @@ class CustomPreAuthenticatedProviderTest {
                 new UsernamePasswordAuthenticationToken(secureUser, null);
         inner.setDetails(SecurityTestFixtures.linkedDetails("pb", "NOT_A_TYPE"));
 
-        assertThatThrownBy(() -> provider.authenticate(new PreAuthenticatedAuthenticationToken(inner, null)))
+        PreAuthenticatedAuthenticationToken token = new PreAuthenticatedAuthenticationToken(inner, null);
+        assertThatThrownBy(() -> provider.authenticate(token))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("User Type");
     }
@@ -102,7 +104,8 @@ class CustomPreAuthenticatedProviderTest {
                 new UsernamePasswordAuthenticationToken(secureUser, null);
         inner.setDetails(SecurityTestFixtures.linkedDetails("pb", "EMPLOYEE"));
 
-        assertThatThrownBy(() -> provider.authenticate(new PreAuthenticatedAuthenticationToken(inner, null)))
+        PreAuthenticatedAuthenticationToken token = new PreAuthenticatedAuthenticationToken(inner, null);
+        assertThatThrownBy(() -> provider.authenticate(token))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("Invalid login credentials");
     }
@@ -118,7 +121,8 @@ class CustomPreAuthenticatedProviderTest {
                 new UsernamePasswordAuthenticationToken(secureUser, null);
         inner.setDetails(SecurityTestFixtures.linkedDetails("pb", "EMPLOYEE"));
 
-        assertThatThrownBy(() -> provider.authenticate(new PreAuthenticatedAuthenticationToken(inner, null)))
+        PreAuthenticatedAuthenticationToken token = new PreAuthenticatedAuthenticationToken(inner, null);
+        assertThatThrownBy(() -> provider.authenticate(token))
                 .isInstanceOf(BadCredentialsException.class);
     }
 
@@ -133,7 +137,8 @@ class CustomPreAuthenticatedProviderTest {
                 new UsernamePasswordAuthenticationToken(secureUser, null);
         inner.setDetails(SecurityTestFixtures.linkedDetails("pb", "EMPLOYEE"));
 
-        assertThatThrownBy(() -> provider.authenticate(new PreAuthenticatedAuthenticationToken(inner, null)))
+        PreAuthenticatedAuthenticationToken token = new PreAuthenticatedAuthenticationToken(inner, null);
+        assertThatThrownBy(() -> provider.authenticate(token))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("inactive");
     }
@@ -149,7 +154,8 @@ class CustomPreAuthenticatedProviderTest {
                 new UsernamePasswordAuthenticationToken(secureUser, null);
         inner.setDetails(SecurityTestFixtures.linkedDetails("pb", "EMPLOYEE"));
 
-        assertThatThrownBy(() -> provider.authenticate(new PreAuthenticatedAuthenticationToken(inner, null)))
+        PreAuthenticatedAuthenticationToken token = new PreAuthenticatedAuthenticationToken(inner, null);
+        assertThatThrownBy(() -> provider.authenticate(token))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessageContaining("locked");
     }

@@ -60,7 +60,8 @@ class AddressServiceImplTest {
 
     @Test
     void searchAddress_nullCriteria_throwsInvalidSearchCriteria() {
-        assertThatThrownBy(() -> service.searchAddress(null, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.searchAddress(null, requestInfo))
                 .isInstanceOf(CustomException.class)
                 .extracting(ex -> ((CustomException) ex).getCode())
                 .isEqualTo(UserConstants.ERROR_INVALID_SEARCH_CRITERIA);
