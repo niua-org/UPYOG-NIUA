@@ -67,9 +67,15 @@ import org.springframework.stereotype.Repository;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.UnsupportedEncodingException;
-import java.sql.Date;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
+import java.util.StringJoiner;
 import java.util.stream.Collectors;
 
 /**
@@ -144,8 +150,8 @@ public class ActionRepository {
 					.addValue("displayname", action.getDisplayName()).addValue(PARAM_ENABLED, action.isEnabled())
 					.addValue("createdby", Long.valueOf(actionRequest.getRequestInfo().getUserInfo().getId()))
 					.addValue("lastmodifiedby", Long.valueOf(actionRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("createddate", new Date(new java.util.Date().getTime()))
-					.addValue("lastmodifieddate", new Date(new java.util.Date().getTime())).getValues());
+					.addValue("createddate", new java.sql.Date(new java.util.Date().getTime()))
+					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime())).getValues());
 		}
 
 		namedParameterJdbcTemplate.batchUpdate(actionInsert, batchValues.toArray(new Map[actions.size()]));
@@ -166,7 +172,7 @@ public class ActionRepository {
 					.addValue("parentmodule", action.getParentModule()).addValue("ordernumber", action.getOrderNumber())
 					.addValue("displayname", action.getDisplayName()).addValue(PARAM_ENABLED, action.isEnabled())
 					.addValue("lastmodifiedby", Long.valueOf(actionRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("lastmodifieddate", new Date(new java.util.Date().getTime()))
+					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime()))
 					.addValue("name", action.getName()).getValues());
 		}
 

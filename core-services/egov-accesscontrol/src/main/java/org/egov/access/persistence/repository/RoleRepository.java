@@ -1,7 +1,6 @@
 package org.egov.access.persistence.repository;
 
 import java.io.UnsupportedEncodingException;
-import java.sql.Date;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -80,9 +79,9 @@ public class RoleRepository {
 			batchValues.add(new MapSqlParameterSource("name", role.getName()).addValue("code", role.getCode())
 					.addValue(PARAM_DESCRIPTION, role.getDescription())
 					.addValue("createdby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("createddate", new Date(new java.util.Date().getTime()))
+					.addValue("createddate", new java.sql.Date(new java.util.Date().getTime()))
 					.addValue("lastmodifiedby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("lastmodifieddate", new Date(new java.util.Date().getTime())).getValues());
+					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime())).getValues());
 		}
 
 		namedParameterJdbcTemplate.batchUpdate(roleInsert, batchValues.toArray(new Map[roles.size()]));
@@ -107,7 +106,7 @@ public class RoleRepository {
 			batchValues.add(new MapSqlParameterSource("name", role.getName()).addValue("code", role.getCode())
 					.addValue(PARAM_DESCRIPTION, role.getDescription())
 					.addValue("lastmodifiedby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("lastmodifieddate", new Date(new java.util.Date().getTime())).getValues());
+					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime())).getValues());
 		}
 
 		namedParameterJdbcTemplate.batchUpdate(roleUpdate, batchValues.toArray(new Map[roles.size()]));

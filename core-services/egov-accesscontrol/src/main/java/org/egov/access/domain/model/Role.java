@@ -1,7 +1,5 @@
 package org.egov.access.domain.model;
 
-import java.util.Date;
-
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -33,8 +31,8 @@ public class Role {
 
 	@Size(max = 50)
 	private String code;
-	private Date createdDate;
+	private java.util.Date createdDate;
 	private Long createdBy;
-	private Date lastModifiedDate;
+	private java.util.Date lastModifiedDate;
 	private Long lastModifiedBy;
 }

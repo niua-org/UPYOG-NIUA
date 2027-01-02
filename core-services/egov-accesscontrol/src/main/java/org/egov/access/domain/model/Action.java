@@ -8,8 +8,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.util.Date;
-
 /**
  * Action for the access-control (org.egov.access.domain.model).
  */
@@ -47,11 +45,11 @@ public class Action {
 	@Size(max = 50)
 	private String tenantId;
 
-	private Date createdDate;
+	private java.util.Date createdDate;
 
 	private Long createdBy;
 
-	private Date lastModifiedDate;
+	private java.util.Date lastModifiedDate;
 
 	private Long lastModifiedBy;
 

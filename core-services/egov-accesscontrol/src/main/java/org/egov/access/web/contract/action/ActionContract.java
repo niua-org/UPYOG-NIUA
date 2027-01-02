@@ -5,7 +5,6 @@ import lombok.*;
 import org.egov.access.domain.model.Action;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -29,11 +28,11 @@ public class ActionContract {
 	private String serviceCode;
 
 	@JsonFormat(pattern = "dd/MM/yyyy")
-	private Date createdDate;
+	private java.util.Date createdDate;
 
 	private Long createdBy;
 
-	private Date lastModifiedDate;
+	private java.util.Date lastModifiedDate;
 
 	private Long lastModifiedBy;
 

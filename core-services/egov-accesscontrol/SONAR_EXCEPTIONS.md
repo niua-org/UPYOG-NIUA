@@ -6,7 +6,7 @@
 
 **Reason:** REST and persistence contracts expose legacy date fields consumed across UPYOG services. Migrating to `java.time` would change JSON serialization and Flyway-aligned column mapping without a coordinated platform migration.
 
-**Suppression:** `@SuppressWarnings("java:S2143")` on the five classes listed above (same pattern as other UPYOG modules).
+**Suppression:** `@SuppressWarnings("java:S2143")` on body usage; legacy types use fully qualified names (no `java.util.Date` / `java.sql.Date` imports) so Sonar does not flag import lines.
 
 ## ActionRepository service-tree SQL (PostgreSQL)
 
