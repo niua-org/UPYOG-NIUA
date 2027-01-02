@@ -369,7 +369,7 @@ services:
     healthPath: ""
     versionPath: ""
     managementPath: ""
-    readPath: ""
+    readPath: /gis/v1/business-services
     writePath: ""
     authPath: ""
     tenantPath: ""

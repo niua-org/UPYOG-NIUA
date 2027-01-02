@@ -12,6 +12,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +21,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -69,11 +71,12 @@ class PropertyServiceAdapterTest {
         assertThat(entity.getTenantId()).isEqualTo("pb.amritsar");
         assertThat(entity.getBusinessService()).isEqualTo("PT");
         assertThat(entity.getStatus()).isEqualTo("ACTIVE");
-        assertThat(entity.getAttributes().get("propertyType")).isEqualTo("BUILTUP");
+        assertThat(entity.getAttributes()).containsEntry("propertyType", "BUILTUP");
         @SuppressWarnings("unchecked")
         Map<String, Object> point = (Map<String, Object>) entity.getAttributes().get("pointGeometry");
-        assertThat(point.get("type")).isEqualTo("Point");
-        assertThat(point.get("coordinates")).isEqualTo(java.util.Arrays.asList(74.87, 31.63));
+        assertThat(point)
+                .containsEntry("type", "Point")
+                .containsEntry("coordinates", java.util.Arrays.asList(74.87, 31.63));
 
         ArgumentCaptor<StringBuilder> uri = ArgumentCaptor.forClass(StringBuilder.class);
         verify(serviceRequestRepository).fetchResult(uri.capture(), any());
@@ -113,12 +116,13 @@ class PropertyServiceAdapterTest {
         ArgumentCaptor<StringBuilder> uri = ArgumentCaptor.forClass(StringBuilder.class);
         verify(serviceRequestRepository).fetchResult(uri.capture(), any());
         String called = uri.getValue().toString();
-        assertThat(called).contains("propertyType=BUILTUP");
-        assertThat(called).contains("tenantId=pb.amritsar");
-        assertThat(called).doesNotContain("status=ACTIVE");
-        assertThat(called).doesNotContain("fromDate");
-        assertThat(called).doesNotContain("ignored-tenant");
-        assertThat(called).doesNotContain("locality");
+        assertThat(called)
+                .contains("propertyType=BUILTUP")
+                .contains("tenantId=pb.amritsar")
+                .doesNotContain("status=ACTIVE")
+                .doesNotContain("fromDate")
+                .doesNotContain("ignored-tenant")
+                .doesNotContain("locality");
     }
 
     @Test
@@ -137,7 +141,9 @@ class PropertyServiceAdapterTest {
         when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
                 .thenThrow(new IllegalStateException("socket closed"));
 
-        assertThatThrownBy(() -> adapter.fetchEntities(request(null, null, null)))
+        GisRequest gisRequest = request(null, null, null);
+        Throwable thrown = catchThrowable(() -> adapter.fetchEntities(gisRequest));
+        assertThat(thrown)
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("socket closed");
     }
@@ -217,7 +223,150 @@ class PropertyServiceAdapterTest {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> point = (Map<String, Object>) entity.getAttributes().get("pointGeometry");
-        assertThat(point.get("coordinates")).isEqualTo(java.util.Arrays.asList(75.1d, 31.5d));
+        assertThat(point).containsEntry("coordinates", java.util.Arrays.asList(75.1d, 31.5d));
+    }
+
+    @Test
+    void fetchEntities_repositoryThrowsRuntimeException_wrapsAsPropertyFetchFailed() {
+        stubEndpoint();
+        when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
+                .thenThrow(new IllegalStateException("timeout"));
+
+        GisRequest gisRequest = request(null, null, null);
+        Throwable thrown = catchThrowable(() -> adapter.fetchEntities(gisRequest));
+        assertThat(thrown)
+                .isInstanceOf(CustomException.class)
+                .hasMessageContaining("timeout");
+    }
+
+    @Test
+    void transformToGenericEntity_missingLatLong_omitsPointGeometry() {
+        Map<String, Object> property = property("PT-4", null, null);
+        Map<String, Object> geoLocation = new HashMap<>();
+        geoLocation.put("latitude", null);
+        geoLocation.put("longitude", null);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> address = (Map<String, Object>) property.get("address");
+        address.put("geoLocation", geoLocation);
+
+        Entity entity = adapter.transformToGenericEntity(property);
+
+        assertThat(entity.getAttributes()).doesNotContainKey("pointGeometry");
+    }
+
+    @Test
+    void transformToGenericEntity_noAddress_omitsPointGeometry() {
+        Map<String, Object> property = new HashMap<>();
+        property.put("propertyId", "PT-5");
+
+        Entity entity = adapter.transformToGenericEntity(property);
+
+        assertThat(entity.getAttributes()).doesNotContainKey("pointGeometry");
+    }
+
+    @Test
+    void transformToGenericEntity_invalidCoordinateStrings_omitsPointGeometry() {
+        Map<String, Object> property = property("PT-6", null, null);
+        Map<String, Object> geoLocation = Map.of("latitude", "bad", "longitude", "bad");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> address = (Map<String, Object>) property.get("address");
+        address.put("geoLocation", geoLocation);
+
+        Entity entity = adapter.transformToGenericEntity(property);
+
+        assertThat(entity.getAttributes()).doesNotContainKey("pointGeometry");
+    }
+
+    @Test
+    void transformToGenericEntity_integerCoordinates_parsesPointGeometry() {
+        Map<String, Object> property = property("PT-7", null, null);
+        Map<String, Object> geoLocation = Map.of("latitude", 31, "longitude", 75);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> address = (Map<String, Object>) property.get("address");
+        address.put("geoLocation", geoLocation);
+
+        Entity entity = adapter.transformToGenericEntity(property);
+
+        assertThat(entity.getAttributes()).containsKey("pointGeometry");
+    }
+
+    @Test
+    void fetchEntities_emptySearchCriteriaMap_usesDefaultActiveStatus() {
+        stubEndpoint();
+        when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
+                .thenReturn(Optional.of(responseWith()));
+
+        adapter.fetchEntities(request(Collections.emptyMap(), 1000L, 2000L));
+
+        ArgumentCaptor<StringBuilder> uri = ArgumentCaptor.forClass(StringBuilder.class);
+        verify(serviceRequestRepository).fetchResult(uri.capture(), any());
+        assertThat(uri.getValue().toString()).contains("status=ACTIVE");
+    }
+
+    @Test
+    void fetchEntities_searchCriteriaWithNullValue_skipsNullEntry() {
+        stubEndpoint();
+        Map<String, Object> criteria = new HashMap<>();
+        criteria.put("locality", null);
+        criteria.put("propertyType", "BUILTUP");
+        when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
+                .thenReturn(Optional.of(responseWith()));
+
+        adapter.fetchEntities(request(criteria, null, null));
+
+        ArgumentCaptor<StringBuilder> uri = ArgumentCaptor.forClass(StringBuilder.class);
+        verify(serviceRequestRepository).fetchResult(uri.capture(), any());
+        assertThat(uri.getValue().toString()).contains("propertyType=BUILTUP");
+    }
+
+    @Test
+    void transformToGenericEntity_onlyLongitudeMissing_omitsPointGeometry() {
+        Map<String, Object> property = property("PT-9", null, null);
+        Map<String, Object> geoLocation = new HashMap<>();
+        geoLocation.put("latitude", 31.0);
+        geoLocation.put("longitude", null);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> address = (Map<String, Object>) property.get("address");
+        address.put("geoLocation", geoLocation);
+
+        assertThat(adapter.transformToGenericEntity(property).getAttributes()).doesNotContainKey("pointGeometry");
+    }
+
+    @Test
+    void transformToGenericEntity_onlyLatitudeMissing_omitsPointGeometry() {
+        Map<String, Object> property = property("PT-8", null, null);
+        Map<String, Object> geoLocation = new HashMap<>();
+        geoLocation.put("latitude", null);
+        geoLocation.put("longitude", 75.0);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> address = (Map<String, Object>) property.get("address");
+        address.put("geoLocation", geoLocation);
+
+        assertThat(adapter.transformToGenericEntity(property).getAttributes()).doesNotContainKey("pointGeometry");
+    }
+
+    @Test
+    void fetchEntities_nullMapBodyFromRepository_handlesGracefully() {
+        stubEndpoint();
+        when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any()))
+                .thenReturn(Optional.of(new HashMap<>()));
+
+        assertThat(adapter.fetchEntities(request(null, null, null))).isEmpty();
+    }
+
+    @Test
+    void transformToGenericEntity_emptyMap_returnsEntityWithNullId() {
+        assertThat(adapter.transformToGenericEntity(new HashMap<>()).getId()).isNull();
+    }
+
+    @Test
+    void transformResponseToEntities_nullResponse_returnsEmptyList() throws Exception {
+        Method method = PropertyServiceAdapter.class.getDeclaredMethod("transformResponseToEntities", Map.class);
+        method.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        List<Entity> entities = (List<Entity>) method.invoke(adapter, (Object) null);
+
+        assertThat(entities).isEmpty();
     }
 
     @Test

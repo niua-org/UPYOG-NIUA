@@ -67,7 +67,7 @@ class GisServiceTest {
         GisResponse response = gisService.getEntitiesWithPolygons(request);
 
         assertThat(response.getEntities()).isEmpty();
-        assertThat(response.getTotalCount()).isEqualTo(0);
+        assertThat(response.getTotalCount()).isZero();
         assertThat(response.getTenantId()).isEqualTo("pb.amritsar");
         verify(adapter, never()).extractPolygonGeometry(any(Entity.class));
     }
@@ -124,6 +124,67 @@ class GisServiceTest {
         when(serviceRegistry.getAvailableBusinessServices()).thenReturn(services);
 
         assertThat(gisService.getAvailableBusinessServices()).containsExactly("PT", "TL");
+    }
+
+    @Test
+    void getEntitiesWithPoints_existingPointGeometry_skipsAdapterExtraction() {
+        GisRequest request = request("pb.amritsar", "PT");
+        Map<String, Object> point = new HashMap<>();
+        point.put("type", "Point");
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("pointGeometry", point);
+        Entity entity = Entity.builder().id("prop-4").attributes(attributes).build();
+
+        when(serviceRegistry.getAdapter("PT")).thenReturn(adapter);
+        when(adapter.fetchEntities(request)).thenReturn(Collections.singletonList(entity));
+
+        gisService.getEntitiesWithPoints(request);
+
+        verify(adapter, never()).extractPointGeometry(any(Entity.class));
+    }
+
+    @Test
+    void getEntitiesWithPolygons_missingPolygonGeometry_enrichesFromAdapter() {
+        GisRequest request = request("pb.amritsar", "PT");
+        Map<String, Object> polygon = new HashMap<>();
+        polygon.put("type", "Polygon");
+        Map<String, Object> attributes = new HashMap<>();
+        Entity entity = Entity.builder().id("prop-5").attributes(attributes).build();
+
+        when(serviceRegistry.getAdapter("PT")).thenReturn(adapter);
+        when(adapter.fetchEntities(request)).thenReturn(Collections.singletonList(entity));
+        when(adapter.extractPolygonGeometry(entity)).thenReturn(polygon);
+
+        GisResponse response = gisService.getEntitiesWithPolygons(request);
+
+        assertThat(response.getTotalCount()).isEqualTo(1);
+        assertThat(entity.getAttributes()).containsEntry("polygonGeometry", polygon);
+    }
+
+    @Test
+    void getEntitiesWithPolygons_nullPolygonGeometry_omitsPolygonAttribute() {
+        GisRequest request = request("pb.amritsar", "PT");
+        Entity entity = Entity.builder().id("prop-6").attributes(new HashMap<>()).build();
+
+        when(serviceRegistry.getAdapter("PT")).thenReturn(adapter);
+        when(adapter.fetchEntities(request)).thenReturn(Collections.singletonList(entity));
+        when(adapter.extractPolygonGeometry(entity)).thenReturn(null);
+
+        GisResponse response = gisService.getEntitiesWithPolygons(request);
+
+        assertThat(response.getTotalCount()).isEqualTo(1);
+        assertThat(entity.getAttributes()).doesNotContainKey("polygonGeometry");
+    }
+
+    @Test
+    void getEntitiesWithPolygons_unknownBusinessService_throwsIllegalArgumentException() {
+        GisRequest request = request("pb.amritsar", "UNKNOWN");
+        when(serviceRegistry.getAdapter("UNKNOWN"))
+                .thenThrow(new IllegalArgumentException("No adapter found for business service: UNKNOWN"));
+
+        assertThatThrownBy(() -> gisService.getEntitiesWithPolygons(request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("UNKNOWN");
     }
 
     private static GisRequest request(String tenantId, String businessService) {
