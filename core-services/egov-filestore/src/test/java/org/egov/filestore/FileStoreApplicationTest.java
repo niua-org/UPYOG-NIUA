@@ -39,7 +39,8 @@ class FileStoreApplicationTest {
 		MappingJackson2HttpMessageConverter converter = app.jacksonConverter();
 		ObjectMapper httpMapper = converter.getObjectMapper();
 		assertNotNull(httpMapper);
-		assertTrue(httpMapper.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES));
+		assertTrue(httpMapper.getDeserializationConfig()
+				.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES));
 
 		ObjectMapper mapper = app.getObjectMapper();
 		assertNotNull(mapper);

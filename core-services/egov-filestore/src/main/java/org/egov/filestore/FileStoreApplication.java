@@ -12,8 +12,6 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-
 import java.text.SimpleDateFormat;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -35,11 +33,11 @@ public class FileStoreApplication {
 	@Bean
 	public MappingJackson2HttpMessageConverter jacksonConverter() {
 		MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
-		ObjectMapper mapper = JsonMapper.builder()
-				.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
-				.defaultDateFormat(new SimpleDateFormat(DATE_FORMAT, Locale.ENGLISH))
-				.defaultTimeZone(TimeZone.getTimeZone(timeZone))
-				.build();
+		ObjectMapper mapper = new ObjectMapper();
+		mapper.setConfig(
+				mapper.getDeserializationConfig().with(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES));
+		mapper.setDateFormat(new SimpleDateFormat(DATE_FORMAT, Locale.ENGLISH));
+		mapper.setTimeZone(TimeZone.getTimeZone(timeZone));
 		converter.setObjectMapper(mapper);
 		return converter;
 	}
