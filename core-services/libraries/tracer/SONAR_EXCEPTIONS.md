@@ -27,6 +27,15 @@ Regenerate after tracer source/test changes:
 
 `cd core-services/libraries/tracer && mvn -B -ntp clean verify && cp target/site/jacoco/jacoco.xml ci/jacoco/jacoco.xml`
 
-## Unresolved Sonar items
+## Documented Sonar suppressions (production API)
 
-None from the original 85-issue export remain open in code; any future Sonar run should be clean aside from known external CI (`coderabbitai/ai-pr-reviewer`).
+| Location | Rule | Reason |
+|----------|------|--------|
+| `CustomException` | `java:S1165` | Fields stay mutable for gateway `@Setter` compatibility (see class Javadoc). |
+| `ObjectMapperFactory` constructor | `java:S1172` | `TracerProperties` parameter retained for Spring constructor injection signature. |
+
+## Test-only Sonar suppressions
+
+| Location | Rule | Reason |
+|----------|------|--------|
+| `KafkaTemplateLoggingInterceptorsTest#producerInterceptorPaths` | `java:S1874` | Exercises `onAcknowledgement` error logging with a Mockito `RecordMetadata` stub (no non-deprecated factory in Kafka client API). |

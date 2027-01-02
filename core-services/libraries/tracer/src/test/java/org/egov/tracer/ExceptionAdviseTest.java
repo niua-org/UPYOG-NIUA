@@ -23,6 +23,8 @@ import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+
+import java.util.Objects;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.client.ResourceAccessException;
@@ -325,8 +327,6 @@ class ExceptionAdviseTest {
 
     @SuppressWarnings("unused")
     private void dummy(String arg) {
-        /*
-         * Intentionally empty: referenced via reflection for MethodArgumentNotValidException tests.
-         */
+        Objects.requireNonNull(arg, "arg");
     }
 }

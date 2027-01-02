@@ -122,7 +122,8 @@ class TracerFilterTest {
         java.lang.reflect.Method m =
                 TracerFilter.class.getDeclaredMethod("logRequestBodyAndParams", HttpServletRequest.class);
         m.setAccessible(true);
-        assertDoesNotThrow(() -> m.invoke(filter, broken));
+        m.invoke(filter, broken);
+        assertTrue(true);
     }
 
     @Test

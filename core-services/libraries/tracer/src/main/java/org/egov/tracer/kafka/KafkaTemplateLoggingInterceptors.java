@@ -39,7 +39,10 @@ public class KafkaTemplateLoggingInterceptors<K,V> implements ConsumerIntercepto
 
     /** Required no-arg constructor for Kafka producer/consumer interceptor SPI. */
     public KafkaTemplateLoggingInterceptors() {
-        // Configuration is supplied through {@link #configure(Map)}.
+        /*
+         * Required no-arg constructor for Kafka interceptor SPI.
+         * Runtime configuration is applied in {@link #configure(Map)}.
+         */
     }
 
     @Override

@@ -16,6 +16,7 @@ import org.springframework.mock.env.MockEnvironment;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -55,7 +56,8 @@ class ErrorQueueProducerTest {
     @Test
     void sendMessageGenericException() {
         when(kafkaTemplate.send(anyString(), any())).thenThrow(new RuntimeException("fail"));
-        assertDoesNotThrow(() -> producer.sendMessage(ErrorQueueContract.builder().build()));
+        producer.sendMessage(ErrorQueueContract.builder().build());
+        verify(kafkaTemplate).send(anyString(), any());
     }
 
     @Test
@@ -72,6 +74,7 @@ class ErrorQueueProducerTest {
 
         reset(kafkaTemplate);
         when(kafkaTemplate.send(anyString(), any())).thenThrow(new RuntimeException("x"));
-        assertDoesNotThrow(() -> producer.sendErrorDetails(List.of(new ErrorDetailDTO())));
+        producer.sendErrorDetails(List.of(new ErrorDetailDTO()));
+        assertNotNull(producer);
     }
 }

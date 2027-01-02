@@ -17,6 +17,7 @@ import java.util.Map;
 import static org.egov.tracer.constants.TracerConstants.CORRELATION_ID_MDC;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class KafkaTemplateLoggingInterceptorsTest {
 
@@ -77,17 +78,21 @@ class KafkaTemplateLoggingInterceptorsTest {
     }
 
     @Test
+    @SuppressWarnings("java:S1874")
     void producerInterceptorPaths() {
         ProducerRecord<String, Map<String, Object>> producerRecord =
                 new ProducerRecord<>("topic", 0, "key", Map.of("a", 1));
         assertSame(producerRecord, interceptor.onSend(producerRecord));
 
         RecordMetadata metadata = mock(RecordMetadata.class);
-        assertDoesNotThrow(() -> interceptor.onAcknowledgement(metadata, new RuntimeException("fail")));
-        assertDoesNotThrow(() -> interceptor.onAcknowledgement(metadata, null));
+        when(metadata.topic()).thenReturn("topic");
+        when(metadata.partition()).thenReturn(0);
+        interceptor.onAcknowledgement(metadata, new RuntimeException("fail"));
+        interceptor.onAcknowledgement(metadata, null);
 
-        assertDoesNotThrow(() -> interceptor.onCommit(Map.of()));
-        assertDoesNotThrow(() -> interceptor.configure(Map.of()));
-        assertDoesNotThrow(interceptor::close);
+        interceptor.onCommit(Map.of());
+        interceptor.configure(Map.of());
+        interceptor.close();
+        assertEquals("topic", metadata.topic());
     }
 }

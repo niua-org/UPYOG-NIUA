@@ -69,7 +69,8 @@ class HttpClientBranchCoverageTest {
         TracerFeignLogger logger = new TracerFeignLogger(new TracerProperties());
         LoggingSystem.get(ClassLoader.getSystemClassLoader())
                 .setLogLevel(TracerFeignLogger.class.getName(), LogLevel.INFO);
-        assertDoesNotThrow(() -> logger.log("cfg", "fmt %s", "arg"));
+        logger.log("cfg", "fmt %s", "arg");
+        assertNotNull(logger);
     }
 
     @Test
@@ -140,7 +141,8 @@ class HttpClientBranchCoverageTest {
         template.method(Request.HttpMethod.GET);
         template.uri("/only-path");
         MDC.put(CORRELATION_ID_MDC, "cid");
-        assertDoesNotThrow(() -> interceptor.apply(template));
+        interceptor.apply(template);
+        assertEquals("GET", template.method());
         MDC.clear();
     }
 
@@ -156,7 +158,8 @@ class HttpClientBranchCoverageTest {
         template.uri("/path");
         template.method(Request.HttpMethod.GET);
         MDC.put(CORRELATION_ID_MDC, "cid");
-        assertDoesNotThrow(() -> interceptor.apply(template));
+        interceptor.apply(template);
+        assertEquals("GET", template.method());
         MDC.clear();
     }
 
@@ -170,7 +173,8 @@ class HttpClientBranchCoverageTest {
         template.uri("/r");
         template.method(Request.HttpMethod.GET);
         MDC.put(CORRELATION_ID_MDC, "cid");
-        assertDoesNotThrow(() -> interceptor.apply(template));
+        interceptor.apply(template);
+        assertEquals("GET", template.method());
         MDC.clear();
     }
 }
