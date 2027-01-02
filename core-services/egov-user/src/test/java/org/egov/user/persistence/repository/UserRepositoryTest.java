@@ -1,8 +1,6 @@
 package org.egov.user.persistence.repository;
 
-import org.egov.tracer.model.CustomException;
 import org.egov.user.Resources;
-import org.egov.user.domain.exception.InvalidRoleCodeException;
 import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
@@ -21,7 +19,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.jdbc.Sql;
-import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
@@ -35,12 +32,11 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 
 @Disabled
 @SpringBootTest
-public class UserRepositoryTest {
+class UserRepositoryTest {
 	
 	@Autowired
     private AuditRepository auditRepository;

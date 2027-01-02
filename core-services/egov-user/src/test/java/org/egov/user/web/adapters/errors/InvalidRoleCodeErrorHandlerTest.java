@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 
-public class InvalidRoleCodeErrorHandlerTest {
+class InvalidRoleCodeErrorHandlerTest {
 
     @Test
     void test_should_return_error_for_invalid_role_code() {

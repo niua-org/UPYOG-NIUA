@@ -14,7 +14,6 @@ import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.*;
-import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.web.contract.deserializer.MultiFormatDateDeserializer;
 
 import java.util.Date;

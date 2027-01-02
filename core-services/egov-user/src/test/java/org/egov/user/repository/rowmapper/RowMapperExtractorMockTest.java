@@ -2,7 +2,6 @@ package org.egov.user.repository.rowmapper;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.user.domain.model.Address;
-import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.AddressType;
 import org.egov.user.domain.model.enums.BloodGroup;
@@ -12,10 +11,8 @@ import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.testsupport.MockResultSetSupport;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;

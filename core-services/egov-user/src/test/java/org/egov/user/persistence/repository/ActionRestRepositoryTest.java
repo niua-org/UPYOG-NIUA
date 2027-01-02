@@ -19,7 +19,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 
-public class ActionRestRepositoryTest {
+class ActionRestRepositoryTest {
 
     private static final String HOST = "http://host";
     private static final String ROLE_ACTION = "/access/v1/actions/_search";

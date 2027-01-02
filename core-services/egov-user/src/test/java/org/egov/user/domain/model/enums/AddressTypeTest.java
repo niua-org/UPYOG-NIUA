@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class AddressTypeTest {
+class AddressTypeTest {
 
     @Test
     @DisplayName("Each AddressType constant should have a distinct value matching its name")

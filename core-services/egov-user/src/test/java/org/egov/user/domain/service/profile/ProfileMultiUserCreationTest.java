@@ -37,7 +37,7 @@ import static org.mockito.Mockito.*;
  * and duplicate profile prevention when Aadhaar or Name+DOB match.
  */
 @ExtendWith(MockitoExtension.class)
-public class ProfileMultiUserCreationTest {
+class ProfileMultiUserCreationTest {
 
     @Mock
     private UserRepository userRepository;

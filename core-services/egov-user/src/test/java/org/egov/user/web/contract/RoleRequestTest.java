@@ -6,7 +6,7 @@ import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class RoleRequestTest {
+class RoleRequestTest {
 
     @Test
     void test_model_to_contract_conversion() throws Exception {

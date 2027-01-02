@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-public class UserSearchCriteriaTest {
+class UserSearchCriteriaTest {
 
     @Test
     void validate_validCriteriaWithTenantAndUserName_doesNotThrow() {

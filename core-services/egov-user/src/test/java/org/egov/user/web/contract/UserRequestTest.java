@@ -12,7 +12,7 @@ import static org.assertj.core.api.Java6Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class UserRequestTest {
+class UserRequestTest {
 
     @Test
     void test_domain_to_contract_conversion() {

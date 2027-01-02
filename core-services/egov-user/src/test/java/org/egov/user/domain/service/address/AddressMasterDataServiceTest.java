@@ -15,7 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-public class AddressMasterDataServiceTest {
+class AddressMasterDataServiceTest {
 
     private RestTemplate restTemplate;
     private ObjectMapper objectMapper;

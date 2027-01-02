@@ -23,7 +23,7 @@ import java.util.List;
 
 @Disabled
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
-public class AddressRepositoryTest {
+class AddressRepositoryTest {
 
     @Autowired
     private NamedParameterJdbcTemplate namedParameterJdbcTemplate;

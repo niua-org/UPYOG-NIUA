@@ -32,7 +32,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class IdentityVerificationProtectionTest {
+class IdentityVerificationProtectionTest {
 
     @Mock
     private UserRepository userRepository;

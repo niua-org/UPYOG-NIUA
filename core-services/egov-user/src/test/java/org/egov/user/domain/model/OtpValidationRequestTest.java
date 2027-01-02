@@ -3,7 +3,7 @@ package org.egov.user.domain.model;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class OtpValidationRequestTest {
+class OtpValidationRequestTest {
 
     @Test
     void test_should_return_true_when_both_instances_have_same_field_values() {

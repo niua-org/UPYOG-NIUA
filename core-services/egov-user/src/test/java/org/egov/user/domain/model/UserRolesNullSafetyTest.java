@@ -9,7 +9,7 @@ import java.util.HashSet;
  * Test to verify that User.getRoles() never returns null in any scenario
  * This is critical for gateway RBAC authorization which requires non-null roles
  */
-public class UserRolesNullSafetyTest {
+class UserRolesNullSafetyTest {
 
     @Test
     void test_getRoles_returns_empty_set_when_roles_is_null() {

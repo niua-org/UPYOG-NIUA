@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * - Profile Creation: Enforcement of all 23 items (Mandatory Demographics, Address, Document Proofs).
  * - Profile Update: Enforcement of Non-Editable vs Editable fields across Demographics and Address.
  */
-public class ProfileSection8ValidationTest {
+class ProfileSection8ValidationTest {
 
     private ProfileValidatorImpl profileValidator;
 

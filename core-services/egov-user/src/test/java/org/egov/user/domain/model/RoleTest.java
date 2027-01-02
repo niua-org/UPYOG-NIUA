@@ -3,7 +3,7 @@ package org.egov.user.domain.model;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class RoleTest {
+class RoleTest {
 
     @Test
     void test_equals_should_return_true_when_code_is_same_for_both_instance() {

@@ -9,7 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class UserProfileUpdateDeniedErrorHandlerTest {
+class UserProfileUpdateDeniedErrorHandlerTest {
 
     @Test
     void test_should_return_error_response() {

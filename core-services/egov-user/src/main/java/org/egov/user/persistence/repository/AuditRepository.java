@@ -1,15 +1,11 @@
 package org.egov.user.persistence.repository;
 
-import static java.util.Objects.isNull;
 import static org.springframework.util.StringUtils.isEmpty;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.BloodGroup;
 import org.egov.user.domain.model.enums.Gender;

@@ -9,7 +9,7 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class AddressTest {
+class AddressTest {
 
     @Test
     void test_invalid_should_return_false_when_all_fields_are_within_length_limit() {

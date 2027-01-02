@@ -44,7 +44,6 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.springframework.stereotype.Component;
 
-import java.util.Date;
 
 @Component
 public class ResponseInfoFactory {

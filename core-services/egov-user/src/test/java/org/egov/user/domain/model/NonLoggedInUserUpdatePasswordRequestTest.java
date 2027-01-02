@@ -5,7 +5,7 @@ import org.egov.user.domain.model.enums.UserType;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class NonLoggedInUserUpdatePasswordRequestTest {
+class NonLoggedInUserUpdatePasswordRequestTest {
 
     @Test
     void test_should_not_throw_exception_when_all_mandatory_fields_are_present() {

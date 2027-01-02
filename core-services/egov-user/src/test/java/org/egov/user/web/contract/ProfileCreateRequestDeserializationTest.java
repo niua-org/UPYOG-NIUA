@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class ProfileCreateRequestDeserializationTest {
+class ProfileCreateRequestDeserializationTest {
 
     @Test
     void testDeserializationWithNestedUser() throws Exception {

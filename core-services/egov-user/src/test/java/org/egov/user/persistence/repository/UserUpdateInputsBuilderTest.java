@@ -1,6 +1,5 @@
 package org.egov.user.persistence.repository;
 
-import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.BloodGroup;
 import org.egov.user.domain.model.enums.Gender;
@@ -10,7 +9,6 @@ import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.testsupport.FixedTestTime;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;

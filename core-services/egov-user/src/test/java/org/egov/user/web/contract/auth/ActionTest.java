@@ -3,7 +3,7 @@ package org.egov.user.web.contract.auth;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class ActionTest {
+class ActionTest {
 
     @Test
     void test_should_map_from_domain_to_contract() {

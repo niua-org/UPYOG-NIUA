@@ -9,7 +9,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class UserSearchRequestTest {
+class UserSearchRequestTest {
 
     @Test
     void test_to_domain() throws Exception {

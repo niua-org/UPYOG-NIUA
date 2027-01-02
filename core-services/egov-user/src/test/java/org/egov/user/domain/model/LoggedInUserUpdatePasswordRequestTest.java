@@ -5,7 +5,7 @@ import org.egov.user.domain.model.enums.UserType;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class LoggedInUserUpdatePasswordRequestTest {
+class LoggedInUserUpdatePasswordRequestTest {
 
     @Test
     void test_equals_should_return_true_when_both_instances_have_same_field_values() {

@@ -12,7 +12,6 @@ import org.egov.user.domain.model.enums.AddressType;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.domain.service.address.AddressServiceImpl;
 import org.egov.user.domain.service.document.UserDocumentServiceImpl;
-import org.egov.user.domain.service.multiauth.strategy.AadhaarAuthStrategy;
 import org.egov.user.domain.service.multiauth.strategy.MobileAuthStrategy;
 import org.egov.user.domain.service.profile.validator.ProfileValidatorImpl;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
@@ -30,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.*;
 
@@ -43,7 +41,7 @@ import static org.mockito.Mockito.*;
  * SCD Type 2 soft-versioning for addresses and documents, and OTP rate-limiting/lockout.
  */
 @ExtendWith(MockitoExtension.class)
-public class ProfileResyncAndScdSecurityTest {
+class ProfileResyncAndScdSecurityTest {
 
     @Nested
     @DisplayName("1. Aadhaar Re-Sync Security Tests")

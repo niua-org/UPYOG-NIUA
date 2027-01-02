@@ -6,7 +6,7 @@ import org.egov.user.persistence.dto.OtpResponse;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class OtpResponseTest {
+class OtpResponseTest {
 
     @Test
     void test_validation_successful_is_false_when_otp_response_is_null() {

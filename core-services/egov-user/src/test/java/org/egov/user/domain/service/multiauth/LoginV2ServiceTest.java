@@ -30,7 +30,7 @@ import static org.mockito.Mockito.*;
  * and multi-user profile selection handling.
  */
 @ExtendWith(MockitoExtension.class)
-public class LoginV2ServiceTest {
+class LoginV2ServiceTest {
 
     @Mock
     private MultiAuthStrategyFactory strategyFactory;
