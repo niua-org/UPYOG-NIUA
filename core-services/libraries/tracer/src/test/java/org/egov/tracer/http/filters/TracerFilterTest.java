@@ -123,7 +123,7 @@ class TracerFilterTest {
                 TracerFilter.class.getDeclaredMethod("logRequestBodyAndParams", HttpServletRequest.class);
         m.setAccessible(true);
         m.invoke(filter, broken);
-        assertTrue(true);
+        verify(broken, atLeastOnce()).getInputStream();
     }
 
     @Test
