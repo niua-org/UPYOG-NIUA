@@ -1,7 +1,6 @@
 package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
-import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
 import org.springframework.cloud.gateway.filter.factory.rewrite.RewriteFunction;
 import org.springframework.stereotype.Component;
@@ -11,16 +10,12 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-import static com.example.gateway.constants.GatewayConstants.RBAC_BOOLEAN_FLAG_NAME;
-import static com.example.gateway.constants.GatewayConstants.SKIP_RBAC;
-
-@Slf4j
 @Component
-public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiValueMap,MultiValueMap> {
+public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiValueMap<String, String>, MultiValueMap<String, String>> {
 
-    private List<String> anonymousEndpointsWhitelist;
+    private final List<String> anonymousEndpointsWhitelist;
 
-    private ApplicationProperties applicationProperties;
+    private final ApplicationProperties applicationProperties;
 
     public RbacPreCheckFormDataFilterHelper(List<String> anonymousEndpointsWhitelist, ApplicationProperties applicationProperties) {
         this.anonymousEndpointsWhitelist = anonymousEndpointsWhitelist;
@@ -28,16 +23,9 @@ public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiVa
     }
 
     @Override
-    public Publisher<MultiValueMap> apply(ServerWebExchange exchange, MultiValueMap body) {
+    public Publisher<MultiValueMap<String, String>> apply(ServerWebExchange exchange, MultiValueMap<String, String> body) {
         String endPointPath = exchange.getRequest().getPath().value();
-
-        if(applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath) || anonymousEndpointsWhitelist.contains(endPointPath)){
-            exchange.getAttributes().put(RBAC_BOOLEAN_FLAG_NAME, false);
-            log.info(SKIP_RBAC, endPointPath);
-        }
-        else {
-            exchange.getAttributes().put(RBAC_BOOLEAN_FLAG_NAME, true);
-        }
+        RbacPreCheckSupport.setRbacBooleanFlag(exchange, endPointPath, applicationProperties, anonymousEndpointsWhitelist);
         return Mono.just(body);
     }
 }

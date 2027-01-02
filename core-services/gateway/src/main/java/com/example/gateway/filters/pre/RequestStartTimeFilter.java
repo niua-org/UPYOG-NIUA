@@ -1,7 +1,6 @@
 package com.example.gateway.filters.pre;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.HttpHeaders;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -14,7 +13,10 @@ import static com.example.gateway.constants.GatewayConstants.CURRENT_REQUEST_STA
 @Component
 public class RequestStartTimeFilter implements GlobalFilter, Ordered {
 
-    public RequestStartTimeFilter() {}
+    /** Default constructor for Spring component scanning; no initialization required. */
+    public RequestStartTimeFilter() {
+        // Intentionally empty: filter state is set per request in {@link #filter}.
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {

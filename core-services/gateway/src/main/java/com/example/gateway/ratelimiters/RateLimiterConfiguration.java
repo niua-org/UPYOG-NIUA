@@ -9,10 +9,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
 import java.util.Objects;
 
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
+import static com.example.gateway.constants.GatewayRewriteTypes.MAP_STRING_OBJECT;
+import static com.example.gateway.constants.GatewayRewriteTypes.STRING;
 
 
 @Configuration
@@ -45,15 +46,13 @@ public class RateLimiterConfiguration {
     @Bean
     public KeyResolver userKeyResolver() {
 
-        return exchange -> {
-            return Mono.just(modifyRequestBodyFilter.apply(
-                    new ModifyRequestBodyGatewayFilterFactory
-                            .Config()
-                            .setRewriteFunction(Map.class, String.class, (serverWebExchange, s) -> {
-                                RequestInfo requestInfo = objectMapper.convertValue(s.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
-                                return Mono.just(requestInfo.getUserInfo().getUuid());
-                            })).toString());
-        };
+        return exchange -> Mono.just(modifyRequestBodyFilter.apply(
+                new ModifyRequestBodyGatewayFilterFactory
+                        .Config()
+                        .setRewriteFunction(MAP_STRING_OBJECT, STRING, (serverWebExchange, s) -> {
+                            RequestInfo requestInfo = objectMapper.convertValue(s.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
+                            return Mono.just(requestInfo.getUserInfo().getUuid());
+                        })).toString());
     }
 
 }

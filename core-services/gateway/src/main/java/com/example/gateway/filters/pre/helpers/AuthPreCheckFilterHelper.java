@@ -4,7 +4,6 @@ import static com.example.gateway.constants.GatewayConstants.AUTH_BOOLEAN_FLAG_N
 import static com.example.gateway.constants.GatewayConstants.OPEN_ENDPOINT_MESSAGE;
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
 
-import java.util.List;
 import java.util.Map;
 
 import org.egov.common.contract.request.RequestInfo;
@@ -18,7 +17,6 @@ import org.springframework.util.ObjectUtils;
 import org.springframework.web.server.ServerWebExchange;
 
 import com.example.gateway.config.ApplicationProperties;
-import com.example.gateway.utils.UserUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
@@ -26,38 +24,31 @@ import reactor.core.publisher.Mono;
 
 @Slf4j
 @Component
-public class AuthPreCheckFilterHelper implements RewriteFunction<Map, Map> {
-	
-	private ApplicationProperties applicationProperties;
-	
-    public static final String AUTH_TOKEN_RETRIEVE_FAILURE_MESSAGE = "Retrieving of auth token failed";
-    public static final String ROUTING_TO_ANONYMOUS_ENDPOINT_MESSAGE = "Routing to anonymous endpoint: {}";
-    public static final String ROUTING_TO_PROTECTED_ENDPOINT_RESTRICTED_MESSAGE =
+public class AuthPreCheckFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
+
+	private final ApplicationProperties applicationProperties;
+    private final ObjectMapper objectMapper;
+
+    private static final String AUTH_TOKEN_RETRIEVE_FAILURE_MESSAGE = "Retrieving of auth token failed";
+    private static final String ROUTING_TO_ANONYMOUS_ENDPOINT_MESSAGE = "Routing to anonymous endpoint: {}";
+    private static final String ROUTING_TO_PROTECTED_ENDPOINT_RESTRICTED_MESSAGE =
             "Routing to protected endpoint {} restricted - No auth token";
-    public static final String UNAUTHORIZED_USER_MESSAGE = "You are not authorized to access this resource";
-    public static final String PROCEED_ROUTING_MESSAGE = "Routing to an endpoint: {} - auth provided";
-    private List<String> openEndpointsWhitelist;
-    private List<String> mixedModeEndpointsWhitelist;
-    private ObjectMapper objectMapper;
+    private static final String UNAUTHORIZED_USER_MESSAGE = "You are not authorized to access this resource";
+    private static final String PROCEED_ROUTING_MESSAGE = "Routing to an endpoint: {} - auth provided";
 
-    private UserUtils userUtils;
-    public AuthPreCheckFilterHelper(ApplicationProperties applicationProperties, List<String> openEndpointsWhitelist, 
-    		List<String> mixedModeEndpointsWhitelist, ObjectMapper objectMapper, UserUtils userUtils) {
-
-//        this.openEndpointsWhitelist = openEndpointsWhitelist;
-//        this.mixedModeEndpointsWhitelist = mixedModeEndpointsWhitelist;
+    public AuthPreCheckFilterHelper(ApplicationProperties applicationProperties, ObjectMapper objectMapper) {
     	this.applicationProperties = applicationProperties;
-        this.openEndpointsWhitelist = applicationProperties.getOpenEndpointsWhitelist();
-        this.mixedModeEndpointsWhitelist = applicationProperties.getMixedModeEndpointsWhitelist();
         this.objectMapper = objectMapper;
     }
 
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange exchange, Map body) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange exchange, Map<String, Object> body) {
 
         String authToken = null;
         String endPointPath = exchange.getRequest().getPath().value();
+        var openEndpointsWhitelist = applicationProperties.getOpenEndpointsWhitelist();
+        var mixedModeEndpointsWhitelist = applicationProperties.getMixedModeEndpointsWhitelist();
 
         if (openEndpointsWhitelist.contains(endPointPath)) {
             exchange.getAttributes().put(AUTH_BOOLEAN_FLAG_NAME, Boolean.FALSE);
@@ -69,7 +60,7 @@ public class AuthPreCheckFilterHelper implements RewriteFunction<Map, Map> {
         // If extraction fails, authToken remains null and we check mixed-mode whitelist before throwing
 
         try {
-        	RequestInfo requestInfo=new RequestInfo();
+        	RequestInfo requestInfo;
         	if(body!=null) {
             requestInfo = objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
             authToken = requestInfo.getAuthToken();}
@@ -94,7 +85,6 @@ public class AuthPreCheckFilterHelper implements RewriteFunction<Map, Map> {
             if (mixedModeEndpointsWhitelist.contains(endPointPath)) {
                 log.info(ROUTING_TO_ANONYMOUS_ENDPOINT_MESSAGE, endPointPath);
                 exchange.getAttributes().put(AUTH_BOOLEAN_FLAG_NAME, Boolean.FALSE);
-//                User systemUser = userUtils.fetchSystemUser(requestInfo.getTenantId(), exchange.getRequest().getHeaders().getFirst(CORRELATION_ID_HEADER_NAME));
             } else {
                 log.info(ROUTING_TO_PROTECTED_ENDPOINT_RESTRICTED_MESSAGE, endPointPath);
                 CustomException customException = new CustomException(UNAUTHORIZED_USER_MESSAGE, UNAUTHORIZED_USER_MESSAGE);

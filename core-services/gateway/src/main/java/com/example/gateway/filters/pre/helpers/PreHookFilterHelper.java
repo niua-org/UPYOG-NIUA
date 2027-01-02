@@ -18,23 +18,26 @@ import java.util.Map;
 
 @Slf4j
 @Component
-public class PreHookFilterHelper implements RewriteFunction<Map, Map> {
+public class PreHookFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
     private RestTemplate restTemplate;
 
     private ObjectMapper objectMapper;
 
-    public PreHookFilterHelper(RestTemplate restTemplate, ObjectMapper objectMapper) {
+    private URLProvider urlProvider;
+
+    public PreHookFilterHelper(RestTemplate restTemplate, ObjectMapper objectMapper, URLProvider urlProvider) {
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
+        this.urlProvider = urlProvider;
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange exchange, Map body) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange exchange, Map<String, Object> body) {
         String uri = exchange.getRequest().getURI().toString();
         PreHookFilterRequest preHookFilterRequest;
         try {
-            preHookFilterRequest = PreHookFilterRequest.builder().Request(objectMapper.writeValueAsString(body)).build();
+            preHookFilterRequest = PreHookFilterRequest.builder().request(objectMapper.writeValueAsString(body)).build();
         } catch (JsonProcessingException e) {
             throw new CustomException("PARSING_ERROR", "Failed to parse request body");
         }
@@ -42,8 +45,8 @@ public class PreHookFilterHelper implements RewriteFunction<Map, Map> {
         String response;
 
         try {
-            log.debug("Executing pre-hook filter. Sending request to - " + URLProvider.getUrlPreHooksMap().get(uri));
-            response = restTemplate.postForObject(URLProvider.getUrlPreHooksMap().get(uri), preHookFilterRequest, String.class);
+            log.debug("Executing pre-hook filter. Sending request to - " + urlProvider.getUrlPreHooksMap().get(uri));
+            response = restTemplate.postForObject(urlProvider.getUrlPreHooksMap().get(uri), preHookFilterRequest, String.class);
             return Mono.just(objectMapper.convertValue(response, Map.class));
 
         } catch (HttpClientErrorException | HttpServerErrorException e) {

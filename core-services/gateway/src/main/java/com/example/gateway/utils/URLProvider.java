@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
@@ -20,19 +19,21 @@ import java.util.Map;
 @Component
 public class URLProvider {
 
-    @Autowired
-    private ResourceLoader resourceLoader;
+    private final ResourceLoader resourceLoader;
 
-    private static Map<String, String> urlPostHooksMap;
+    private Map<String, String> urlPostHooksMap;
 
     @Value("${url.posthook.lists}")
     private String postHookUrls;
 
-    private static Map<String, String> urlPreHooksMap;
+    private Map<String, String> urlPreHooksMap;
 
     @Value("${url.prehook.lists}")
     private String preHookUrls;
 
+    public URLProvider(ResourceLoader resourceLoader) {
+        this.resourceLoader = resourceLoader;
+    }
 
     private Map<String, String> getUrlToUrlMapping(String config) {
         String[] urlArray;
@@ -51,9 +52,9 @@ public class URLProvider {
 
             Resource resource = resourceLoader.getResource(config);
             try {
-                map = mapper.readValue(resource.getInputStream(),map.getClass());
+                map = mapper.readValue(resource.getInputStream(), map.getClass());
             } catch (IOException e) {
-                log.error("IO Exception while mapping resource: " + e.getMessage());
+                log.error("IO Exception while mapping resource: {}", e.getMessage());
             }
 
         } else {
@@ -64,7 +65,6 @@ public class URLProvider {
                 String[] index = urlArray[i].split(":", 2);
                 map.put(index[0], index[1]);
             }
-            urlPostHooksMap = Collections.unmodifiableMap(map);
         }
 
         return Collections.unmodifiableMap(map);
@@ -77,11 +77,11 @@ public class URLProvider {
 
     }
 
-    public static Map<String, String> getUrlPostHooksMap() {
+    public Map<String, String> getUrlPostHooksMap() {
         return urlPostHooksMap;
     }
 
-    public static Map<String, String> getUrlPreHooksMap() {
+    public Map<String, String> getUrlPreHooksMap() {
         return urlPreHooksMap;
     }
 }

@@ -3,6 +3,7 @@ package com.example.gateway.filters.pre.helpers;
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.model.AuthorizationRequest;
 import com.example.gateway.model.AuthorizationRequestWrapper;
+import com.example.gateway.exception.RbacUserMissingException;
 import com.example.gateway.utils.CommonUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +19,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
+import org.springframework.util.ObjectUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ServerWebExchange;
@@ -33,7 +34,7 @@ import static com.example.gateway.constants.GatewayConstants.*;
 
 @Slf4j
 @Component
-public class RbacFilterHelper implements RewriteFunction<Map, Map> {
+public class RbacFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
     private ObjectMapper objectMapper;
 
@@ -54,7 +55,7 @@ public class RbacFilterHelper implements RewriteFunction<Map, Map> {
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange serverWebExchange, Map map) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange serverWebExchange, Map<String, Object> map) {
         // Access-control RestTemplate call is blocking; offload from the Netty event loop.
         return Mono.fromCallable(() -> {
             isIncomingURIInAuthorizedActionList(serverWebExchange, map);
@@ -63,19 +64,20 @@ public class RbacFilterHelper implements RewriteFunction<Map, Map> {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    private void isIncomingURIInAuthorizedActionList(ServerWebExchange exchange, Map map) {
+    private void isIncomingURIInAuthorizedActionList(ServerWebExchange exchange, Map<String, Object> map) {
 
         String requestUri = exchange.getRequest().getURI().getPath();
         RequestInfo requestInfo = objectMapper.convertValue(map.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
         User user = requestInfo.getUserInfo();
 
         if (user == null) {
-            throw new RuntimeException("User information not found. Can't execute RBAC filter");
+            throw new RbacUserMissingException("User information not found. Can't execute RBAC filter");
         }
 
         Set<String> tenantIds = commonUtils.validateRequestAndSetRequestTenantId(exchange, map);
 
-        if (centralInstanceUtil.getIsEnvironmentCentralInstance() && StringUtils.isEmpty(exchange.getAttributes().get(TENANTID_MDC))) {
+        if (Boolean.TRUE.equals(centralInstanceUtil.getIsEnvironmentCentralInstance())
+                && ObjectUtils.isEmpty(exchange.getAttributes().get(TENANTID_MDC))) {
             String singleTenantId = commonUtils.getLowLevelTenantIdFromSet(tenantIds);
             MDC.put(TENANTID_MDC, singleTenantId);
             exchange.getAttributes().put(TENANTID_MDC, singleTenantId);
@@ -118,7 +120,7 @@ public class RbacFilterHelper implements RewriteFunction<Map, Map> {
 
         headers.add(CORRELATION_ID_HEADER_NAME, (String) exchange.getAttributes().get(CORRELATION_ID_KEY));
 
-        if (centralInstanceUtil.getIsEnvironmentCentralInstance())
+        if (Boolean.TRUE.equals(centralInstanceUtil.getIsEnvironmentCentralInstance()))
             headers.add(REQUEST_TENANT_ID_KEY, (String) exchange.getAttributes().get(TENANTID_MDC));
 
         final HttpEntity<Object> httpEntity = new HttpEntity<>(authorizationRequestWrapper, headers);

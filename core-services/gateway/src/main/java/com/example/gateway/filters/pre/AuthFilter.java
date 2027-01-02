@@ -1,8 +1,8 @@
 package com.example.gateway.filters.pre;
 
 import com.example.gateway.filters.pre.helpers.AuthCheckFilterHelper;
+import com.example.gateway.filters.support.GatewayRequestBodyFilterSupport;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.HttpHeaders;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.cloud.gateway.filter.factory.rewrite.ModifyRequestBodyGatewayFilterFactory;
@@ -10,8 +10,6 @@ import org.springframework.core.Ordered;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-
-import java.util.Map;
 
 import static com.example.gateway.constants.GatewayConstants.AUTH_BOOLEAN_FLAG_NAME;
 
@@ -33,25 +31,11 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
         Boolean doAuth = exchange.getAttribute(AUTH_BOOLEAN_FLAG_NAME);
 
-        if(doAuth) {
-
-            String contentType = exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
-
-            // Skip body modification for multipart/form-data and application/x-www-form-urlencoded
-            // These content types cannot be parsed as Map and should pass through unchanged
-            if (contentType != null && (contentType.contains("multipart/form-data") ||
-                contentType.contains("application/x-www-form-urlencoded"))) {
-                return chain.filter(exchange);
-            }
-
-
-            return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(Map.class, Map.class, authCheckFilterHelper))
-                    .filter(exchange, chain);
+        if (Boolean.TRUE.equals(doAuth)) {
+            return GatewayRequestBodyFilterSupport.rewriteJsonBodyOrPassThroughFormData(
+                    exchange, chain, modifyRequestBodyFilter, authCheckFilterHelper);
         }
-        else {
-            return chain.filter(exchange);
-        }
+        return chain.filter(exchange);
     }
 
     @Override

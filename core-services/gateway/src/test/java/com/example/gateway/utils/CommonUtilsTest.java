@@ -5,6 +5,10 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import java.util.stream.Stream;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
@@ -69,25 +73,20 @@ class CommonUtilsTest {
         assertThat(CommonUtils.isRequestBodyCompatible(request)).isFalse();
     }
 
-    @Test
-    void isRequestBodyCompatible_postMultipart_returnsFalse() {
-        ServerHttpRequest request = requestWithoutQuery(HttpMethod.POST, "multipart/form-data");
+    @ParameterizedTest
+    @MethodSource("nonCompatiblePostContentTypes")
+    void isRequestBodyCompatible_postNonJsonBody_returnsFalse(String contentType) {
+        ServerHttpRequest request = requestWithoutQuery(HttpMethod.POST, contentType);
 
         assertThat(CommonUtils.isRequestBodyCompatible(request)).isFalse();
     }
 
-    @Test
-    void isRequestBodyCompatible_postPlainText_returnsFalse() {
-        ServerHttpRequest request = requestWithoutQuery(HttpMethod.POST, "text/plain");
-
-        assertThat(CommonUtils.isRequestBodyCompatible(request)).isFalse();
-    }
-
-    @Test
-    void isRequestBodyCompatible_postWithoutContentType_returnsFalse() {
-        ServerHttpRequest request = requestWithoutQuery(HttpMethod.POST, null);
-
-        assertThat(CommonUtils.isRequestBodyCompatible(request)).isFalse();
+    static Stream<Arguments> nonCompatiblePostContentTypes() {
+        return Stream.of(
+                Arguments.of("multipart/form-data"),
+                Arguments.of("text/plain"),
+                Arguments.of((String) null)
+        );
     }
 
     @Test

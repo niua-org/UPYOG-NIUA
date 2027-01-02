@@ -25,7 +25,6 @@ import static com.example.gateway.constants.GatewayConstants.CURRENT_REQUEST_STA
 import static com.example.gateway.constants.GatewayConstants.CURRENT_REQUEST_TENANTID;
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -49,8 +48,7 @@ class EventLoggerUtilTest {
 
     @BeforeEach
     void setUp() {
-        eventLoggerUtil = new EventLoggerUtil();
-        injectProducer();
+        eventLoggerUtil = new EventLoggerUtil(producer);
         eventLoggerUtil.init();
     }
 
@@ -105,13 +103,4 @@ class EventLoggerUtilTest {
         return body;
     }
 
-    private void injectProducer() {
-        try {
-            var field = EventLoggerUtil.class.getDeclaredField("producer");
-            field.setAccessible(true);
-            field.set(eventLoggerUtil, producer);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException(exception);
-        }
-    }
 }

@@ -5,7 +5,6 @@ import com.example.gateway.model.RequestCaptureCriteria;
 import com.example.gateway.producer.Producer;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -16,8 +15,7 @@ import java.util.Map;
 @Slf4j
 public class EventLoggerUtil {
 
-    @Autowired
-    Producer producer;
+    private final Producer producer;
 
     @Value("${eventlog.captureInputBody:false}")
     private boolean captureInputBody;
@@ -30,6 +28,10 @@ public class EventLoggerUtil {
 
     private RequestCaptureCriteria criteria;
 
+    public EventLoggerUtil(Producer producer) {
+        this.producer = producer;
+    }
+
     @PostConstruct
     public void init(){
         criteria = RequestCaptureCriteria.builder()
@@ -39,7 +41,7 @@ public class EventLoggerUtil {
                 .build();
     }
 
-    public Object logCurrentRequest(ServerWebExchange exchange , Map body, String topic){
+    public Object logCurrentRequest(ServerWebExchange exchange , Map<String, Object> body, String topic){
         try {
             EventLogRequest request = EventLogRequest.fromRequestContext(exchange , body , criteria);
             producer.push(topic, request);

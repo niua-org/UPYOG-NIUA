@@ -2,7 +2,6 @@ package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.utils.CommonUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.utils.MultiStateInstanceUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,8 +52,7 @@ class CorrIdFormDataFilterHelperTest {
 
     @BeforeEach
     void setUp() {
-        helper = new CorrIdFormDataFilterHelper(
-                applicationProperties, centralInstanceUtil, new ObjectMapper(), commonUtils);
+        helper = new CorrIdFormDataFilterHelper(applicationProperties, centralInstanceUtil, commonUtils);
         when(exchange.getRequest()).thenReturn(request);
         when(request.getPath()).thenReturn(requestPath);
         when(requestPath.value()).thenReturn("/filestore/v1/files");

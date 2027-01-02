@@ -23,7 +23,7 @@ import reactor.core.scheduler.Schedulers;
 
 @Slf4j
 @Component
-public class AuthCheckFilterHelper implements RewriteFunction<Map, Map> {
+public class AuthCheckFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
     private ObjectMapper objectMapper;
 
@@ -35,13 +35,13 @@ public class AuthCheckFilterHelper implements RewriteFunction<Map, Map> {
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange serverWebExchange, Map body) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange serverWebExchange, Map<String, Object> body) {
         // RestTemplate in enrichWithAuthenticatedUser is blocking; must not run on reactor-http-epoll.
         return Mono.fromCallable(() -> enrichWithAuthenticatedUser(serverWebExchange, body))
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    private Map enrichWithAuthenticatedUser(ServerWebExchange serverWebExchange, Map body) {
+    private Map<String, Object> enrichWithAuthenticatedUser(ServerWebExchange serverWebExchange, Map<String, Object> body) {
         String authToken = null;
         RequestInfo requestInfo = new RequestInfo();
 
