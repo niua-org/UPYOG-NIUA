@@ -85,18 +85,7 @@ public class LeaveFamilyValidator {
                     "Exit reason (MARRIAGE, DEMISE, RELOCATION, OTHER) is mandatory.");
         }
 
-        // Caller authorization: Only the member themselves or the current HoF can process member departure
-        if (request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null) {
-            String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
-            if (StringUtils.isNotBlank(callerUuid) && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)) {
-                boolean isSelf = callerUuid.equals(request.getMemberUserUuid());
-                boolean isHof = callerUuid.equals(existingFamily.getHeadUserUuid());
-                if (!isSelf && !isHof) {
-                    throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                            "Only the member themselves or the Head of Family is authorized to leave/exit the family unit.");
-                }
-            }
-        }
+        requireCallerIsSelfOrHead(request, existingFamily);
 
         // Find the member in the family
         FamilyMember memberToLeave = null;
@@ -118,14 +107,34 @@ public class LeaveFamilyValidator {
                     "Member " + request.getMemberUserUuid() + " is not an active member of family " + existingFamily.getFamilyId());
         }
 
-        // If the member leaving is the Head of Family, ensure they cannot leave if other active members remain
-        if (Boolean.TRUE.equals(memberToLeave.getIsHead()) || request.getMemberUserUuid().equals(existingFamily.getHeadUserUuid())) {
-            if (activeMembersCount > 1) {
-                throw new CustomException(FamilyConstants.ERROR_HEAD_CANNOT_LEAVE,
-                        "Head of Family cannot leave the family without first transferring the HoF role to another active member.");
-            }
-        }
+        rejectHeadLeavingWithRemainingMembers(memberToLeave, request, existingFamily, activeMembersCount);
 
         log.info("[UPYOG-LEAVE-FAMILY-VALIDATOR] Successfully validated leave request for member: {}", request.getMemberUserUuid());
+    }
+
+    private void requireCallerIsSelfOrHead(LeaveFamilyRequest request, Family existingFamily) {
+        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null) {
+            return;
+        }
+        String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
+        if (StringUtils.isBlank(callerUuid) || FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)) {
+            return;
+        }
+        boolean isSelf = callerUuid.equals(request.getMemberUserUuid());
+        boolean isHof = callerUuid.equals(existingFamily.getHeadUserUuid());
+        if (!isSelf && !isHof) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Only the member themselves or the Head of Family is authorized to leave/exit the family unit.");
+        }
+    }
+
+    private void rejectHeadLeavingWithRemainingMembers(FamilyMember memberToLeave, LeaveFamilyRequest request,
+                                                       Family existingFamily, int activeMembersCount) {
+        boolean leavingHead = Boolean.TRUE.equals(memberToLeave.getIsHead())
+                || request.getMemberUserUuid().equals(existingFamily.getHeadUserUuid());
+        if (leavingHead && activeMembersCount > 1) {
+            throw new CustomException(FamilyConstants.ERROR_HEAD_CANNOT_LEAVE,
+                    "Head of Family cannot leave the family without first transferring the HoF role to another active member.");
+        }
     }
 }

@@ -145,154 +145,145 @@ public class FamilyValidator {
         userClient.validateCallerIsVerified(request.getRequestInfo());
 
         Family family = request.getFamily();
+        validateCreatePreconditions(request, family);
+        FamilyMember headMember = requireSingleHead(family);
+        alignHeadUserUuid(family, headMember);
+        warnIfUnexpectedHeadRelationship(headMember);
 
+        Set<String> declaredPropertyIds = new HashSet<>();
+        Set<String> memberUuids = new HashSet<>();
+        for (FamilyMember member : family.getMembers()) {
+            validateCreateMember(member, request, family, memberUuids, declaredPropertyIds);
+        }
+        detailValidatorSupport.validateAddressDetails(family.getAddressDetails(), request.getRequestInfo(), family.getTenantId());
+        validateResidencePropertyLinkage(family, declaredPropertyIds);
+        validateFamilyDocuments(family);
+    }
+
+    private void validateCreatePreconditions(FamilyRequest request, Family family) {
         if (StringUtils.isBlank(family.getTenantId())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_TENANT_REQUIRED);
         }
-
-        // Validate workflow payload if provided and workflow integration is enabled
-        Boolean workflowEnabled = getCachedWorkflowEnabled();
+        Boolean workflowEnabled = getCachedWorkflowEnabled(configuration);
         if (Boolean.TRUE.equals(workflowEnabled)
                 && family.getWorkflow() != null && StringUtils.isBlank(family.getWorkflow().getAction())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_WORKFLOW_DATA_EMPTY);
         }
-
-        // Validate state family configuration policy
         if (familyConfigurationService != null) {
             familyConfigurationService.validateUpyogNativeFamily(request.getRequestInfo(), family.getTenantId());
         }
-
-        // Validate family category and occupation against MDMS if supplied
         if (StringUtils.isNotBlank(family.getCategory())) {
             familyMasterDataService.validateCategory(request.getRequestInfo(), family.getTenantId(), family.getCategory());
         }
         if (StringUtils.isNotBlank(family.getOccupation())) {
             familyMasterDataService.validateOccupation(request.getRequestInfo(), family.getTenantId(), family.getOccupation());
         }
-
         if (family.getMembers() == null || family.getMembers().isEmpty()) {
             throw new CustomException(FamilyConstants.ERROR_HEAD_OF_FAMILY_REQUIRED, FamilyConstants.MSG_HEAD_OF_FAMILY_MANDATORY);
         }
+    }
 
-        // 1. Verify single Head of Family (HoF)
+    private FamilyMember requireSingleHead(Family family) {
         long headCount = family.getMembers().stream()
                 .filter(m -> Boolean.TRUE.equals(m.getIsHead()))
                 .count();
-
         if (headCount != 1) {
             log.error("[UPYOG-FAMILY-VALIDATOR] Invalid HoF count: {} for tenant: {}", headCount, family.getTenantId());
             throw new CustomException(FamilyConstants.ERROR_HEAD_OF_FAMILY_REQUIRED, FamilyConstants.MSG_HEAD_OF_FAMILY_MANDATORY);
         }
-
-        FamilyMember headMember = family.getMembers().stream()
+        return family.getMembers().stream()
                 .filter(m -> Boolean.TRUE.equals(m.getIsHead()))
                 .findFirst()
                 .orElseThrow(() -> new CustomException(FamilyConstants.ERROR_HEAD_OF_FAMILY_REQUIRED, FamilyConstants.MSG_HEAD_OF_FAMILY_MANDATORY));
+    }
 
+    private void alignHeadUserUuid(Family family, FamilyMember headMember) {
         if (StringUtils.isBlank(family.getHeadUserUuid())) {
             family.setHeadUserUuid(headMember.getUserUuid());
-        } else if (!family.getHeadUserUuid().equals(headMember.getUserUuid())) {
+            return;
+        }
+        if (!family.getHeadUserUuid().equals(headMember.getUserUuid())) {
             log.error("[UPYOG-FAMILY-VALIDATOR] Mismatch between family.headUserUuid ({}) and head member userUuid ({})",
                     family.getHeadUserUuid(), headMember.getUserUuid());
             throw new CustomException(FamilyConstants.ERROR_HEAD_UUID_MISMATCH, FamilyConstants.MSG_HEAD_UUID_MISMATCH);
         }
+    }
 
-        // Validate HoF relationship
+    private void warnIfUnexpectedHeadRelationship(FamilyMember headMember) {
         String headRelationship = headMember.getRelationshipWithHead();
-        if (StringUtils.isNotBlank(headRelationship)) {
-            String normalizedHeadRel = headRelationship.trim().toUpperCase();
-            if (!FamilyConstants.RELATIONSHIP_SELF.equals(normalizedHeadRel) && !FamilyConstants.RELATIONSHIP_HEAD.equals(normalizedHeadRel)) {
-                log.warn("[UPYOG-FAMILY-VALIDATOR] Head of Family relationship should be 'SELF', got: {}", headRelationship);
-            }
+        if (StringUtils.isBlank(headRelationship)) {
+            return;
         }
-
-        // 2. Validate all members: uniqueness, MDMS taxonomy, Aadhaar/Identity verification, multi-family exclusivity, and assets
-        Set<String> memberUuids = new HashSet<>();
-        Set<String> declaredPropertyIds = new HashSet<>();
-
-        for (FamilyMember member : family.getMembers()) {
-            if (StringUtils.isBlank(member.getUserUuid())) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_MEMBER_USER_UUID_REQUIRED);
-            }
-            if (!memberUuids.add(member.getUserUuid())) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_DUPLICATE_MEMBER_UUID_PREFIX + member.getUserUuid());
-            }
-
-            // Fix for PR Comment #14 (FamilyValidator.java:180):
-            // Minors and dependents lacking independent Aadhaar/e-KYC profiles are exempt from mandatory
-            // individual identity verification when family.member.verification.mandatory.for.all is false,
-            // provided the Head of Family and applicant caller are verified.
-            boolean isHoF = Boolean.TRUE.equals(member.getIsHead());
-            boolean requireVerification = isHoF
-                    || (configuration != null && Boolean.TRUE.equals(configuration.getMemberVerificationMandatoryForAll()))
-                    || !isMinorOrDependent(member);
-
-            if (requireVerification) {
-                userClient.validateUserIsVerified(member.getUserUuid(), request.getRequestInfo());
-            } else {
-                log.info("[UPYOG-FAMILY-VALIDATOR] Member {} is a minor/dependent under HoF guardianship; individual e-KYC verification exempt.",
-                        member.getUserUuid());
-            }
-
-            // Dynamic MDMS validation for relationshipWithHead
-            if (StringUtils.isNotBlank(member.getRelationshipWithHead())) {
-                familyMasterDataService.validateRelationship(request.getRequestInfo(), family.getTenantId(), member.getRelationshipWithHead());
-            }
-
-            // Multi-family Exclusivity rule: Member cannot belong to another active family
-            List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(member.getUserUuid());
-            if (activeFamilyIds != null && !activeFamilyIds.isEmpty()) {
-                log.error("[UPYOG-FAMILY-VALIDATOR] Citizen {} already exists in active family: {}", member.getUserUuid(), activeFamilyIds);
-                throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                        FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_PREFIX + member.getUserUuid() + FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_SUFFIX + activeFamilyIds.get(0));
-            }
-
-            // Validate citizen details and demographics
-            validateCitizenDetails(member, request, family.getTenantId());
-
-            // Validate declared properties for member
-            validateMemberProperties(member, request, family.getTenantId(), declaredPropertyIds);
-
-            // Validate declared income for member
-            validateMemberIncome(member, request, family.getTenantId());
-
-            // Validate declared vehicles for member
-            validateMemberVehicles(member, request.getRequestInfo(), family.getTenantId());
-
-            // Validate structured member detail lists and member documents
-            detailValidatorSupport.validateMemberDetailsAndDocuments(member, family.getTenantId(), request.getRequestInfo());
+        String normalizedHeadRel = headRelationship.trim().toUpperCase();
+        if (!FamilyConstants.RELATIONSHIP_SELF.equals(normalizedHeadRel)
+                && !FamilyConstants.LEGACY_RELATIONSHIP_HEAD.equals(normalizedHeadRel)) {
+            log.warn("[UPYOG-FAMILY-VALIDATOR] Head of Family relationship should be 'SELF', got: {}", headRelationship);
         }
+    }
 
-        // Validate structured household address details
-        detailValidatorSupport.validateAddressDetails(family.getAddressDetails(), request.getRequestInfo(), family.getTenantId());
-
-        // 3. Validate residence property linkage
-        // Fix for PR Comment #15 (FamilyValidator.java:210):
-        // Validate residence property linkage against declared member properties.
-        // If members have declared properties, ensure the family residence property
-        // matches one of the declared property or survey identifiers, avoiding misleading no-op log.
-        if (StringUtils.isNotBlank(family.getFamilyAddressPropertyId())) {
-            if (!declaredPropertyIds.isEmpty() && !declaredPropertyIds.contains(family.getFamilyAddressPropertyId())) {
-                log.error("[UPYOG-FAMILY-VALIDATOR] Family address property ID '{}' does not match any declared member property: {}",
-                        family.getFamilyAddressPropertyId(), declaredPropertyIds);
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_INVALID_RESIDENCE_PROPERTY_PREFIX + family.getFamilyAddressPropertyId()
-                                + FamilyConstants.MSG_INVALID_RESIDENCE_PROPERTY_SUFFIX);
-            }
-            log.info("[UPYOG-FAMILY-VALIDATOR] Validated family residence property linkage: {}", family.getFamilyAddressPropertyId());
+    private void validateCreateMember(FamilyMember member, FamilyRequest request, Family family,
+                                      Set<String> memberUuids, Set<String> declaredPropertyIds) {
+        if (StringUtils.isBlank(member.getUserUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_MEMBER_USER_UUID_REQUIRED);
         }
+        if (!memberUuids.add(member.getUserUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_DUPLICATE_MEMBER_UUID_PREFIX + member.getUserUuid());
+        }
+        verifyMemberIdentityIfRequired(member, request);
+        if (StringUtils.isNotBlank(member.getRelationshipWithHead())) {
+            familyMasterDataService.validateRelationship(request.getRequestInfo(), family.getTenantId(), member.getRelationshipWithHead());
+        }
+        List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(member.getUserUuid());
+        if (activeFamilyIds != null && !activeFamilyIds.isEmpty()) {
+            log.error("[UPYOG-FAMILY-VALIDATOR] Citizen {} already exists in active family: {}", member.getUserUuid(), activeFamilyIds);
+            throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                    FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_PREFIX + member.getUserUuid() + FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_SUFFIX + activeFamilyIds.get(0));
+        }
+        validateCitizenDetails(member, request, family.getTenantId());
+        validateMemberProperties(member, request, family.getTenantId(), declaredPropertyIds);
+        validateMemberIncome(member, request, family.getTenantId());
+        validateMemberVehicles(member, request.getRequestInfo(), family.getTenantId());
+        detailValidatorSupport.validateMemberDetailsAndDocuments(member, family.getTenantId(), request.getRequestInfo());
+    }
 
-        // 4. Validate family-level documents
-        if (family.getDocuments() != null) {
-            for (FamilyDocument doc : family.getDocuments()) {
-                if (StringUtils.isBlank(doc.getFilestoreId())) {
-                    throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND, FamilyConstants.MSG_DOCUMENT_FILESTORE_ID_MANDATORY);
-                }
-                boolean exists = fileStoreClient.validateFileExists(family.getTenantId(), doc.getFilestoreId());
-                if (!exists) {
-                    throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND,
-                            FamilyConstants.MSG_FILESTORE_NOT_FOUND_PREFIX + doc.getFilestoreId());
-                }
+    private void verifyMemberIdentityIfRequired(FamilyMember member, FamilyRequest request) {
+        boolean requireVerification = Boolean.TRUE.equals(member.getIsHead())
+                || (configuration != null && Boolean.TRUE.equals(configuration.getMemberVerificationMandatoryForAll()))
+                || !isMinorOrDependent(member);
+        if (requireVerification) {
+            userClient.validateUserIsVerified(member.getUserUuid(), request.getRequestInfo());
+            return;
+        }
+        log.info("[UPYOG-FAMILY-VALIDATOR] Member {} is a minor/dependent under HoF guardianship; individual e-KYC verification exempt.",
+                member.getUserUuid());
+    }
+
+    private void validateResidencePropertyLinkage(Family family, Set<String> declaredPropertyIds) {
+        if (StringUtils.isBlank(family.getFamilyAddressPropertyId())) {
+            return;
+        }
+        if (!declaredPropertyIds.isEmpty() && !declaredPropertyIds.contains(family.getFamilyAddressPropertyId())) {
+            log.error("[UPYOG-FAMILY-VALIDATOR] Family address property ID '{}' does not match any declared member property: {}",
+                    family.getFamilyAddressPropertyId(), declaredPropertyIds);
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_RESIDENCE_PROPERTY_PREFIX + family.getFamilyAddressPropertyId()
+                            + FamilyConstants.MSG_INVALID_RESIDENCE_PROPERTY_SUFFIX);
+        }
+        log.info("[UPYOG-FAMILY-VALIDATOR] Validated family residence property linkage: {}", family.getFamilyAddressPropertyId());
+    }
+
+    private void validateFamilyDocuments(Family family) {
+        if (family.getDocuments() == null) {
+            return;
+        }
+        for (FamilyDocument doc : family.getDocuments()) {
+            if (StringUtils.isBlank(doc.getFilestoreId())) {
+                throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND, FamilyConstants.MSG_DOCUMENT_FILESTORE_ID_MANDATORY);
+            }
+            boolean exists = fileStoreClient.validateFileExists(family.getTenantId(), doc.getFilestoreId());
+            if (!exists) {
+                throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND,
+                        FamilyConstants.MSG_FILESTORE_NOT_FOUND_PREFIX + doc.getFilestoreId());
             }
         }
     }
@@ -343,69 +334,78 @@ public class FamilyValidator {
             return;
         }
         for (UserProperty prop : member.getProperties()) {
-            if (StringUtils.isBlank(prop.getLocalityType())) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
-            }
-            familyMasterDataService.validateOwnershipType(request.getRequestInfo(), tenantId, prop.getOwnershipType());
-            String locality = prop.getLocalityType().trim().toUpperCase();
-            if (FamilyConstants.LOCALITY_TYPE_RURAL.equals(locality)) {
-                if (prop.getRuralPropertyDetail() == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_PROPERTY_DETAIL_REQUIRED);
-                }
-                RuralPropertyDetail rural = prop.getRuralPropertyDetail();
-                if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
-                }
-                familyMasterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
-                familyMasterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
-                if (StringUtils.isNotBlank(rural.getSurveyNumber())) {
-                    declaredPropertyIds.add(rural.getSurveyNumber());
-                }
-                if (StringUtils.isNotBlank(rural.getPropertyId())) {
-                    declaredPropertyIds.add(rural.getPropertyId());
-                }
-            } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
-                if (prop.getUrbanPropertyDetail() == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
-                }
-                UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
-                if (StringUtils.isBlank(urban.getUpyogPropertyId())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
-                }
-                // Validate OTP ownership authorization consent token for declared urban property (mandatory for URBAN)
-                String consentToken = prop.getConsentToken();
-                if (StringUtils.isNotBlank(urban.getConsentToken())) {
-                    consentToken = urban.getConsentToken();
-                }
-                if (StringUtils.isBlank(consentToken)) {
-                    throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
-                            FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
-                }
-                if (userClient == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
-                }
-                boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, request.getRequestInfo());
-                if (!valid) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
-                            FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
-                }
-                declaredPropertyIds.add(urban.getUpyogPropertyId());
-            } else {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
-            }
-
-            if (StringUtils.isNotBlank(prop.getPropertyId())) {
-                declaredPropertyIds.add(prop.getPropertyId());
-            }
-            if (StringUtils.isNotBlank(prop.getId())) {
-                declaredPropertyIds.add(prop.getId());
-            }
-
-            if (prop.getDocument() != null) {
-                validateUserDocument(tenantId, prop.getDocument());
-            }
+            validateSingleMemberProperty(prop, request, tenantId, declaredPropertyIds);
         }
+    }
+
+    private void validateSingleMemberProperty(UserProperty prop, FamilyRequest request, String tenantId, Set<String> declaredPropertyIds) {
+        if (StringUtils.isBlank(prop.getLocalityType())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
+        }
+        familyMasterDataService.validateOwnershipType(request.getRequestInfo(), tenantId, prop.getOwnershipType());
+        String locality = prop.getLocalityType().trim().toUpperCase();
+        if (FamilyConstants.LOCALITY_TYPE_RURAL.equals(locality)) {
+            validateRuralProperty(prop, request, tenantId, declaredPropertyIds);
+        } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
+            validateUrbanProperty(prop, request, declaredPropertyIds);
+        } else {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
+        }
+        if (StringUtils.isNotBlank(prop.getPropertyId())) {
+            declaredPropertyIds.add(prop.getPropertyId());
+        }
+        if (StringUtils.isNotBlank(prop.getId())) {
+            declaredPropertyIds.add(prop.getId());
+        }
+        if (prop.getDocument() != null) {
+            validateUserDocument(tenantId, prop.getDocument());
+        }
+    }
+
+    private void validateRuralProperty(UserProperty prop, FamilyRequest request, String tenantId, Set<String> declaredPropertyIds) {
+        if (prop.getRuralPropertyDetail() == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_PROPERTY_DETAIL_REQUIRED);
+        }
+        RuralPropertyDetail rural = prop.getRuralPropertyDetail();
+        if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
+        }
+        familyMasterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
+        familyMasterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
+        if (StringUtils.isNotBlank(rural.getSurveyNumber())) {
+            declaredPropertyIds.add(rural.getSurveyNumber());
+        }
+        if (StringUtils.isNotBlank(rural.getPropertyId())) {
+            declaredPropertyIds.add(rural.getPropertyId());
+        }
+    }
+
+    private void validateUrbanProperty(UserProperty prop, FamilyRequest request, Set<String> declaredPropertyIds) {
+        if (prop.getUrbanPropertyDetail() == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
+        }
+        UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
+        if (StringUtils.isBlank(urban.getUpyogPropertyId())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
+        }
+        String consentToken = prop.getConsentToken();
+        if (StringUtils.isNotBlank(urban.getConsentToken())) {
+            consentToken = urban.getConsentToken();
+        }
+        if (StringUtils.isBlank(consentToken)) {
+            throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
+                    FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
+        }
+        if (userClient == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
+        }
+        boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, request.getRequestInfo());
+        if (!valid) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
+                    FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
+        }
+        declaredPropertyIds.add(urban.getUpyogPropertyId());
     }
 
     /**
@@ -486,7 +486,7 @@ public class FamilyValidator {
         userClient.validateCallerIsVerified(request.getRequestInfo());
 
         Family family = request.getFamily();
-        Boolean workflowEnabled = getCachedWorkflowEnabled();
+        Boolean workflowEnabled = getCachedWorkflowEnabled(configuration);
         if (Boolean.TRUE.equals(workflowEnabled) && family != null && family.getWorkflow() != null
                 && StringUtils.isBlank(family.getWorkflow().getAction())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_WORKFLOW_DATA_EMPTY);
@@ -496,76 +496,86 @@ public class FamilyValidator {
                 && StringUtils.isNotBlank(family.getWorkflow().getAction());
 
         if (Boolean.FALSE.equals(isWorkflowAction)) {
-            if (existingFamily.getStatus() != null && existingFamily.getStatus() != FamilyStatus.ACTIVE) {
-                throw new CustomException(FamilyConstants.ERROR_OPERATION_NOT_ALLOWED,
-                        FamilyConstants.MSG_CANNOT_UPDATE_FAMILY_STATUS_PREFIX + existingFamily.getStatus());
-            }
-
-            // Citizen callers must always be the current HoF
-            if (request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null) {
-                String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
-                if (StringUtils.isNotBlank(callerUuid) && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)) {
-                    if (!callerUuid.equals(existingFamily.getHeadUserUuid())) {
-                        throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                                FamilyConstants.MSG_ONLY_HOF_AUTHORIZED_UPDATE);
-                    }
-                }
-            }
+            rejectInactiveFamilyUpdate(existingFamily);
+            requireCallerIsHead(request, existingFamily.getHeadUserUuid(), FamilyConstants.MSG_ONLY_HOF_AUTHORIZED_UPDATE);
         }
 
-        // Validate state family configuration policy
         if (familyConfigurationService != null) {
             familyConfigurationService.validateUpyogNativeFamily(request.getRequestInfo(), existingFamily.getTenantId());
         }
 
-        if (family != null && family.getMembers() != null && !family.getMembers().isEmpty()) {
-            long headCount = family.getMembers().stream()
-                    .filter(m -> Boolean.TRUE.equals(m.getIsHead()) && (m.getActive() == null || m.getActive()))
-                    .count();
+        validateUpdatedMembers(request, family, existingFamily);
+        validateUpdatedFamilyMetadata(request, family, existingFamily);
+    }
 
-            if (headCount != 1) {
-                throw new CustomException(FamilyConstants.ERROR_HEAD_OF_FAMILY_REQUIRED, FamilyConstants.MSG_HEAD_OF_FAMILY_MANDATORY);
-            }
+    private void rejectInactiveFamilyUpdate(Family existingFamily) {
+        if (existingFamily.getStatus() != null && existingFamily.getStatus() != FamilyStatus.ACTIVE) {
+            throw new CustomException(FamilyConstants.ERROR_OPERATION_NOT_ALLOWED,
+                    FamilyConstants.MSG_CANNOT_UPDATE_FAMILY_STATUS_PREFIX + existingFamily.getStatus());
+        }
+    }
 
-            for (FamilyMember member : family.getMembers()) {
-                // Fix for PR Comment #12 (FamilyServiceImpl.java:394):
-                // HoF relationship was renamed from 'HEAD' to 'SELF' to match active MDMS taxonomy.
-                // Normalize legacy 'HEAD' to 'SELF' for HoF before MDMS validation so existing records/payloads do not fail.
-                if (Boolean.TRUE.equals(member.getIsHead()) && FamilyConstants.RELATIONSHIP_HEAD.equalsIgnoreCase(member.getRelationshipWithHead())) {
-                    log.info("[UPYOG-FAMILY-VALIDATOR] Normalizing legacy HoF relationship 'HEAD' to 'SELF' on update for userUuid: {}",
-                            member.getUserUuid());
-                    member.setRelationshipWithHead(FamilyConstants.RELATIONSHIP_SELF);
-                }
+    private void requireCallerIsHead(FamilyRequest request, String headUserUuid, String unauthorizedMessage) {
+        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null) {
+            return;
+        }
+        String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
+        if (StringUtils.isNotBlank(callerUuid)
+                && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
+                && !callerUuid.equals(headUserUuid)) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, unauthorizedMessage);
+        }
+    }
 
-                // Dynamic MDMS validation for relationshipWithHead
-                if (StringUtils.isNotBlank(member.getRelationshipWithHead())) {
-                    familyMasterDataService.validateRelationship(request.getRequestInfo(), existingFamily.getTenantId(), member.getRelationshipWithHead());
-                }
+    private void validateUpdatedMembers(FamilyRequest request, Family family, Family existingFamily) {
+        if (family == null || family.getMembers() == null || family.getMembers().isEmpty()) {
+            return;
+        }
+        long headCount = family.getMembers().stream()
+                .filter(m -> Boolean.TRUE.equals(m.getIsHead()) && (m.getActive() == null || m.getActive()))
+                .count();
+        if (headCount != 1) {
+            throw new CustomException(FamilyConstants.ERROR_HEAD_OF_FAMILY_REQUIRED, FamilyConstants.MSG_HEAD_OF_FAMILY_MANDATORY);
+        }
+        for (FamilyMember member : family.getMembers()) {
+            validateUpdatedMember(member, request, existingFamily);
+        }
+    }
 
-                // Verify member is not already an active member in another active family
-                if (Boolean.TRUE.equals(member.getActive()) || member.getActive() == null) {
-                    List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(member.getUserUuid());
-                    if (activeFamilyIds != null && !activeFamilyIds.isEmpty() && !activeFamilyIds.contains(existingFamily.getFamilyId())) {
-                        throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                                FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_PREFIX + member.getUserUuid() + FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_SUFFIX + activeFamilyIds.get(0));
-                    }
-                }
-
-                validateMemberIncome(member, request, existingFamily.getTenantId());
-                validateMemberVehicles(member, request.getRequestInfo(), existingFamily.getTenantId());
-                detailValidatorSupport.validateMemberDetailsAndDocuments(member, existingFamily.getTenantId(), request.getRequestInfo());
+    private void validateUpdatedMember(FamilyMember member, FamilyRequest request, Family existingFamily) {
+        if (Boolean.TRUE.equals(member.getIsHead())
+                && FamilyConstants.LEGACY_RELATIONSHIP_HEAD.equalsIgnoreCase(member.getRelationshipWithHead())) {
+            log.info("[UPYOG-FAMILY-VALIDATOR] Normalizing legacy HoF relationship 'HEAD' to 'SELF' on update for userUuid: {}",
+                    member.getUserUuid());
+            member.setRelationshipWithHead(FamilyConstants.RELATIONSHIP_SELF);
+        }
+        if (StringUtils.isNotBlank(member.getRelationshipWithHead())) {
+            familyMasterDataService.validateRelationship(request.getRequestInfo(), existingFamily.getTenantId(), member.getRelationshipWithHead());
+        }
+        if (Boolean.TRUE.equals(member.getActive()) || member.getActive() == null) {
+            List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(member.getUserUuid());
+            if (activeFamilyIds != null && !activeFamilyIds.isEmpty() && !activeFamilyIds.contains(existingFamily.getFamilyId())) {
+                throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                        FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_PREFIX + member.getUserUuid() + FamilyConstants.MSG_CITIZEN_ALREADY_ACTIVE_SUFFIX + activeFamilyIds.get(0));
             }
         }
-        if (family != null) {
-            if (StringUtils.isNotBlank(family.getCategory())) {
-                familyMasterDataService.validateCategory(request.getRequestInfo(), existingFamily.getTenantId(), family.getCategory());
-            }
-            if (StringUtils.isNotBlank(family.getOccupation())) {
-                familyMasterDataService.validateOccupation(request.getRequestInfo(), existingFamily.getTenantId(), family.getOccupation());
-            }
-            detailValidatorSupport.validateAddressDetails(family.getAddressDetails(), request.getRequestInfo(), existingFamily.getTenantId());
-            detailValidatorSupport.validateFamilyDocuments(family.getDocuments(), existingFamily.getTenantId());
+        validateMemberIncome(member, request, existingFamily.getTenantId());
+        validateMemberVehicles(member, request.getRequestInfo(), existingFamily.getTenantId());
+        detailValidatorSupport.validateMemberDetailsAndDocuments(member, existingFamily.getTenantId(), request.getRequestInfo());
+    }
+
+    private void validateUpdatedFamilyMetadata(FamilyRequest request, Family family, Family existingFamily) {
+        if (family == null) {
+            return;
         }
+        if (StringUtils.isNotBlank(family.getCategory())) {
+            familyMasterDataService.validateCategory(request.getRequestInfo(), existingFamily.getTenantId(), family.getCategory());
+        }
+        if (StringUtils.isNotBlank(family.getOccupation())) {
+            familyMasterDataService.validateOccupation(request.getRequestInfo(), existingFamily.getTenantId(), family.getOccupation());
+        }
+        detailValidatorSupport.validateAddressDetails(family.getAddressDetails(), request.getRequestInfo(), existingFamily.getTenantId());
+        detailValidatorSupport.validateFamilyDocuments(family.getDocuments(), existingFamily.getTenantId());
     }
 
     /**
@@ -603,16 +613,8 @@ public class FamilyValidator {
             throw new CustomException(FamilyConstants.ERROR_INVALID_SPLIT, FamilyConstants.MSG_PARENT_FAMILY_NOT_ACTIVE);
         }
 
-        // Caller authorization: Only parent family HoF can initiate split
-        if (request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null) {
-            String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
-            if (StringUtils.isNotBlank(callerUuid) && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)) {
-                if (!callerUuid.equals(parentFamily.getHeadUserUuid())) {
-                    throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                            FamilyConstants.MSG_ONLY_PARENT_HOF_AUTHORIZED_SPLIT);
-                }
-            }
-        }
+        requireCallerUuidIsHead(request.getRequestInfo(), parentFamily.getHeadUserUuid(),
+                FamilyConstants.MSG_ONLY_PARENT_HOF_AUTHORIZED_SPLIT);
 
         Set<String> parentMemberUuids = new HashSet<>();
         parentFamily.getMembers().stream()
@@ -682,16 +684,8 @@ public class FamilyValidator {
             throw new CustomException(FamilyConstants.ERROR_INVALID_MERGE, FamilyConstants.MSG_MERGING_FAMILY_NOT_ACTIVE);
         }
 
-        // Caller authorization: Caller must be HoF of one of the merging family units
-        if (request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null) {
-            String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
-            if (StringUtils.isNotBlank(callerUuid) && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)) {
-                if (!callerUuid.equals(survivingFamily.getHeadUserUuid()) && !callerUuid.equals(mergingFamily.getHeadUserUuid())) {
-                    throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                            FamilyConstants.MSG_ONLY_HOF_AUTHORIZED_MERGE);
-                }
-            }
-        }
+        requireCallerIsHeadOfEither(request.getRequestInfo(), survivingFamily.getHeadUserUuid(),
+                mergingFamily.getHeadUserUuid(), FamilyConstants.MSG_ONLY_HOF_AUTHORIZED_MERGE);
 
         Set<String> allActiveMemberUuids = new HashSet<>();
         survivingFamily.getMembers().stream().filter(m -> Boolean.TRUE.equals(m.getActive())).forEach(m -> allActiveMemberUuids.add(m.getUserUuid()));
@@ -711,6 +705,33 @@ public class FamilyValidator {
      * @param member family member to evaluate
      * @return true if member is a minor (< 18 yrs), child, dependent, or has HoF consent token
      */
+    private void requireCallerUuidIsHead(org.egov.common.contract.request.RequestInfo requestInfo,
+                                         String headUserUuid, String unauthorizedMessage) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            return;
+        }
+        String callerUuid = requestInfo.getUserInfo().getUuid();
+        if (StringUtils.isNotBlank(callerUuid)
+                && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
+                && !callerUuid.equals(headUserUuid)) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, unauthorizedMessage);
+        }
+    }
+
+    private void requireCallerIsHeadOfEither(org.egov.common.contract.request.RequestInfo requestInfo,
+                                             String survivingHeadUuid, String mergingHeadUuid, String unauthorizedMessage) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            return;
+        }
+        String callerUuid = requestInfo.getUserInfo().getUuid();
+        if (StringUtils.isNotBlank(callerUuid)
+                && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
+                && !callerUuid.equals(survivingHeadUuid)
+                && !callerUuid.equals(mergingHeadUuid)) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, unauthorizedMessage);
+        }
+    }
+
     private boolean isMinorOrDependent(FamilyMember member) {
         if (member == null) {
             return false;
@@ -738,7 +759,7 @@ public class FamilyValidator {
      *
      * @return cached {@link Boolean#TRUE} when workflow is enabled, {@link Boolean#FALSE} otherwise
      */
-    private Boolean getCachedWorkflowEnabled() {
+    private static Boolean getCachedWorkflowEnabled(org.upyog.family.config.FamilyConfiguration configuration) {
         if (cachedWorkflowEnabled == null) {
             cachedWorkflowEnabled = configuration != null && Boolean.TRUE.equals(configuration.getIsWorkflowEnabled());
         }

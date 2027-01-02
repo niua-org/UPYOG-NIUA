@@ -41,7 +41,6 @@ public class JoinFamilyValidator {
 
     private final FamilyRepository familyRepository;
     private final FamilyMasterDataService masterDataService;
-    private final RequesterDxClient requesterDxClient;
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
@@ -66,7 +65,7 @@ public class JoinFamilyValidator {
                                FileStoreClient fileStoreClient) {
         this.familyRepository = familyRepository;
         this.masterDataService = masterDataService;
-        this.requesterDxClient = requesterDxClient;
+        java.util.Objects.requireNonNull(requesterDxClient, "requesterDxClient");
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.fileStoreClient = fileStoreClient;
@@ -241,55 +240,65 @@ public class JoinFamilyValidator {
             return;
         }
         for (UserProperty prop : properties) {
-            if (StringUtils.isBlank(prop.getLocalityType())) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
-            }
-            masterDataService.validateOwnershipType(request.getRequestInfo(), tenantId, prop.getOwnershipType());
-            String locality = prop.getLocalityType().trim().toUpperCase();
-            if (FamilyConstants.LOCALITY_TYPE_RURAL.equals(locality)) {
-                if (prop.getRuralPropertyDetail() == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_PROPERTY_DETAIL_REQUIRED);
-                }
-                RuralPropertyDetail rural = prop.getRuralPropertyDetail();
-                if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
-                }
-                masterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
-                masterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
-            } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
-                if (prop.getUrbanPropertyDetail() == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
-                }
-                UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
-                if (StringUtils.isBlank(urban.getUpyogPropertyId())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
-                }
-                // Validate OTP ownership authorization consent token for declared urban property (mandatory for URBAN)
-                String consentToken = prop.getConsentToken();
-                if (StringUtils.isNotBlank(urban.getConsentToken())) {
-                    consentToken = urban.getConsentToken();
-                }
-                if (StringUtils.isBlank(consentToken)) {
-                    throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
-                            FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
-                }
-                if (userClient == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
-                }
-                boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, request.getRequestInfo());
-                if (!valid) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
-                            FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
-                }
-            } else {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
-            }
+            validateProperty(request, tenantId, prop);
+        }
+    }
 
-            if (prop.getDocument() != null) {
-                validateUserDocument(tenantId, prop.getDocument());
-            }
+    private void validateProperty(JoinFamilyRequest request, String tenantId, UserProperty prop) {
+        if (StringUtils.isBlank(prop.getLocalityType())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
+        }
+        masterDataService.validateOwnershipType(request.getRequestInfo(), tenantId, prop.getOwnershipType());
+        String locality = prop.getLocalityType().trim().toUpperCase();
+        if (FamilyConstants.LOCALITY_TYPE_RURAL.equals(locality)) {
+            validateRuralProperty(request, tenantId, prop);
+        } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
+            validateUrbanProperty(request, tenantId, prop);
+        } else {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
+        }
+        if (prop.getDocument() != null) {
+            validateUserDocument(tenantId, prop.getDocument());
+        }
+    }
+
+    private void validateRuralProperty(JoinFamilyRequest request, String tenantId, UserProperty prop) {
+        if (prop.getRuralPropertyDetail() == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_PROPERTY_DETAIL_REQUIRED);
+        }
+        RuralPropertyDetail rural = prop.getRuralPropertyDetail();
+        if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
+        }
+        masterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
+        masterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
+    }
+
+    private void validateUrbanProperty(JoinFamilyRequest request, String tenantId, UserProperty prop) {
+        if (prop.getUrbanPropertyDetail() == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
+        }
+        UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
+        if (StringUtils.isBlank(urban.getUpyogPropertyId())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
+        }
+        String consentToken = prop.getConsentToken();
+        if (StringUtils.isNotBlank(urban.getConsentToken())) {
+            consentToken = urban.getConsentToken();
+        }
+        if (StringUtils.isBlank(consentToken)) {
+            throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
+                    FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
+        }
+        if (userClient == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
+        }
+        boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, request.getRequestInfo());
+        if (!valid) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
+                    FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
         }
     }
 

@@ -80,16 +80,7 @@ public class AssignHofValidator {
                     "Cannot assign Head of Family for a family with status: " + existingFamily.getStatus());
         }
 
-        // Caller authorization: Only current HoF is authorized to transfer/assign HoF role
-        if (request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null) {
-            String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
-            if (StringUtils.isNotBlank(callerUuid) && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)) {
-                if (!callerUuid.equals(existingFamily.getHeadUserUuid())) {
-                    throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                            "Only the current Head of Family is authorized to transfer or assign the HoF role.");
-                }
-            }
-        }
+        requireCallerIsCurrentHead(request, existingFamily);
 
         if (StringUtils.isBlank(request.getNewHeadUserUuid())) {
             throw new CustomException(FamilyConstants.ERROR_HEAD_OF_FAMILY_REQUIRED,
@@ -102,27 +93,40 @@ public class AssignHofValidator {
                     "Citizen " + request.getNewHeadUserUuid() + " is already the Head of Family.");
         }
 
-        // Verify that target user is an active member of this family
-        boolean memberFoundAndActive = false;
-        if (existingFamily.getMembers() != null) {
-            for (FamilyMember m : existingFamily.getMembers()) {
-                if (request.getNewHeadUserUuid().equals(m.getUserUuid())) {
-                    if (Boolean.TRUE.equals(m.getActive())) {
-                        memberFoundAndActive = true;
-                        break;
-                    } else {
-                        throw new CustomException(FamilyConstants.ERROR_MEMBER_INACTIVE,
-                                "Citizen " + request.getNewHeadUserUuid() + " is inactive/exited from this family.");
-                    }
-                }
-            }
-        }
-
-        if (!memberFoundAndActive) {
-            throw new CustomException(FamilyConstants.ERROR_MEMBER_NOT_FOUND,
-                    "Target citizen " + request.getNewHeadUserUuid() + " must be an active member of this family before being assigned as Head.");
-        }
+        requireActiveMember(request.getNewHeadUserUuid(), existingFamily);
 
         log.info("[UPYOG-ASSIGN-HOF-VALIDATOR] Successfully validated HoF assignment for citizen: {}", request.getNewHeadUserUuid());
+    }
+
+    private void requireCallerIsCurrentHead(AssignHofRequest request, Family existingFamily) {
+        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null) {
+            return;
+        }
+        String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
+        if (StringUtils.isNotBlank(callerUuid)
+                && !FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
+                && !callerUuid.equals(existingFamily.getHeadUserUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Only the current Head of Family is authorized to transfer or assign the HoF role.");
+        }
+    }
+
+    private void requireActiveMember(String newHeadUserUuid, Family existingFamily) {
+        if (existingFamily.getMembers() == null) {
+            throw new CustomException(FamilyConstants.ERROR_MEMBER_NOT_FOUND,
+                    "Target citizen " + newHeadUserUuid + " must be an active member of this family before being assigned as Head.");
+        }
+        for (FamilyMember member : existingFamily.getMembers()) {
+            if (!newHeadUserUuid.equals(member.getUserUuid())) {
+                continue;
+            }
+            if (Boolean.TRUE.equals(member.getActive())) {
+                return;
+            }
+            throw new CustomException(FamilyConstants.ERROR_MEMBER_INACTIVE,
+                    "Citizen " + newHeadUserUuid + " is inactive/exited from this family.");
+        }
+        throw new CustomException(FamilyConstants.ERROR_MEMBER_NOT_FOUND,
+                "Target citizen " + newHeadUserUuid + " must be an active member of this family before being assigned as Head.");
     }
 }
