@@ -46,7 +46,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -54,6 +53,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Targeted tests covering Voter ID validation, strict UIDAI Verhoeff Aadhaar validation,
@@ -82,7 +82,7 @@ class ValidationAndEnhancementChangesTest {
 
         FamilyMember invalid = FamilyMember.builder().voterIdNumber("INVALID123").build();
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateMemberDetailsAndDocuments(invalid, "pg.citya", requestInfo));
     }
 
@@ -104,7 +104,7 @@ class ValidationAndEnhancementChangesTest {
                         .build()))
                 .build();
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateMemberDetailsAndDocuments(invalidRelAadhaar, "pg.citya", requestInfo));
     }
 
@@ -113,9 +113,9 @@ class ValidationAndEnhancementChangesTest {
     void annualIncomeMustBeGreaterThanZero() {
         RequestInfo requestInfo = new RequestInfo();
         List<UserIncomeDetail> zeroIncome = List.of(UserIncomeDetail.builder().annualIncome(BigDecimal.ZERO).build());
-        assertThrows(CustomException.class, () -> support.validateIncomes(zeroIncome, requestInfo, "pg.citya"));
+        CustomExceptionTestSupport.assertThrows( () -> support.validateIncomes(zeroIncome, requestInfo, "pg.citya"));
         List<UserIncomeDetail> negativeIncome = List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("-50")).build());
-        assertThrows(CustomException.class, () -> support.validateIncomes(negativeIncome, requestInfo, "pg.citya"));
+        CustomExceptionTestSupport.assertThrows( () -> support.validateIncomes(negativeIncome, requestInfo, "pg.citya"));
 
         support.validateIncomes(
                 List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("1")).build()),
@@ -174,7 +174,7 @@ class ValidationAndEnhancementChangesTest {
 
         RequestInfo requestInfo = new RequestInfo();
         List<FamilyAddressDetail> invalidAddresses = List.of(addrWithInvalidElec);
-        assertThrows(CustomException.class, () ->
+        CustomExceptionTestSupport.assertThrows( () ->
                 support.validateAddressDetails(invalidAddresses, requestInfo, "pg.citya"));
     }
 
@@ -201,11 +201,11 @@ class ValidationAndEnhancementChangesTest {
         mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "divorced");
         mdms.validateLandUnit(new RequestInfo(), "pg.citya", "ACRE");
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class, () -> mdms.validateMaritalStatus(requestInfo, "pg.citya", "INVALID_STATUS"));
-        assertThrows(CustomException.class, () -> mdms.validateLandUnit(requestInfo, "pg.citya", "KATHA"));
+        CustomExceptionTestSupport.assertThrows( () -> mdms.validateMaritalStatus(requestInfo, "pg.citya", "INVALID_STATUS"));
+        CustomExceptionTestSupport.assertThrows( () -> mdms.validateLandUnit(requestInfo, "pg.citya", "KATHA"));
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Map.of("MdmsRes", Map.of()));
-        assertThrows(CustomException.class, () -> mdms.validateDistrict(requestInfo, "pg.citya", "DISTRICT_1"));
+        CustomExceptionTestSupport.assertThrows( () -> mdms.validateDistrict(requestInfo, "pg.citya", "DISTRICT_1"));
     }
 
     @Test

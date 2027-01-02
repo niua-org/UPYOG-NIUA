@@ -47,7 +47,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -57,6 +56,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -231,7 +231,7 @@ class FamilyMemberServiceImplBranchCoverageTest {
         AddMemberRequest missingFamilyRequest = AddMemberRequest.builder()
                 .familyId("X").tenantId("pg.citya").member(FamilyMember.builder().userUuid("u").build())
                 .requestInfo(requestInfo).build();
-        assertThrows(CustomException.class, () -> memberService.addMember(missingFamilyRequest));
+        CustomExceptionTestSupport.assertThrows( () -> memberService.addMember(missingFamilyRequest));
     }
 
   @Test
@@ -307,7 +307,7 @@ class FamilyMemberServiceImplBranchCoverageTest {
                 .tenantId("pg.citya")
                 .member(newMember)
                 .build();
-        assertThrows(CustomException.class, () -> memberService.addMember(duplicateMemberRequest));
+        CustomExceptionTestSupport.assertThrows( () -> memberService.addMember(duplicateMemberRequest));
     }
 
     @Test
@@ -322,7 +322,7 @@ class FamilyMemberServiceImplBranchCoverageTest {
                 .tenantId("pg.citya")
                 .member(newMember)
                 .build();
-        assertThrows(CustomException.class, () -> memberService.addMember(otherFamilyRequest));
+        CustomExceptionTestSupport.assertThrows( () -> memberService.addMember(otherFamilyRequest));
     }
 
     @Test
@@ -335,7 +335,7 @@ class FamilyMemberServiceImplBranchCoverageTest {
                 .tenantId("pg.citya")
                 .member(FamilyMember.builder().mobileNumber("9876543210").build())
                 .build();
-        assertThrows(CustomException.class, () -> memberService.addMember(createFailureRequest));
+        CustomExceptionTestSupport.assertThrows( () -> memberService.addMember(createFailureRequest));
     }
 
     @Test

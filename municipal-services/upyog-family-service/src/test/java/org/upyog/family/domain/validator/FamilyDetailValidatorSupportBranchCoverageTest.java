@@ -24,11 +24,11 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 class FamilyDetailValidatorSupportBranchCoverageTest {
 
@@ -56,7 +56,7 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
                 .locality("loc").pincode("123456").build());
         assertDoesNotThrow(() -> FamilyDetailValidatorSupport.validateAddressDetails(list));
         List<FamilyAddressDetail> missingMandatory = List.of(FamilyAddressDetail.builder().houseNo("").build());
-        assertThrows(CustomException.class, () -> FamilyDetailValidatorSupport.validateAddressDetails(missingMandatory));
+        CustomExceptionTestSupport.assertThrows( () -> FamilyDetailValidatorSupport.validateAddressDetails(missingMandatory));
     }
 
     @Test
@@ -72,7 +72,7 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
         when(fileStoreClient.validateFileExists("pg", "fs-bad")).thenReturn(false);
         addr.setAddressProofFilestoreId("fs-bad");
         List<FamilyAddressDetail> invalidAddress = List.of(addr);
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateAddressDetails(invalidAddress, requestInfo, "pg"));
     }
 
@@ -81,7 +81,7 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
         assertDoesNotThrow(() -> support.validateIncomes(null, requestInfo, "pg"));
         UserIncomeDetail badIncome = UserIncomeDetail.builder().annualIncome(BigDecimal.ZERO).build();
         List<UserIncomeDetail> badIncomes = List.of(badIncome);
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateIncomes(badIncomes, requestInfo, "pg"));
         UserIncomeDetail unemployed = UserIncomeDetail.builder()
                 .sourceOfIncome(AssetConstants.SOURCE_UNEMPLOYED)
@@ -96,7 +96,7 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
                 .salaryProofDocument(UserDocument.builder().build())
                 .build();
         List<UserIncomeDetail> invalidDocIncomes = List.of(withDocs);
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateIncomes(invalidDocIncomes, requestInfo, "pg"));
     }
 
@@ -140,7 +140,7 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
                         .firstName("X")
                         .build()))
                 .build();
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateMemberDetailsAndDocuments(badRel, "pg", requestInfo));
 
         FamilyMember aadhaarRel = FamilyMember.builder()
@@ -158,15 +158,15 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
     @Test
     void validateFamilyDocuments_andPobAreaInvalid() {
         List<FamilyDocument> missingFilestore = List.of(FamilyDocument.builder().build());
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateFamilyDocuments(missingFilestore, "pg"));
         FamilyMember pobBad = FamilyMember.builder()
                 .pobDetails(List.of(FamilyMemberPobDetail.builder().areaType("INVALID").district("D").build()))
                 .build();
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> support.validateMemberDetailsAndDocuments(pobBad, "pg", requestInfo));
         FamilyMember missingEducation = FamilyMember.builder()
                 .educationalDetails(List.of(FamilyMemberEducationalDetail.builder().build())).build();
-        assertThrows(CustomException.class, () -> support.validateMemberDetailsAndDocuments(missingEducation, "pg", requestInfo));
+        CustomExceptionTestSupport.assertThrows( () -> support.validateMemberDetailsAndDocuments(missingEducation, "pg", requestInfo));
     }
 }

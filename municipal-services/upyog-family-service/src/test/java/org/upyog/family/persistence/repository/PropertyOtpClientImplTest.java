@@ -15,7 +15,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -24,6 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Unit tests validating OTP verification and mock fixed OTP behavior in {@link PropertyOtpClientImpl}.
@@ -72,7 +72,7 @@ class PropertyOtpClientImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenThrow(new RuntimeException("Connection refused"));
 
         RequestInfo requestInfo = new RequestInfo();
-        CustomException ex = assertThrows(CustomException.class, () ->
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
                 client.sendOtp("9876543210", "pb.amritsar", requestInfo));
         assertEquals(AssetConstants.ERROR_OTP_DISPATCH_FAILED, ex.getCode());
     }
@@ -86,7 +86,7 @@ class PropertyOtpClientImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Collections.emptyMap());
 
         RequestInfo requestInfo = new RequestInfo();
-        CustomException ex = assertThrows(CustomException.class, () ->
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
                 client.sendOtp("9876543210", "pb.amritsar", requestInfo));
         assertEquals(AssetConstants.ERROR_OTP_DISPATCH_FAILED, ex.getCode());
     }
@@ -97,7 +97,7 @@ class PropertyOtpClientImplTest {
         when(userConfiguration.getPropertyOtpFixedEnabled()).thenReturn(false);
         when(userConfiguration.getOtpHost()).thenReturn("");
         RequestInfo requestInfo = new RequestInfo();
-        CustomException ex = assertThrows(CustomException.class, () ->
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
                 client.sendOtp("9876543210", "pb.amritsar", requestInfo));
         assertEquals(AssetConstants.ERROR_OTP_SERVICE_CONFIG_MISSING, ex.getCode());
     }
@@ -130,7 +130,7 @@ class PropertyOtpClientImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Map.of("other", "x"));
 
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class, () ->
+        CustomExceptionTestSupport.assertThrows( () ->
                 client.sendOtp("9876543210", "pb.amritsar", requestInfo));
     }
 

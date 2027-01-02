@@ -32,7 +32,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -41,6 +40,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 class FamilyRepositoryImplPersistenceTest {
@@ -163,6 +163,6 @@ class FamilyRepositoryImplPersistenceTest {
                 .thenThrow(new DataRetrievalFailureException("db"));
 
         FamilySearchCriteria criteria = FamilySearchCriteria.builder().familyId("FAM-3").tenantId("pg.citya").build();
-        assertThrows(CustomException.class, () -> repository.search(criteria));
+        CustomExceptionTestSupport.assertThrows( () -> repository.search(criteria));
     }
 }

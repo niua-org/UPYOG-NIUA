@@ -29,10 +29,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -117,7 +117,7 @@ class UserClientImplBranchCoverageTest {
   @Test
   void validateCallerIsVerified_missingUserThrows() {
     RequestInfo emptyRequestInfo = new RequestInfo();
-    assertThrows(CustomException.class, () -> userClient.validateCallerIsVerified(emptyRequestInfo));
+    CustomExceptionTestSupport.assertThrows( () -> userClient.validateCallerIsVerified(emptyRequestInfo));
   }
 
   @Test
@@ -129,7 +129,7 @@ class UserClientImplBranchCoverageTest {
     userClient = new UserClientImpl(serviceRequestRepository, configuration);
     when(serviceRequestRepository.fetchResult(org.mockito.ArgumentMatchers.<String>any(), any())).thenReturn(Collections.emptyMap());
     RequestInfo ri = RequestInfo.builder().build();
-    assertThrows(CustomException.class, () -> userClient.validateUserIsVerified("missing-uuid", ri));
+    CustomExceptionTestSupport.assertThrows( () -> userClient.validateUserIsVerified("missing-uuid", ri));
   }
 
   @Test
@@ -193,11 +193,11 @@ class UserClientImplBranchCoverageTest {
         FamilyConfiguration.builder().build());
     CitizenProfile seed = CitizenProfile.builder().mobileNumber("9999999999").build();
     RequestInfo requestInfo = new RequestInfo();
-    assertThrows(CustomException.class, () -> bareHost.createCitizenProfile(seed, requestInfo));
+    CustomExceptionTestSupport.assertThrows( () -> bareHost.createCitizenProfile(seed, requestInfo));
 
     UserClientImpl noCreatePath = new UserClientImpl(serviceRequestRepository,
         FamilyConfiguration.builder().userHost("http://localhost").build());
-    assertThrows(CustomException.class, () -> noCreatePath.createCitizenProfile(seed, requestInfo));
+    CustomExceptionTestSupport.assertThrows( () -> noCreatePath.createCitizenProfile(seed, requestInfo));
   }
 
   @Test
@@ -251,7 +251,7 @@ class UserClientImplBranchCoverageTest {
   @Test
   void validateUserIsVerified_andPropertyConsent() {
     RequestInfo requestInfo = new RequestInfo();
-    assertThrows(CustomException.class, () -> userClient.validateUserIsVerified("  ", requestInfo));
+    CustomExceptionTestSupport.assertThrows( () -> userClient.validateUserIsVerified("  ", requestInfo));
     assertNull(userClient.validateUserIsVerified(FamilyConstants.SYSTEM_USER, new RequestInfo()));
 
     when(serviceRequestRepository.fetchResult(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(HttpEntity.class)))
@@ -279,7 +279,7 @@ class UserClientImplBranchCoverageTest {
         .thenReturn(Map.of("token", "t"));
     assertEquals("t", userClient.loginV2(loginBody).get("token"));
 
-    assertThrows(CustomException.class, () -> userClient.loginV2(null));
+    CustomExceptionTestSupport.assertThrows( () -> userClient.loginV2(null));
   }
 
   @Test
@@ -306,8 +306,11 @@ class UserClientImplBranchCoverageTest {
   void resolveUserSearchUrl_missingConfiguration() {
     UserClientImpl partial = new UserClientImpl(serviceRequestRepository,
         FamilyConfiguration.builder().userHost("http://h").build());
-    assertThrows(CustomException.class,
-        () -> ReflectionTestUtils.invokeMethod(partial, "resolveUserSearchUrl"));
+    CustomExceptionTestSupport.assertThrows(() -> invokeResolveUserSearchUrl(partial));
+  }
+
+  private static void invokeResolveUserSearchUrl(UserClientImpl client) {
+    ReflectionTestUtils.invokeMethod(client, "resolveUserSearchUrl");
   }
 
   private static Map<String, Object> profileMap(String uuid, Boolean verified) {

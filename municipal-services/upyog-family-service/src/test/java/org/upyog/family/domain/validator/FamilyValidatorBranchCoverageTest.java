@@ -35,18 +35,20 @@ import org.upyog.family.web.contract.Workflow;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -113,7 +115,7 @@ class FamilyValidatorBranchCoverageTest {
                 .newFamilyHeadUserUuid("spouse")
                 .splittingMemberUserUuids(List.of("spouse"))
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateSplit(split, parentFamily));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateSplit(split, parentFamily));
 
         parentFamily.setStatus(FamilyStatus.INACTIVE);
         FamilySplitRequest inactiveParentSplit = FamilySplitRequest.builder()
@@ -123,7 +125,7 @@ class FamilyValidatorBranchCoverageTest {
                 .newFamilyHeadUserUuid("spouse")
                 .splittingMemberUserUuids(List.of("spouse"))
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateSplit(inactiveParentSplit, parentFamily));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateSplit(inactiveParentSplit, parentFamily));
     }
 
     @Test
@@ -155,7 +157,7 @@ class FamilyValidatorBranchCoverageTest {
                 .mergingFamilyId("FAM-M")
                 .commonHeadUserUuid("hof")
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateMerge(unauthorizedMerge, parentFamily, merging));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateMerge(unauthorizedMerge, parentFamily, merging));
 
         FamilyMergeRequest badHeadMerge = FamilyMergeRequest.builder()
                 .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("hof").build()).build())
@@ -164,11 +166,12 @@ class FamilyValidatorBranchCoverageTest {
                 .mergingFamilyId("FAM-M")
                 .commonHeadUserUuid("missing-head")
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateMerge(badHeadMerge, parentFamily, merging));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateMerge(badHeadMerge, parentFamily, merging));
     }
 
     @Test
     void validateMemberProperties_ruralUrbanAndInvalidLocality() {
+        Set<String> seenPropertyIds = new HashSet<>();
         FamilyRequest req = FamilyRequest.builder().requestInfo(hofRequestInfo).build();
         FamilyMember member = FamilyMember.builder().userUuid("hof").build();
 
@@ -179,7 +182,7 @@ class FamilyValidatorBranchCoverageTest {
                 .build();
         member.setProperties(List.of(rural));
         assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
-                member, req, "pg.citya", new java.util.HashSet<String>()));
+                member, req, "pg.citya", seenPropertyIds));
 
         UserProperty urbanMissingConsent = UserProperty.builder()
                 .localityType("URBAN")
@@ -187,13 +190,13 @@ class FamilyValidatorBranchCoverageTest {
                 .urbanPropertyDetail(UrbanPropertyDetail.builder().upyogPropertyId("PT-1").build())
                 .build();
         member.setProperties(List.of(urbanMissingConsent));
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
-                member, req, "pg.citya", new java.util.HashSet<String>()));
+        CustomExceptionTestSupport.assertThrows( () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
+                member, req, "pg.citya", seenPropertyIds));
 
         UserProperty badLocality = UserProperty.builder().localityType("SUBURB").ownershipType("X").build();
         member.setProperties(List.of(badLocality));
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
-                member, req, "pg.citya", new java.util.HashSet<String>()));
+        CustomExceptionTestSupport.assertThrows( () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
+                member, req, "pg.citya", seenPropertyIds));
     }
 
     @Test
@@ -212,8 +215,7 @@ class FamilyValidatorBranchCoverageTest {
 
         when(fileStoreClient.validateFileExists("pg.citya", "bad")).thenReturn(false);
         UserDocument badDocument = UserDocument.builder().filestoreId("bad").build();
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateUserDocument",
-                "pg.citya", badDocument));
+        CustomExceptionTestSupport.assertThrows(() -> invokeValidateUserDocument("pg.citya", badDocument));
     }
 
     @Test
@@ -234,7 +236,7 @@ class FamilyValidatorBranchCoverageTest {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
         when(configuration.getMemberVerificationMandatoryForAll()).thenReturn(false);
 
-        assertThrows(CustomException.class, () -> validator.validateCreate(createReq));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateCreate(createReq));
     }
 
     @Test
@@ -247,7 +249,7 @@ class FamilyValidatorBranchCoverageTest {
                 .newFamilyHeadUserUuid("spouse")
                 .splittingMemberUserUuids(List.of("ghost"))
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateSplit(unknownMember, parentFamily));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateSplit(unknownMember, parentFamily));
 
         FamilySplitRequest headNotInList = FamilySplitRequest.builder()
                 .requestInfo(hofRequestInfo)
@@ -256,7 +258,7 @@ class FamilyValidatorBranchCoverageTest {
                 .newFamilyHeadUserUuid("hof")
                 .splittingMemberUserUuids(List.of("spouse"))
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateSplit(headNotInList, parentFamily));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateSplit(headNotInList, parentFamily));
 
         FamilySplitRequest splitEveryone = FamilySplitRequest.builder()
                 .requestInfo(hofRequestInfo)
@@ -265,7 +267,7 @@ class FamilyValidatorBranchCoverageTest {
                 .newFamilyHeadUserUuid("spouse")
                 .splittingMemberUserUuids(List.of("hof", "spouse", "child"))
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateSplit(splitEveryone, parentFamily));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateSplit(splitEveryone, parentFamily));
     }
 
     @Test
@@ -297,7 +299,7 @@ class FamilyValidatorBranchCoverageTest {
                 .mergingFamilyId("FAM-M")
                 .commonHeadUserUuid("hof")
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateMerge(merge, parentFamily, merging));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateMerge(merge, parentFamily, merging));
 
         merging.setStatus(FamilyStatus.ACTIVE);
         merging.setMembers(List.of(
@@ -327,6 +329,7 @@ class FamilyValidatorBranchCoverageTest {
 
     @Test
     void validateMemberProperties_urbanConsentAndPropertyDocument() {
+        Set<String> seenPropertyIds = new HashSet<>();
         FamilyRequest req = FamilyRequest.builder().requestInfo(hofRequestInfo).build();
         FamilyMember member = FamilyMember.builder().userUuid("hof").build();
         UserProperty urbanOk = UserProperty.builder()
@@ -340,15 +343,15 @@ class FamilyValidatorBranchCoverageTest {
                 .build();
         member.setProperties(List.of(urbanOk));
         assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
-                member, req, "pg.citya", new java.util.HashSet<String>()));
+                member, req, "pg.citya", seenPropertyIds));
 
         UserProperty ruralMissingDetail = UserProperty.builder()
                 .localityType("RURAL")
                 .ownershipType("INDIVIDUAL")
                 .build();
         member.setProperties(List.of(ruralMissingDetail));
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
-                member, req, "pg.citya", new java.util.HashSet<String>()));
+        CustomExceptionTestSupport.assertThrows( () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
+                member, req, "pg.citya", seenPropertyIds));
     }
 
     @Test
@@ -356,7 +359,7 @@ class FamilyValidatorBranchCoverageTest {
         FamilyMember member = FamilyMember.builder()
                 .vehicles(List.of(UserVehicleDetail.builder().vehicleNumber(" ").build()))
                 .build();
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberVehicles",
+        CustomExceptionTestSupport.assertThrows( () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberVehicles",
                 member, hofRequestInfo, "pg.citya"));
 
         member.setVehicles(List.of(UserVehicleDetail.builder()
@@ -371,16 +374,16 @@ class FamilyValidatorBranchCoverageTest {
 
     @Test
     void validateCreate_nullPayloadAndMatchingResidenceProperty() {
-        assertThrows(CustomException.class, () -> validator.validateCreate(null));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateCreate(null));
         FamilyRequest missingFamilyPayload = FamilyRequest.builder().requestInfo(hofRequestInfo).family(null).build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(missingFamilyPayload));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateCreate(missingFamilyPayload));
         FamilyValidator noUserClient = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, null);
         FamilyRequest withoutUserClient = FamilyRequest.builder()
                 .requestInfo(hofRequestInfo)
                 .family(Family.builder().tenantId("pg.citya").members(List.of(FamilyMember.builder()
                         .userUuid("hof").isHead(true).build())).build())
                 .build();
-        assertThrows(CustomException.class, () -> noUserClient.validateCreate(withoutUserClient));
+        CustomExceptionTestSupport.assertThrows( () -> noUserClient.validateCreate(withoutUserClient));
 
         FamilyMember head = FamilyMember.builder()
                 .userUuid("hof")
@@ -422,11 +425,11 @@ class FamilyValidatorBranchCoverageTest {
                 .members(List.of(FamilyMember.builder().userUuid("hof").isHead(true).active(true).relationshipWithHead("SELF").build()))
                 .build();
         FamilyRequest req = FamilyRequest.builder().requestInfo(hofRequestInfo).family(update).build();
-        assertThrows(CustomException.class, () -> validator.validateUpdate(req, existing));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateUpdate(req, existing));
 
         existing.setStatus(FamilyStatus.ACTIVE);
         when(familyRepository.findActiveFamilyIdsByMemberUuid("hof")).thenReturn(List.of("FAM-OTHER"));
-        assertThrows(CustomException.class, () -> validator.validateUpdate(req, existing));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateUpdate(req, existing));
     }
 
     @Test
@@ -460,7 +463,7 @@ class FamilyValidatorBranchCoverageTest {
     @Test
     void validateSplit_nullParentThrows() {
         FamilySplitRequest split = FamilySplitRequest.builder().parentFamilyId("FAM-X").build();
-        assertThrows(CustomException.class, () -> validator.validateSplit(split, null));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateSplit(split, null));
     }
 
     @Test
@@ -468,10 +471,10 @@ class FamilyValidatorBranchCoverageTest {
         when(configuration.getIsWorkflowEnabled()).thenReturn(true);
         Family workflowFamily = Family.builder().tenantId("pg.citya").workflow(new Workflow()).build();
         FamilyRequest workflowRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(workflowFamily).build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(workflowRequest));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateCreate(workflowRequest));
         Family emptyMembersFamily = Family.builder().tenantId("pg.citya").members(Collections.emptyList()).build();
         FamilyRequest emptyMembersRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(emptyMembersFamily).build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(emptyMembersRequest));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateCreate(emptyMembersRequest));
     }
 
     @Test
@@ -485,7 +488,7 @@ class FamilyValidatorBranchCoverageTest {
                 .build();
         when(familyRepository.findActiveFamilyIdsByMemberUuid("hof")).thenReturn(Collections.emptyList());
         FamilyRequest headMismatchRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(family).build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(headMismatchRequest));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateCreate(headMismatchRequest));
     }
 
     @Test
@@ -509,11 +512,12 @@ class FamilyValidatorBranchCoverageTest {
                         FamilyMember.builder().isHead(false).build())))
                 .build();
         FamilyRequest blankUuidRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(blankUuidFamily).build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(blankUuidRequest));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validateCreate(blankUuidRequest));
     }
 
     @Test
     void validateMemberProperties_missingRuralIdentifiers() {
+        Set<String> seenPropertyIds = new HashSet<>();
         FamilyRequest req = FamilyRequest.builder().requestInfo(hofRequestInfo).build();
         FamilyMember member = FamilyMember.builder().userUuid("hof").build();
         UserProperty rural = UserProperty.builder()
@@ -522,8 +526,8 @@ class FamilyValidatorBranchCoverageTest {
                 .ruralPropertyDetail(RuralPropertyDetail.builder().gramPanchayat(" ").villageName("V").build())
                 .build();
         member.setProperties(List.of(rural));
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
-                member, req, "pg.citya", new java.util.HashSet<String>()));
+        CustomExceptionTestSupport.assertThrows( () -> ReflectionTestUtils.invokeMethod(validator, "validateMemberProperties",
+                member, req, "pg.citya", seenPropertyIds));
     }
 
     @Test
@@ -578,6 +582,10 @@ class FamilyValidatorBranchCoverageTest {
                 .build();
         assertDoesNotThrow(() -> withCfg.validateSplit(split, parentFamily));
         verify(familyConfigurationService).validateUpyogNativeFamily(hofRequestInfo, "pg.citya");
+    }
+
+    private void invokeValidateUserDocument(String tenantId, UserDocument document) {
+        ReflectionTestUtils.invokeMethod(validator, "validateUserDocument", tenantId, document);
     }
 
     private static boolean bool(Object result) {

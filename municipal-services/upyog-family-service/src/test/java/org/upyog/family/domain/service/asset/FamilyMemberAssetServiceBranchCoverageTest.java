@@ -47,7 +47,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -56,6 +55,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -147,7 +147,7 @@ class FamilyMemberAssetServiceBranchCoverageTest {
                 .build();
         FamilyMember member = FamilyMember.builder().userUuid("u-1").properties(List.of(urban)).build();
         List<FamilyMember> members = List.of(member);
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> service.persistMemberAssets(members, "pg.citya", requestInfo));
     }
 
@@ -235,7 +235,7 @@ class FamilyMemberAssetServiceBranchCoverageTest {
         service.enrichFamilyMemberAssets(List.of(Family.builder().members(Collections.emptyList()).build()), requestInfo);
         FamilyMember noKey = FamilyMember.builder().userUuid("").build();
         List<Family> familiesMissingMemberId = List.of(Family.builder().tenantId("pg").members(List.of(noKey)).build());
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> service.enrichFamilyMemberAssets(familiesMissingMemberId, requestInfo));
     }
 

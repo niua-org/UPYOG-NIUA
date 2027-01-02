@@ -26,6 +26,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -63,14 +64,14 @@ class AddMemberValidatorBranchCoverageTest {
     @Test
     void validate_earlyFailureBranches() {
         AddMemberRequest req = AddMemberRequest.builder().familyId("F1").tenantId("pg").requestInfo(hofRi).build();
-        assertThrows(CustomException.class, () -> validator.validate(req, null));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, null));
         Family mergedFamily = Family.builder().status(FamilyStatus.MERGED).build();
-        assertThrows(CustomException.class, () -> validator.validate(req, mergedFamily));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, mergedFamily));
         RequestInfo nonHof = RequestInfo.builder().userInfo(User.builder().uuid("other").build()).build();
         req.setRequestInfo(nonHof);
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
         req.setRequestInfo(hofRi);
-        assertThrows(CustomException.class, () -> validator.validate(req, family)); // null member
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family)); // null member
     }
 
     @Test
@@ -102,17 +103,17 @@ class AddMemberValidatorBranchCoverageTest {
         family.setMembers(new java.util.ArrayList<>(List.of(
                 FamilyMember.builder().userUuid("hof").isHead(true).active(true).build(),
                 FamilyMember.builder().userUuid("dup").active(true).build())));
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         family.setMembers(List.of(FamilyMember.builder().userUuid("hof").isHead(true).active(true).build()));
         member.setUserUuid("other");
         member.setIsHead(true);
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("other")).thenReturn(List.of("F-OTHER"));
         member.setIsHead(false);
         member.setConsentToken("tok");
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
     }
 
     @Test
@@ -122,27 +123,27 @@ class AddMemberValidatorBranchCoverageTest {
         when(familyRepository.findActiveFamilyIdsByMemberUuid(anyString())).thenReturn(Collections.emptyList());
 
         member.setProperties(List.of(UserProperty.builder().localityType("").build()));
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         member.setProperties(List.of(UserProperty.builder().localityType("RURAL").ownershipType("OWNED")
                 .ruralPropertyDetail(RuralPropertyDetail.builder().gramPanchayat("").villageName("V").build()).build()));
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         member.setProperties(List.of(UserProperty.builder().localityType("URBAN").ownershipType("OWNED")
                 .urbanPropertyDetail(UrbanPropertyDetail.builder().upyogPropertyId("PT-1").build()).build()));
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         member.setProperties(List.of(UserProperty.builder().localityType("URBAN").ownershipType("OWNED")
                 .consentToken("consent").urbanPropertyDetail(UrbanPropertyDetail.builder().upyogPropertyId("PT-1").consentToken("c2").build()).build()));
         when(userClient.validatePropertyConsentToken(eq("PT-1"), anyString(), any())).thenReturn(false);
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         member.setProperties(List.of(UserProperty.builder().localityType("INVALID").ownershipType("OWNED").build()));
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         member.setProperties(null);
         member.setVehicles(List.of(UserVehicleDetail.builder().vehicleNumber("").build()));
-        assertThrows(CustomException.class, () -> validator.validate(req, family));
+        CustomExceptionTestSupport.assertThrows( () -> validator.validate(req, family));
 
         ReflectionTestUtils.invokeMethod(validator, "validateUserDocument", "pg", UserDocument.builder().filestoreId("f").build());
         ReflectionTestUtils.invokeMethod(validator, "validateCitizenDetails",
@@ -150,7 +151,10 @@ class AddMemberValidatorBranchCoverageTest {
                 hofRi, "pg");
         when(fileStoreClient.validateFileExists(anyString(), anyString())).thenReturn(false);
         UserDocument missingDocument = UserDocument.builder().filestoreId("missing").build();
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateUserDocument", "pg",
-                missingDocument));
+        CustomExceptionTestSupport.assertThrows(() -> invokeValidateUserDocument("pg", missingDocument));
+    }
+
+    private void invokeValidateUserDocument(String tenantId, UserDocument document) {
+        ReflectionTestUtils.invokeMethod(validator, "validateUserDocument", tenantId, document);
     }
 }

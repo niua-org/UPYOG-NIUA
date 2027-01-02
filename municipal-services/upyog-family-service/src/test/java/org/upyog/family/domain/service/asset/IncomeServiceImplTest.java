@@ -34,7 +34,6 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -43,6 +42,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Unit tests verifying business validations, security boundaries, and persistence workflows in {@link IncomeServiceImpl}.
@@ -221,7 +221,7 @@ class IncomeServiceImplTest {
     @Test
     @DisplayName("Should throw CustomException when creation request is null")
     void testCreateIncome_ThrowsException_WhenRequestNull() {
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(null));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(null));
         assertEquals(AssetConstants.ERROR_INVALID_INCOME_REQUEST, ex.getCode());
     }
 
@@ -236,7 +236,7 @@ class IncomeServiceImplTest {
                 .identifierType("PAN")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals(AssetConstants.ERROR_USER_UUID_REQUIRED, ex.getCode());
     }
 
@@ -254,7 +254,7 @@ class IncomeServiceImplTest {
                 .identifierType("PAN")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals(AssetConstants.ERROR_USER_NOT_FOUND, ex.getCode());
     }
 
@@ -271,7 +271,7 @@ class IncomeServiceImplTest {
                 .identifierType("PAN")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals("INVALID_TENANT_ID", ex.getCode());
     }
 
@@ -288,7 +288,7 @@ class IncomeServiceImplTest {
                 .identifierType("PAN")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals(AssetConstants.ERROR_INCOME_MANDATORY_FIELDS, ex.getCode());
     }
 
@@ -306,7 +306,7 @@ class IncomeServiceImplTest {
                 .identifierType("PAN")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals(AssetConstants.ERROR_INVALID_INCOME_REQUEST, ex.getCode());
     }
 
@@ -324,7 +324,7 @@ class IncomeServiceImplTest {
                 .identifierType("PASSPORT")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals(AssetConstants.ERROR_INVALID_INCOME_REQUEST, ex.getCode());
     }
 
@@ -373,7 +373,7 @@ class IncomeServiceImplTest {
                 .userUuid(TEST_USER_UUID)
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.updateIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.updateIncome(request));
         assertEquals(AssetConstants.ERROR_INCOME_NOT_FOUND, ex.getCode());
     }
 
@@ -392,7 +392,7 @@ class IncomeServiceImplTest {
                 .userUuid(TEST_USER_UUID)
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.updateIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.updateIncome(request));
         assertEquals(AssetConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
         verify(incomeRepository, never()).saveIncome(any());
     }
@@ -418,7 +418,7 @@ class IncomeServiceImplTest {
     void testSearchIncome_ThrowsException_WhenCriteriaEmpty() {
         IncomeSearchCriteria emptyCriteria = IncomeSearchCriteria.builder().build();
         RequestInfo requestInfo = createTestRequestInfo();
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.searchIncome(emptyCriteria, requestInfo));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.searchIncome(emptyCriteria, requestInfo));
         assertEquals(AssetConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
     }
 
@@ -519,7 +519,7 @@ class IncomeServiceImplTest {
                 .identifierValue("ABCDE1234F")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals(AssetConstants.ERROR_INVALID_INCOME_REQUEST, ex.getCode());
     }
 
@@ -537,7 +537,7 @@ class IncomeServiceImplTest {
                 .identifierType("PAN")
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.createIncome(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> incomeService.createIncome(request));
         assertEquals(AssetConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
     }
 

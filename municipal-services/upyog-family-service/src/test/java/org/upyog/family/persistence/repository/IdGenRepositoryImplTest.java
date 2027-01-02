@@ -17,6 +17,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 class IdGenRepositoryImplTest {
@@ -94,7 +95,7 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenHost()).thenReturn("");
 
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class, () -> idGenRepository.generateFamilyId(requestInfo, "pg.citya"));
+        CustomExceptionTestSupport.assertThrows( () -> idGenRepository.generateFamilyId(requestInfo, "pg.citya"));
     }
 
     @Test
@@ -103,7 +104,7 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenMemberIdName()).thenReturn(null);
 
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class, () -> idGenRepository.generateMemberIds(requestInfo, "pg.citya", 2));
+        CustomExceptionTestSupport.assertThrows( () -> idGenRepository.generateMemberIds(requestInfo, "pg.citya", 2));
     }
 
     @Test
@@ -132,7 +133,7 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenApplicationNum()).thenReturn(null);
 
         RequestInfo requestInfo = new RequestInfo();
-        CustomException ex = assertThrows(CustomException.class, () ->
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
                 idGenRepository.generateApplicationNo(requestInfo, "pg.citya"));
         assertEquals(org.upyog.family.util.FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(org.upyog.family.util.FamilyConstants.MSG_IDGEN_APPLICATION_NUM_NOT_CONFIGURED, ex.getMessage());
@@ -164,7 +165,7 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenRuralPropertyIdName()).thenReturn(null);
 
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class, () ->
+        CustomExceptionTestSupport.assertThrows( () ->
                 idGenRepository.generateRuralPropertyId(requestInfo, "pg.citya"));
     }
 
@@ -178,7 +179,7 @@ class IdGenRepositoryImplTest {
                 .thenReturn(Collections.emptyMap());
 
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class, () ->
+        CustomExceptionTestSupport.assertThrows( () ->
                 idGenRepository.getIdList(requestInfo, "pg.citya", "family.id", null, 1));
     }
 }

@@ -60,7 +60,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -71,6 +70,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Unit tests verifying schema/contract enhancements: batch hydration of addresses, generic owner
@@ -369,7 +369,7 @@ class FamilyEnhancementTest {
                 .thenThrow(new DataRetrievalFailureException("connection lost"));
 
         List<String> memberIds = List.of("MEM-1", "MEM-2");
-        CustomException ex = assertThrows(CustomException.class,
+        CustomException ex = CustomExceptionTestSupport.assertThrows(
                 () -> repository.findBankDetailsByMemberIds(memberIds));
         assertEquals(FamilyConstants.ERROR_DB_FETCH_FAILED, ex.getCode());
 
@@ -395,7 +395,7 @@ class FamilyEnhancementTest {
 
         List<Family> families = List.of(family);
         RequestInfo requestInfo = RequestInfo.builder().build();
-        CustomException ex = assertThrows(CustomException.class,
+        CustomException ex = CustomExceptionTestSupport.assertThrows(
                 () -> service.enrichFamilyMemberAssets(families, requestInfo));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION, ex.getMessage());

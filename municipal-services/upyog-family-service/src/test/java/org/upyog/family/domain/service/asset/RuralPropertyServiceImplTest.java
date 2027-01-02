@@ -28,7 +28,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,6 +37,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Unit tests verifying business validations, security boundaries, and persistence workflows in {@link RuralPropertyServiceImpl}.
@@ -236,7 +236,7 @@ class RuralPropertyServiceImplTest {
                 .ruralProperty(ruralDetail)
                 .build();
 
-        assertThrows(CustomException.class, () -> ruralPropertyService.createRuralProperty(request));
+        CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.createRuralProperty(request));
     }
 
     @Test
@@ -287,7 +287,7 @@ class RuralPropertyServiceImplTest {
                 .ruralProperty(RuralPropertyDetail.builder().gramPanchayat("GP").villageName("V").build())
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> ruralPropertyService.createRuralProperty(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.createRuralProperty(request));
         assertEquals(AssetConstants.ERROR_USER_UUID_REQUIRED, ex.getCode());
     }
 
@@ -303,7 +303,7 @@ class RuralPropertyServiceImplTest {
                 .ruralProperty(RuralPropertyDetail.builder().gramPanchayat("GP").villageName("V").build())
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> ruralPropertyService.createRuralProperty(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.createRuralProperty(request));
         assertEquals(AssetConstants.ERROR_USER_NOT_FOUND, ex.getCode());
     }
 
@@ -319,7 +319,7 @@ class RuralPropertyServiceImplTest {
                 .ruralProperty(RuralPropertyDetail.builder().gramPanchayat("GP").villageName(null).build())
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> ruralPropertyService.createRuralProperty(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.createRuralProperty(request));
         assertEquals(AssetConstants.ERROR_RURAL_PROPERTY_MANDATORY_FIELDS, ex.getCode());
     }
 
@@ -378,7 +378,7 @@ class RuralPropertyServiceImplTest {
                 .ruralProperty(RuralPropertyDetail.builder().gramPanchayat("GP").villageName("V").build())
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> ruralPropertyService.updateRuralProperty(updateRequest));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.updateRuralProperty(updateRequest));
         assertEquals(AssetConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
         verify(propertyRepository, never()).saveProperty(any());
     }
@@ -413,7 +413,7 @@ class RuralPropertyServiceImplTest {
         RuralPropertySearchCriteria criteria = new RuralPropertySearchCriteria();
 
         RequestInfo requestInfo = createTestRequestInfo();
-        CustomException ex = assertThrows(CustomException.class,
+        CustomException ex = CustomExceptionTestSupport.assertThrows(
                 () -> ruralPropertyService.searchRuralProperties(criteria, requestInfo));
         assertEquals(AssetConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
     }
@@ -474,7 +474,7 @@ class RuralPropertyServiceImplTest {
         when(propertyRepository.findRuralPropertyById(TEST_PROPERTY_ID)).thenReturn(existing);
 
         RequestInfo requestInfo = createTestRequestInfo();
-        CustomException ex = assertThrows(CustomException.class,
+        CustomException ex = CustomExceptionTestSupport.assertThrows(
                 () -> ruralPropertyService.deactivateRuralProperty(TEST_PROPERTY_ID, TEST_USER_UUID, requestInfo));
         assertEquals(AssetConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
         verify(propertyRepository, never()).updatePropertyStatus(any(), any(), any(), any());
@@ -495,7 +495,7 @@ class RuralPropertyServiceImplTest {
                         .build())
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> ruralPropertyService.createRuralProperty(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.createRuralProperty(request));
         assertEquals(AssetConstants.ERROR_CALLER_INFO_REQUIRED, ex.getCode());
     }
 
@@ -515,7 +515,7 @@ class RuralPropertyServiceImplTest {
                 .ruralProperty(RuralPropertyDetail.builder().gramPanchayat("GP").villageName("V").build())
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> ruralPropertyService.updateRuralProperty(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.updateRuralProperty(request));
         assertEquals(AssetConstants.ERROR_CALLER_INFO_REQUIRED, ex.getCode());
     }
 
@@ -529,7 +529,7 @@ class RuralPropertyServiceImplTest {
         when(propertyRepository.findRuralPropertyById(TEST_PROPERTY_ID)).thenReturn(existing);
 
         RequestInfo callerInfo = new RequestInfo();
-        CustomException ex = assertThrows(CustomException.class,
+        CustomException ex = CustomExceptionTestSupport.assertThrows(
                 () -> ruralPropertyService.deactivateRuralProperty(TEST_PROPERTY_ID, TEST_USER_UUID, callerInfo));
         assertEquals(AssetConstants.ERROR_CALLER_INFO_REQUIRED, ex.getCode());
     }
@@ -599,7 +599,7 @@ class RuralPropertyServiceImplTest {
                 .ruralProperty(RuralPropertyDetail.builder().gramPanchayat("GP").villageName("V").build())
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> ruralPropertyService.createRuralProperty(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> ruralPropertyService.createRuralProperty(request));
         assertEquals(AssetConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
     }
 

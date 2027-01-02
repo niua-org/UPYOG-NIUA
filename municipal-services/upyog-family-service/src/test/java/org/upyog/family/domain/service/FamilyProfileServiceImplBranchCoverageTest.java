@@ -41,11 +41,11 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -73,12 +73,12 @@ class FamilyProfileServiceImplBranchCoverageTest {
     @Test
     void resolveCallerUuid_andAadhaarHelpers() {
         RequestInfo missing = RequestInfo.builder().build();
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> ReflectionTestUtils.invokeMethod(service, "resolveCallerUuid", missing));
         RequestInfo ok = RequestInfo.builder().userInfo(User.builder().uuid("u1").build()).build();
         assertEquals("u1", ReflectionTestUtils.invokeMethod(service, "resolveCallerUuid", ok));
 
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> ReflectionTestUtils.invokeMethod(service, "requireNormalizedAadhaar", "bad"));
         assertNotNull(ReflectionTestUtils.invokeMethod(service, "requireNormalizedAadhaar", "234567890124"));
 
@@ -97,15 +97,15 @@ class FamilyProfileServiceImplBranchCoverageTest {
     void resolveActiveCitizenByAadhaar_branches() {
         RequestInfo ri = RequestInfo.builder().build();
         ReflectionTestUtils.setField(service, "userClient", null);
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> ReflectionTestUtils.invokeMethod(service, "resolveActiveCitizenByAadhaar", "234567890124", "pg", ri));
         ReflectionTestUtils.setField(service, "userClient", userClient);
         when(userClient.searchUserByAadhaar(anyString(), anyString(), any())).thenReturn(null);
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> ReflectionTestUtils.invokeMethod(service, "resolveActiveCitizenByAadhaar", "234567890124", "pg", ri));
         when(userClient.searchUserByAadhaar(anyString(), anyString(), any()))
                 .thenReturn(CitizenProfile.builder().uuid("u").active(false).build());
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> ReflectionTestUtils.invokeMethod(service, "resolveActiveCitizenByAadhaar", "234567890124", "pg", ri));
         when(userClient.searchUserByAadhaar(anyString(), anyString(), any()))
                 .thenReturn(CitizenProfile.builder().uuid("u").active(true).build());
@@ -123,8 +123,8 @@ class FamilyProfileServiceImplBranchCoverageTest {
         when(familyRepository.findActiveFamilyIdsByMemberUuid("caller")).thenReturn(List.of("FAM-X"));
         RequestInfo callerRequestInfo = RequestInfo.builder()
                 .userInfo(User.builder().uuid("caller").build()).build();
-        assertThrows(CustomException.class,
-                () -> ReflectionTestUtils.invokeMethod(service, "rejectCallerAlreadyInActiveFamily", "caller", callerRequestInfo, false));
+        CustomExceptionTestSupport.assertThrows(
+                () -> invokeRejectCallerAlreadyInActiveFamily("caller", callerRequestInfo, false));
 
         Family fam = Family.builder().tenantId("pg.citya").build();
         CitizenProfile citizen = CitizenProfile.builder().tenantId("pg.other").build();
@@ -143,7 +143,7 @@ class FamilyProfileServiceImplBranchCoverageTest {
         assertEquals("F1", byTenant.getFamilyId());
 
         when(familyRepository.findByFamilyIdAndTenantId("F2", "pg")).thenReturn(Optional.empty());
-        assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(service, "findFamily", "F2", "pg"));
+        CustomExceptionTestSupport.assertThrows( () -> ReflectionTestUtils.invokeMethod(service, "findFamily", "F2", "pg"));
 
         when(familyRepository.search(any(FamilySearchCriteria.class))).thenReturn(List.of(Family.builder().familyId("F3").build()));
         Family bySearch = ReflectionTestUtils.invokeMethod(service, "findFamily", "F3", null);
@@ -172,7 +172,7 @@ class FamilyProfileServiceImplBranchCoverageTest {
         assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "resolveAccessContext", family, "member", memberRi));
 
         RequestInfo outsider = RequestInfo.builder().userInfo(User.builder().uuid("x").build()).build();
-        assertThrows(CustomException.class,
+        CustomExceptionTestSupport.assertThrows(
                 () -> ReflectionTestUtils.invokeMethod(service, "resolveAccessContext", family, "x", outsider));
     }
 
@@ -263,5 +263,9 @@ class FamilyProfileServiceImplBranchCoverageTest {
         ReflectionTestUtils.setField(service, "responseInfoFactory", null);
         assertEquals("successful", ((org.egov.common.contract.response.ResponseInfo)
                 ReflectionTestUtils.invokeMethod(service, "buildResponseInfo", ri)).getStatus());
+    }
+
+    private void invokeRejectCallerAlreadyInActiveFamily(String callerUuid, RequestInfo requestInfo, boolean employeeFlow) {
+        ReflectionTestUtils.invokeMethod(service, "rejectCallerAlreadyInActiveFamily", callerUuid, requestInfo, employeeFlow);
     }
 }

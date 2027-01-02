@@ -33,12 +33,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -82,10 +82,10 @@ class StateFamilySyncServiceImplBranchCoverageTest {
 
     @Test
     void syncStateFamily_rejectsInvalidPayload() {
-        assertThrows(CustomException.class, () -> service.syncStateFamily(null));
+        CustomExceptionTestSupport.assertThrows( () -> service.syncStateFamily(null));
         StateFamilySyncRequest incompleteRequest = StateFamilySyncRequest.builder()
                 .stateFamily(StateFamily.builder().build()).build();
-        assertThrows(CustomException.class, () -> service.syncStateFamily(incompleteRequest));
+        CustomExceptionTestSupport.assertThrows( () -> service.syncStateFamily(incompleteRequest));
     }
 
     @Test
@@ -100,7 +100,7 @@ class StateFamilySyncServiceImplBranchCoverageTest {
 
         when(stateFamilySyncRepository.findByStateFamilyId("nope")).thenReturn(null);
         RequestInfo requestInfo = new RequestInfo();
-        assertThrows(CustomException.class, () -> service.getStateFamily(null, "nope", requestInfo));
+        CustomExceptionTestSupport.assertThrows( () -> service.getStateFamily(null, "nope", requestInfo));
     }
 
     @Test
