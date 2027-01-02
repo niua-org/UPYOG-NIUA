@@ -162,17 +162,20 @@ public class ReindexService {
 		String uri = indexerUtils.getESSearchURL(reindexRequest);
 		int from = 0;
 		int size = reindexRequest.getBatchSize() == null ? defaultPageSizeForReindex : reindexRequest.getBatchSize();
-		for (;;) {
+		boolean morePages;
+		do {
 			ReindexPageOutcome outcome = processReindexPage(reindexRequest, uri, from, size);
 			if (outcome == ReindexPageOutcome.FAILED) {
 				return;
 			}
 			if (outcome == ReindexPageOutcome.FINISHED) {
-				break;
+				morePages = false;
+			} else {
+				publishReindexProgress(reindexRequest, from);
+				from += size;
+				morePages = true;
 			}
-			publishReindexProgress(reindexRequest, from);
-			from += size;
-		}
+		} while (morePages);
 		publishReindexCompleted(reindexRequest);
 	}
 

@@ -248,7 +248,6 @@ public class DataTransformationService {
     private void enrichFromMdmsUri(DocumentContext documentContext, String kafkaJson, UriMapping uriMapping) {
         Object response;
         String uri = uriMapping.getPath();
-        Object request = null;
         try {
             if (uri.isEmpty()) {
                 uri = mdmsHost + mdmsEndpoint;

@@ -169,19 +169,22 @@ public class LegacyIndexService {
         log.info("JobStarted: " + legacyIndexRequest.getJobId());
         ObjectMapper mapper = indexerUtils.getObjectMapper();
         LegacyIndexLoopState state = new LegacyIndexLoopState(legacyIndexRequest, defaultPageSizeForLegacyindex);
-        for (;;) {
+        boolean morePages = true;
+        while (morePages) {
             if (state.shouldStopForMaxRecords()) {
-                break;
+                morePages = false;
+            } else {
+                LegacyIndexPageOutcome outcome = fetchLegacyIndexPage(legacyIndexRequest, mapper, state);
+                if (outcome == LegacyIndexPageOutcome.FAILED) {
+                    return;
+                }
+                if (outcome == LegacyIndexPageOutcome.FINISHED) {
+                    morePages = false;
+                } else {
+                    publishLegacyJobProgress(legacyIndexRequest, state.count);
+                    state.advanceOffset();
+                }
             }
-            LegacyIndexPageOutcome outcome = fetchLegacyIndexPage(legacyIndexRequest, mapper, state);
-            if (outcome == LegacyIndexPageOutcome.FAILED) {
-                return;
-            }
-            if (outcome == LegacyIndexPageOutcome.FINISHED) {
-                break;
-            }
-            publishLegacyJobProgress(legacyIndexRequest, state.count);
-            state.advanceOffset();
         }
         publishLegacyJobCompleted(legacyIndexRequest, state.count);
     }
