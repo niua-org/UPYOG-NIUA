@@ -9,6 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.InvalidDataAccessResourceUsageException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -236,7 +237,7 @@ class IdGenerationServiceCoverageTest {
 	void generateIdResponse_dbFormatLookupSwallowsErrors() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
 		when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any(), any()))
-				.thenThrow(new RuntimeException("db"));
+				.thenThrow(new EmptyResultDataAccessException(1));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", "STATIC-[d{2}]", 1);
 		IdGenerationRequest request = new IdGenerationRequest();
 		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());

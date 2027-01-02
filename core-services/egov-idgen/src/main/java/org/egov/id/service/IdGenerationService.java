@@ -203,7 +203,7 @@ public class IdGenerationService {
 					idFormat = rs;
 				}
 			}
-		} catch (Exception ex) {
+		} catch (DataAccessException ex) {
 			log.error("SQL error while trying to retrive format from DB", ex);
 		}
 		return idFormat;
