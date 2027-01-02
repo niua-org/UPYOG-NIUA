@@ -24,7 +24,7 @@
 		<!-- Sonar workflow on niua-org default branch runs package with -DskipTests -->
 		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 		<!-- Align Sonar new-code coverage with the JaCoCo bundle (DTOs/entities not in the report). -->
-		<sonar.coverage.exclusions>**/web/contract/**,**/domain/model/**,**/persistence/entity/**,**/config/FileStoreConstants.java,**/persistence/repository/FileStoreJpaRepository.java,**/repository/CloudFilesManager.java</sonar.coverage.exclusions>
+		<sonar.coverage.exclusions>**/web/contract/**,**/domain/model/**,**/persistence/entity/**,**/config/FileStoreConstants.java,**/persistence/repository/FileStoreJpaRepository.java</sonar.coverage.exclusions>
 		<egov.filestore.unit.tests.skip>false</egov.filestore.unit.tests.skip>
 	</properties>
 	<dependencies>

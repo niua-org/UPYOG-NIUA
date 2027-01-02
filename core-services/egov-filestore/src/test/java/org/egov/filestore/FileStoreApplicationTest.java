@@ -2,6 +2,7 @@ package org.egov.filestore;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.TimeZone;
 
@@ -12,6 +13,7 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 class FileStoreApplicationTest {
@@ -35,7 +37,9 @@ class FileStoreApplicationTest {
 		app.initialize();
 
 		MappingJackson2HttpMessageConverter converter = app.jacksonConverter();
-		assertNotNull(converter.getObjectMapper());
+		ObjectMapper httpMapper = converter.getObjectMapper();
+		assertNotNull(httpMapper);
+		assertTrue(httpMapper.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES));
 
 		ObjectMapper mapper = app.getObjectMapper();
 		assertNotNull(mapper);
