@@ -176,6 +176,45 @@
 		</plugins>
 	</build>
 	<profiles>
+		<!-- pull_request_target Sonar job on upstream master runs `mvn package -DskipTests`;
+		     run unit tests + JaCoCo report anyway so Sonar receives coverage. -->
+		<profile>
+			<id>run-unit-tests-when-ci-skips</id>
+			<activation>
+				<property>
+					<name>skipTests</name>
+					<value>true</value>
+				</property>
+			</activation>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.codehaus.mojo</groupId>
+						<artifactId>exec-maven-plugin</artifactId>
+						<version>3.5.0</version>
+						<executions>
+							<execution>
+								<id>run-tests-for-sonar-coverage</id>
+								<phase>prepare-package</phase>
+								<goals>
+									<goal>exec</goal>
+								</goals>
+								<configuration>
+									<executable>mvn</executable>
+									<arguments>
+										<argument>-B</argument>
+										<argument>-ntp</argument>
+										<argument>test</argument>
+										<argument>jacoco:report</argument>
+										<argument>-DskipTests=false</argument>
+									</arguments>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
 		<profile>
 			<id>security-scan</id>
 			<build>
