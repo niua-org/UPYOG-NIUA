@@ -51,7 +51,7 @@ class RbacPreCheckFilterHelperTest {
         Map<String, Object> body = (Map<String, Object>) Mono.from(helper.apply(exchange, Map.of())).block();
 
         assertThat(body).isNotNull();
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
     }
 
     @Test
@@ -63,7 +63,7 @@ class RbacPreCheckFilterHelperTest {
 
         Mono.from(helper.apply(exchange, Map.of())).block();
 
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(true);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, true);
     }
 
     @Test
@@ -75,6 +75,6 @@ class RbacPreCheckFilterHelperTest {
 
         Mono.from(helper.apply(exchange, Map.of())).block();
 
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
     }
 }

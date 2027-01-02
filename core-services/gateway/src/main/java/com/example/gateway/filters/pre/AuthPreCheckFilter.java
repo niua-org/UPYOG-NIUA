@@ -12,9 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
-
 import static com.example.gateway.constants.GatewayConstants.*;
+import static com.example.gateway.constants.GatewayRewriteTypes.MAP_STRING_OBJECT;
 
 @Slf4j
 @Component
@@ -56,7 +55,7 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(Map.class, Map.class, authPreCheckFilterHelper))
+                            .setRewriteFunction(MAP_STRING_OBJECT, MAP_STRING_OBJECT, authPreCheckFilterHelper))
                             .filter(exchange, chain);
         }
     }

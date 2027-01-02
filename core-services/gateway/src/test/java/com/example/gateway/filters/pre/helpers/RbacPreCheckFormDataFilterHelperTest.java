@@ -55,7 +55,7 @@ class RbacPreCheckFormDataFilterHelperTest {
                 (MultiValueMap<String, String>) Mono.from(helper.apply(exchange, body)).block();
 
         assertThat(result).isSameAs(body);
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
     }
 
     @Test
@@ -68,7 +68,7 @@ class RbacPreCheckFormDataFilterHelperTest {
 
         Mono.from(helper.apply(exchange, body)).block();
 
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(true);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, true);
     }
 
     @Test
@@ -81,6 +81,6 @@ class RbacPreCheckFormDataFilterHelperTest {
 
         Mono.from(helper.apply(exchange, body)).block();
 
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
     }
 }

@@ -59,7 +59,7 @@ class AuthPreCheckFilterTest {
 
         filter.filter(exchange, chain).block();
 
-        assertThat(attributes.get(AUTH_BOOLEAN_FLAG_NAME)).isEqualTo(Boolean.FALSE);
+        assertThat(attributes).containsEntry(AUTH_BOOLEAN_FLAG_NAME, Boolean.FALSE);
         verify(chain).filter(exchange);
     }
 
@@ -68,7 +68,7 @@ class AuthPreCheckFilterTest {
         when(requestPath.value()).thenReturn("/billing/_create");
         when(request.getHeaders()).thenReturn(new org.springframework.http.HttpHeaders());
         when(modifyRequestBodyFilterFactory.apply(any(ModifyRequestBodyGatewayFilterFactory.Config.class)))
-                .thenReturn((exchange, chain) -> chain.filter(exchange));
+                .thenReturn((ex, filterChain) -> filterChain.filter(ex));
 
         filter.filter(exchange, chain).block();
 

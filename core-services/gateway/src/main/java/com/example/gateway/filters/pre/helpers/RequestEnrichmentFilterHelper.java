@@ -1,6 +1,5 @@
 package com.example.gateway.filters.pre.helpers;
 
-import com.example.gateway.utils.CommonUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,20 +24,14 @@ import static com.example.gateway.utils.CommonUtils.isCustomAsyncUri;
 import static com.example.gateway.utils.CommonUtils.isRequestBodyCompatible;
 
 @Component
-public class RequestEnrichmentFilterHelper implements RewriteFunction<Map,Map> {
+public class RequestEnrichmentFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
-    private MultiStateInstanceUtil centralInstanceUtil;
-
-    private CommonUtils commonUtils;
-    private static final String FAILED_TO_ENRICH_REQUEST_BODY_MESSAGE = "Failed to enrich request body";
-    private static final String USER_SERIALIZATION_MESSAGE = "Failed to serialize user";
+    private final MultiStateInstanceUtil centralInstanceUtil;
     private static final String SKIPPED_BODY_ENRICHMENT_DUE_TO_NO_KNOWN_FIELD_MESSAGE =
             "Skipped enriching request body since request info field is not present.";
     private static final String BODY_ENRICHED_MESSAGE = "Enriched request payload.";
     private static final String ADDED_USER_INFO_TO_HEADER_MESSAGE = "Adding user info to header.";
-    private static final String EMPTY_STRING = "";
-    private static final String JSON_TYPE = "json";
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
     @Value("#{'${egov.custom.async.uris}'.split(',')}")
     private List<String> customAsyncUris;
@@ -47,16 +39,15 @@ public class RequestEnrichmentFilterHelper implements RewriteFunction<Map,Map> {
     private static final String USER_INFO_HEADER_NAME = "x-user-info";
     private static final String PASS_THROUGH_GATEWAY_HEADER_NAME = "x-pass-through-gateway";
     private static final String PASS_THROUGH_GATEWAY_HEADER_VALUE = "true";
-    private Logger logger = LoggerFactory.getLogger(this.getClass());
+    private final Logger logger = LoggerFactory.getLogger(this.getClass());
 
-    public RequestEnrichmentFilterHelper(MultiStateInstanceUtil centralInstanceUtil, CommonUtils commonUtils, ObjectMapper objectMapper) {
+    public RequestEnrichmentFilterHelper(MultiStateInstanceUtil centralInstanceUtil, ObjectMapper objectMapper) {
         this.centralInstanceUtil = centralInstanceUtil;
-        this.commonUtils = commonUtils;
         this.objectMapper = objectMapper;
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange exchange, Map body) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange exchange, Map<String, Object> body) {
 
         // Enrich User Info and Correlation Id in the request
         modifyRequestBody(exchange , body);
@@ -74,7 +65,7 @@ public class RequestEnrichmentFilterHelper implements RewriteFunction<Map,Map> {
             return Mono.just(body);
     }
 
-    private void addRequestHeaders(ServerWebExchange exchange , Map body) {
+    private void addRequestHeaders(ServerWebExchange exchange , Map<String, Object> body) {
         addCorrelationIdHeader(exchange);
         addUserInfoHeader(exchange,body);
         addPassThroughGatewayHeader(exchange);
@@ -83,67 +74,61 @@ public class RequestEnrichmentFilterHelper implements RewriteFunction<Map,Map> {
     private void addCorrelationIdHeader(ServerWebExchange exchange) {
 
         String correlationId = (String) exchange.getAttributes().get(CORRELATION_ID_KEY);
-        String TenantId = (String) exchange.getAttributes().get(TENANTID_MDC);
+        String tenantId = (String) exchange.getAttributes().get(TENANTID_MDC);
 
         exchange.getRequest().mutate()
                 .headers(httpHeaders -> {
                     httpHeaders.add(CORRELATION_ID_HEADER_NAME, correlationId);
-                    if (centralInstanceUtil.getIsEnvironmentCentralInstance()) {
-                        httpHeaders.add(REQUEST_TENANT_ID_KEY, TenantId);
+                    if (Boolean.TRUE.equals(centralInstanceUtil.getIsEnvironmentCentralInstance())) {
+                        httpHeaders.add(REQUEST_TENANT_ID_KEY, tenantId);
                     }
                 });
     }
 
-    private void addUserInfoHeader(ServerWebExchange exchange , Map body) {
+    private void addUserInfoHeader(ServerWebExchange exchange , Map<String, Object> body) {
         if (isUserInfoPresent(body) && !isRequestBodyCompatible(exchange.getRequest())) {
             User user = getUser(body);
             exchange.getRequest().mutate().headers(httpHeaders -> {
                 try {
                     httpHeaders.add(USER_INFO_HEADER_NAME, objectMapper.writeValueAsString(user));
                 } catch (JsonProcessingException e) {
-                    throw new RuntimeException(e);
+                    throw new CustomException("USER_SERIALIZATION_FAILED", "Failed to serialize user");
                 }
             });
             logger.debug(ADDED_USER_INFO_TO_HEADER_MESSAGE);
         }
     }
 
-    private User getUser(Map body) {
+    private User getUser(Map<String, Object> body) {
         RequestInfo requestInfo = objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
         return requestInfo.getUserInfo();
     }
     private void addPassThroughGatewayHeader(ServerWebExchange exchange) {
-        exchange.getRequest().mutate().headers(httpHeaders -> {
-            httpHeaders.add(PASS_THROUGH_GATEWAY_HEADER_NAME, PASS_THROUGH_GATEWAY_HEADER_VALUE);
-        });
+        exchange.getRequest().mutate().headers(httpHeaders ->
+            httpHeaders.add(PASS_THROUGH_GATEWAY_HEADER_NAME, PASS_THROUGH_GATEWAY_HEADER_VALUE));
     }
 
-    private boolean isUserInfoPresent(Map body) {
+    private boolean isUserInfoPresent(Map<String, Object> body) {
 
         if(Objects.isNull(body) || Objects.isNull(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE))){
-            return Boolean.FALSE;
+            return false;
         }
 
         RequestInfo requestInfo = objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class);
         return requestInfo.getUserInfo() != null;
     }
 
-    private void modifyRequestBody(ServerWebExchange exchange , Map body) {
+    private void modifyRequestBody(ServerWebExchange exchange , Map<String, Object> body) {
 
         if(!isRequestBodyCompatible(exchange.getRequest())) {
             return;
         }
-        try {
-            enrichRequestBody(exchange , body);
-        } catch (IOException e) {
-            logger.error(FAILED_TO_ENRICH_REQUEST_BODY_MESSAGE, e);
-            throw new CustomException("FAILED_TO_ENRICH_REQUEST_BODY", e.getMessage());
-        }
+        enrichRequestBody(exchange , body);
     }
 
-    private void enrichRequestBody(ServerWebExchange exchange , Map body) throws IOException {
+    private void enrichRequestBody(ServerWebExchange exchange , Map<String, Object> body) {
 
-        // TODO: Check for Camel case of requestInfo as well
+        // Deferred: also accept camelCase requestInfo when enriching the body.
         if(Objects.isNull(body) || Objects.isNull(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE))){
             logger.debug(SKIPPED_BODY_ENRICHMENT_DUE_TO_NO_KNOWN_FIELD_MESSAGE);
             return;

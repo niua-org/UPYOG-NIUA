@@ -6,7 +6,6 @@ import com.example.gateway.utils.UserAuthCache;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -30,23 +29,27 @@ public class CustomAsyncFilter implements GlobalFilter, Ordered {
 
     private static final String LOG_PREFIX = "GATEWAY_CPU_FIX";
 
-    @Value("#{'${egov.custom.async.uris}'.split(',')}")
-    private List<String> sourceUri;
+    private final List<String> sourceUri;
+    private final String topic;
+    private final ObjectMapper objectMapper;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final UserAuthCache userAuthCache;
+    private final GatewayCpuFixMetrics gatewayCpuFixMetrics;
 
-    @Value("${egov.custom.async.filter.topic}")
-    private String topic;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private KafkaTemplate<String, Object> kafkaTemplate;
-
-    @Autowired
-    private UserAuthCache userAuthCache;
-
-    @Autowired
-    private GatewayCpuFixMetrics gatewayCpuFixMetrics;
+    public CustomAsyncFilter(
+            @Value("#{'${egov.custom.async.uris}'.split(',')}") List<String> sourceUri,
+            @Value("${egov.custom.async.filter.topic}") String topic,
+            ObjectMapper objectMapper,
+            KafkaTemplate<String, Object> kafkaTemplate,
+            UserAuthCache userAuthCache,
+            GatewayCpuFixMetrics gatewayCpuFixMetrics) {
+        this.sourceUri = sourceUri;
+        this.topic = topic;
+        this.objectMapper = objectMapper;
+        this.kafkaTemplate = kafkaTemplate;
+        this.userAuthCache = userAuthCache;
+        this.gatewayCpuFixMetrics = gatewayCpuFixMetrics;
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {

@@ -9,10 +9,9 @@ import org.springframework.core.Ordered;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
-
 import static com.example.gateway.constants.GatewayConstants.FORM_DATA;
 import static com.example.gateway.constants.GatewayConstants.X_WWW_FORM_URLENCODED_TYPE;
+import static com.example.gateway.constants.GatewayRewriteTypes.MAP_STRING_OBJECT;
 
 public class PreHookFilter implements GlobalFilter, Ordered {
 
@@ -34,7 +33,7 @@ public class PreHookFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         } else {
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(Map.class, Map.class, preHookFilterHelper))
+                            .setRewriteFunction(MAP_STRING_OBJECT, MAP_STRING_OBJECT, preHookFilterHelper))
                             .filter(exchange, chain);
         }
 

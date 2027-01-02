@@ -22,17 +22,18 @@ Minimum ratios in `pom.xml` match the base branch (`0.57` line / `0.33` branch o
 - `ExceptionUtils`: `final` utility class, structured logging instead of `printStackTrace` (S1148), shared `InvalidAccessTokenException` literal.
 - Remove `System.out` debug noise in `EventLogRequest.getResponseBody` (S106).
 - Trim unused imports and redundant `@Slf4j` where a hand-rolled `Logger` is used (`ErrorFilter`, `ResponseEnhancementFilter`, `RequestEnrichmentFilterHelper`, filters/helpers batch).
+- Constructor injection on filters/utils (`CustomAsyncFilter`, `PostEventLogFilter`, `Producer`, `EventLoggerUtil`, `URLProvider`, `GatewayApplication`).
+- `RewriteFunction` / request body maps typed as `Map<String, Object>` across filter helpers and `EventLogRequest`.
+- Hook DTO JSON names preserved via `@JsonProperty` with conventional Java field names (`PreHookFilterRequest`, `PostHookFilterRequest`).
+- Cognitive complexity reduced in `CorrelationIdFilterHelper`, `CommonUtils`, and `ExceptionUtils` via private method extraction only.
+- `URLProvider` hook maps held on the component instance (no static mutation from instance methods).
 
 ## Deferred Sonar issues (fix would change behavior or risk)
 
 | Area | Typical rules | Why deferred |
 |------|---------------|--------------|
-| Field `@Autowired` on filters/utils | S6813 | Constructor injection changes Spring wiring and test doubles unless the whole module is refactored. |
-| `RewriteFunction<Map, Map>` raw types | S3740 | Generics change affects Spring Cloud Gateway filter factory bean types. |
-| JSON field names on hook models (`PostHookFilterRequest`, etc.) | S116 | Renames break external hook JSON payloads. |
-| Cognitive complexity / large method splits | S3776, S138 | Refactors risk subtle filter-order and reactive flow changes. |
 | `CustomAsyncFilter` publish `log.info` for path/topic/thread | S1312 / security hotspots | Downgrading logs changes operability used for CPU-fix diagnostics in production. |
-| Rate limiter / `URLProvider` / `ExceptionUtils` structural refactors | various | Not validated as neutral without full integration traffic. |
+| `RbacFilterHelper` missing-user path uses `RuntimeException` | S112 | Tests and error-filter mapping expect this type today. |
 
 No `@SuppressWarnings` or Sonar suppress comments were added in production code.
 

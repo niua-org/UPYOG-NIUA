@@ -4,7 +4,6 @@ import com.example.gateway.GatewayApplication;
 import com.example.gateway.config.GatewayCpuFixDiagnostics;
 import com.example.gateway.filters.post.CustomAsyncFilter;
 import com.example.gateway.filters.pre.helpers.AuthCheckFilterHelper;
-import com.example.gateway.filters.pre.helpers.RbacFilterHelper;
 import com.example.gateway.metrics.GatewayCpuFixMetrics;
 import com.example.gateway.model.CustomAsyncRequest;
 import com.example.gateway.utils.UserAuthCache;
@@ -22,7 +21,6 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
@@ -135,7 +133,7 @@ class GatewayRuntimeRegressionTest {
     }
 
     @Test
-    void customAsyncFilter_logoutRequest_invalidatesUserAuthCache() throws Exception {
+    void customAsyncFilter_logoutRequest_invalidatesUserAuthCache() {
         CustomAsyncFilter filter = configuredAsyncFilter();
         RequestInfo requestInfo = RequestInfo.builder().authToken("logout-token-1234").build();
         Map<String, Object> body = new HashMap<>();
@@ -193,8 +191,9 @@ class GatewayRuntimeRegressionTest {
     void customAsyncFilter_usesCustomAsyncUriGuard() throws Exception {
         String source = java.nio.file.Files.readString(
                 java.nio.file.Path.of("src/main/java/com/example/gateway/filters/post/CustomAsyncFilter.java"));
-        assertThat(source).contains("isCustomAsyncUri(requestPath, sourceUri)");
-        assertThat(source).contains(".sourceUri(requestPath)");
+        assertThat(source)
+                .contains("isCustomAsyncUri(requestPath, sourceUri)")
+                .contains(".sourceUri(requestPath)");
     }
 
     @Test
@@ -206,14 +205,13 @@ class GatewayRuntimeRegressionTest {
     }
 
     private CustomAsyncFilter configuredAsyncFilter() {
-        CustomAsyncFilter filter = new CustomAsyncFilter();
-        ReflectionTestUtils.setField(filter, "sourceUri", List.of(ASYNC_URI));
-        ReflectionTestUtils.setField(filter, "topic", "custom-async-topic");
-        ReflectionTestUtils.setField(filter, "objectMapper", new ObjectMapper());
-        ReflectionTestUtils.setField(filter, "kafkaTemplate", kafkaTemplate);
-        ReflectionTestUtils.setField(filter, "userAuthCache", userAuthCache);
-        ReflectionTestUtils.setField(filter, "gatewayCpuFixMetrics", metrics);
-        return filter;
+        return new CustomAsyncFilter(
+                List.of(ASYNC_URI),
+                "custom-async-topic",
+                new ObjectMapper(),
+                kafkaTemplate,
+                userAuthCache,
+                metrics);
     }
 
     private static ServerWebExchange exchangeForPath(String path) {

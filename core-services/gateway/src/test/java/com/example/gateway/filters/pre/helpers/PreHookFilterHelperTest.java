@@ -4,7 +4,6 @@ import com.example.gateway.utils.URLProvider;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.tracer.model.CustomException;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,9 +17,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.lang.reflect.Field;
 import java.net.URI;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -28,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,6 +41,9 @@ class PreHookFilterHelperTest {
     private ObjectMapper objectMapper;
 
     @Mock
+    private URLProvider urlProvider;
+
+    @Mock
     private ServerWebExchange exchange;
 
     @Mock
@@ -51,16 +52,11 @@ class PreHookFilterHelperTest {
     private PreHookFilterHelper helper;
 
     @BeforeEach
-    void setUp() throws Exception {
-        helper = new PreHookFilterHelper(restTemplate, objectMapper);
-        setStaticPreHooksMap(Map.of(REQUEST_URI, PRE_HOOK_URL));
+    void setUp() {
+        helper = new PreHookFilterHelper(restTemplate, objectMapper, urlProvider);
+        lenient().when(urlProvider.getUrlPreHooksMap()).thenReturn(Map.of(REQUEST_URI, PRE_HOOK_URL));
         when(exchange.getRequest()).thenReturn(request);
         when(request.getURI()).thenReturn(URI.create(REQUEST_URI));
-    }
-
-    @AfterEach
-    void tearDown() throws Exception {
-        setStaticPreHooksMap(null);
     }
 
     @Test
@@ -91,12 +87,11 @@ class PreHookFilterHelperTest {
     }
 
     @Test
-    void apply_preHookHttpError_throwsPreHookError() throws Exception {
-        Map<String, Object> body = Map.of("tenantId", "pg");
+    void apply_httpClientError_throwsPreHookError() throws JsonProcessingException {
+        Map<String, Object> body = Map.of("key", "value");
         when(objectMapper.writeValueAsString(body)).thenReturn("{}");
         when(restTemplate.postForObject(eq(PRE_HOOK_URL), any(), eq(String.class)))
-                .thenThrow(HttpClientErrorException.create(
-                        HttpStatus.BAD_REQUEST, "bad request", null, null, null));
+                .thenThrow(HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "bad", null, null, null));
 
         assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
                 .isInstanceOfSatisfying(CustomException.class, exception -> {
@@ -106,12 +101,11 @@ class PreHookFilterHelperTest {
     }
 
     @Test
-    void apply_preHookServerError_throwsPreHookError() throws Exception {
-        Map<String, Object> body = Map.of("tenantId", "pg");
+    void apply_httpServerError_throwsPreHookError() throws JsonProcessingException {
+        Map<String, Object> body = Map.of("key", "value");
         when(objectMapper.writeValueAsString(body)).thenReturn("{}");
         when(restTemplate.postForObject(eq(PRE_HOOK_URL), any(), eq(String.class)))
-                .thenThrow(HttpServerErrorException.create(
-                        HttpStatus.INTERNAL_SERVER_ERROR, "server error", null, null, null));
+                .thenThrow(HttpServerErrorException.create(HttpStatus.INTERNAL_SERVER_ERROR, "fail", null, null, null));
 
         assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
                 .isInstanceOfSatisfying(CustomException.class, exception ->
@@ -119,8 +113,8 @@ class PreHookFilterHelperTest {
     }
 
     @Test
-    void apply_unexpectedError_throwsPreHookError() throws Exception {
-        Map<String, Object> body = Map.of("tenantId", "pg");
+    void apply_genericException_throwsPreHookError() throws JsonProcessingException {
+        Map<String, Object> body = Map.of("key", "value");
         when(objectMapper.writeValueAsString(body)).thenReturn("{}");
         when(restTemplate.postForObject(eq(PRE_HOOK_URL), any(), eq(String.class)))
                 .thenThrow(new IllegalStateException("downstream unavailable"));
@@ -130,11 +124,5 @@ class PreHookFilterHelperTest {
                     assertThat(exception.getCode()).isEqualTo("PRE_HOOK_ERROR");
                     assertThat(exception.getMessage()).contains("downstream unavailable");
                 });
-    }
-
-    private static void setStaticPreHooksMap(Map<String, String> map) throws Exception {
-        Field field = URLProvider.class.getDeclaredField("urlPreHooksMap");
-        field.setAccessible(true);
-        field.set(null, map == null ? null : Collections.unmodifiableMap(map));
     }
 }

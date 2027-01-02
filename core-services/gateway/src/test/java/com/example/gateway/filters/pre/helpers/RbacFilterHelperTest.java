@@ -11,7 +11,6 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -34,13 +33,11 @@ import java.util.Set;
 import static com.example.gateway.constants.GatewayConstants.CORRELATION_ID_KEY;
 import static com.example.gateway.constants.GatewayConstants.CURRENT_REQUEST_SANITIZED_BODY;
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
-import static com.example.gateway.constants.GatewayConstants.TENANTID_MDC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -94,7 +91,7 @@ class RbacFilterHelperTest {
         when(objectMapper.convertValue(body.get(REQUEST_INFO_FIELD_NAME_PASCAL_CASE), RequestInfo.class))
                 .thenReturn(requestInfo);
 
-        assertThatThrownBy(() -> Mono.from(helper.apply(exchange, body)).block())
+        assertThatThrownBy(() -> blockApply(exchange, body))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("User information not found");
     }
@@ -139,6 +136,10 @@ class RbacFilterHelperTest {
         Role role = Role.builder().code("EMPLOYEE").name("Employee").tenantId(tenantId).build();
         User user = User.builder().uuid(uuid).tenantId(tenantId).roles(List.of(role)).build();
         return RequestInfo.builder().userInfo(user).build();
+    }
+
+    private void blockApply(ServerWebExchange exchange, Map<String, Object> body) {
+        Mono.from(helper.apply(exchange, body)).block();
     }
 
     private static ServerWebExchange exchangeFor(String path) {

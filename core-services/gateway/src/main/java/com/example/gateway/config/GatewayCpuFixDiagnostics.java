@@ -10,7 +10,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -35,7 +34,7 @@ public class GatewayCpuFixDiagnostics {
             @Value("${spring.kafka.producer.properties.max.block.ms}") long kafkaProducerMaxBlockMs) {
         this.userAuthCache = userAuthCache;
         this.metrics = metrics;
-        this.customAsyncUris = customAsyncUris.stream().map(String::trim).collect(Collectors.toList());
+        this.customAsyncUris = customAsyncUris.stream().map(String::trim).toList();
         this.userAuthCacheTtlSeconds = userAuthCacheTtlSeconds;
         this.userAuthCacheMaxSize = userAuthCacheMaxSize;
         this.kafkaProducerMaxBlockMs = kafkaProducerMaxBlockMs;

@@ -11,9 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
-
 import static com.example.gateway.constants.GatewayConstants.FORM_DATA;
+import static com.example.gateway.constants.GatewayRewriteTypes.MAP_STRING_OBJECT;
 import static com.example.gateway.constants.GatewayConstants.RBAC_BOOLEAN_FLAG_NAME;
 import static com.example.gateway.constants.GatewayConstants.X_WWW_FORM_URLENCODED_TYPE;
 
@@ -34,7 +33,7 @@ public class RbacFilter implements GlobalFilter , Ordered {
 
         Boolean rbacFlag = exchange.getAttribute(RBAC_BOOLEAN_FLAG_NAME);
 
-        if(rbacFlag) {
+        if(Boolean.TRUE.equals(rbacFlag)) {
             String contentType = exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
 
             // Skip body modification for multipart/form-data and application/x-www-form-urlencoded
@@ -46,7 +45,7 @@ public class RbacFilter implements GlobalFilter , Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                    .setRewriteFunction(Map.class, Map.class, rbacFilterHelper))
+                    .setRewriteFunction(MAP_STRING_OBJECT, MAP_STRING_OBJECT, rbacFilterHelper))
                     .filter(exchange, chain);
 
         }

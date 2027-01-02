@@ -16,7 +16,7 @@ import static com.example.gateway.constants.GatewayConstants.SKIP_RBAC;
 
 @Slf4j
 @Component
-public class RbacPreCheckFilterHelper implements RewriteFunction<Map,Map> {
+public class RbacPreCheckFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
 
     private List<String> anonymousEndpointsWhitelist;
@@ -29,7 +29,7 @@ public class RbacPreCheckFilterHelper implements RewriteFunction<Map,Map> {
     }
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange serverWebExchange, Map map) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange serverWebExchange, Map<String, Object> map) {
         String endPointPath = serverWebExchange.getRequest().getPath().value();
 
         if(applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath) || anonymousEndpointsWhitelist.contains(endPointPath)){

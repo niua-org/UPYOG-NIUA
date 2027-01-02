@@ -2,7 +2,6 @@ package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.utils.CommonUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.utils.MultiStateInstanceUtil;
 import org.egov.tracer.model.CustomException;
@@ -27,15 +26,12 @@ public class CorrIdFormDataFilterHelper implements RewriteFunction<MultiValueMap
 
     private MultiStateInstanceUtil centralInstanceUtil;
 
-    private ObjectMapper objectMapper;
-
     private CommonUtils commonUtils;
 
     public CorrIdFormDataFilterHelper(ApplicationProperties applicationProperties, MultiStateInstanceUtil centralInstanceUtil,
-                                      ObjectMapper objectMapper, CommonUtils commonUtils) {
+                                      CommonUtils commonUtils) {
         this.applicationProperties = applicationProperties;
         this.centralInstanceUtil = centralInstanceUtil;
-        this.objectMapper = objectMapper;
         this.commonUtils = commonUtils;
     }
 
@@ -44,16 +40,16 @@ public class CorrIdFormDataFilterHelper implements RewriteFunction<MultiValueMap
 
         String requestURI = exchange.getRequest().getPath().value();
         String requestPath = exchange.getRequest().getPath().toString();
-        Boolean isOpenRequest = applicationProperties.getOpenEndpointsWhitelist().contains(requestPath);
-        Boolean isMixModeRequest = applicationProperties.getMixedModeEndpointsWhitelist().contains(requestPath);
+        boolean isOpenRequest = applicationProperties.getOpenEndpointsWhitelist().contains(requestPath);
+        boolean isMixModeRequest = applicationProperties.getMixedModeEndpointsWhitelist().contains(requestPath);
 
-        if (centralInstanceUtil.getIsEnvironmentCentralInstance() && (isOpenRequest || isMixModeRequest)
+        if (Boolean.TRUE.equals(centralInstanceUtil.getIsEnvironmentCentralInstance()) && (isOpenRequest || isMixModeRequest)
                 && !requestURI.equalsIgnoreCase("/user/oauth/token")) {
             /*
              * Adding tenantid to header for open urls, authorized urls will get ovverrided
              * in RBAC filter
              */
-            Set<String> tenantIds = commonUtils.getTenantIdsFromRequest(exchange.getRequest(), body.toSingleValueMap());
+            Set<String> tenantIds = commonUtils.getTenantIdsFromRequest(exchange.getRequest(), new HashMap<>(body.toSingleValueMap()));
 
             if (CollectionUtils.isEmpty(tenantIds) && isOpenRequest) {
                 throw new CustomException("INVALID_TENANT_ID", "No tenantId in the request");

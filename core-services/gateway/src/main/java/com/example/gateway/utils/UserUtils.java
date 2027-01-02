@@ -62,7 +62,7 @@ public class UserUtils {
 
         final HttpHeaders headers = new HttpHeaders();
         headers.add(CORRELATION_ID_HEADER_NAME, correlationId);
-        if (multiStateInstanceUtil.getIsEnvironmentCentralInstance())
+        if (Boolean.TRUE.equals(multiStateInstanceUtil.getIsEnvironmentCentralInstance()))
             headers.add(REQUEST_TENANT_ID_KEY, tenantId);
         final HttpEntity<Object> httpEntity = new HttpEntity<>(userSearchRequest, headers);
 

@@ -32,12 +32,12 @@ class GatewayContractOfflineSmokeTest {
             contract = new Yaml().load(yamlIn);
         }
 
-        assertThat(contract.get("basePath")).isEqualTo("/gateway");
+        assertThat(contract).containsEntry("basePath", "/gateway");
         assertThat(contract).containsKeys("paths", "info");
 
         @SuppressWarnings("unchecked")
         Map<String, Object> paths = (Map<String, Object>) contract.get("paths");
-        assertThat(paths.keySet()).contains("/health", "/promethus");
+        assertThat(paths).containsKeys("/health", "/promethus");
 
         List<String> asyncUris = List.of(properties.getProperty("egov.custom.async.uris").split(","));
         assertThat(asyncUris).isNotEmpty();

@@ -1,6 +1,5 @@
 package com.example.gateway.filters.pre.helpers;
 
-import com.example.gateway.utils.CommonUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
@@ -26,7 +25,6 @@ import static com.example.gateway.constants.GatewayConstants.CORRELATION_ID_KEY;
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static com.example.gateway.constants.GatewayConstants.TENANTID_MDC;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -38,14 +36,11 @@ class RequestEnrichmentFilterHelperTest {
 
     @Mock
     private MultiStateInstanceUtil centralInstanceUtil;
-    @Mock
-    private CommonUtils commonUtils;
-
     private RequestEnrichmentFilterHelper helper;
 
     @BeforeEach
     void setUp() {
-        helper = new RequestEnrichmentFilterHelper(centralInstanceUtil, commonUtils, new ObjectMapper());
+        helper = new RequestEnrichmentFilterHelper(centralInstanceUtil, new ObjectMapper());
     }
 
     @Test

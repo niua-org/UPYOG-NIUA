@@ -11,9 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
-
 import static com.example.gateway.constants.GatewayConstants.AUTH_BOOLEAN_FLAG_NAME;
+import static com.example.gateway.constants.GatewayRewriteTypes.MAP_STRING_OBJECT;
 import static com.example.gateway.constants.GatewayConstants.FORM_DATA;
 import static com.example.gateway.constants.GatewayConstants.X_WWW_FORM_URLENCODED_TYPE;
 
@@ -35,7 +34,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
         Boolean doAuth = exchange.getAttribute(AUTH_BOOLEAN_FLAG_NAME);
 
-        if(doAuth) {
+        if(Boolean.TRUE.equals(doAuth)) {
 
             String contentType = exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
 
@@ -48,7 +47,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
 
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(Map.class, Map.class, authCheckFilterHelper))
+                            .setRewriteFunction(MAP_STRING_OBJECT, MAP_STRING_OBJECT, authCheckFilterHelper))
                     .filter(exchange, chain);
         }
         else {

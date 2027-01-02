@@ -53,8 +53,7 @@ class CorrIdFormDataFilterHelperTest {
 
     @BeforeEach
     void setUp() {
-        helper = new CorrIdFormDataFilterHelper(
-                applicationProperties, centralInstanceUtil, new ObjectMapper(), commonUtils);
+        helper = new CorrIdFormDataFilterHelper(applicationProperties, centralInstanceUtil, commonUtils);
         when(exchange.getRequest()).thenReturn(request);
         when(request.getPath()).thenReturn(requestPath);
         when(requestPath.value()).thenReturn("/filestore/v1/files");

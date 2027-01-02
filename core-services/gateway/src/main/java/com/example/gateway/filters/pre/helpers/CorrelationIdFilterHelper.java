@@ -25,15 +25,15 @@ import static com.example.gateway.constants.GatewayConstants.*;
 
 @Slf4j
 @Component
-public class CorrelationIdFilterHelper implements RewriteFunction<Map, Map> {
+public class CorrelationIdFilterHelper implements RewriteFunction<Map<String, Object>, Map<String, Object>> {
 
-    private ApplicationProperties applicationProperties;
+    private final ApplicationProperties applicationProperties;
 
-    private MultiStateInstanceUtil centralInstanceUtil;
+    private final MultiStateInstanceUtil centralInstanceUtil;
 
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper;
 
-    private CommonUtils commonUtils;
+    private final CommonUtils commonUtils;
 
     public CorrelationIdFilterHelper(ApplicationProperties applicationProperties, MultiStateInstanceUtil centralInstanceUtil,
                                      ObjectMapper objectMapper, CommonUtils commonUtils) {
@@ -45,29 +45,13 @@ public class CorrelationIdFilterHelper implements RewriteFunction<Map, Map> {
 
 
     @Override
-    public Publisher<Map> apply(ServerWebExchange exchange, Map body) {
+    public Publisher<Map<String, Object>> apply(ServerWebExchange exchange, Map<String, Object> body) {
         String requestURI = exchange.getRequest().getPath().value();
         String requestPath = exchange.getRequest().getPath().toString();
-        Boolean isOpenRequest = applicationProperties.getOpenEndpointsWhitelist().contains(requestPath);
-        Boolean isMixModeRequest = applicationProperties.getMixedModeEndpointsWhitelist().contains(requestPath);
+        boolean isOpenRequest = applicationProperties.getOpenEndpointsWhitelist().contains(requestPath);
+        boolean isMixModeRequest = applicationProperties.getMixedModeEndpointsWhitelist().contains(requestPath);
 
-        if (centralInstanceUtil.getIsEnvironmentCentralInstance() && (isOpenRequest || isMixModeRequest)
-                && !requestURI.equalsIgnoreCase("/user/oauth/token")) {
-            /*
-             * Adding tenantid to header for open urls, authorized urls will get ovverrided
-             * in RBAC filter
-             */
-            Set<String> tenantIds = getTenantIdsFromRequest(exchange.getRequest(), body);
-
-            if (CollectionUtils.isEmpty(tenantIds) && isOpenRequest) {
-                throw new CustomException("INVALID_TENANT_ID", "No tenantId in the request");
-            }
-
-            String tenantId = commonUtils.getLowLevelTenantIdFromSet(tenantIds);
-            MDC.put(TENANTID_MDC, tenantId);
-            exchange.getAttributes().put(TENANTID_MDC, tenantId);
-
-        }
+        enrichTenantForCentralOpenOrMixed(exchange, body, requestURI, isOpenRequest, isMixModeRequest);
 
         String correlationId = UUID.randomUUID().toString();
         MDC.put(CORRELATION_ID_KEY, correlationId);
@@ -80,43 +64,36 @@ public class CorrelationIdFilterHelper implements RewriteFunction<Map, Map> {
         return Mono.just(body);
     }
 
-    private Set<String> getTenantIdsFromRequest(ServerHttpRequest request, Map body) throws CustomException {
+    private void enrichTenantForCentralOpenOrMixed(ServerWebExchange exchange, Map<String, Object> body,
+                                                   String requestURI, boolean isOpenRequest, boolean isMixModeRequest) {
+        if (!Boolean.TRUE.equals(centralInstanceUtil.getIsEnvironmentCentralInstance())) {
+            return;
+        }
+        if (!(isOpenRequest || isMixModeRequest) || requestURI.equalsIgnoreCase("/user/oauth/token")) {
+            return;
+        }
+        /*
+         * Adding tenantid to header for open urls, authorized urls will get ovverrided
+         * in RBAC filter
+         */
+        Set<String> tenantIds = getTenantIdsFromRequest(exchange.getRequest(), body);
+
+        if (CollectionUtils.isEmpty(tenantIds) && isOpenRequest) {
+            throw new CustomException("INVALID_TENANT_ID", "No tenantId in the request");
+        }
+
+        String tenantId = commonUtils.getLowLevelTenantIdFromSet(tenantIds);
+        MDC.put(TENANTID_MDC, tenantId);
+        exchange.getAttributes().put(TENANTID_MDC, tenantId);
+    }
+
+    private Set<String> getTenantIdsFromRequest(ServerHttpRequest request, Map<String, Object> body) throws CustomException {
 
         Set<String> tenantIds = new HashSet<>();
 
         if (CommonUtils.isRequestBodyCompatible(request)) {
-
             try {
-                ObjectNode requestBody = objectMapper.convertValue(body, ObjectNode.class);
-
-                if (requestBody.has(REQUEST_INFO_FIELD_NAME_PASCAL_CASE))
-                    requestBody.remove(REQUEST_INFO_FIELD_NAME_PASCAL_CASE);
-
-                else if (requestBody.has(REQUEST_INFO_FIELD_NAME_CAMEL_CASE))
-                    requestBody.remove(REQUEST_INFO_FIELD_NAME_CAMEL_CASE);
-
-                List<String> tenants = new LinkedList<>();
-
-                for (JsonNode node : requestBody.findValues(REQUEST_TENANT_ID_KEY)) {
-                    if (node.getNodeType() == JsonNodeType.ARRAY) {
-                        node.elements().forEachRemaining(n -> tenants.add(n.asText()));
-                    } else if (node.getNodeType() == JsonNodeType.STRING) {
-                        tenants.add(node.asText());
-                    }
-                }
-
-                if (!tenants.isEmpty()) {
-                    tenants.forEach(tenant -> {
-                        if (tenant != null && !tenant.equalsIgnoreCase("null"))
-                            tenantIds.add(tenant);
-                    });
-                    
-                    if(tenantIds.isEmpty())
-                    	tenantIds.add("pg");
-                } else {
-                    setTenantIdsFromQueryParams(request.getQueryParams(), tenantIds);
-                }
-
+                collectTenantIdsFromJsonBody(request, body, tenantIds);
             } catch (Exception e) {
                 CustomException customException = new CustomException("REQUEST_PARSE_FAILED", "Failed to parse request at API gateway");
                 customException.setCode(HttpStatus.UNAUTHORIZED.toString());
@@ -130,10 +107,51 @@ public class CorrelationIdFilterHelper implements RewriteFunction<Map, Map> {
         return tenantIds;
     }
 
+    private void collectTenantIdsFromJsonBody(ServerHttpRequest request, Map<String, Object> body, Set<String> tenantIds) {
+        ObjectNode requestBody = objectMapper.convertValue(body, ObjectNode.class);
+        stripRequestInfoFromPayload(requestBody);
+
+        List<String> tenants = collectTenantStringsFromNodes(requestBody);
+
+        if (!tenants.isEmpty()) {
+            addNonNullTenants(tenants, tenantIds);
+            if(tenantIds.isEmpty())
+                tenantIds.add("pg");
+        } else {
+            setTenantIdsFromQueryParams(request.getQueryParams(), tenantIds);
+        }
+    }
+
+    private void stripRequestInfoFromPayload(ObjectNode requestBody) {
+        if (requestBody.has(REQUEST_INFO_FIELD_NAME_PASCAL_CASE))
+            requestBody.remove(REQUEST_INFO_FIELD_NAME_PASCAL_CASE);
+        else if (requestBody.has(REQUEST_INFO_FIELD_NAME_CAMEL_CASE))
+            requestBody.remove(REQUEST_INFO_FIELD_NAME_CAMEL_CASE);
+    }
+
+    private List<String> collectTenantStringsFromNodes(ObjectNode requestBody) {
+        List<String> tenants = new LinkedList<>();
+        for (JsonNode node : requestBody.findValues(REQUEST_TENANT_ID_KEY)) {
+            if (node.getNodeType() == JsonNodeType.ARRAY) {
+                node.elements().forEachRemaining(n -> tenants.add(n.asText()));
+            } else if (node.getNodeType() == JsonNodeType.STRING) {
+                tenants.add(node.asText());
+            }
+        }
+        return tenants;
+    }
+
+    private void addNonNullTenants(List<String> tenants, Set<String> tenantIds) {
+        tenants.forEach(tenant -> {
+            if (tenant != null && !tenant.equalsIgnoreCase("null"))
+                tenantIds.add(tenant);
+        });
+    }
+
     private void setTenantIdsFromQueryParams(MultiValueMap<String, String> queryParams, Set<String> tenantIds) throws CustomException {
 
         if (!CollectionUtils.isEmpty(queryParams) && queryParams.containsKey(REQUEST_TENANT_ID_KEY)
-                && queryParams.get(REQUEST_TENANT_ID_KEY).size() > 0) {
+                && !queryParams.get(REQUEST_TENANT_ID_KEY).isEmpty()) {
             String tenantId = queryParams.get(REQUEST_TENANT_ID_KEY).get(0);
             if (tenantId.contains(",")) {
                 tenantIds.addAll(Arrays.asList(tenantId.split(",")));

@@ -49,8 +49,7 @@ class EventLoggerUtilTest {
 
     @BeforeEach
     void setUp() {
-        eventLoggerUtil = new EventLoggerUtil();
-        injectProducer();
+        eventLoggerUtil = new EventLoggerUtil(producer);
         eventLoggerUtil.init();
     }
 
@@ -105,13 +104,4 @@ class EventLoggerUtilTest {
         return body;
     }
 
-    private void injectProducer() {
-        try {
-            var field = EventLoggerUtil.class.getDeclaredField("producer");
-            field.setAccessible(true);
-            field.set(eventLoggerUtil, producer);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException(exception);
-        }
-    }
 }

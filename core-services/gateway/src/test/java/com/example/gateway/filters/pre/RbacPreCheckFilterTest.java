@@ -44,10 +44,7 @@ class RbacPreCheckFilterTest {
         applicationProperties = new ApplicationProperties();
         applicationProperties.setOpenEndpointsWhitelist(List.of("/open"));
         applicationProperties.setMixedModeEndpointsWhitelist(List.of("/mixed"));
-        filter = new RbacPreCheckFilter(
-                modifyRequestBodyFilterFactory,
-                List.of("/anonymous"),
-                applicationProperties);
+        filter = new RbacPreCheckFilter(List.of("/anonymous"), applicationProperties);
         when(exchange.getRequest()).thenReturn(request);
         when(request.getPath()).thenReturn(requestPath);
         when(chain.filter(exchange)).thenReturn(Mono.empty());
@@ -61,7 +58,7 @@ class RbacPreCheckFilterTest {
 
         filter.filter(exchange, chain).block();
 
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
         verify(chain).filter(exchange);
     }
 
@@ -74,7 +71,7 @@ class RbacPreCheckFilterTest {
 
         filter.filter(exchange, chain).block();
 
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(false);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
     }
 
     @Test
@@ -85,6 +82,6 @@ class RbacPreCheckFilterTest {
 
         filter.filter(exchange, chain).block();
 
-        assertThat(attributes.get(RBAC_BOOLEAN_FLAG_NAME)).isEqualTo(true);
+        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, true);
     }
 }

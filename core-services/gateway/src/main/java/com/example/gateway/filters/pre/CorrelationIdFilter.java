@@ -1,6 +1,5 @@
 package com.example.gateway.filters.pre;
 
-import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.filters.pre.helpers.CorrIdFormDataFilterHelper;
 import com.example.gateway.filters.pre.helpers.CorrelationIdFilterHelper;
 import lombok.extern.slf4j.Slf4j;
@@ -14,9 +13,8 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
-
 import static com.example.gateway.constants.GatewayConstants.FORM_DATA;
+import static com.example.gateway.constants.GatewayRewriteTypes.MAP_STRING_OBJECT;
 import static com.example.gateway.constants.GatewayConstants.X_WWW_FORM_URLENCODED_TYPE;
 
 @Slf4j
@@ -29,16 +27,12 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
 
     private CorrIdFormDataFilterHelper correlationIdFormDataFilterHelper;
 
-    private ApplicationProperties applicationProperties;
-
     public CorrelationIdFilter(ModifyRequestBodyGatewayFilterFactory modifyRequestBodyGatewayFilter, CorrelationIdFilterHelper correlationIdFilterHelper,
-                               CorrIdFormDataFilterHelper correlationIdFormDataFilterHelper, ApplicationProperties applicationProperties) {
+                               CorrIdFormDataFilterHelper correlationIdFormDataFilterHelper) {
 
         this.modifyRequestBodyFilter = modifyRequestBodyGatewayFilter;
         this.correlationIdFilterHelper = correlationIdFilterHelper;
         this.correlationIdFormDataFilterHelper = correlationIdFormDataFilterHelper;
-
-        this.applicationProperties = applicationProperties;
     }
 
     @Override
@@ -57,7 +51,7 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
         }
         else {
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                            .setRewriteFunction(Map.class, Map.class, correlationIdFilterHelper))
+                            .setRewriteFunction(MAP_STRING_OBJECT, MAP_STRING_OBJECT, correlationIdFilterHelper))
                             .filter(exchange, chain);
         }
     }

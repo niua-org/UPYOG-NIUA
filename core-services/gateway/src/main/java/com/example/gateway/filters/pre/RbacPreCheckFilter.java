@@ -4,7 +4,6 @@ import com.example.gateway.config.ApplicationProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
-import org.springframework.cloud.gateway.filter.factory.rewrite.ModifyRequestBodyGatewayFilterFactory;
 import org.springframework.core.Ordered;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -18,14 +17,11 @@ import static com.example.gateway.constants.GatewayConstants.*;
 @Component
 public class RbacPreCheckFilter implements GlobalFilter, Ordered {
 
-    private ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter;
-
     private final List<String> anonymousEndpointsWhitelist;
 
     private final ApplicationProperties applicationProperties;
 
-    public RbacPreCheckFilter(ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter, List<String> anonymousEndpointsWhitelist, ApplicationProperties applicationProperties) {
-        this.modifyRequestBodyFilter = modifyRequestBodyFilter;
+    public RbacPreCheckFilter(List<String> anonymousEndpointsWhitelist, ApplicationProperties applicationProperties) {
         this.anonymousEndpointsWhitelist = anonymousEndpointsWhitelist;
         this.applicationProperties = applicationProperties;
     }
@@ -47,7 +43,7 @@ public class RbacPreCheckFilter implements GlobalFilter, Ordered {
         if(applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath)
             || (anonymousEndpointsWhitelist != null && anonymousEndpointsWhitelist.contains(endPointPath))
             || applicationProperties.getMixedModeEndpointsWhitelist().contains(endPointPath)
-            || (authFlag != null && !authFlag)) {  // If Auth is false, RBAC must be false
+            || Boolean.FALSE.equals(authFlag)) {
             exchange.getAttributes().put(RBAC_BOOLEAN_FLAG_NAME, false);
             log.info("RBAC PRE-CHECK: {} - RBAC DISABLED (open/anonymous/mixed-mode or auth disabled)", endPointPath);
         }

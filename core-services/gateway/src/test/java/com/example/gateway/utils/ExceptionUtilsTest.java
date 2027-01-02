@@ -29,7 +29,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ExceptionUtilsTest {
@@ -45,7 +44,7 @@ class ExceptionUtilsTest {
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.NOT_FOUND);
         Map<String, Object> error = firstError(fixture.body());
-        assertThat(error.get("code")).isEqualTo("ResourceNotFoundException");
+        assertThat(error).containsEntry("code", "ResourceNotFoundException");
         assertThat(String.valueOf(error.get("message"))).contains("/missing-resource");
     }
 
@@ -89,8 +88,8 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.BAD_GATEWAY);
-        assertThat(firstError(fixture.body()).get("code")).isEqualTo("ResourceAccessException");
-        assertThat(firstError(fixture.body()).get("message")).isEqualTo("The backend service is unreachable");
+        assertThat(firstError(fixture.body())).containsEntry("code", "ResourceAccessException");
+        assertThat(firstError(fixture.body())).containsEntry("message", "The backend service is unreachable");
     }
 
     @Test
@@ -101,7 +100,7 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.BAD_GATEWAY);
-        assertThat(firstError(fixture.body()).get("code")).isEqualTo("HttpHostConnectException");
+        assertThat(firstError(fixture.body())).containsEntry("code", "HttpHostConnectException");
     }
 
     @Test
@@ -112,7 +111,7 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
-        assertThat(firstError(fixture.body()).get("message")).isEqualTo("missing user");
+        assertThat(firstError(fixture.body())).containsEntry("message", "missing user");
     }
 
     /**
@@ -161,7 +160,7 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.UNAUTHORIZED);
-        assertThat(firstError(fixture.body()).get("code")).isEqualTo("InvalidAccessTokenException");
+        assertThat(firstError(fixture.body())).containsEntry("code", "InvalidAccessTokenException");
     }
 
     @Test
@@ -172,7 +171,7 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-        assertThat(firstError(fixture.body()).get("message")).isEqualTo("Rate limit exceeded");
+        assertThat(firstError(fixture.body())).containsEntry("message", "Rate limit exceeded");
     }
 
     @Test
@@ -183,7 +182,7 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.BAD_REQUEST);
-        assertThat(firstError(fixture.body()).get("message")).isEqualTo("Bad request");
+        assertThat(firstError(fixture.body())).containsEntry("message", "Bad request");
     }
 
     @Test
@@ -195,7 +194,7 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.UNAUTHORIZED);
-        assertThat(firstError(fixture.body()).get("message")).isEqualTo("tenant rejected");
+        assertThat(firstError(fixture.body())).containsEntry("message", "tenant rejected");
     }
 
     @Test
@@ -206,7 +205,7 @@ class ExceptionUtilsTest {
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
-        assertThat(firstError(fixture.body()).get("code")).isEqualTo("IllegalStateException");
+        assertThat(firstError(fixture.body())).containsEntry("code", "IllegalStateException");
     }
 
     @Test
