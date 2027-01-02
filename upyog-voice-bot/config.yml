@@ -15,6 +15,47 @@ barge_in_v2:
   enabled: true
 
 # ============================================================
+# Bhashini Single Multilingual ASR (Speech-to-Text)
+# ============================================================
+# Uses one multilingual Bhashini ASR model for Hindi, English, and Hinglish mix.
+# Outputs Hinglish/English text so existing detect_language(), RAG, and TTS work unchanged.
+bhashini_asr:
+  enabled: true
+  service_id: "bhashini/bodhan/asr-transcribe-flex"
+  source_language: "hi"
+  sampling_rate: 16000
+  timeout_sec: 15
+  hinglish_output: true
+  post_processors: ["itn", "transliteration"]
+  rate_limit_per_min: 30
+  max_wav_bytes: 655360
+  debug_log_transcript: false
+
+# ============================================================
+# Voice Capture & VAD Configuration (served via GET /voice/config)
+# ============================================================
+voice:
+  audio:
+    sample_rate: 16000
+    channels: 1
+    frame_size: 512
+  vad:
+    silence_timeout_ms: 1400
+    max_utterance_ms: 12000
+    min_speech_ms: 250
+    speech_rms_threshold: 0.015
+    max_pre_frames: 12
+    initial_noise_floor: 0.006
+
+# ============================================================
+# TTS Limits, Rate Limiting & Worker Pool Configuration
+# ============================================================
+tts:
+  max_chars: 8000
+  rate_limit_per_min: 60
+  max_concurrent_workers: 6
+
+# ============================================================
 # System Messages & Intent Responses Configuration
 # ============================================================
 system_messages:

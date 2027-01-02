@@ -78,37 +78,12 @@ def _maybe_tts(text: str, user_language: str, session_id: str = "default", skip_
         return None
     return text_to_speech(text, user_language)
 
-# ====================================================================
-# CONFIG DEFAULTS & WORKFLOW METADATA REGISTRY
-# ====================================================================
-
-DEFAULT_WORKFLOW_INTENTS = [
-    "grievance_candidate", "grievance_status_candidate", "grievance_confirm",
-    "adv_candidate", "adv_status_candidate", "booking_candidate", "adv_confirm", "booking_confirm"
-]
-
-DEFAULT_QUESTION_STARTERS = [
-    "what", "how", "why", "when", "where", "who", "which", "whose", "whom",
-    "can i", "could you", "tell me", "explain", "meaning",
-    "kya", "kaise", "kab", "kahan", "kyun", "kis", "batao", "bataiye"
-]
-
-DEFAULT_GOODBYE_KEYWORDS = [
-    "bye", "goodbye", "exit", "quit", "tata", "alvida", "see you", "done for now", "band karo"
-]
-
-WORKFLOW_METADATA = {
-    "adv_booking": {
-        "draft_key": "draft_booking",
-        "display_name": "Advertisement Booking",
-        "display_name_hi": "विज्ञापन बुकिंग",
-    },
-    "grievance": {
-        "draft_key": "draft_grievance",
-        "display_name": "Grievance",
-        "display_name_hi": "शिकायत",
-    },
-}
+from services.constants import (
+    DEFAULT_WORKFLOW_INTENTS,
+    DEFAULT_QUESTION_STARTERS,
+    DEFAULT_GOODBYE_KEYWORDS,
+    WORKFLOW_METADATA,
+)
 
 def load_intent_prefix_mapping()->Dict[str,str]:
     """Dynamically builds intent prefix-to-plugin mapping from registered workflows.
