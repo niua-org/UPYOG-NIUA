@@ -22,6 +22,15 @@ export const TPService = {
         userService: auth === false ? auth : true,
         params: { tenantId, ...filters },
       }),
+      detailSearch: ({ tenantId, filters, auth }) =>
+      Request({
+        url: Urls.tp.detailSearch,
+        useCache: false,
+        method: "POST",
+        auth: auth === false ? auth : true,
+        userService: auth === false ? auth : true,
+        params: { tenantId, ...filters },
+      }),
        update: (details, tenantId) =>
       Request({
         url: Urls.tp.update,
@@ -43,7 +52,6 @@ export const TPService = {
       userService: true,
     }),
 };
-
 
 
 

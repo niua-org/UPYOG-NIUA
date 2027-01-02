@@ -1,5 +1,5 @@
 
-import {Card,CardHeader,CardSubHeader,CheckBox,LinkButton,Row,StatusTable,SubmitBar, EditIcon} from "@nudmcdgnpm/digit-ui-react-components";
+import {Card,CardHeader,CardSubHeader,CheckBox,LinkButton,ProfileUpdateConsentModal,Row,StatusTable,SubmitBar, EditIcon} from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { checkForNA, CNDDocumnetPreview, getOrderDocuments } from "../../../utils";
@@ -11,7 +11,6 @@ In Parent Component,  we are passing the data as a props coming through params (
 */
 
   const ActionButton = ({ jumpTo }) => {
-    const { t } = useTranslation();
     const navigate = Digit.Hooks.useCustomNavigate();
     function routeTo() {
       navigate(jumpTo);
@@ -22,13 +21,37 @@ In Parent Component,  we are passing the data as a props coming through params (
   };
 
 
-  const CndCheckPage = ({ onSubmit, value = {} }) => {
+  /**
+   * Summary / review screen rendered before submitting a CND pickup request.
+   * Prompts citizen users for profile-update consent when editable applicant fields differ
+   * from their logged-in profile; employees always submit `applicantDetail` directly.
+   *
+   * @param {Object} props Component props.
+   * @param {Function} props.onSubmit Submission callback invoked with `{ updateProfileConsent }`.
+   * @param {Object} [props.value={}] Session form data (`owner`, `address`, `propertyNature`, `wasteType`).
+   * @param {boolean} [props.isSubmitting=false] Disables submit and modal actions while submission is in flight.
+   * @returns {React.ReactElement} Summary card and optional profile consent modal.
+   */
+  const CndCheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
     const { t } = useTranslation();
-    const {owner,address,propertyNature, wasteType, addressDetails} = value;
+    const {owner, address, propertyNature, wasteType} = value;
     const [agree, setAgree] = useState(false);
+    const [showConsentModal, setShowConsentModal] = useState(false);
 
     const setdeclarationhandler = () => {
       setAgree(!agree);
+    };
+
+    const userInfo = Digit.UserService.getUser()?.info || {};
+    const isCitizen = userInfo?.type === "CITIZEN";
+    const isApplicantModified = isCitizen && Digit.Utils.isApplicantDetailsModified(owner, userInfo);
+
+    const handleSubmitClick = () => {
+      if (isApplicantModified) {
+        setShowConsentModal(true);
+      } else {
+        onSubmit({ updateProfileConsent: false });
+      }
     };
 
     const columnName = [
@@ -139,39 +162,14 @@ In Parent Component,  we are passing the data as a props coming through params (
          
           <CardSubHeader>{t("ADDRESS_DEATILS")}</CardSubHeader>
           <StatusTable style={cndStyles.rowStyle}>
-          <Row
-              label={t("HOUSE_NO")}
-              text={`${t(checkForNA(address?.houseNo|| addressDetails?.selectedAddressStatement?.houseNumber))}`}
-              // actionButton={<ActionButton jumpTo={`/cnd-ui/citizen/cnd/apply/address-details`} />}
-              />
-          <Row
-              label={t("ADDRESS_LINE1")}
-              text={`${t(checkForNA(address?.addressLine1 || addressDetails?.selectedAddressStatement?.address ))}`}
-              />
+            {Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ key, title, value }, index) => (
               <Row
-              label={t("ADDRESS_LINE2")}
-              text={`${t(checkForNA(address?.addressLine2|| addressDetails?.selectedAddressStatement?.address2))}`}
+                key={key}
+                label={title}
+                text={value}
+                actionButton={index === 0 ? <ActionButton jumpTo={`/cnd-ui/citizen/cnd/apply/address-details`} /> : undefined}
               />
-              <Row
-              label={t("CITY")}
-              text={`${t(checkForNA(address?.city?.city?.name|| addressDetails?.selectedAddressStatement?.city ))}`}
-              />
-              <Row
-              label={t("LOCALITY")}
-              text={`${t(checkForNA(address?.locality?.i18nKey|| addressDetails?.selectedAddressStatement?.locality ))}`}
-              />
-              <Row
-              label={t("PINCODE")}
-              text={`${t(checkForNA(address?.pincode|| addressDetails?.selectedAddressStatement?.pinCode ))}`}
-              />
-              <Row
-              label={t("LANDMARK")}
-              text={`${t(checkForNA(address?.landmark|| addressDetails?.selectedAddressStatement?.landmark))}`}
-              />
-              <Row
-              label={t("STREET_NAME")}
-              text={`${t(checkForNA(address?.streetName|| addressDetails?.selectedAddressStatement?.streetName))}`}
-              />
+            ))}
           </StatusTable>
           {applicationDocs.length > 0 &&
            <CardSubHeader>{t("CND_DOC_DETAILS")}</CardSubHeader>
@@ -187,8 +185,24 @@ In Parent Component,  we are passing the data as a props coming through params (
             styles={cndStyles.checkBox}
           />
         </div>
-        <SubmitBar label={t("COMMON_BUTTON_SUBMIT")} onSubmit={onSubmit} disabled={!agree} />
+        <SubmitBar label={t("COMMON_BUTTON_SUBMIT")} onSubmit={handleSubmitClick} disabled={!agree || isSubmitting} />
       </Card>
+      <ProfileUpdateConsentModal
+        t={t}
+        open={showConsentModal}
+        header="COMMON_PERSONAL_DETAILS"
+        message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
+        isDisabled={isSubmitting}
+        onClose={() => setShowConsentModal(false)}
+        onDecline={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: false });
+        }}
+        onConfirm={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: true });
+        }}
+      />
      </React.Fragment>
     );
   };

@@ -1,7 +1,15 @@
+/**
+ * @fileoverview Collects tree-pruning request details from the citizen.
+ * @module wt/pageComponents/TreePruningRequestDetails
+ */
 import React, { useEffect, useState } from "react";
 import { FormStep, CardLabel, UploadFile, Dropdown, GeoLocationWithDigipin } from "@nudmcdgnpm/digit-ui-react-components";
 import { TPService } from "../../../../libraries/src/services/elements/TP";
 
+/**
+ * Collects tree-pruning request details from the citizen.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const TreePruningRequestDetails = ({ t, config, onSelect, userType, formData }) => {
   const user = Digit.UserService.getUser().info;
   const [reasonOfPruning, setReasonOfPruning] = useState(formData?.treePruningRequestDetails?.reasonOfPruning || "");

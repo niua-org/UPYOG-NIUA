@@ -1,5 +1,6 @@
 package org.egov.wf.service;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doNothing;
@@ -165,7 +166,8 @@ class StatusUpdateServiceTest {
 
         ArrayList<ProcessStateAndAction> processStateAndActionList = new ArrayList<>();
         processStateAndActionList.add(processStateAndAction);
-
+        assertThrows(NullPointerException.class,
+                () -> this.statusUpdateService.updateStatus(requestInfo, processStateAndActionList));
     }
 }
 

@@ -1,4 +1,4 @@
-import { CitizenHomeCard, PTIcon, ApplicantDetails } from "@nudmcdgnpm/digit-ui-react-components";
+import { CitizenHomeCard, PTIcon, ApplicantDetails, UserAddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -29,13 +29,12 @@ import FacilityCentreCreationDetails from "./pages/employee/FacilityCentre/Facil
 import PickupArrivalDetails from "./pageComponents/PickupArrivalDetails";
 import DisposeDetails from "./pageComponents/DisposeDetails";
 import FacilitySubmissionResponse from "./pages/employee/FacilityCentre/FacilitySubmissionResponse";
-import Address from "./pageComponents/Address";
 import { ReportSearchApplication, EnhancedReport } from "@nudmcdgnpm/digit-ui-module-reports";
-import AddressDetails from "./pageComponents/AddressDetails";
 
 
 const componentsToRegister = {
   ApplicantDetails,
+  UserAddressDetails,
   CndCreate,
   CndRequirementDetails,
   LocationPopup,
@@ -43,7 +42,6 @@ const componentsToRegister = {
   RequestPickup,
   WasteType,
   MultiSelectDropdown,
-  AddressDetails,
   CndCheckPage,
   CndAcknowledgement,
   MyRequests,
@@ -59,7 +57,6 @@ const componentsToRegister = {
   PickupArrivalDetails,
   DisposeDetails,
   FacilitySubmissionResponse,
-  Address,
   EnhancedReport,
   ReportSearchApplication
   };

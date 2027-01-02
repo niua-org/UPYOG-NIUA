@@ -40,7 +40,9 @@ class BusinessServiceValidatorTest {
 
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(new ArrayList<>());
-
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> this.businessServiceValidator.validateCreateRequest(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
     }
 
 
@@ -51,7 +53,9 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(new BusinessService());
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-
+        assertThrows(NullPointerException.class,
+                () -> this.businessServiceValidator.validateCreateRequest(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
     }
 
 
@@ -125,7 +129,9 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(null);
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-
+        assertThrows(NullPointerException.class,
+                () -> this.businessServiceValidator.validateCreateRequest(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
     }
 
 
@@ -211,7 +217,11 @@ class BusinessServiceValidatorTest {
                 "Business", "Get Uri", "Post Uri", 1L, states, new AuditDetails()));
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList1);
-
+        assertThrows(NullPointerException.class,
+                () -> this.businessServiceValidator.validateCreateRequest(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
+        verify(this.businessServiceRepository)
+                .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any());
     }
 
 
@@ -221,7 +231,9 @@ class BusinessServiceValidatorTest {
     void testValidateUpdate() {
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(new ArrayList<>());
-
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> this.businessServiceValidator.validateUpdate(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
     }
 
 
@@ -233,7 +245,9 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(new BusinessService());
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-
+        assertThrows(NullPointerException.class,
+                () -> this.businessServiceValidator.validateUpdate(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
     }
 
 
@@ -272,7 +286,11 @@ class BusinessServiceValidatorTest {
                 "Business", "Get Uri", "Post Uri", 4L, states, new AuditDetails()));
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList1);
-
+        assertThrows(NullPointerException.class,
+                () -> this.businessServiceValidator.validateUpdate(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
+        verify(this.businessServiceRepository)
+                .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any());
     }
 
 
@@ -309,7 +327,9 @@ class BusinessServiceValidatorTest {
         businessServiceList.add(null);
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList);
-
+        assertThrows(NullPointerException.class,
+                () -> this.businessServiceValidator.validateUpdate(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
     }
 
 
@@ -348,7 +368,11 @@ class BusinessServiceValidatorTest {
                 "Business", "Get Uri", "Post Uri", 4L, states, new AuditDetails()));
         BusinessServiceRequest businessServiceRequest = mock(BusinessServiceRequest.class);
         when(businessServiceRequest.getBusinessServices()).thenReturn(businessServiceList1);
-
+        assertThrows(NullPointerException.class,
+                () -> this.businessServiceValidator.validateUpdate(businessServiceRequest));
+        verify(businessServiceRequest, atLeast(1)).getBusinessServices();
+        verify(this.businessServiceRepository)
+                .getBusinessServices((org.egov.wf.web.models.BusinessServiceSearchCriteria) any());
     }
 
 
