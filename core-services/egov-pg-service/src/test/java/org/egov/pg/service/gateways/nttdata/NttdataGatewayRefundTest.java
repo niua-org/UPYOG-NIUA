@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.pg.models.Refund;
 import org.egov.pg.service.EnrichmentService;
 import org.egov.pg.service.gateways.GatewayTestFixtures;
+import org.egov.pg.testsupport.TestApplicationProperties;
 import org.egov.tracer.model.CustomException;
 import org.junit.Before;
 import org.junit.Test;
@@ -25,7 +26,7 @@ import static org.mockito.Mockito.when;
 @RunWith(MockitoJUnitRunner.class)
 public class NttdataGatewayRefundTest {
 
-    private static final String DECRYPT_KEY = "75AEF0FA1B94B3C10D4F5B268F757F11";
+    private static final String DECRYPT_KEY = TestApplicationProperties.nttAuthDecryptKey();
 
     @Mock
     private EnrichmentService enrichmentService;

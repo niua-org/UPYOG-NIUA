@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.service.EnrichmentService;
 import org.egov.pg.service.gateways.GatewayTestFixtures;
+import org.egov.pg.testsupport.TestApplicationProperties;
 import org.egov.tracer.model.CustomException;
 import org.junit.Before;
 import org.junit.Test;
@@ -30,7 +31,7 @@ import static org.mockito.Mockito.mockStatic;
 @RunWith(MockitoJUnitRunner.class)
 public class NttdataGatewayTest {
 
-    private static final String AUTH_DECRYPT_KEY = "75AEF0FA1B94B3C10D4F5B268F757F11";
+    private static final String AUTH_DECRYPT_KEY = TestApplicationProperties.nttAuthDecryptKey();
 
     private NttdataGateway nttdataGateway;
 

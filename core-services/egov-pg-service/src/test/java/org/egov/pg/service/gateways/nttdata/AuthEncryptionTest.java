@@ -1,5 +1,6 @@
 package org.egov.pg.service.gateways.nttdata;
 
+import org.egov.pg.testsupport.TestApplicationProperties;
 import org.junit.Test;
 import org.mockito.MockedStatic;
 
@@ -17,7 +18,7 @@ import static junit.framework.TestCase.assertNull;
 
 public class AuthEncryptionTest {
 
-    private static final String KEY = "A4476C2062FFA58980DC8F79EB6A799E";
+    private static final String KEY = TestApplicationProperties.nttAuthEncryptKey();
 
     @Test
     public void roundTripViaStaticHelpersTest() {

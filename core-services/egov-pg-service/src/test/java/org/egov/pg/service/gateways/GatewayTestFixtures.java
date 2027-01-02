@@ -1,6 +1,7 @@
 package org.egov.pg.service.gateways;
 
 import org.egov.pg.constants.TransactionAdditionalFields;
+import org.egov.pg.testsupport.TestApplicationProperties;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.web.models.User;
 import org.springframework.core.env.Environment;
@@ -134,10 +135,10 @@ public final class GatewayTestFixtures {
         map.put("nttdata.original.return.url.key", "originalreturnurl");
         map.put("nttdata.refund.url", "https://paynetzuat.atomtech.in/ots/aipay/refund?");
         map.put("nttdata.refund.url.status", "https://paynetzuat.atomtech.in/ots/aipay/refund/status?");
-        map.put("nttdata.merchant.api.credential", "uat-merchant-credential");
-        map.put("nttdata.refund.signature.hash.key", "test-refund-signature-key");
-        map.put("nttdata.auth.decrypt.key", "75AEF0FA1B94B3C10D4F5B268F757F11");
-        map.put("nttdata.auth.encrypt.key", "A4476C2062FFA58980DC8F79EB6A799E");
+        map.put("nttdata.merchant.api.credential", TestApplicationProperties.nttMerchantApiCredential());
+        map.put("nttdata.refund.signature.hash.key", TestApplicationProperties.nttRefundSignatureHashKey());
+        map.put("nttdata.auth.decrypt.key", TestApplicationProperties.nttAuthDecryptKey());
+        map.put("nttdata.auth.encrypt.key", TestApplicationProperties.nttAuthEncryptKey());
         return map;
     }
 

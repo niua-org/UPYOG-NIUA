@@ -21,6 +21,7 @@ import org.egov.pg.models.RefundRequest;
 import org.egov.pg.models.CollectionPayment;
 import org.egov.pg.models.PaymentRefund;
 import org.egov.pg.service.gateways.nttdata.RefundTransaction;
+import org.egov.pg.testsupport.TestApplicationProperties;
 import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.tracer.model.CustomException;
 import org.mockito.Mock;
@@ -58,8 +59,10 @@ public class EnrichmentServiceTest {
     public void setUp() {
         objectMapper = new ObjectMapper();
         Environment environment = mock(Environment.class);
-        when(environment.getRequiredProperty("nttdata.merchant.api.credential")).thenReturn("uat-merchant-credential");
-        when(environment.getRequiredProperty("nttdata.refund.signature.hash.key")).thenReturn("KEY123657234");
+        when(environment.getRequiredProperty("nttdata.merchant.api.credential"))
+                .thenReturn(TestApplicationProperties.nttMerchantApiCredential());
+        when(environment.getRequiredProperty("nttdata.refund.signature.hash.key"))
+                .thenReturn(TestApplicationProperties.nttRefundSignatureHashKey());
         enrichmentService = new EnrichmentService(idGenService, bankAccountRepository, objectMapper, userService,
                 transactionRepository, environment);
     }
