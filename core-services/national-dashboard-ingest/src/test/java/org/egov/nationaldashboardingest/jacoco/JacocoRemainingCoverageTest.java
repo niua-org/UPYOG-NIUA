@@ -265,7 +265,8 @@ class JacocoRemainingCoverageTest {
         CustomIndexRequestDecoratorImpl decorator2 = new CustomIndexRequestDecoratorImpl(spy2, new JsonProcessorUtil(), new IngestUtil());
         doThrow(new JsonProcessingException("bad") {}).when(spy2).readTree(anyString());
         Data withBuckets = NationalDashboardTestFixtures.sampleMetricData();
-        assertThrows(CustomException.class, () -> decorator2.createFlattenedIndexRequest(withBuckets));
+        Data bucketCoverageData = withBuckets;
+        assertThrows(CustomException.class, () -> decorator2.createFlattenedIndexRequest(bucketCoverageData));
     }
 
     @Test

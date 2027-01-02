@@ -228,43 +228,14 @@ public class DelimitedStreamingBatchReader {
                 applyHeaderValue(meta, val, rowContext);
             }
 
-            // Un-flatten collected bucket metric groups into metricsMap
-            for (Map.Entry<String, Map<String, List<Map<String, Object>>>> metricEntry : rowContext.groupedBucketsMap.entrySet()) {
-                String metricName = metricEntry.getKey();
-                List<Map<String, Object>> groupList = new ArrayList<>();
+            mergeGroupedBucketsIntoMetrics(rowContext);
 
-                for (Map.Entry<String, List<Map<String, Object>>> groupEntry : metricEntry.getValue().entrySet()) {
-                    String groupByField = groupEntry.getKey();
-                    List<Map<String, Object>> bucketList = groupEntry.getValue();
-
-                    Map<String, Object> groupObj = new LinkedHashMap<>();
-                    groupObj.put("groupBy", groupByField);
-                    groupObj.put("buckets", bucketList);
-                    groupList.add(groupObj);
-                }
-                rowContext.metricsMap.put(metricName, groupList);
-            }
-
-            // Skip row if core date or module is missing
             if (StringUtils.isBlank(rowContext.date) || StringUtils.isBlank(rowContext.module)) {
                 return null;
             }
-
-            Data data = Data.builder()
-                    .date(rowContext.date)
-                    .module(rowContext.module)
-                    .state(rowContext.state)
-                    .ulb(rowContext.ulb)
-                    .ward(rowContext.ward)
-                    .region(rowContext.region)
-                    .metrics(rowContext.metricsMap)
-                    .build();
-
-            org.egov.common.contract.request.RequestInfo rowRequestInfo = buildRowRequestInfo(rowContext);
-
             return IngestRowData.builder()
-                    .requestInfo(rowRequestInfo)
-                    .data(data)
+                    .requestInfo(buildRowRequestInfo(rowContext))
+                    .data(buildDataFromContext(rowContext))
                     .build();
 
         } catch (Exception e) {
@@ -360,6 +331,32 @@ public class DelimitedStreamingBatchReader {
                 .computeIfAbsent(meta.groupByField, k -> new ArrayList<>())
                 .add(bucketItem);
         return true;
+    }
+
+    private static void mergeGroupedBucketsIntoMetrics(RowParseContext rowContext) {
+        for (Map.Entry<String, Map<String, List<Map<String, Object>>>> metricEntry : rowContext.groupedBucketsMap
+                .entrySet()) {
+            List<Map<String, Object>> groupList = new ArrayList<>();
+            for (Map.Entry<String, List<Map<String, Object>>> groupEntry : metricEntry.getValue().entrySet()) {
+                Map<String, Object> groupObj = new LinkedHashMap<>();
+                groupObj.put("groupBy", groupEntry.getKey());
+                groupObj.put("buckets", groupEntry.getValue());
+                groupList.add(groupObj);
+            }
+            rowContext.metricsMap.put(metricEntry.getKey(), groupList);
+        }
+    }
+
+    private static Data buildDataFromContext(RowParseContext rowContext) {
+        return Data.builder()
+                .date(rowContext.date)
+                .module(rowContext.module)
+                .state(rowContext.state)
+                .ulb(rowContext.ulb)
+                .ward(rowContext.ward)
+                .region(rowContext.region)
+                .metrics(rowContext.metricsMap)
+                .build();
     }
 
     private org.egov.common.contract.request.RequestInfo buildRowRequestInfo(RowParseContext rowContext) {

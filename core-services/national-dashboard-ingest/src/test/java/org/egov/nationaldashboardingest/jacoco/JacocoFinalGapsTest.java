@@ -257,7 +257,8 @@ class JacocoFinalGapsTest {
         assertThrows(CustomException.class, () -> validator.verifyDataStructure(badDate));
 
         RequestInfo superUser = NationalDashboardTestFixtures.requestInfo("super-uuid", "t");
-        assertDoesNotThrow(() -> validator.verifyCrossStateRequest(NationalDashboardTestFixtures.sampleMetricData(), superUser));
+        Data crossStateSample = NationalDashboardTestFixtures.sampleMetricData();
+        assertDoesNotThrow(() -> validator.verifyCrossStateRequest(crossStateSample, superUser));
 
         MasterDataRequest dotted = NationalDashboardTestFixtures.masterDataRequest();
         dotted.getMasterData().setUlb("pb.amritsar");
@@ -302,8 +303,8 @@ class JacocoFinalGapsTest {
         assertFalse(validator.verifyPayment(payment, Set.of("Cash")));
 
         when(elasticSearchRepository.findIfRecordAlreadyExists(any())).thenReturn(0);
-        assertDoesNotThrow(() -> validator.verifyIfMasterDataAlreadyIngested(
-                NationalDashboardTestFixtures.masterDataRequest().getMasterData()));
+        MasterData masterNotIngested = NationalDashboardTestFixtures.masterDataRequest().getMasterData();
+        assertDoesNotThrow(() -> validator.verifyIfMasterDataAlreadyIngested(masterNotIngested));
         when(elasticSearchRepository.findIfRecordAlreadyExists(any())).thenReturn(3);
         MasterData duplicateMaster = NationalDashboardTestFixtures.masterDataRequest().getMasterData();
         assertThrows(CustomException.class, () -> validator.verifyIfMasterDataAlreadyIngested(duplicateMaster));
