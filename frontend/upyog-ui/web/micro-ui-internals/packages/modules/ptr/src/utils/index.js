@@ -41,37 +41,11 @@ export const shouldHideBackButton = (config = []) => {
 };
 
 
-export const setAddressDetails = (data) => {
-  let { address } = data;
-  let propAddress = {
-    // ...address,
-    pincode: address?.pincode,
-    landmark: address?.landmark,
-    city: address?.city?.name,
-    doorNo: address?.houseNo || null,
-    street: address?.streetName || null,
-    locality: {
-      code: address?.locality?.i18nKey || "NA",
-      area: address?.locality?.name,
-    },
-    buildingName: address?.houseName,
-    addressLine1: address?.addressline1,
-    addressLine2: address?.addressline2,
-    propertyId: address?.propertyId || null,
-  };
-
-  data.address = propAddress;
-  return data;
-};
-
-export const setOwnerDetails = (data) => {
+export const setOwnerDetails = (data, includeApplicant) => {
   let { ownerss } = data;
-
   let propOwners = {
-    ...ownerss,
-
+    ...(includeApplicant ? ownerss : {})
   };
-
   data.ownerss = propOwners;
   return data;
 };
@@ -101,22 +75,25 @@ export const setPetDetails = (data) => {
   return data;
 };
 
-export const PetDataConvert = (data) => {
-  data = setOwnerDetails(data);
-  data = setAddressDetails(data);
+export const PetDataConvert = (data, { includeApplicant = true } = {}) => {
+  const addressId = data?.address?.addressId;
+  const userUuid = Digit.UserService.getUser()?.info?.uuid;
+  data = setOwnerDetails(data, includeApplicant);
   data = setPetDetails(data);
 
   const formdata = {
     PetRegistrationApplications: [{
       tenantId: data.tenantId,
+      userUuid,
+      addressId,
       ...data?.ownerss,
       applicationType: sessionStorage.getItem("applicationType"), 
       validityDate: data?.validityDate || null,
       status: data?.status || null,
-      expireflag: false ,
+      expireflag: false,
       petToken: sessionStorage.getItem("petToken")||"",
       previousapplicationnumber: sessionStorage.getItem("petId"),
-      address: data.address,
+      address: addressId ? null : Digit.Utils.getAddressPayload(data?.address),
       petDetails: data.pets,
       ...data?.documents,
       propertyId: data?.address?.propertyId,
@@ -162,6 +139,7 @@ export const CompareTwoObjects = (ob1, ob2) => {
 export const checkForNA = (value = "") => {
   return checkForNotNull(value) ? value : "PTR_NA";
 };
+
 
 /*   method to get required format from fielstore url*/
 export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") => {

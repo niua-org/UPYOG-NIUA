@@ -1,4 +1,5 @@
 import { CNDService } from "../../elements/CND";
+import { getAddressDisplayRows } from "../../../utils/address";
 
 /**
  * This CNDSearch component returns its input data after structuring it to be rendered as application's Data
@@ -13,8 +14,18 @@ export const CNDSearch = {
     return response;
   },
 
-  application: async (tenantId, filters = {}) => {
-    const response = await CNDService.search({ tenantId, filters });
+  /**
+   * Fetches the first matching CND application from `/_search` or `/_detailsearch`.
+   *
+   * @param {string} tenantId Tenant identifier.
+   * @param {Object} [filters={}] Query filters forwarded to the endpoint.
+   * @param {boolean} [isDetailSearch=false] When `true`, queries `/_detailsearch` instead of `/_search`.
+   * @returns {Promise<Object>} First CND application record from the response.
+   */
+  application: async (tenantId, filters = {}, isDetailSearch = false) => {
+    const response = isDetailSearch
+      ? await CNDService.detailSearch({ tenantId, filters })
+      : await CNDService.search({ tenantId, filters });
     return response.cndApplicationDetail[0];
   },
 
@@ -77,15 +88,7 @@ export const CNDSearch = {
       {
         title: "CND_WASTE_PICKUP_ADDRESS",
         asSectionHeader: true,
-        values: filterEmptyValues([
-          { title: "HOUSE_NO", value: response?.addressDetail?.houseNumber },
-          { title: "ADDRESS_LINE1", value: response?.addressDetail?.addressLine1 },
-          { title: "ADDRESS_LINE2", value: response?.addressDetail?.addressLine2 },
-          { title: "LANDMARK", value: response?.addressDetail?.landmark },
-          { title: "CITY", value: response?.addressDetail?.city },
-          { title: "LOCALITY", value: response?.addressDetail?.locality },
-          { title: "PINCODE", value: response?.addressDetail?.pinCode },
-        ]),
+        values: getAddressDisplayRows(response?.addressDetail, t),
       },
       {
         title: "CND_WASTE_DETAILS",
@@ -120,9 +123,19 @@ export const CNDSearch = {
     ];
   },
 
-  applicationDetails: async (t, tenantId, applicationNumber,isUserDetailRequired, userType, args) => {
-    const filter = { applicationNumber, ...args,isUserDetailRequired };
-    const response = await CNDSearch.application(tenantId, filter);
+  /**
+   * Fetches full CND application details via `/_detailsearch` and transforms them for employee views.
+   *
+   * @param {Function} t Translation function.
+   * @param {string} tenantId Tenant identifier.
+   * @param {string} applicationNumber Unique application number.
+   * @param {string} [userType] User type requesting the details.
+   * @param {Object} [args] Additional search filters forwarded to `/_detailsearch`.
+   * @returns {Promise<Object>} Transformed application details payload.
+   */
+  applicationDetails: async (t, tenantId, applicationNumber, userType, args) => {
+    const filter = { applicationNumber, ...args };
+    const response = await CNDSearch.application(tenantId, filter, true);
 
     return {
       tenantId: response.tenantId,

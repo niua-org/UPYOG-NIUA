@@ -12,7 +12,7 @@ import {
   Card,
   RadioButtons,
   TextInput,
-
+  CheckBox,
 } from "@nudmcdgnpm/digit-ui-react-components";
 import BookingPopup from "../components/BookingPopup";
 
@@ -31,7 +31,7 @@ const ADSSearch = ({
   onSelect,
   config,
   userType,
-  formData
+  formData = {}
 }) => {
   const {
     pathname: url
@@ -291,7 +291,7 @@ const ADSSearch = ({
     Header: `${t("ADS_FACE_AREA")}`,
     accessor: "faceArea"
   }, {
-    Header: `${t("ADS_NIGHT_LIGHT")}`,
+    Header: t("ADS_NIGHT_LIGHT").replace(/Night Light/i, "Night\u00A0Light").replace(/Advertisement With/i, "Advertisement\u00A0With"),
     accessor: "nightLight"
   }, {
     Header: `${t("ADS_DATE")}`,
@@ -350,6 +350,32 @@ const ADSSearch = ({
     code: "No",
     value: "false"
   }];
+  const resultsRef = useRef(null);
+  const pendingScrollRef = useRef(false);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const minDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+
+  const getDateError = (val, minAllowed) => {
+    if (!val) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(val) || Number.isNaN(new Date(val).getTime())) {
+      return t("ERR_DEFAULT_INPUT_FIELD_MSG");
+    }
+    if (val < minDate) {
+      return t("ADS_DATE_MIN_ERROR", { minDate });
+    }
+    if (minAllowed && val < minAllowed) {
+      return t("ADS_INVALID_DATE_RANGE");
+    }
+    return null;
+  };
+
+  const fromDateError = getDateError(fromDate);
+  const toDateError = getDateError(
+    toDate,
+    fromDate && /^\d{4}-\d{2}-\d{2}$/.test(fromDate) ? fromDate : null
+  );
+
   function SetFromDate(e) {
     setFromDate(e.target.value);
   }
@@ -378,23 +404,34 @@ const ADSSearch = ({
   // Checkbox column setup
   const checkboxColumn = {
     id: "selection",
-    Header: ({
-      getToggleAllRowsSelectedProps
-    }) => <div className="ads-ad-search-indent-50">
-        <input type="checkbox" checked={selectedCheckboxes.length === data.length} onChange={() => {
-          if (selectedCheckboxes.length === data.length) {
-            setSelectedCheckboxes([]);
-          } else {
-            const allAvailableRows = data.filter(row => row.status.props.children === "Available").map(row => row.slotId);
-            setSelectedCheckboxes(allAvailableRows);
-          }
-        }} />
-      </div>,
-    Cell: ({
-      row
-    }) => <div className="ads-ad-search-indent-50">
-        <input type="checkbox" checked={selectedCheckboxes.includes(row.original.slotId)} onChange={() => handleRowSelection(row.index)} disabled={row.original.status.props.children !== "Available"} />
+    Header: () => (
+      <div className="ads-slot-checkbox-cell">
+        <CheckBox
+          label=""
+          value="all"
+          checked={data.length > 0 && selectedCheckboxes.length === data.length}
+          onChange={() => {
+            if (selectedCheckboxes.length === data.length) {
+              setSelectedCheckboxes([]);
+            } else {
+              const allAvailableRows = data.filter(row => row.status.props.children === "Available").map(row => row.slotId);
+              setSelectedCheckboxes(allAvailableRows);
+            }
+          }}
+        />
       </div>
+    ),
+    Cell: ({ row }) => (
+      <div className="ads-slot-checkbox-cell">
+        <CheckBox
+          label=""
+          value={row.original.slotId}
+          checked={selectedCheckboxes.includes(row.original.slotId)}
+          onChange={() => handleRowSelection(row.index)}
+          disable={row.original.status.props.children !== "Available"}
+        />
+      </div>
+    )
   };
   const handleCartClick = () => {
     // Step 1: Check if any rows are selected
@@ -554,6 +591,13 @@ const ADSSearch = ({
       adsType
     );
     if (adsType && startDate && endDate && faceArea && location && nightLight) {
+      if (fromDateError || toDateError) {
+        setShowToast({
+          error: true,
+          label: fromDateError || toDateError,
+        });
+        return;
+      }
       // Check if startDate is less than endDate
       if (new Date(startDate) > new Date(endDate)) {
         setShowToast({
@@ -571,7 +615,12 @@ const ADSSearch = ({
         bookingEndDate: endDate,
         unitPrice: unitPrice
       };
+      pendingScrollRef.current = true;
       setSearchData(filters);
+      if (showTable && resultsRef.current) {
+        pendingScrollRef.current = false;
+        resultsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } else {
       setShowToast({
         error: true,
@@ -615,6 +664,13 @@ const ADSSearch = ({
     }
   }, [showToast]);
   useEffect(() => {
+    if (showTable && pendingScrollRef.current && resultsRef.current) {
+      pendingScrollRef.current = false;
+      resultsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [showTable, data]);
+
+  useEffect(() => {
     if (Searchdata.addType) {
       mutation.mutate(formdata);
     }
@@ -623,146 +679,159 @@ const ADSSearch = ({
     {window.location.href.includes("/citizen")}
     <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t}>
       <CardHeader>{t("ADS_SEARCH_HEADER")}</CardHeader>
-      <CardLabel>
-        {`${t("ADS_TYPE")}`} <span className="check-page-link-button">*</span>
-      </CardLabel>
-      <Controller
-        control={control}
-        name={"adsType"}
-        defaultValue={adsType}
-        rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-        render={({ field }) => (
-          <Dropdown
-            className="form-field"
-            selected={adsType}
-            select={(selected) => {
-              setAdsType(selected);
-            }}
-            placeholder={"Select Advertisement Type"}
-            option={ADSTypeData}
-            optionKey="i18nKey"
-            t={t}
-          />
-        )}
-      />
-      <CardLabel>
-        {`${t("ADS_LOCATION")}`} <span className="check-page-link-button">*</span>
-      </CardLabel>
-      <Controller
-        control={control}
-        name={"selectedLocation"}
-        defaultValue={selectedLocation}
-        rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-        render={({ field }) => (
-          <Dropdown
-            className="form-field"
-            selected={selectedLocation}
-            select={(selected) => {
-              setSelectedLocation(selected);
-            }}
-            placeholder={"Select Ad Type"}
-            option={LocationData}
-            optionKey="i18nKey"
-            t={t}
-          />
-        )}
-      />
-      <CardLabel>
-        {`${t("ADS_FACE_AREA")}`} <span className="check-page-link-button">*</span>
-      </CardLabel>
-      <Controller
-        control={control}
-        name={"adsType"}
-        defaultValue={selectedFace}
-        rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
-        render={({ field }) => (
-          <Dropdown
-            className="form-field"
-            selected={selectedFace}
-            select={(selected) => {
-              setSelectedFace(selected);
-            }}
-            placeholder={"Select Ad Type"}
-            option={FaceId}
-            optionKey="i18nKey"
-            t={t}
-          />
-        )}
-      />
-      <CardLabel>{`${t("ADS_FROM_DATE")}`} <span className="astericColor">*</span></CardLabel>
-      <TextInput
-        t={t}
-        type={"date"}
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="fromDate"
-        value={fromDate || ""}
-        onChange={SetFromDate}
-        className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"}
-        min={new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().split('T')[0]}
-        rules={{
-          required: t("CORE_COMMON_REQUIRED_ERRMSG"),
-          validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
-        }}
-
-      />
-      <CardLabel>{`${t("ADS_TO_DATE")}`} <span className="astericColor">*</span></CardLabel>
-      <TextInput
-        t={t}
-        type={"date"}
-        isMandatory={false}
-        optionKey="i18nKey"
-        name="toDate"
-        value={toDate || ""}
-        onChange={SetToDate}
-        className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : "form-field-width--citizen-86"}
-        min={new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().split('T')[0]}
-        rules={{
-          required: t("CORE_COMMON_REQUIRED_ERRMSG"),
-          validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
-        }}
-
-      />
-
-      <CardLabel>
-        {`${t("ADS_NIGHT_LIGHT")}`} <span className="astericColor">*</span>
-      </CardLabel>
-      <RadioButtons t={t} options={ABmenu} optionsKey="code" name="selectNight" value={selectNight} selectedOption={selectNight} innerStyles={{
-        display: "inline-block",
-        marginLeft: "10px",
-        paddingBottom: "2px",
-        marginBottom: "2px"
-      }} onSelect={setselectNight} isDependent={true} />
-      <div className="ads-ad-search-flex">
-        <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} />
-        <SubmitBar label={t("ADS_ADD_TO_CART")} onSubmit={handleCartClick} />
-
+      <div className="ads-search-fields">
         <div>
-          <SubmitBar label={t("ADS_VIEW_CART")} onSubmit={handleViewCart} />
+          <CardLabel>
+            {`${t("ADS_TYPE")}`} <span className="check-page-link-button">*</span>
+          </CardLabel>
+          <Controller
+            control={control}
+            name={"adsType"}
+            defaultValue={adsType}
+            rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+            render={({ field }) => (
+              <Dropdown
+                className="form-field"
+                selected={adsType}
+                select={(selected) => {
+                  setAdsType(selected);
+                }}
+                placeholder="Select"
+                option={ADSTypeData}
+                optionKey="i18nKey"
+                t={t}
+              />
+            )}
+          />
         </div>
         <div>
-          <div className="ads-ad-search-relative">
-            <div className="ads-ad-search-absolute-center-text">
-              <div> {cartDetails.length}</div>
+          <CardLabel>
+            {`${t("ADS_LOCATION")}`} <span className="check-page-link-button">*</span>
+          </CardLabel>
+          <Controller
+            control={control}
+            name={"selectedLocation"}
+            defaultValue={selectedLocation}
+            rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+            render={({ field }) => (
+              <Dropdown
+                className="form-field"
+                selected={selectedLocation}
+                select={(selected) => {
+                  setSelectedLocation(selected);
+                }}
+                placeholder="Select"
+                option={LocationData}
+                optionKey="i18nKey"
+                t={t}
+              />
+            )}
+          />
+        </div>
+        <div>
+          <CardLabel>
+            {`${t("ADS_FACE_AREA")}`} <span className="check-page-link-button">*</span>
+          </CardLabel>
+          <Controller
+            control={control}
+            name={"selectedFace"}
+            defaultValue={selectedFace}
+            rules={{ required: t("CORE_COMMON_REQUIRED_ERRMSG") }}
+            render={({ field }) => (
+              <Dropdown
+                className="form-field"
+                selected={selectedFace}
+                select={(selected) => {
+                  setSelectedFace(selected);
+                }}
+                placeholder="Select"
+                option={FaceId}
+                optionKey="i18nKey"
+                t={t}
+              />
+            )}
+          />
+        </div>
+        <div>
+          <CardLabel>{`${t("ADS_FROM_DATE")}`} <span className="astericColor">*</span></CardLabel>
+          <TextInput
+            t={t}
+            type={"date"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="fromDate"
+            value={fromDate || ""}
+            onChange={SetFromDate}
+            className="form-field"
+            min={minDate}
+            // Cap native date input year at 4 digits so browsers do not allow 5–6 digit years when typing.
+            max="9999-12-31"
+            rules={{
+              required: t("CORE_COMMON_REQUIRED_ERRMSG"),
+              validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
+            }}
+          />
+          {fromDateError && (
+            <div className="ads-field-error" role="alert">
+              {fromDateError}
             </div>
-          </div>
-          {showCartDetails && <ADSCartDetails onClose={handleCloseCart} cartDetails={cartDetails} setCartDetails={setCartDetails} />}
-          <SubmitBar label={t("ADS_BOOK_NOW")} onSubmit={handleBookClick} />
+          )}
         </div>
+        <div>
+          <CardLabel>{`${t("ADS_TO_DATE")}`} <span className="astericColor">*</span></CardLabel>
+          <TextInput
+            t={t}
+            type={"date"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="toDate"
+            value={toDate || ""}
+            onChange={SetToDate}
+            className="form-field"
+            min={minDate}
+            // Cap native date input year at 4 digits so browsers do not allow 5–6 digit years when typing.
+            max="9999-12-31"
+            rules={{
+              required: t("CORE_COMMON_REQUIRED_ERRMSG"),
+              validDate: (val) => (/^\d{4}-\d{2}-\d{2}$/.test(val) ? true : t("ERR_DEFAULT_INPUT_FIELD_MSG")),
+            }}
+          />
+          {toDateError && (
+            <div className="ads-field-error" role="alert">
+              {toDateError}
+            </div>
+          )}
+        </div>
+        <div>
+          <CardLabel>
+            {`${t("ADS_NIGHT_LIGHT")}`} <span className="astericColor">*</span>
+          </CardLabel>
+          <div className="ads-night-light-radios">
+            <RadioButtons t={t} options={ABmenu} optionsKey="code" name="selectNight" value={selectNight} selectedOption={selectNight} onSelect={setselectNight} isDependent={true} />
+          </div>
+        </div>
+      </div>
+      <div className="ads-search-actions">
+        <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} />
       </div>
 
     </FormStep>
-    {showTable &&
-      // Only show table when showTable is true
-      <Card className="ads-ad-search-card-scrollable">
-        <ApplicationTable t={t} data={data} columns={enhancedColumns} getCellProps={cellInfo => ({
-          style: {
-            minWidth: "140px",
-            padding: "20px",
-            fontSize: "16px"
-          }
-        })} isPaginationRequired={false} totalRecords={data.length} className="ads-ad-search-link-full-width-scrollable" />
-      </Card>}
+    {showTable && (
+      <div ref={resultsRef}>
+        <Card className="ads-ad-search-card-scrollable">
+          <ApplicationTable t={t} data={data} columns={enhancedColumns} getCellProps={(cellInfo) => ({
+            className: cellInfo?.column?.id ? `ads-slot-col-${cellInfo.column.id}` : "",
+          })} isPaginationRequired={false} totalRecords={data.length} className="ads-ad-search-link-full-width-scrollable" />
+        </Card>
+        {/* Keep cart/booking actions right-aligned directly below the slot results table. */}
+        <div className="ads-search-cart-actions">
+          <SubmitBar label={t("ADS_ADD_TO_CART")} onSubmit={handleCartClick} />
+          <SubmitBar label={`${t("ADS_VIEW_CART")} (${cartDetails.length})`} onSubmit={handleViewCart} />
+          <SubmitBar label={t("ADS_BOOK_NOW")} onSubmit={handleBookClick} />
+        </div>
+      </div>
+    )}
+    {showCartDetails && <ADSCartDetails onClose={handleCloseCart} cartDetails={cartDetails} setCartDetails={setCartDetails} />}
     {showToast && <Toast error={showToast.error} warning={showToast.warning} label={t(showToast.label)} onClose={() => {
       setShowToast(null);
     }} />}

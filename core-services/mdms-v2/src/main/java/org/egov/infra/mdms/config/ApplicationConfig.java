@@ -41,6 +41,14 @@ public class ApplicationConfig {
     @Value("${config.search.default.limit}")
     private Integer configSearchDefaultLimit;
 
+    /** Comma-separated HTTP(S) origins allowed to preview unpublished themes. */
+    @Value("${config.theme.preview.allowed-origins}")
+    private String themePreviewAllowedOrigins;
+
+    /** Base URL of egov-user for access-token verification. */
+    @Value("${egov.user.host}")
+    private String userHost;
+
     @Value("${egov.mdms.data.delete.topic}")
     private String deleteMdmsDataTopicName;
 

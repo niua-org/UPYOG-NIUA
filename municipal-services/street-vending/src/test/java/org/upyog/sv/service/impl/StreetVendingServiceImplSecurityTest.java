@@ -27,7 +27,7 @@ import org.upyog.sv.service.MdmsCacheService;
 import org.upyog.sv.service.StreetVendingEncryptionService;
 import org.upyog.sv.service.WorkflowService;
 import org.upyog.sv.user.mapper.UserAddressMapper;
-import org.upyog.sv.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.sv.user.service.UserIdentityResolutionService;
 import org.upyog.sv.util.MdmsUtil;
 import org.upyog.sv.validator.StreetVendingValidator;
