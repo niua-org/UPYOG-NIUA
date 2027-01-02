@@ -20,7 +20,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
+import org.egov.user.config.EgovOauthClientProperties;
+import org.egov.user.config.EgovOauthIntrospectionProperties;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -47,6 +50,7 @@ import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @SpringBootApplication(exclude = {FlywayAutoConfiguration.class})
+@EnableConfigurationProperties({EgovOauthClientProperties.class, EgovOauthIntrospectionProperties.class})
 @Slf4j
 @Import({TracerConfiguration.class, EncryptionConfiguration.class})
 public class EgovUserApplication {

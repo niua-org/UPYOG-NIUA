@@ -22,14 +22,12 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lombok.version>1.18.22</lombok.version>
          <skipTests>false</skipTests>
-        <sonar.exclusions>**/src/test/resources/application.properties,**/src/main/resources/db/migration/**</sonar.exclusions>
-        <sonar.issue.ignore.multicriteria>s5804,s6863a,s6863b,s1845a,s1845b,s1845c</sonar.issue.ignore.multicriteria>
+        <sonar.exclusions>src/main/resources/db/migration/dev/V20170425163119__user_insert_users.sql,src/main/resources/db/migration/dev/V20170517175914__insert_user_data.sql,src/main/resources/db/migration/dev/V20170529191439__user_initial_data_panavel.sql,src/main/resources/db/migration/dev/V20170530134617__users_data_panavel.sql,src/main/resources/db/migration/dev/V20170530150635__update_password_panavel.sql,src/main/resources/db/migration/qa/V20170425163119__user_insert_users.sql,src/main/resources/db/migration/qa/V20170529191439__user_initial_data_panavel.sql,src/main/resources/db/migration/qa/V20170530134617__users_data_panavel.sql,src/main/resources/db/migration/qa/V20170530150635__update_password_panavel.sql,src/main/resources/db/migration/seed/V20170223151327__user_setup_data.sql,src/main/resources/db/migration/seed/V20170405171456__user_initial_data.sql,src/main/resources/db/migration/seed/V20170419163013__user_delete_add_user.sql,src/main/resources/db/migration/seed/V20180927171820__sysintg_role_user.sql,src/main/resources/db/migration/seed/V20181010222820__sysintg_role_user_mohali_naya.sql,src/main/resources/db/migration/seed/V20181011140910__sysintg_role_user_amritsar.sql</sonar.exclusions>
+        <sonar.issue.ignore.multicriteria>s5804,s6863,s1845a,s1845b,s1845c</sonar.issue.ignore.multicriteria>
         <sonar.issue.ignore.multicriteria.s5804.ruleKey>java:S5804</sonar.issue.ignore.multicriteria.s5804.ruleKey>
         <sonar.issue.ignore.multicriteria.s5804.resourceKey>**/SecureUser.java</sonar.issue.ignore.multicriteria.s5804.resourceKey>
-        <sonar.issue.ignore.multicriteria.s6863a.ruleKey>java:S6863</sonar.issue.ignore.multicriteria.s6863a.ruleKey>
-        <sonar.issue.ignore.multicriteria.s6863a.resourceKey>**/CustomAuthenticationController.java</sonar.issue.ignore.multicriteria.s6863a.resourceKey>
-        <sonar.issue.ignore.multicriteria.s6863b.ruleKey>java:S6863</sonar.issue.ignore.multicriteria.s6863b.ruleKey>
-        <sonar.issue.ignore.multicriteria.s6863b.resourceKey>**/CustomAuthenticationController.java</sonar.issue.ignore.multicriteria.s6863b.resourceKey>
+        <sonar.issue.ignore.multicriteria.s6863.ruleKey>java:S6863</sonar.issue.ignore.multicriteria.s6863.ruleKey>
+        <sonar.issue.ignore.multicriteria.s6863.resourceKey>**/CustomAuthenticationController.java</sonar.issue.ignore.multicriteria.s6863.resourceKey>
         <sonar.issue.ignore.multicriteria.s1845a.ruleKey>java:S1845</sonar.issue.ignore.multicriteria.s1845a.ruleKey>
         <sonar.issue.ignore.multicriteria.s1845a.resourceKey>**/Address.java</sonar.issue.ignore.multicriteria.s1845a.resourceKey>
         <sonar.issue.ignore.multicriteria.s1845b.ruleKey>java:S1845</sonar.issue.ignore.multicriteria.s1845b.ruleKey>

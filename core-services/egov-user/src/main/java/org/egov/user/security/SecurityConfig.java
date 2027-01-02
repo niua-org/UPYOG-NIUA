@@ -1,31 +1,16 @@
 package org.egov.user.security;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 import org.springframework.security.web.SecurityFilterChain;
-
-import static org.egov.user.config.OAuthTokenConstants.CLIENT_ID;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-
-    private final String oauthClientId;
-    private final String oauthClientSecret;
-    private final String oauthIntrospectionUri;
-
-    public SecurityConfig(
-            @Value("${egov.oauth.client.id:" + CLIENT_ID + "}") String oauthClientId,
-            @Value("${egov.oauth.client.secret}") String oauthClientSecret,
-            @Value("${egov.oauth.introspection.uri}") String oauthIntrospectionUri) {
-        this.oauthClientId = oauthClientId;
-        this.oauthClientSecret = oauthClientSecret;
-        this.oauthIntrospectionUri = oauthIntrospectionUri;
-    }
 
     @Bean
     @Order(1)
@@ -76,14 +61,13 @@ public class SecurityConfig {
             .build();
     }
 
-    // API endpoints that require authentication
     @Bean
     @Order(5)
-    @SuppressWarnings("java:S6437")
-    public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain apiSecurityFilterChain(
+            HttpSecurity http,
+            OpaqueTokenIntrospector oauthOpaqueTokenIntrospector) throws Exception {
         return http
             .securityMatcher(request ->
-                // Only match endpoints that explicitly need authentication
                 request.getRequestURI().startsWith("/api/") ||
                 request.getRequestURI().startsWith("/secure/")
             )
@@ -91,10 +75,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(authz -> authz
                 .anyRequest().authenticated()
             )
-            .oauth2ResourceServer(oauth2 -> oauth2.opaqueToken(opaque -> {
-                opaque.introspectionUri(oauthIntrospectionUri);
-                opaque.introspectionClientCredentials(oauthClientId, oauthClientSecret);
-            }))
+            .oauth2ResourceServer(oauth2 -> oauth2.opaqueToken(
+                    opaque -> opaque.introspector(oauthOpaqueTokenIntrospector)))
             .build();
     }
 }

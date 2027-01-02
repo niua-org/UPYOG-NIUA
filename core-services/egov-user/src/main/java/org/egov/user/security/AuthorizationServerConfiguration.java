@@ -1,5 +1,6 @@
 package org.egov.user.security;
 
+import org.egov.user.config.EgovOauthClientProperties;
 import org.egov.user.domain.service.RedisOAuth2AuthorizationService;
 import org.egov.user.security.oauth2.custom.CustomTokenEnhancer;
 import org.egov.user.security.oauth2.custom.CustomOpaqueTokenGenerator;
@@ -15,7 +16,6 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -72,11 +72,6 @@ public class AuthorizationServerConfiguration {
     @Value("${oauth2.token.format}")
     private String tokenFormat;
 
-    @Value("${egov.oauth.client.secret}")
-    private String oauthClientSecret;
-
-
-
     @Bean
     @Order(2)
     public SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -118,14 +113,13 @@ public class AuthorizationServerConfiguration {
     }
 
     @Bean
-    @SuppressWarnings("java:S6437")
-    public RegisteredClientRepository registeredClientRepository(PasswordEncoder passwordEncoder) {
+    public RegisteredClientRepository registeredClientRepository(EgovOauthClientProperties oauthClient) {
         final int accessTokenValidityInSeconds = accessTokenValidityInMinutes * 60;
         final int refreshTokenValidityInSeconds = refreshTokenValidityInMinutes * 60;
         
         RegisteredClient userClient = RegisteredClient.withId(UUID.randomUUID().toString())
-                .clientId(USER_CLIENT_ID)
-                .clientSecret(passwordEncoder.encode(oauthClientSecret))
+                .clientId(oauthClient.getId())
+                .clientSecret(oauthClient.getRegistrationEncoded())
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)

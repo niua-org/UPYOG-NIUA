@@ -67,7 +67,6 @@ public class ProfileSearchRequest {
     private Object userIDs;
 
     @JsonProperty("userIds")
-    @SuppressWarnings("java:S1845")
     private Object userIds;
 
     @JsonProperty("id")

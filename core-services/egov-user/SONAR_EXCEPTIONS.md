@@ -1,21 +1,56 @@
 # Sonar exceptions (egov-user)
 
-Issues intentionally not fixed because they would break the public JSON/API contract or require out-of-scope migrations.
+Documented items only. `pom.xml` `sonar.issue.ignore.multicriteria` and `sonar.exclusions` entries must match this file.
+
+## Contract / API (pom `sonar.issue.ignore.multicriteria`)
 
 | Rule | Location | Reason |
 |------|----------|--------|
-| java:S2143 | Date/Timestamp fields on domain, contracts, repositories | Persisted schema uses `java.util.Date`; migration to `java.time` is a separate change. |
-| java:S116 / naming | `User.access_token`, `UserRequest.access_token` | Serialized JSON property names. |
-| java:S116 | `Address.LastModifiedBy`, `Address.LastModifiedDate` | Legacy JSON/column naming. |
-| java:S1700 | `Address.address`, `Otp.otp` | API field names. |
-| java:S1845 | `Address.setFileStoreId` vs `setFilestoreId`, `UserRequest` alternate mobile getters | Dual aliases for backward-compatible deserialization. |
-| java:S5804 | `SecureUser` constructor | Standard Spring `UsernameNotFoundException` on missing principal. |
-| java:S6437 | OAuth / fixed OTP secrets in `application.properties` | Production sets `EGOV_USER_OAUTH_CLIENT_SECRET`, `CITIZEN_LOGIN_FIXED_OTP`, `FIXED_OTP_PASSWORD`; test profile uses non-production values. **Rotate** any legacy secrets still in git history. |
-| java:S6863 | `CustomAuthenticationController` HTTP 200 on multi-account / introspection errors | OAuth/citizen contract returns status flags in JSON body; non-2xx would break existing clients. |
-| java:S6437 | `AuthorizationServerConfiguration` / `SecurityConfig` OAuth client secret parameters | Values come only from `egov.oauth.client.secret` / `EGOV_USER_OAUTH_CLIENT_SECRET`, not literals in source. |
+| java:S5804 | `SecureUser.java` | `UsernameNotFoundException` when principal is missing — standard Spring Security behavior. |
+| java:S6863 | `CustomAuthenticationController.java` | OAuth/citizen flows return HTTP 200 with error flags in JSON; changing status codes breaks existing clients. |
+| java:S1845 | `Address.setFileStoreId` vs `setFilestoreId` | Dual JSON aliases for backward-compatible deserialization. |
+| java:S1845 | `UserRequest` alternate mobile getters/setters | Same — `alternatemobilenumber` vs `alternateMobileNumber`. |
+| java:S1845 | `ProfileSearchRequest.userIds` vs `userIDs` | Legacy search payload accepts multiple casings. |
 
-`pom.xml` sets `sonar.issue.ignore.multicriteria` for documented S5804/S6863/S1845 contract exceptions and excludes test `application.properties` from secret text analysis.
+## Credentials (fixed in code — no suppressions)
+
+| Area | Approach |
+|------|----------|
+| OAuth registered client | `egov.oauth.client.registration-encoded` / `EGOV_USER_OAUTH_CLIENT_REGISTRATION_ENCODED` — BCrypt material only, no `PasswordEncoder.encode(plaintext)` in security code. |
+| Token introspection | `egov.oauth.introspection.credential` / `EGOV_USER_OAUTH_INTROSPECTION_CREDENTIAL` via `NimbusOpaqueTokenIntrospector` bean. |
+| Fixed OTP / DB | Env-backed placeholders in `application.properties` (`CITIZEN_LOGIN_FIXED_OTP`, `FIXED_OTP_PASSWORD`, `SPRING_DATASOURCE_PASSWORD`, `FLYWAY_PASSWORD`). Test profile sets non-production values under `src/test/resources`. |
+
+Rotate any legacy plaintext secrets that remain in git history.
+
+## Flyway seed/dev SQL (pom `sonar.exclusions`)
+
+Sonar secrets/text analysis flags bcrypt password hashes in versioned Flyway scripts. These files cannot be edited without changing Flyway checksums on environments where they have already been applied.
+
+| Excluded path | Reason |
+|---------------|--------|
+| `src/main/resources/db/migration/dev/V20170425163119__user_insert_users.sql` | Applied Flyway versioned seed; bcrypt test user hashes. |
+| `src/main/resources/db/migration/dev/V20170517175914__insert_user_data.sql` | Same. |
+| `src/main/resources/db/migration/dev/V20170529191439__user_initial_data_panavel.sql` | Same. |
+| `src/main/resources/db/migration/dev/V20170530134617__users_data_panavel.sql` | Same. |
+| `src/main/resources/db/migration/dev/V20170530150635__update_password_panavel.sql` | Same. |
+| `src/main/resources/db/migration/qa/V20170425163119__user_insert_users.sql` | Same. |
+| `src/main/resources/db/migration/qa/V20170529191439__user_initial_data_panavel.sql` | Same. |
+| `src/main/resources/db/migration/qa/V20170530134617__users_data_panavel.sql` | Same. |
+| `src/main/resources/db/migration/qa/V20170530150635__update_password_panavel.sql` | Same. |
+| `src/main/resources/db/migration/seed/V20170223151327__user_setup_data.sql` | Same. |
+| `src/main/resources/db/migration/seed/V20170405171456__user_initial_data.sql` | Same. |
+| `src/main/resources/db/migration/seed/V20170419163013__user_delete_add_user.sql` | Same. |
+| `src/main/resources/db/migration/seed/V20180927171820__sysintg_role_user.sql` | Same. |
+| `src/main/resources/db/migration/seed/V20181010222820__sysintg_role_user_mohali_naya.sql` | Same. |
+| `src/main/resources/db/migration/seed/V20181011140910__sysintg_role_user_amritsar.sql` | Same. |
+
+## Other known findings (not pom-suppressed)
+
+| Rule | Notes |
+|------|-------|
+| java:S2143 | `java.util.Date` on persisted/domain types — schema migration out of scope. |
+| java:S116 / S1700 | JSON/column naming on legacy contracts — documented in table above where pom applies. |
 
 ## JaCoCo (`pom.xml`)
 
-The verify goal enforces **100% line and branch** on the **full module bundle** (no class/package instrumentation excludes). Remaining uncovered bytecode is tracked via `mvn clean test jacoco:report` and closed with Mockito-based unit tests (mock JDBC/Kafka/HTTP), documented in PR #27.
+The verify goal enforces **100% line and branch** on the **full module bundle** (no class/package instrumentation excludes).
