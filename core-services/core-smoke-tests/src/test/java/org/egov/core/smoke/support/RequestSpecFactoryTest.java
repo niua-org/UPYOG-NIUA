@@ -10,9 +10,7 @@ import io.restassured.specification.FilterableResponseSpecification;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
+import java.util.logging.Logger;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -28,9 +26,9 @@ class RequestSpecFactoryTest {
     void maskRedactsSecrets() {
         assertThat(RequestSpecFactory.mask(null)).isEmpty();
         assertThat(RequestSpecFactory.mask("  ")).isEmpty();
-        String masked = RequestSpecFactory.mask("Authorization: Bearer secret token password=abc");
-        assertThat(masked).contains("***");
-        assertThat(masked).doesNotContain("secret");
+        assertThat(RequestSpecFactory.mask("Authorization: Bearer secret token password=abc"))
+                .contains("***")
+                .doesNotContain("secret");
     }
 
     @Test
@@ -42,16 +40,10 @@ class RequestSpecFactoryTest {
     void failureFilterSkipsSuccessfulResponses(WireMockRuntimeInfo wm) {
         stubFor(get(urlEqualTo("/ok")).willReturn(aResponse().withStatus(200).withBody("UP")));
         SmokeConfig config = minimalConfig(wm.getHttpBaseUrl());
-        PrintStream original = System.err;
-        ByteArrayOutputStream capture = new ByteArrayOutputStream();
-        System.setErr(new PrintStream(capture, true, StandardCharsets.UTF_8));
-        try {
-            given().spec(RequestSpecFactory.spec(config)).get("/ok");
-        } finally {
-            System.setErr(original);
-            clearMinimalProps();
-        }
-        assertThat(capture.toString(StandardCharsets.UTF_8)).isEmpty();
+        Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
+        String logged = JulLogCapture.run(log, () -> given().spec(RequestSpecFactory.spec(config)).get("/ok"));
+        clearMinimalProps();
+        assertThat(logged).isEmpty();
     }
 
     @Test
@@ -68,37 +60,26 @@ class RequestSpecFactoryTest {
         Mockito.when(request.getMethod()).thenReturn("GET");
         Mockito.when(request.getURI()).thenReturn("http://example/fail");
 
-        PrintStream original = System.err;
-        ByteArrayOutputStream capture = new ByteArrayOutputStream();
-        System.setErr(new PrintStream(capture, true, StandardCharsets.UTF_8));
-        try {
-            new RequestSpecFactory.FailureLogFilter().filter(request, responseSpec, context);
-        } finally {
-            System.setErr(original);
-        }
-        assertThat(capture.toString(StandardCharsets.UTF_8)).contains("SMOKE_HTTP_FAILURE");
+        Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
+        String logged = JulLogCapture.run(
+                log, () -> new RequestSpecFactory.FailureLogFilter().filter(request, responseSpec, context));
+        assertThat(logged).contains("SMOKE_HTTP_FAILURE");
     }
 
     @Test
     void failureFilterTruncatesLargeBodies(WireMockRuntimeInfo wm) {
         String payload = "x".repeat(500);
         stubFor(get(urlEqualTo("/big")).willReturn(aResponse().withStatus(500).withBody(payload)));
-        PrintStream original = System.err;
-        ByteArrayOutputStream capture = new ByteArrayOutputStream();
-        System.setErr(new PrintStream(capture, true, StandardCharsets.UTF_8));
-        try {
-            given()
-                    .spec(new RequestSpecBuilder()
-                            .setBaseUri(wm.getHttpBaseUrl())
-                            .addFilter(new RequestSpecFactory.FailureLogFilter())
-                            .build())
-                    .get("/big");
-        } finally {
-            System.setErr(original);
-        }
-        String logged = capture.toString(StandardCharsets.UTF_8);
+        Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
+        String logged = JulLogCapture.run(log, () -> given()
+                .spec(new RequestSpecBuilder()
+                        .setBaseUri(wm.getHttpBaseUrl())
+                        .addFilter(new RequestSpecFactory.FailureLogFilter())
+                        .build())
+                .get("/big"));
         assertThat(logged).contains("...");
-        assertThat(logged.length()).isLessThan(payload.length());
+        long bodyChars = logged.chars().filter(ch -> ch == 'x').count();
+        assertThat(bodyChars).isLessThanOrEqualTo(400);
     }
 
     @Test
@@ -107,20 +88,14 @@ class RequestSpecFactoryTest {
                 aResponse().withStatus(502).withBody("{\"password\":\"leak\"}")));
 
         SmokeConfig config = minimalConfig(wm.getHttpBaseUrl());
-        PrintStream original = System.err;
-        ByteArrayOutputStream capture = new ByteArrayOutputStream();
-        System.setErr(new PrintStream(capture, true, StandardCharsets.UTF_8));
-        try {
-            given().spec(RequestSpecFactory.spec(config)).get("/fail");
-        } finally {
-            System.setErr(original);
-            clearMinimalProps();
-        }
-        String logged = capture.toString(StandardCharsets.UTF_8);
-        assertThat(logged).contains("SMOKE_HTTP_FAILURE");
-        assertThat(logged).contains("502");
-        assertThat(logged).doesNotContain("leak");
-        assertThat(logged).contains("***");
+        Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
+        String logged = JulLogCapture.run(log, () -> given().spec(RequestSpecFactory.spec(config)).get("/fail"));
+        clearMinimalProps();
+        assertThat(logged)
+                .contains("SMOKE_HTTP_FAILURE")
+                .contains("502")
+                .doesNotContain("leak")
+                .contains("***");
     }
 
     private static SmokeConfig minimalConfig(String baseUrl) {

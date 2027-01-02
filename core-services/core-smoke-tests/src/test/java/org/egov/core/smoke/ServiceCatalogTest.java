@@ -38,17 +38,20 @@ class ServiceCatalogTest {
 
     @Test
     void failsWhenRootIsNotMap() {
-        assertThatThrownBy(() -> ServiceCatalog.load(new ByteArrayInputStream("[]".getBytes(StandardCharsets.UTF_8))))
+        assertThatThrownBy(() -> loadUtf8("[]"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("map");
     }
 
     @Test
     void failsWhenServicesListMissing() {
-        String yaml = "other: []\n";
-        assertThatThrownBy(() -> ServiceCatalog.load(new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8))))
+        assertThatThrownBy(() -> loadUtf8("other: []\n"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("services list");
+    }
+
+    private static void loadUtf8(String yaml) {
+        ServiceCatalog.load(new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test

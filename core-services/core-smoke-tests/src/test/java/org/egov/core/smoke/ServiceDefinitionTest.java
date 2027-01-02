@@ -20,7 +20,7 @@ class ServiceDefinitionTest {
         assertThat(def.name()).isEqualTo("egov-user");
         assertThat(def.basePath()).isEqualTo("/user");
         assertThat(def.has(def.healthPath())).isFalse();
-        assertThat(def.toString()).isEqualTo("egov-user");
+        assertThat(def).hasToString("egov-user");
     }
 
     @Test

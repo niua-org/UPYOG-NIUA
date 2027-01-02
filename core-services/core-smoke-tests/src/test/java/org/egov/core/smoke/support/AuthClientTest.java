@@ -76,7 +76,7 @@ class AuthClientTest {
         System.setProperty("SMOKE_USER", "u");
         System.setProperty("SMOKE_PASSWORD", "p");
         try {
-            assertThatThrownBy(() -> AuthClient.from(SmokeConfig.load()).accessToken())
+            assertThatThrownBy(AuthClientTest::accessTokenFromSystemConfig)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("SMOKE_AUTH_PATH");
         } finally {
@@ -95,7 +95,7 @@ class AuthClientTest {
         System.setProperty("SMOKE_AUTH_PATH", "/oauth");
         System.setProperty("SMOKE_USER_TYPE", "CITIZEN");
         try {
-            assertThatThrownBy(() -> AuthClient.from(SmokeConfig.load()).accessToken())
+            assertThatThrownBy(AuthClientTest::accessTokenFromSystemConfig)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("401");
         } finally {
@@ -115,7 +115,7 @@ class AuthClientTest {
         System.setProperty("SMOKE_AUTH_PATH", "/oauth");
         System.setProperty("SMOKE_USER_TYPE", "CITIZEN");
         try {
-            assertThatThrownBy(() -> AuthClient.from(SmokeConfig.load()).accessToken())
+            assertThatThrownBy(AuthClientTest::accessTokenFromSystemConfig)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("access_token");
         } finally {
@@ -134,7 +134,7 @@ class AuthClientTest {
         System.setProperty("SMOKE_AUTH_PATH", "oauth");
         System.setProperty("SMOKE_USER_TYPE", "CITIZEN");
         try {
-            assertThatThrownBy(() -> AuthClient.from(SmokeConfig.load()).accessToken())
+            assertThatThrownBy(AuthClientTest::accessTokenFromSystemConfig)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("access_token");
         } finally {
@@ -168,12 +168,16 @@ class AuthClientTest {
         System.setProperty("SMOKE_PASSWORD", "p");
         System.setProperty("SMOKE_AUTH_PATH", "/oauth");
         try {
-            assertThatThrownBy(() -> AuthClient.from(SmokeConfig.load()).accessToken())
+            assertThatThrownBy(AuthClientTest::accessTokenFromSystemConfig)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("SMOKE_USER_TYPE");
         } finally {
             clearProps();
         }
+    }
+
+    private static String accessTokenFromSystemConfig() {
+        return AuthClient.from(SmokeConfig.load()).accessToken();
     }
 
     private static void clearProps() {

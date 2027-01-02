@@ -11,8 +11,8 @@ class TenantContextTest {
         SmokeConfig config = minimalConfig("pb.smoke");
         TenantContext ctx = TenantContext.from(config);
         assertThat(ctx.smokeTenant()).isEqualTo("pb.smoke");
-        assertThat(ctx.otherTenant()).isEqualTo("SMOKE_ISOLATION");
-        assertThat(ctx.otherTenant()).isNotEqualTo(ctx.smokeTenant());
+        assertThat(TenantContext.OTHER_TENANT_ID).isEqualTo("SMOKE_ISOLATION");
+        assertThat(TenantContext.OTHER_TENANT_ID).isNotEqualTo(ctx.smokeTenant());
     }
 
     private static SmokeConfig minimalConfig(String tenant) {

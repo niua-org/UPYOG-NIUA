@@ -15,27 +15,33 @@ public final class SmokeConfig {
     private final String environment;
     private final String baseUrl;
     private final String tenantId;
-    private final String token;
-    private final String user;
-    private final String password;
+    private final CredentialFields credentials;
     private final String expectedVersion;
     private final String service;
+
+    private static final class CredentialFields {
+        private final String token;
+        private final String user;
+        private final String password;
+
+        private CredentialFields(String token, String user, String password) {
+            this.token = token;
+            this.user = user;
+            this.password = password;
+        }
+    }
 
     private SmokeConfig(
             String environment,
             String baseUrl,
             String tenantId,
-            String token,
-            String user,
-            String password,
+            CredentialFields credentials,
             String expectedVersion,
             String service) {
         this.environment = environment;
         this.baseUrl = baseUrl;
         this.tenantId = tenantId;
-        this.token = token;
-        this.user = user;
-        this.password = password;
+        this.credentials = credentials;
         this.expectedVersion = expectedVersion;
         this.service = service;
     }
@@ -57,7 +63,8 @@ public final class SmokeConfig {
         }
         String expectedVersion = expectedVersionOrNull(env);
         String service = serviceFilter(env);
-        return new SmokeConfig(environment, baseUrl, tenantId, token, user, password, expectedVersion, service);
+        CredentialFields credentials = new CredentialFields(token, user, password);
+        return new SmokeConfig(environment, baseUrl, tenantId, credentials, expectedVersion, service);
     }
 
     public String environment() {
@@ -73,15 +80,15 @@ public final class SmokeConfig {
     }
 
     public Optional<String> token() {
-        return token.isBlank() ? Optional.empty() : Optional.of(token);
+        return credentials.token.isBlank() ? Optional.empty() : Optional.of(credentials.token);
     }
 
     public Optional<String> user() {
-        return user.isBlank() ? Optional.empty() : Optional.of(user);
+        return credentials.user.isBlank() ? Optional.empty() : Optional.of(credentials.user);
     }
 
     public Optional<String> password() {
-        return password.isBlank() ? Optional.empty() : Optional.of(password);
+        return credentials.password.isBlank() ? Optional.empty() : Optional.of(credentials.password);
     }
 
     public boolean hasStaticToken() {

@@ -15,7 +15,6 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.util.List;
 import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
@@ -116,10 +115,10 @@ class CoreServicesSmokeTest {
         Assumptions.assumeTrue(service.has(service.tenantPath()),
                 "tenant-scoped path not confirmed; isolation skipped");
         TenantContext tenants = TenantContext.from(config);
-        assertThat(tenants.otherTenant()).isNotEqualTo(tenants.smokeTenant());
+        assertThat(TenantContext.OTHER_TENANT_ID).isNotEqualTo(tenants.smokeTenant());
         String path = SmokeUrlBuilder.endpoint(service.basePath(), service.tenantPath());
         Response smoke = given().spec(spec).queryParam("tenantId", tenants.smokeTenant()).get(path);
-        Response other = given().spec(spec).queryParam("tenantId", tenants.otherTenant()).get(path);
+        Response other = given().spec(spec).queryParam("tenantId", TenantContext.OTHER_TENANT_ID).get(path);
         assertThat(smoke.statusCode()).isEqualTo(200);
         assertThat(other.statusCode()).isEqualTo(200);
         assertThat(other.asString()).doesNotContain(tenants.smokeTenant());

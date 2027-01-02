@@ -1,15 +1,15 @@
 package org.egov.core.smoke.support;
 
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /** Resolves configuration from environment variables and system properties. */
 public final class EnvReader {
 
-    private final Function<String, String> environment;
-    private final Function<String, String> properties;
+    private final UnaryOperator<String> environment;
+    private final UnaryOperator<String> properties;
 
-    public EnvReader(Function<String, String> environment, Function<String, String> properties) {
+    public EnvReader(UnaryOperator<String> environment, UnaryOperator<String> properties) {
         this.environment = environment;
         this.properties = properties;
     }
