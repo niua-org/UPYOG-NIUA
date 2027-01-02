@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Renders a caption used in WT workflow timeline entries.
+ * @module wt/pageComponents/WFCaption
+ */
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { TelePhone, DisplayPhotos } from "@nudmcdgnpm/digit-ui-react-components";
@@ -7,6 +11,10 @@ import { TelePhone, DisplayPhotos } from "@nudmcdgnpm/digit-ui-react-components"
    -`OpenImage` which is a function to handle the opening of full-size images when thumbnails are clicked.
  */
 
+/**
+ * Renders a caption used in WT workflow timeline entries.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const WFCaption = ({
   data,
   OpenImage

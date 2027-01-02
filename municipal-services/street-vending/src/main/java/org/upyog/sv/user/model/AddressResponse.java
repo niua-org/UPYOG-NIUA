@@ -1,5 +1,6 @@
 package org.upyog.sv.user.model;
 
+import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

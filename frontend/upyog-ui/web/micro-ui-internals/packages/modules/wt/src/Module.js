@@ -1,4 +1,8 @@
-import { CitizenHomeCard, PTIcon,ApplicantDetails, AddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
+/**
+ * @fileoverview Registers WT module components and exposes the citizen, employee, and shared module entries.
+ * @module wt/Module
+ */
+import { CitizenHomeCard, PTIcon,ApplicantDetails, AddressDetails, UserAddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import WTCreate from "./pages/citizen/Create";
@@ -32,6 +36,7 @@ import { ReportSearchApplication, EnhancedReport } from "@nudmcdgnpm/digit-ui-mo
 const componentsToRegister = {
     ApplicantDetails,
     AddressDetails,
+    UserAddressDetails,
     WTCreate,
     InfoPage,
     RequestDetails,
@@ -57,6 +62,10 @@ const componentsToRegister = {
   };
   
   // function to register the component as per standard 
+/**
+ * Registers WT module components and exposes the citizen, employee, and shared module entries.
+ * @returns {void}
+ */
   const addComponentsToRegistry = () => {
     Object.entries(componentsToRegister).forEach(([key, value]) => {
       Digit.ComponentRegistryService.setComponent(key, value);

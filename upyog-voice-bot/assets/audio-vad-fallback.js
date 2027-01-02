@@ -4,6 +4,16 @@
 (function (global) {
   'use strict';
 
+  const _vadDeps = (typeof VOICE_CONFIG === 'undefined' && typeof require === 'function')
+    ? require('./constants.js')
+    : null;
+  const _getVadConst = () => (typeof VAD_FALLBACK_CONSTANTS !== 'undefined')
+    ? VAD_FALLBACK_CONSTANTS
+    : _vadDeps.VAD_FALLBACK_CONSTANTS;
+  const _getVoiceCfg = () => (typeof VOICE_CONFIG !== 'undefined')
+    ? VOICE_CONFIG
+    : _vadDeps.VOICE_CONFIG;
+
   /**
    * Local signal-processing Voice Activity Detector (RMS energy + Zero-Crossing Rate +
    * 256-point FFT spectral flux) used automatically when Silero ONNX/WASM is unavailable.
@@ -12,11 +22,13 @@
     /**
      * Initializes FFT Hann window and precomputed radix-2 sin/cos lookup tables.
      *
-     * @param {Object} [options={}] - Sample rate (default 16000) and FFT size (default 256).
+     * @param {Object} [options={}] - Sample rate and FFT size overrides.
      */
     constructor(options = {}) {
-      this.sampleRate = options.sampleRate || 16000;
-      this.fftSize = options.fftSize || 256;
+      const vadConst = _getVadConst();
+      const voiceCfg = _getVoiceCfg();
+      this.sampleRate = options.sampleRate || voiceCfg.audio.sampleRate;
+      this.fftSize = options.fftSize || vadConst.fftSize;
       this.prevMagnitudes = null;
       this.smoothedFlux = 0;
       this.hannWindow = new Float32Array(this.fftSize);
@@ -145,10 +157,11 @@
      * @returns {{speechBandRatio: number, spectralFlux: number, smoothedFlux: number}} Spectral features.
      */
     computeSpectralFeatures(frame) {
+      const vadConst = _getVadConst();
       const mags = this._computeMagnitudes(frame);
       const binHz = this.sampleRate / this.fftSize;
-      const speechLowBin = Math.max(1, Math.floor(300 / binHz));
-      const speechHighBin = Math.min(mags.length - 1, Math.ceil(3400 / binHz));
+      const speechLowBin = Math.max(1, Math.floor(vadConst.speechBandLowHz / binHz));
+      const speechHighBin = Math.min(mags.length - 1, Math.ceil(vadConst.speechBandHighHz / binHz));
 
       let totalEnergy = 0;
       let speechEnergy = 0;
@@ -169,7 +182,7 @@
 
       this.prevMagnitudes = mags;
       const speechBandRatio = totalEnergy > 1e-9 ? speechEnergy / totalEnergy : 0;
-      this.smoothedFlux = 0.7 * this.smoothedFlux + 0.3 * flux;
+      this.smoothedFlux = vadConst.fluxSmoothingPrev * this.smoothedFlux + vadConst.fluxSmoothingCurr * flux;
 
       return {
         speechBandRatio,
@@ -183,42 +196,49 @@
      * and spectral flux to estimate speech probability when Silero ONNX is unavailable.
      *
      * @param {Float32Array} frame - Audio frame samples.
-     * @param {number} [noiseFloor=0.005] - Calibrated ambient RMS noise floor.
+     * @param {number} [noiseFloor] - Calibrated ambient RMS noise floor.
      * @returns {Promise<{probability: number, rms: number, zcr: number, speechBandRatio: number, spectralFlux: number}>}
      */
-    async processFrame(frame, noiseFloor = 0.005) {
+    async processFrame(frame, noiseFloor) {
+      const vadConst = _getVadConst();
+      const effectiveFloor = (typeof noiseFloor === 'number' && noiseFloor > 0) ? noiseFloor : vadConst.defaultNoiseFloor;
       const rms = this.computeRMS(frame);
       const zcr = this.computeZeroCrossingRate(frame);
       const { speechBandRatio, spectralFlux } = this.computeSpectralFeatures(frame);
 
-      const safeFloor = Math.max(0.002, noiseFloor || 0.005);
+      const safeFloor = Math.max(vadConst.minSafeFloor, effectiveFloor);
       const energyRatio = rms / safeFloor;
 
-      // Energy score: rises smoothly once RMS exceeds 2x noise floor
-      const energyScore = Math.max(0, Math.min(1, (energyRatio - 1.8) / 4.0));
+      // Energy score: rises smoothly once RMS exceeds noise floor threshold
+      const energyScore = Math.max(0, Math.min(1, (energyRatio - vadConst.energyRatioFloor) / vadConst.energyRatioSpan));
 
-      // ZCR score: human voiced speech typically falls between 0.02 and 0.25
+      // ZCR score: human voiced speech typically falls within [zcrMin, zcrMax]
       let zcrScore = 0;
-      if (zcr >= 0.015 && zcr <= 0.28) {
+      if (zcr >= vadConst.zcrMin && zcr <= vadConst.zcrMax) {
         zcrScore = 1.0;
-      } else if (zcr < 0.015) {
-        zcrScore = zcr / 0.015;
+      } else if (zcr < vadConst.zcrMin) {
+        zcrScore = zcr / vadConst.zcrMin;
       } else {
-        zcrScore = Math.max(0, 1 - (zcr - 0.28) / 0.25);
+        zcrScore = Math.max(0, 1 - (zcr - vadConst.zcrMax) / vadConst.zcrUpperSpan);
       }
 
       // Speech band ratio score (300Hz-3400Hz concentration)
-      const bandScore = Math.max(0, Math.min(1, (speechBandRatio - 0.25) / 0.45));
+      const bandScore = Math.max(0, Math.min(1, (speechBandRatio - vadConst.bandRatioFloor) / vadConst.bandRatioSpan));
 
       // Spectral flux score (distinguishes dynamic speech from steady fan/AC hum)
-      const fluxScore = Math.max(0, Math.min(1, spectralFlux / 1.5));
+      const fluxScore = Math.max(0, Math.min(1, spectralFlux / vadConst.fluxNormMax));
 
       let probability = 0;
-      if (energyScore > 0.05) {
-        probability = (0.45 * energyScore) + (0.25 * bandScore) + (0.15 * zcrScore) + (0.15 * fluxScore);
+      if (energyScore > vadConst.minEnergyGate) {
+        probability = (
+          (vadConst.weightEnergy * energyScore) +
+          (vadConst.weightBand * bandScore) +
+          (vadConst.weightZcr * zcrScore) +
+          (vadConst.weightFlux * fluxScore)
+        );
         // Penalize steady low-flux noise (fan / TV drone)
-        if (fluxScore < 0.12 && bandScore < 0.4) {
-          probability *= 0.45;
+        if (fluxScore < vadConst.steadyNoiseFluxGate && bandScore < vadConst.steadyNoiseBandGate) {
+          probability *= vadConst.steadyNoisePenalty;
         }
       }
 

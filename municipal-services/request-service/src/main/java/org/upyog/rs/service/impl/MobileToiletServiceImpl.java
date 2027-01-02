@@ -190,6 +190,7 @@ public class MobileToiletServiceImpl implements MobileToiletService{
                     mobile = "*".repeat(mobile.length() - 4) + mobile.substring(mobile.length() - 4);
                 }
                 summaries.add(MobileToiletBookingDetail.builder()
+                        .tenantId(b.getTenantId())
                         .bookingNo(b.getBookingNo())
                         .mobileNumber(mobile)
                         .localityCode(b.getLocalityCode())

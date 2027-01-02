@@ -15,7 +15,7 @@ import java.util.UUID;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.ptr.config.PetConfiguration;
-import org.egov.ptr.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ptr.models.AuditDetails;
 import org.egov.ptr.models.PetDetails;
 import org.egov.ptr.models.PetRegistrationApplication;
@@ -119,9 +119,10 @@ public class EnrichmentService {
 	 * Enriches the address details in the application.
 	 */
 	private void enrichAddress(PetRegistrationApplication application) {
-		Address address = application.getAddress();
-		address.setRegistrationId(application.getId());
-		address.setId(UUID.randomUUID().toString());
+		AddressV2 address = application.getAddress();
+		if (address == null) {
+			return;
+		}
 	}
 	/**
 	 * Enriches pet details within the application.
@@ -147,9 +148,7 @@ public class EnrichmentService {
 
 	}
 
-	/**
-	 * Updates application status and enriches last modified details upon update.
-	 */
+	/** Assigns IDs and audit details to new documents. */
 	private void enrichDocuments(PetRegistrationApplication application) {
 		application.getDocuments().forEach(doc -> {
 			if (doc.getId() == null) {
@@ -161,6 +160,12 @@ public class EnrichmentService {
 		});
 	}
 
+	/**
+	 * Updates status and audit details, and generates a token when a new application is approved.
+	 *
+	 * @param status new workflow status
+	 * @param petRegistrationRequest request containing the application and caller
+	 */
 	public void enrichPetApplicationUponUpdate(String status, PetRegistrationRequest petRegistrationRequest) {
 		// Enrich lastModifiedTime and lastModifiedBy in case of update
 		PetRegistrationApplication application = petRegistrationRequest.getPetRegistrationApplications().get(0);

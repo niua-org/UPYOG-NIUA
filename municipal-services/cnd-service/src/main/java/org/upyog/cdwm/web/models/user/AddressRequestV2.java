@@ -1,5 +1,6 @@
 package org.upyog.cdwm.web.models.user;
 
+import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -7,6 +8,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 
+/**
+ * Request contract for {@code egov-user} V2 address create and search APIs.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -22,7 +26,7 @@ public class AddressRequestV2 {
     @JsonProperty("userUuid")
     String userUuid;
 
-    @JsonProperty("addressId")
-    String addressId;
+    @JsonProperty("uuid")
+    String uuid;
 
 }
