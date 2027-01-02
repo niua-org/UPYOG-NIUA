@@ -20,7 +20,7 @@ import static com.example.gateway.constants.GatewayConstants.*;
 
 @Slf4j
 @Component
-public class CorrIdFormDataFilterHelper implements RewriteFunction<MultiValueMap, MultiValueMap> {
+public class CorrIdFormDataFilterHelper implements RewriteFunction<MultiValueMap<String, String>, MultiValueMap<String, String>> {
 
     private ApplicationProperties applicationProperties;
 
@@ -36,7 +36,7 @@ public class CorrIdFormDataFilterHelper implements RewriteFunction<MultiValueMap
     }
 
     @Override
-    public Publisher<MultiValueMap> apply(ServerWebExchange exchange, MultiValueMap body) {
+    public Publisher<MultiValueMap<String, String>> apply(ServerWebExchange exchange, MultiValueMap<String, String> body) {
 
         String requestURI = exchange.getRequest().getPath().value();
         String requestPath = exchange.getRequest().getPath().toString();

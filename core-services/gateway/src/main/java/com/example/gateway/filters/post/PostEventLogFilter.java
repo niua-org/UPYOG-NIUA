@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,10 +48,11 @@ public class PostEventLogFilter implements GlobalFilter , Ordered {
                 .Config()
                 .setRewriteFunction(Map.class, Map.class,
                 (exchange1, body) -> {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> typedBody = (Map<String, Object>) body;
-                    if(eventLogEnabled && toLog)
+                    if(eventLogEnabled && toLog && body instanceof Map<?, ?> mapBody) {
+                        Map<String, Object> typedBody = new HashMap<>();
+                        mapBody.forEach((k, v) -> typedBody.put(String.valueOf(k), v));
                         eventLoggerUtil.logCurrentRequest(exchange1, typedBody, eventLogSuccessTopic);
+                    }
 
                     return Mono.just(body);
                 }

@@ -16,7 +16,7 @@ import static com.example.gateway.constants.GatewayConstants.SKIP_RBAC;
 
 @Slf4j
 @Component
-public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiValueMap,MultiValueMap> {
+public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiValueMap<String, String>, MultiValueMap<String, String>> {
 
     private List<String> anonymousEndpointsWhitelist;
 
@@ -28,7 +28,7 @@ public class RbacPreCheckFormDataFilterHelper implements RewriteFunction<MultiVa
     }
 
     @Override
-    public Publisher<MultiValueMap> apply(ServerWebExchange exchange, MultiValueMap body) {
+    public Publisher<MultiValueMap<String, String>> apply(ServerWebExchange exchange, MultiValueMap<String, String> body) {
         String endPointPath = exchange.getRequest().getPath().value();
 
         if(applicationProperties.getOpenEndpointsWhitelist().contains(endPointPath) || anonymousEndpointsWhitelist.contains(endPointPath)){

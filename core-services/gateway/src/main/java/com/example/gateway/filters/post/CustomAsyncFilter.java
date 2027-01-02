@@ -3,6 +3,7 @@ package com.example.gateway.filters.post;
 import com.example.gateway.metrics.GatewayCpuFixMetrics;
 import com.example.gateway.model.CustomAsyncRequest;
 import com.example.gateway.utils.UserAuthCache;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
@@ -59,8 +60,7 @@ public class CustomAsyncFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        @SuppressWarnings("unchecked")
-        Map<String, Object> requestBody = (Map<String, Object>) exchange.getAttributes().get(ORIGINAL_REQUEST_BODY);
+        Map<String, Object> requestBody = asRequestBodyMap(exchange.getAttributes().get(ORIGINAL_REQUEST_BODY));
 
         invalidateUserCacheForLogout(requestBody);
 
@@ -120,6 +120,13 @@ public class CustomAsyncFilter implements GlobalFilter, Ordered {
         } catch (Exception e) {
             log.debug("Could not invalidate user auth cache on logout: {}", e.getMessage());
         }
+    }
+
+    private Map<String, Object> asRequestBodyMap(Object originalBody) {
+        if (originalBody == null) {
+            return null;
+        }
+        return objectMapper.convertValue(originalBody, new TypeReference<Map<String, Object>>() {});
     }
 
     static String maskTokenSuffix(String token) {

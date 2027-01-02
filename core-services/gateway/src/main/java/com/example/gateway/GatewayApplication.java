@@ -1,7 +1,6 @@
 package com.example.gateway;
 import com.example.gateway.config.ApplicationProperties;
 import org.egov.common.utils.MultiStateInstanceUtil;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
@@ -26,18 +25,6 @@ public class GatewayApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(GatewayApplication.class, args);
 	}
-
-	@Value("${egov.user-info-header}")
-	private String userInfoHeader;
-
-	@Value("${egov.auth-service-host}")
-	private String authServiceHost;
-
-	@Value("${egov.auth-service-uri}")
-	private String authServiceUri;
-
-	@Value("${egov.authorize.access.control.host}${egov.authorize.access.control.uri}")
-	private String authorizationUrl;
 
 	@Bean
 	public RestTemplate restTemplate() {

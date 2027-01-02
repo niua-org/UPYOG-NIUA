@@ -9,12 +9,12 @@ import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.cloud.gateway.filter.factory.rewrite.ModifyRequestBodyGatewayFilterFactory;
 import org.springframework.core.Ordered;
 import org.springframework.stereotype.Component;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import static com.example.gateway.constants.GatewayConstants.FORM_DATA;
 import static com.example.gateway.constants.GatewayRewriteTypes.MAP_STRING_OBJECT;
+import static com.example.gateway.constants.GatewayRewriteTypes.MULTI_VALUE_MAP_STRING_STRING;
 import static com.example.gateway.constants.GatewayConstants.X_WWW_FORM_URLENCODED_TYPE;
 
 @Slf4j
@@ -46,7 +46,7 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
         }
         else if (contentType != null && (contentType.contains(FORM_DATA) || contentType.contains(X_WWW_FORM_URLENCODED_TYPE))) {
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()
-                    .setRewriteFunction(MultiValueMap.class, MultiValueMap.class, correlationIdFormDataFilterHelper))
+                    .setRewriteFunction(MULTI_VALUE_MAP_STRING_STRING, MULTI_VALUE_MAP_STRING_STRING, correlationIdFormDataFilterHelper))
                     .filter(exchange, chain);
         }
         else {
