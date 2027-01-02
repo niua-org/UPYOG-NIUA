@@ -480,6 +480,9 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     }
 
     private void applyDocumentsToMember(FamilyMember member, Map<String, List<FamilyDocument>> memberDocsMap) {
+        if (member == null) {
+            return;
+        }
         List<FamilyDocument> mDocs = memberDocsMap.get(resolveMemberOwnerId(member));
         if (mDocs == null) {
             return;
