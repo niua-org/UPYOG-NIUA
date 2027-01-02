@@ -43,12 +43,18 @@ public final class ConfigConstants {
     public static final String SET_DEFAULT = "SET_DEFAULT";
     /** Role required to approve or reject configurations. */
     public static final String CONFIG_ADMIN_ROLE = "CONFIG_ADMIN";
+    /** Role required to browse and select approved themes. */
+    public static final String THEME_ADMIN_ROLE = "THEME_ADMIN";
     /** Maximum number of configurations returned by one search. */
     public static final int MAX_SEARCH_LIMIT = 500;
     /** Default zero-based offset for configuration search. */
     public static final int DEFAULT_SEARCH_OFFSET = 0;
     /** Default page size for configuration search. */
     public static final int DEFAULT_SEARCH_LIMIT = 100;
+    /** Localhost spelling accepted for preview origins. */
+    public static final String LOOPBACK_HOST = "localhost";
+    /** IPv4 loopback spelling accepted for preview origins. */
+    public static final String IPV4_LOOPBACK_HOST = "127.0.0.1";
 
     /** Error code for invalid configuration state transitions. */
     public static final String CONFIG_STATE_INVALID = "CONFIG_STATE_INVALID";
@@ -85,9 +91,9 @@ public final class ConfigConstants {
     /** Message used when an id and tenant do not identify a configuration. */
     public static final String CONFIG_NOT_FOUND_MESSAGE =
             "Configuration was not found for the supplied id and tenant";
-    /** Message requiring draft status before updating. */
+    /** Message requiring draft or approved status before updating. */
     public static final String CONFIG_DRAFT_REQUIRED =
-            "Only a DRAFT configuration can be updated";
+            "Only a DRAFT or APPROVED configuration can be updated";
     public static final String CONFIG_ID_REQUIRED = "CONFIG_ID_REQUIRED";
     public static final String CONFIG_ID_REQUIRED_MESSAGE = "Config id is mandatory";
     public static final String CONFIG_ID_AND_TENANT_REQUIRED = "CONFIG_ID_AND_TENANT_REQUIRED";
@@ -106,12 +112,21 @@ public final class ConfigConstants {
     public static final String CONFIG_SEARCH_PAGING_INVALID =
             "CONFIG_SEARCH_PAGING_INVALID";
     public static final String CONFIG_ADMIN_REQUIRED = "CONFIG_ADMIN_REQUIRED";
+    public static final String CONFIG_AUTH_REQUIRED = "CONFIG_AUTH_REQUIRED";
+    public static final String CONFIG_AUTH_REQUIRED_MESSAGE = "A valid login is required to search unpublished configs";
+    public static final String CONFIG_AUTH_UNAVAILABLE = "CONFIG_AUTH_UNAVAILABLE";
+    public static final String CONFIG_AUTH_UNAVAILABLE_MESSAGE = "Could not verify login; egov-user is unavailable";
     public static final String CONFIG_TENANT_REQUIRED = "CONFIG_TENANT_REQUIRED";
     public static final String CONFIG_TENANT_REQUIRED_MESSAGE = "tenantId is mandatory";
     public static final String CONFIG_TYPE_REQUIRED = "CONFIG_TYPE_REQUIRED";
     public static final String CONFIG_TYPE_REQUIRED_MESSAGE = "configType is mandatory";
+    /** Error used when a search ID is not a UUID. */
     public static final String CONFIG_ID_INVALID = "CONFIG_ID_INVALID";
     public static final String CONFIG_ID_INVALID_MESSAGE = "Config id must be a UUID";
+    /** Error used when a non-admin requests an unpublished theme from a disallowed origin. */
+    public static final String THEME_PREVIEW_ORIGIN_INVALID = "THEME_PREVIEW_ORIGIN_INVALID";
+    public static final String THEME_PREVIEW_ORIGIN_INVALID_MESSAGE =
+            "Theme preview is not allowed from this origin";
     public static final String CONFIG_SCOPE_MISMATCH = "CONFIG_SCOPE_MISMATCH";
     public static final String CONFIG_SCOPE_MISMATCH_MESSAGE =
             "Configuration scope cannot be changed while updating a draft";

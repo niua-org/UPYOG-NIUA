@@ -30,6 +30,7 @@ import static com.jayway.jsonpath.Criteria.where;
 import static com.jayway.jsonpath.Filter.filter;
 import static org.egov.ptr.util.PTRConstants.*;
 
+/** Builds PET notifications, resolves notification channels and loads localization messages. */
 @Slf4j
 @Component
 public class NotificationUtil {
@@ -331,6 +332,7 @@ public class NotificationUtil {
 		return masterData;
 	}
 
+	/** Builds the MDMS request for channel configuration. */
 	private MdmsCriteriaReq getMdmsRequestForChannelList(RequestInfo requestInfo, String tenantId) {
 		MasterDetail masterDetail = new MasterDetail();
 		masterDetail.setName(CHANNEL_LIST);
@@ -354,6 +356,14 @@ public class NotificationUtil {
 		return mdmsCriteriaReq;
 	}
 
+	/**
+	 * Builds the notification for the workflow action.
+	 *
+	 * @param requestInfo request metadata
+	 * @param petApplication application supplying notification values
+	 * @param localizationMessage localized message template
+	 * @return customized notification, or null when the action has no template
+	 */
 	public String getCustomizedMsg(RequestInfo requestInfo, PetRegistrationApplication petApplication,
 			String localizationMessage) {
 		String message = null, messageTemplate;
@@ -394,15 +404,17 @@ public class NotificationUtil {
 		return message;
 	}
 
+	/** Replaces applicant, pet and application placeholders in a notification. */
 	private String getMessageWithNumberAndPetDetails(PetRegistrationApplication petApplication, String message) {
-		message = message.replace("{1}", petApplication.getApplicantName());
+		message = message.replace("{1}", Objects.toString(petApplication.getApplicantName(), ""));
 		message = message.replace("{2}", petApplication.getPetDetails().getPetName());
 		message = message.replace("{3}", petApplication.getApplicationNumber());
 		return message;
 	}
 
+	/** Replaces standard placeholders and adds the financial-year expiry date. */
 	private String getMessageWithNumberAndPetDetailsAndExpiryDate(PetRegistrationApplication petApplication, String message) {
-		message = message.replace("{1}", petApplication.getApplicantName());
+		message = message.replace("{1}", Objects.toString(petApplication.getApplicantName(), ""));
 		message = message.replace("{2}", petApplication.getPetDetails().getPetName());
 		message = message.replace("{3}", petApplication.getApplicationNumber());
 		message = message.replace("{4}", commonUtils.getFinancialYearEndDate());;

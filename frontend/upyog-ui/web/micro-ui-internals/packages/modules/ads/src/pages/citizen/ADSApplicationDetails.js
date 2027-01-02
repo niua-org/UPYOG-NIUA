@@ -8,12 +8,11 @@ import { pdfDownloadLink, downloadADSAcknowledgement } from "../../utils";
 import get from "lodash/get";
 import { size } from "lodash";
 
-/*
- * ADSApplicationDetails includes hooks for data fetching, translation, and state management.
- * The component displays various application details, such as applicant information,
- * booking data, and related documents, using components  ApplicationTable.
+/**
+ * Displays citizen advertisement booking details, payment status, address, slot cart, and documents.
+ *
+ * @returns {React.ReactElement} Citizen application details page.
  */
-
 const ADSApplicationDetails = () => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
@@ -240,25 +239,13 @@ const ADSApplicationDetails = () => {
 
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_ADDRESS_DETAILS")}</CardSubHeader>
         <StatusTable>
-          <Row className="border-none" label={t("ADS_HOUSE_NO")} text={ads_details?.address?.houseNo || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_HOUSE_NAME")} text={ads_details?.address?.houseName || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_STREET_NAME")} text={ads_details?.address?.streetName || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_ADDRESS_LINE1")} text={ads_details?.address?.addressLine1 || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_ADDRESS_LINE2")} text={ads_details?.address?.addressLine2 || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_LANDMARK")} text={ads_details?.address?.landmark || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_CITY")} text={ads_details?.address?.cityCode || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_LOCALITY")} text={ads_details?.address?.localityCode || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_WARD")} text={ads_details?.address?.ward || t("CS_NA")} />
-          <Row className="border-none" label={t("ADS_ADDRESS_PINCODE")} text={ads_details?.address?.pincode || t("CS_NA")} />
+          {Digit.Utils.getAddressDisplayRows(ads_details?.address, t).map(({ key, title, value }) => (
+            <Row key={key} className="border-none" label={title} text={value} />
+          ))}
         </StatusTable>
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_CART_DETAILS")}</CardSubHeader>
-        <ApplicationTable t={t} data={adslistRows} columns={columns} getCellProps={cellInfo => ({
-          style: {
-            minWidth: "150px",
-            padding: "10px",
-            fontSize: "16px",
-            paddingLeft: "20px"
-          }
+        <ApplicationTable t={t} data={adslistRows} columns={columns} getCellProps={() => ({
+          className: "ads-app-details-cart-cell"
         })} isPaginationRequired={false} totalRecords={adslistRows.length} />
         <CardSubHeader className="ads-application-details-title-lg">{t("ADS_DOCUMENTS_DETAILS")}</CardSubHeader>
         <StatusTable>

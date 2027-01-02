@@ -5,24 +5,7 @@
 (function () {
   'use strict';
 
-  // ── Video file map ─────────────────────────────────────────────────────────
-  // Filenames must match what's in /assets/avatar/
-  const AVATAR_VIDEOS = {
-    idle:      'assets/avatar/idle.mp4',
-    listening: 'assets/avatar/listening.mp4',
-    thinking:  'assets/avatar/thinking.mp4',
-    talking:   'assets/avatar/talking.mp4',
-  };
-
-  // Map each States value to an avatar emotion key
-  const STATE_TO_EMOTION = {
-    IDLE:             'idle',
-    LISTENING:        'listening',
-    PROCESSING:       'thinking',
-    GENERATING_VOICE: 'thinking',
-    SPEAKING:         'talking',
-    PAUSED_CHECK:     'listening',
-  };
+  // Avatar constants (AVATAR_VIDEOS, STATE_TO_EMOTION, EMOTION_LABELS) are defined in assets/constants.js
 
   // ── Internal state ─────────────────────────────────────────────────────────
   let currentEmotion = null;
@@ -33,19 +16,11 @@
   let videoEls        = {};   // { idle, listening, thinking, talking }
   let labelEl         = null;
 
-  // Label text for each emotion
-  const EMOTION_LABELS = {
-    idle:      'Ready',
-    listening: 'Listening…',
-    thinking:  'Thinking…',
-    talking:   'Speaking…',
-  };
-
   // ── Video source resolution (Blob URL from Base64 or direct asset path) ───
-  function base64ToBlobUrl(base64Data, mimeType = 'video/mp4') {
+  function base64ToBlobUrl(base64Data, mimeType = AVATAR_CONFIG.videoMimeType) {
     try {
       const byteChars = atob(base64Data);
-      const sliceSize = 8192;
+      const sliceSize = AVATAR_CONFIG.b64SliceSize;
       const byteArrays = [];
       for (let offset = 0; offset < byteChars.length; offset += sliceSize) {
         const slice = byteChars.slice(offset, offset + sliceSize);
@@ -117,7 +92,7 @@
     // Status label below the avatar
     labelEl = document.createElement('div');
     labelEl.className = 'avatar-label';
-    labelEl.textContent = 'Ready';
+    labelEl.textContent = EMOTION_LABELS.idle;
     avatarWrapper.appendChild(labelEl);
 
     // Insert before #chat-container
@@ -174,7 +149,7 @@
               outgoing.pause();
               outgoing.style.zIndex = '0';
             }
-          }, 350); // matches CSS transition duration
+          }, AVATAR_CONFIG.crossfadeMs); // matches CSS transition duration
         }
       });
     }
@@ -231,9 +206,9 @@
       }
 
       switchEmotion(emotion, false);
-      if (labelEl && stateKey === 'GENERATING_VOICE') {
-        labelEl.textContent = 'Converting to voice…';
-      } else if (labelEl && stateKey === 'PROCESSING') {
+      if (labelEl && stateKey === States.GENERATING_VOICE) {
+        labelEl.textContent = UI_TEXT.avatarConvertingLabel;
+      } else if (labelEl && stateKey === States.PROCESSING) {
         labelEl.textContent = EMOTION_LABELS.thinking;
       }
     };
@@ -256,7 +231,7 @@
           if (!isMicActive() && currentEmotion === 'listening') {
             switchEmotion('idle', false);
           }
-        }, 50);
+        }, AVATAR_CONFIG.micClickCheckDelayMs);
       });
     }
 
@@ -272,7 +247,7 @@
       if (currentEmotion === 'listening' && !isMicActive()) {
         switchEmotion('idle', false);
       }
-    }, 500);
+    }, AVATAR_CONFIG.micWatchdogIntervalMs);
   }
 
   // ── Initialisation ─────────────────────────────────────────────────────────
@@ -282,7 +257,7 @@
     // Patch setState — chat.js must already be loaded
     if (!patchSetState()) {
       // Retry once after a short delay in case scripts loaded out-of-order
-      setTimeout(patchSetState, 200);
+      setTimeout(patchSetState, AVATAR_CONFIG.patchRetryDelayMs);
     }
 
     bindMicWatcher();

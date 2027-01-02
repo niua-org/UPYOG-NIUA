@@ -75,7 +75,10 @@ class ConfigRepositoryImplTest {
         assertThat(sqlCaptor.getAllValues().get(0))
                 .contains("UPDATE ug_configs SET status")
                 .contains("status = 'PENDING'");
-        assertThat(sqlCaptor.getAllValues().get(1)).contains("ug_configs_audit");
+        assertThat(sqlCaptor.getAllValues().get(1))
+                .contains("ug_configs_audit")
+                .contains("id, configid, tenantid")
+                .contains("SELECT gen_random_uuid(), id, tenantid");
         org.mockito.Mockito.verifyNoInteractions(producer);
     }
 
@@ -156,7 +159,7 @@ class ConfigRepositoryImplTest {
                 .thenReturn(Collections.emptyList());
 
         List<Config> result = repository.search(
-                "pg", "FORM", "PROD", null, "CONFIG", "MDMS", "DEPLOYED", false, 20, 50);
+                null, "pg", "FORM", "PROD", null, "CONFIG", "MDMS", "DEPLOYED", false, 20, 50);
 
         assertThat(result).isEmpty();
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
@@ -167,5 +170,52 @@ class ConfigRepositoryImplTest {
                 .contains("status = ?")
                 .contains("isactive = ?")
                 .contains("LIMIT ? OFFSET ?");
+    }
+
+    /** Verifies the UUID filter and all SQL parameters retain their expected order. */
+    @Test
+    void searchFiltersByExactIdAndPreservesParameterOrder() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
+        String id = "11111111-1111-4111-8111-111111111111";
+
+        repository.search(id, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "PENDING", true, 0, 10);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), parameters.capture());
+        assertThat(sql.getValue()).contains("id = ?::uuid").contains("status = ?").contains("isactive = ?");
+        assertThat(parameters.getValue()).containsExactly("pg", "THEME", "PROD", id, "EMPLOYEE", "PENDING", true, 10, 0);
+    }
+
+    @Test
+    void searchExactIdWithoutEnvironmentOmitsEnvironmentFilter() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
+        String id = "11111111-1111-4111-8111-111111111111";
+
+        repository.search(id, "pg", "THEME", null, null, null, null, "PENDING", null, 0, 10);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), parameters.capture());
+        assertThat(sql.getValue()).contains("id = ?::uuid").doesNotContain("environment");
+        assertThat(parameters.getValue()).containsExactly("pg", "THEME", id, "PENDING", 10, 0);
+    }
+
+    /** Verifies the creator filter is applied before LIMIT and OFFSET. */
+    @Test
+    void searchByCreatorFiltersBeforePaging() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
+
+        repository.searchByCreator("pg", "THEME", "PROD", "EMPLOYEE", null, null, "PENDING", false, 5, 10, "creator");
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), parameters.capture());
+        assertThat(sql.getValue()).contains("createdby = ?").contains("status = ?").contains("LIMIT ? OFFSET ?");
+        assertThat(sql.getValue()).doesNotContain("id = ?::uuid");
+        assertThat(parameters.getValue()).containsExactly("pg", "THEME", "PROD", "creator", "EMPLOYEE", "PENDING", false, 10, 5);
     }
 }

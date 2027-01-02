@@ -1,5 +1,6 @@
 package org.upyog.sv.web.models;
 
+import digit.models.coremodels.user.AddressV2;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -102,7 +103,7 @@ public class StreetVendingDetail {
 	private String validTo = null;
 
 	@Valid
-	private List<@Valid Address> addressDetails;
+	private List<@Valid AddressV2> addressDetails;
 
 	private BankDetail bankDetail;
 

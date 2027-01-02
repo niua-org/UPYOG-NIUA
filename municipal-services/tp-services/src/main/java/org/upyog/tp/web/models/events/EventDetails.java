@@ -1,10 +1,19 @@
 package org.upyog.tp.web.models.events;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 
+/**
+ * Optional metadata attached to a user notification {@link Event} (such as organizer and validity).
+ */
 @Validated
 @AllArgsConstructor
 @EqualsAndHashCode

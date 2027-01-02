@@ -30,6 +30,25 @@ export const EwService = {
       params: { tenantId, ...filters }, // Query parameters including tenant ID and filters
     }),
 
+  /**
+   * Fetches detailed E-Waste application data from the `/_detailsearch` endpoint.
+   *
+   * @param {Object} params - Request parameters.
+   * @param {string} params.tenantId - Tenant identifier.
+   * @param {Object} params.filters - Query filters (e.g. `{ requestId }`).
+   * @param {boolean} [params.auth=true] - Whether to include authentication and user service headers.
+   * @returns {Promise<Object>} Detailed E-Waste application search response.
+   */
+  detailSearch: ({ tenantId, filters, auth }) =>
+    Request({
+      url: Urls.ew.detailSearch,
+      useCache: false,
+      method: "POST",
+      auth: auth === false ? auth : true,
+      userService: auth === false ? auth : true,
+      params: { tenantId, ...filters },
+    }),
+
   // Method to update an existing E-Waste application
   update: (details) =>
     Request({

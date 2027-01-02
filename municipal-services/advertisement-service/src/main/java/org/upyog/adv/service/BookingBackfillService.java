@@ -12,7 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.upyog.adv.repository.querybuilder.BookingBackfillQueryBuilder;
 import org.upyog.adv.user.mapper.UserAddressMapper;
 import org.upyog.adv.user.service.UserIdentityResolutionService;
-import org.upyog.adv.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.adv.web.models.ApplicantDetail;
 import org.upyog.adv.web.models.BookingDetail;
 
@@ -225,15 +225,15 @@ public class BookingBackfillService {
 
         ApplicantDetail decryptedApplicant = decryptedBooking.getApplicantDetail();
 
-        Address legacyAddress = Address.builder()
-                .houseNo(getString(row, "house_no"))
+        AddressV2 legacyAddress = AddressV2.builder()
+                .houseNumber(getString(row, "house_no"))
                 .streetName(getString(row, "street_name"))
-                .addressLine1(getString(row, "address_line_1"))
-                .addressLine2(getString(row, "address_line_2"))
+                .address(getString(row, "address_line_1"))
+                .address2(getString(row, "address_line_2"))
                 .landmark(getString(row, "landmark"))
-                .localityCode(getString(row, "locality"))
-                .cityCode(getString(row, "city"))
-                .pincode(getString(row, "pincode"))
+                .locality(getString(row, "locality"))
+                .city(getString(row, "city"))
+                .pinCode(getString(row, "pincode"))
                 .build();
 
         String userUuid = userIdentityResolutionService.resolveOrCreateUserUuid(

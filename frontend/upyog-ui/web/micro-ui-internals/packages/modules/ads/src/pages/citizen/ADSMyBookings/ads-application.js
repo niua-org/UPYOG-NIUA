@@ -1,47 +1,24 @@
-import { Card, KeyNote, SubmitBar, Toast,CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardSubHeader, Row, StatusTable, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link,  } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { getSlotSearchCriteria } from "../../../utils";
 
-/*
- * AdsApplication component displays the details of a specific advertisement application.
- * It shows key information such as booking number, applicant name, advertisement name, 
- * booking dates, and application status. The component also includes functionality for 
- * making payments and navigating to the application details page.
+/**
+ * Renders an individual advertisement booking summary card in My Bookings with payment and detail links.
+ *
+ * @param {Object} props Component props.
+ * @param {Object} props.application Advertisement booking application record.
+ * @param {string} props.tenantId Current tenant ID.
+ * @param {string} props.buttonLabel Label for the view-details action button.
+ * @returns {React.ReactElement} Booking summary card.
  */
-
 const AdsApplication = ({ application, tenantId, buttonLabel }) => {
   const { t } = useTranslation();
   const navigate = Digit.Hooks.useCustomNavigate();
   const [showToast, setShowToast] = useState(null);
-
-  /*
-  const [timeRemaining, setTimeRemaining] = useState(application?.remainingTimerValue);
-  // Initialize time remaining on mount or when application changes
-  useEffect(() => {
-  setTimeRemaining(application?.remainingTimerValue || 0);
-  }, [application?.remainingTimerValue]);
-  // Timer logic
-  useEffect(() => {
-  if (timeRemaining <= 0) return;
-   const interval = setInterval(() => {
-    setTimeRemaining((prevTime) => Math.max(prevTime - 1, 0));
-  }, 1000);
-   return () => clearInterval(interval); // Cleanup interval
-  }, [timeRemaining]);
-  // Format seconds into "minutes:seconds" format
-  const formatTime = (seconds) => {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${minutes}:${remainingSeconds < 10 ? "0" : ""}${remainingSeconds}`;
-  };
-  */
   const slotSearchData = Digit.Hooks.ads.useADSSlotSearch();
-    let formdata = {
-      advertisementSlotSearchCriteria: getSlotSearchCriteria(application?.cartDetails, tenantId, {}, undefined, application?.bookingId)
-    };
-   
+
   const getBookingDateRange = (bookingSlotDetails) => {
     if (!bookingSlotDetails || bookingSlotDetails.length === 0) {
       return t("CS_NA");
@@ -49,81 +26,103 @@ const AdsApplication = ({ application, tenantId, buttonLabel }) => {
     const startDate = bookingSlotDetails[0]?.bookingDate;
     const endDate = bookingSlotDetails[bookingSlotDetails.length - 1]?.bookingDate;
     if (startDate === endDate) {
-      return startDate; // Return only the start date
-    } else {
-      // Format date range as needed, for example: "startDate - endDate"
-      return startDate && endDate ? `${startDate}  -  ${endDate}` : t("CS_NA");
+      return startDate;
+    }
+    return startDate && endDate ? `${startDate}  -  ${endDate}` : t("CS_NA");
+  };
+
+  // Fetch full application details and verify slot availability before redirecting to payment.
+  const handleMakePayment = async () => {
+    try {
+      const detailRes = await Digit.ADSServices.detailSearch({
+        tenantId,
+        filters: { bookingNo: application?.bookingNo },
+      });
+      const fullApplication = detailRes?.bookingApplication?.[0] || application;
+      const detailFormdata = {
+        advertisementSlotSearchCriteria: getSlotSearchCriteria(
+          fullApplication?.cartDetails,
+          tenantId,
+          {},
+          undefined,
+          fullApplication?.bookingId
+        ),
+      };
+      const result = await slotSearchData.mutateAsync(detailFormdata);
+      const SlotSearchData = {
+        bookingId: fullApplication?.bookingId,
+        tenantId,
+        cartDetails: fullApplication?.cartDetails,
+      };
+      const isSlotBooked = result?.advertisementSlotAvailabiltityDetails?.some((slot) => slot.slotStaus === "BOOKED");
+      const timerValue = result?.timerValue;
+      if (isSlotBooked) {
+        setShowToast({ error: true, label: t("ADS_ADVERTISEMENT_ALREADY_BOOKED") });
+      } else {
+        navigate(`/upyog-ui/citizen/payment/my-bills/${"adv-services"}/${application?.bookingNo}`, {
+          state: {
+            tenantId: application?.tenantId,
+            bookingNo: application?.bookingNo,
+            timerValue,
+            SlotSearchData,
+          },
+        });
+      }
+    } catch (error) {
+      setShowToast({ error: true, label: t("CS_SOMETHING_WENT_WRONG") });
     }
   };
 
-      const handleMakePayment = async () => {
-        try {
-          const detailRes = await Digit.ADSServices.detailSearch({
-            tenantId,
-            filters: { bookingNo: application?.bookingNo },
-          });
-          const fullApplication = detailRes?.bookingApplication?.[0] || application;
-          const detailFormdata = {
-            advertisementSlotSearchCriteria: getSlotSearchCriteria(
-              fullApplication?.cartDetails,
-              tenantId,
-              {},
-              undefined,
-              fullApplication?.bookingId
-            ),
-          };
-          /* Await the mutation and capture the result directly */
-          const result = await slotSearchData.mutateAsync(detailFormdata);
-          let SlotSearchData={
-            bookingId:fullApplication?.bookingId,
-            tenantId: tenantId,
-            cartDetails:fullApplication?.cartDetails,
-          };
-          const isSlotBooked = result?.advertisementSlotAvailabiltityDetails?.some((slot) => slot.slotStaus === "BOOKED");
-          /* timerValue is resolved directly from top-level of response payload per backend contract */
-          const timerValue = result?.timerValue;
-          if (isSlotBooked) {
-            setShowToast({ error: true, label: t("ADS_ADVERTISEMENT_ALREADY_BOOKED") });
-          } else {
-            navigate(
-              `/upyog-ui/citizen/payment/my-bills/${"adv-services"}/${application?.bookingNo}`,
-              { state: { tenantId: application?.tenantId, bookingNo: application?.bookingNo, timerValue:timerValue, SlotSearchData:SlotSearchData } }
-            );
-          }
-      } catch (error) {
-        setShowToast({ error: true, label: t("CS_SOMETHING_WENT_WRONG") });
-      }
-      };
   useEffect(() => {
-    if (showToast) {
-      const timer = setTimeout(() => {
-        setShowToast(null);
-      }, 2000); // Close toast after 2 seconds
-
-      return () => clearTimeout(timer); // Clear timer on cleanup
-    }
+    if (!showToast) return undefined;
+    const timer = setTimeout(() => setShowToast(null), 2000);
+    return () => clearTimeout(timer);
   }, [showToast]);
-  return <Card>
-       {/* <div> */}
-       <KeyNote keyValue={t("ADS_BOOKING_NO")} note={application?.bookingNo} />
-            {/* { timeRemaining>0 && (<CardSubHeader 
-              className="custom-style"
-             >
-              {t("CS_TIME_REMAINING")}: <span className="astericColor">{formatTime(timeRemaining)}</span>
-             </CardSubHeader>)}
-             </div> */}
-      <KeyNote keyValue={t("ADS_APPLICANT_NAME")} note={application?.applicantDetail?.applicantName} />
-      <KeyNote keyValue={t("ADS_BOOKING_DATE")} note={getBookingDateRange(application?.cartDetails)} />
-      <KeyNote keyValue={t("PT_COMMON_TABLE_COL_STATUS_LABEL")} note={t(`${application?.bookingStatus}`)} />
-      <div>
-        <Link to={`/upyog-ui/citizen/ads/application/${application?.bookingNo}/${application?.tenantId}`}>
-          <SubmitBar label={buttonLabel} />
-        </Link>
-        {(application.bookingStatus === "BOOKING_CREATED" || application.bookingStatus === "PAYMENT_FAILED" || application.bookingStatus === "PENDING_FOR_PAYMENT") && <SubmitBar label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")} onSubmit={handleMakePayment} className="ads-application-btn-margin-lg" />}
+
+  const status = application?.bookingStatus;
+  const canPay = ["BOOKING_CREATED", "PAYMENT_FAILED", "PENDING_FOR_PAYMENT"].includes(status);
+  const statusClass =
+    { BOOKED: "ads-flow-success", CANCELLED: "ads-flow-error", PAYMENT_FAILED: "ads-flow-error", BOOKING_EXPIRED: "ads-flow-error" }[status] ||
+    "";
+
+  return (
+    <Card className="ads-flow-card ads-booking-result">
+      <div className="ads-flow-card-heading ads-flow-actions">
+        <div>
+          <small>{t("ADS_BOOKING_NO")}</small>
+          <CardSubHeader>{application?.bookingNo}</CardSubHeader>
+        </div>
+        {status && (
+          <span className={`ads-booking-status ${statusClass}`} aria-label={`${t("PT_COMMON_TABLE_COL_STATUS_LABEL")}: ${t(status)}`}>
+            {t(status)}
+          </span>
+        )}
       </div>
-      {showToast && <Toast error={showToast.error} warning={showToast.warning} label={t(showToast.label)} onClose={() => {
-      setShowToast(null);
-    }} />}
-    </Card>;
+
+      <div className="ads-flow-panel ads-booking-facts">
+        <StatusTable>
+          <Row label={t("ADS_APPLICANT_NAME")} text={application?.applicantDetail?.applicantName || t("CS_NA")} />
+          <Row label={t("ADS_BOOKING_DATE")} text={getBookingDateRange(application?.cartDetails)} last />
+        </StatusTable>
+      </div>
+
+      <div className="ads-flow-panel ads-flow-buttons ads-booking-result-actions">
+        <Link className="ads-flow-button" to={`/upyog-ui/citizen/ads/application/${application?.bookingNo}/${application?.tenantId}`}>
+          {buttonLabel}
+        </Link>
+        {canPay && (
+          <SubmitBar
+            className="ads-flow-primary"
+            label={t("CS_APPLICATION_DETAILS_MAKE_PAYMENT")}
+            onSubmit={handleMakePayment}
+          />
+        )}
+      </div>
+      {showToast && (
+        <Toast error={showToast.error} warning={showToast.warning} label={t(showToast.label)} onClose={() => setShowToast(null)} />
+      )}
+    </Card>
+  );
 };
+
 export default AdsApplication;
