@@ -3,60 +3,42 @@ package org.egov.tenant.persistence.entity;
 import org.egov.tenant.domain.model.TenantType;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PersistenceEntityMappingTest {
 
+    private static final Date FIXED = Date.from(Instant.parse("2024-06-15T12:00:00Z"));
+
     @Test
-    void persistenceEntities_mapToDomain() {
-        Date now = new Date();
+    void cityEntity_gettersAndToDomain() {
         City city = City.builder().id(1L).name("n").localName("ln").districtCode("dc").districtName("dn")
                 .regionName("rn").longitude(1d).latitude(2d).tenantCode("t").ulbGrade("g").createdBy(1L)
-                .createdDate(now).lastModifiedBy(2L).lastModifiedDate(now).shapeFileLocation("s").captcha("c")
+                .createdDate(FIXED).lastModifiedBy(2L).lastModifiedDate(FIXED).shapeFileLocation("s").captcha("c")
                 .code("code").build();
-        assertThat(city.getId()).isEqualTo(1L);
-        assertThat(city.getName()).isEqualTo("n");
-        assertThat(city.getLocalName()).isEqualTo("ln");
-        assertThat(city.getDistrictCode()).isEqualTo("dc");
-        assertThat(city.getDistrictName()).isEqualTo("dn");
-        assertThat(city.getRegionName()).isEqualTo("rn");
-        assertThat(city.getLongitude()).isEqualTo(1d);
-        assertThat(city.getLatitude()).isEqualTo(2d);
-        assertThat(city.getTenantCode()).isEqualTo("t");
-        assertThat(city.getUlbGrade()).isEqualTo("g");
-        assertThat(city.getCreatedBy()).isEqualTo(1L);
-        assertThat(city.getCreatedDate()).isSameAs(now);
-        assertThat(city.getLastModifiedBy()).isEqualTo(2L);
-        assertThat(city.getLastModifiedDate()).isSameAs(now);
-        assertThat(city.getShapeFileLocation()).isEqualTo("s");
-        assertThat(city.getCaptcha()).isEqualTo("c");
-        assertThat(city.getCode()).isEqualTo("code");
+        assertThat(city)
+            .extracting(City::getId, City::getName, City::getLocalName, City::getDistrictCode, City::getDistrictName,
+                    City::getRegionName, City::getLongitude, City::getLatitude, City::getTenantCode, City::getUlbGrade,
+                    City::getCreatedBy, City::getCreatedDate, City::getLastModifiedBy, City::getLastModifiedDate,
+                    City::getShapeFileLocation, City::getCaptcha, City::getCode)
+            .containsExactly(1L, "n", "ln", "dc", "dn", "rn", 1d, 2d, "t", "g", 1L, FIXED, 2L, FIXED, "s", "c", "code");
         assertThat(city.toDomain().getCode()).isEqualTo("code");
+    }
 
+    @Test
+    void tenantEntity_gettersAndToDomain() {
         Tenant tenant = Tenant.builder().id(2L).code("pb").name("n").description("d").logoId("l").imageId("i")
-                .domainUrl("url").type(TenantType.CITY).createdBy(1L).createdDate(now).lastModifiedBy(2L)
-                .lastModifiedDate(now).twitterUrl("tw").facebookUrl("fb").emailId("e").address("a")
+                .domainUrl("url").type(TenantType.CITY).createdBy(1L).createdDate(FIXED).lastModifiedBy(2L)
+                .lastModifiedDate(FIXED).twitterUrl("tw").facebookUrl("fb").emailId("e").address("a")
                 .contactNumber("c").helplineNumber("h").build();
-        assertThat(tenant.getId()).isEqualTo(2L);
-        assertThat(tenant.getCode()).isEqualTo("pb");
-        assertThat(tenant.getName()).isEqualTo("n");
-        assertThat(tenant.getDescription()).isEqualTo("d");
-        assertThat(tenant.getLogoId()).isEqualTo("l");
-        assertThat(tenant.getImageId()).isEqualTo("i");
-        assertThat(tenant.getDomainUrl()).isEqualTo("url");
-        assertThat(tenant.getType()).isEqualTo(TenantType.CITY);
-        assertThat(tenant.getCreatedBy()).isEqualTo(1L);
-        assertThat(tenant.getCreatedDate()).isSameAs(now);
-        assertThat(tenant.getLastModifiedBy()).isEqualTo(2L);
-        assertThat(tenant.getLastModifiedDate()).isSameAs(now);
-        assertThat(tenant.getTwitterUrl()).isEqualTo("tw");
-        assertThat(tenant.getFacebookUrl()).isEqualTo("fb");
-        assertThat(tenant.getEmailId()).isEqualTo("e");
-        assertThat(tenant.getAddress()).isEqualTo("a");
-        assertThat(tenant.getContactNumber()).isEqualTo("c");
-        assertThat(tenant.getHelplineNumber()).isEqualTo("h");
+        assertThat(tenant)
+            .extracting(Tenant::getId, Tenant::getCode, Tenant::getName, Tenant::getDescription, Tenant::getLogoId,
+                    Tenant::getImageId, Tenant::getDomainUrl, Tenant::getType, Tenant::getCreatedBy, Tenant::getCreatedDate,
+                    Tenant::getLastModifiedBy, Tenant::getLastModifiedDate, Tenant::getTwitterUrl, Tenant::getFacebookUrl,
+                    Tenant::getEmailId, Tenant::getAddress, Tenant::getContactNumber, Tenant::getHelplineNumber)
+            .containsExactly(2L, "pb", "n", "d", "l", "i", "url", TenantType.CITY, 1L, FIXED, 2L, FIXED, "tw", "fb", "e", "a", "c", "h");
         assertThat(tenant.toDomain().getHelpLineNumber()).isEqualTo("h");
     }
 }

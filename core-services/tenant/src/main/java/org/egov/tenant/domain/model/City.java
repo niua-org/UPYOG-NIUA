@@ -6,6 +6,8 @@ import java.util.Date;
 
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
+/** API and persistence timestamps use {@link Date}; see {@code SONAR_EXCEPTIONS.md}. */
+@SuppressWarnings("java:S2143")
 @Getter
 @Builder
 @NoArgsConstructor

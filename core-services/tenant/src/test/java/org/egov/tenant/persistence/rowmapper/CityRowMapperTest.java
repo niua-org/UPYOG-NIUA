@@ -29,21 +29,21 @@ public class CityRowMapperTest {
         Date date = Date.from(fixedInstant);
         Timestamp timestamp = new Timestamp(date.getTime());
 
-        when(resultSet.getLong(id)).thenReturn(1L);
-        when(resultSet.getString(name)).thenReturn("Bengaluru");
-        when(resultSet.getString(localName)).thenReturn("local name");
-        when(resultSet.getString(districtCode)).thenReturn("district code");
-        when(resultSet.getString(districtName)).thenReturn("district name");
-        when(resultSet.getString(regionName)).thenReturn("region name");
-        when(resultSet.getDouble(longitude)).thenReturn(35.234);
-        when(resultSet.getDouble(latitude)).thenReturn(75.234);
-        when(resultSet.getString(tenantCode)).thenReturn("AP.GUNTOOR");
-        when(resultSet.getTimestamp(createdDate)).thenReturn(timestamp);
-        when(resultSet.getLong(createdBy)).thenReturn(1L);
-        when(resultSet.getTimestamp(lastModifiedDate)).thenReturn(timestamp);
-        when(resultSet.getLong(lastModifiedBy)).thenReturn(1L);
-        when(resultSet.getString(shapeFileLocation)).thenReturn("shapeFileLocation");
-        when(resultSet.getString(captcha)).thenReturn("captcha");
+        when(resultSet.getLong(ID)).thenReturn(1L);
+        when(resultSet.getString(NAME)).thenReturn("Bengaluru");
+        when(resultSet.getString(LOCAL_NAME)).thenReturn("local name");
+        when(resultSet.getString(DISTRICT_CODE)).thenReturn("district code");
+        when(resultSet.getString(DISTRICT_NAME)).thenReturn("district name");
+        when(resultSet.getString(REGION_NAME)).thenReturn("region name");
+        when(resultSet.getDouble(LONGITUDE)).thenReturn(35.234);
+        when(resultSet.getDouble(LATITUDE)).thenReturn(75.234);
+        when(resultSet.getString(TENANT_CODE)).thenReturn("AP.GUNTOOR");
+        when(resultSet.getTimestamp(CREATED_DATE)).thenReturn(timestamp);
+        when(resultSet.getLong(CREATED_BY)).thenReturn(1L);
+        when(resultSet.getTimestamp(LAST_MODIFIED_DATE)).thenReturn(timestamp);
+        when(resultSet.getLong(LAST_MODIFIED_BY)).thenReturn(1L);
+        when(resultSet.getString(SHAPE_FILE_LOCATION)).thenReturn("shapeFileLocation");
+        when(resultSet.getString(CAPTCHA)).thenReturn("captcha");
 
         CityRowMapper cityRowMapper = new CityRowMapper();
 

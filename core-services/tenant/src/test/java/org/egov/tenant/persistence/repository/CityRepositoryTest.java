@@ -55,16 +55,17 @@ public class CityRepositoryTest {
         List<Map<String, Object>> result = namedParameterJdbcTemplate.query("SELECT * FROM city", new CityResultExtractor());
 
         Map<String, Object> row = result.get(0);
-        assertThat(row).containsEntry(id, 1L);
-        assertThat(row).containsEntry(name, "Bengaluru");
-        assertThat(row).containsEntry(localName, "local name");
-        assertThat(row).containsEntry(districtCode, "AB");
-        assertThat(row).containsEntry(districtName, "district");
-        assertThat(row).containsEntry(regionName, "region name");
-        assertThat(row).containsEntry(ulbGrade, "municipality");
-        assertThat(row).containsEntry(shapeFileLocation, "shapeFileLocation");
-        assertThat(row).containsEntry(captcha, "captcha");
-        assertThat(row).containsEntry(code, "code");
+        assertThat(row)
+            .containsEntry(ID, 1L)
+            .containsEntry(NAME, "Bengaluru")
+            .containsEntry(LOCAL_NAME, "local name")
+            .containsEntry(DISTRICT_CODE, "AB")
+            .containsEntry(DISTRICT_NAME, "district")
+            .containsEntry(REGION_NAME, "region name")
+            .containsEntry(ULB_GRADE, "municipality")
+            .containsEntry(SHAPE_FILE_LOCATION, "shapeFileLocation")
+            .containsEntry(CAPTCHA, "captcha")
+            .containsEntry(CODE, "code");
     }
 
     @Test
@@ -97,24 +98,24 @@ public class CityRepositoryTest {
             List<Map<String, Object>> rows = new ArrayList<>();
             while (resultSet.next()) {
                 Map<String, Object> row = new HashMap<String, Object>() {{
-                    put(id, resultSet.getLong(id));
-                    put(name, resultSet.getString(name));
-                    put(localName, resultSet.getString(localName));
-                    put(districtCode, resultSet.getString(districtCode));
-                    put(districtName, resultSet.getString(districtName));
-                    put(regionName, resultSet.getString(regionName));
-                    put(longitude, resultSet.getDouble(longitude));
-                    put(latitude, resultSet.getDouble(latitude));
-                    put(tenantCode, resultSet.getString(tenantCode));
-                    put(ulbGrade, resultSet.getString(ulbGrade));
-                    put(createdBy, resultSet.getLong(createdBy));
-                    put(createdDate, resultSet.getString(createdDate));
-                    put(lastModifiedBy, resultSet.getLong(lastModifiedBy));
-                    put(lastModifiedDate, resultSet.getString(lastModifiedDate));
-                    put(shapeFileLocation, resultSet.getString(shapeFileLocation));
-                    put(captcha,resultSet.getString(captcha));    
-                    put(code,resultSet.getString(code));
-                    
+                    put(ID, resultSet.getLong(ID));
+                    put(NAME, resultSet.getString(NAME));
+                    put(LOCAL_NAME, resultSet.getString(LOCAL_NAME));
+                    put(DISTRICT_CODE, resultSet.getString(DISTRICT_CODE));
+                    put(DISTRICT_NAME, resultSet.getString(DISTRICT_NAME));
+                    put(REGION_NAME, resultSet.getString(REGION_NAME));
+                    put(LONGITUDE, resultSet.getDouble(LONGITUDE));
+                    put(LATITUDE, resultSet.getDouble(LATITUDE));
+                    put(TENANT_CODE, resultSet.getString(TENANT_CODE));
+                    put(ULB_GRADE, resultSet.getString(ULB_GRADE));
+                    put(CREATED_BY, resultSet.getLong(CREATED_BY));
+                    put(CREATED_DATE, resultSet.getString(CREATED_DATE));
+                    put(LAST_MODIFIED_BY, resultSet.getLong(LAST_MODIFIED_BY));
+                    put(LAST_MODIFIED_DATE, resultSet.getString(LAST_MODIFIED_DATE));
+                    put(SHAPE_FILE_LOCATION, resultSet.getString(SHAPE_FILE_LOCATION));
+                    put(CAPTCHA, resultSet.getString(CAPTCHA));
+                    put(CODE, resultSet.getString(CODE));
+
                 }};
 
                 rows.add(row);
@@ -122,8 +123,8 @@ public class CityRepositoryTest {
             return rows;
         }
     }
-    
-    
+
+
     @Test
     @Sql(scripts = {"/sql/clearCity.sql", "/sql/clearTenant.sql", "/sql/insertTenantData.sql","/sql/insertCityData.sql"})
     public void test_should_update_city() {
@@ -146,17 +147,18 @@ public class CityRepositoryTest {
         List<Map<String, Object>> result = namedParameterJdbcTemplate.query("SELECT * FROM city", new CityResultExtractor());
 
         Map<String, Object> row = result.get(0);
-        assertThat(row).containsEntry(id, 1L);
-        assertThat(row).containsEntry(name, "Hyderabad");
-        assertThat(row).containsEntry(localName, "local name1");
-        assertThat(row).containsEntry(districtCode, "AB");
-        assertThat(row).containsEntry(districtName, "district");
-        assertThat(row).containsEntry(regionName, "region name");
-        assertThat(row).containsEntry(ulbGrade, "municipality");
-        assertThat(row.get(shapeFileLocation)).isNotNull();
-        assertThat(row.get(captcha)).isNotNull();
-        assertThat(row.get(code)).isNotNull();
-        
+        assertThat(row)
+            .containsEntry(ID, 1L)
+            .containsEntry(NAME, "Hyderabad")
+            .containsEntry(LOCAL_NAME, "local name1")
+            .containsEntry(DISTRICT_CODE, "AB")
+            .containsEntry(DISTRICT_NAME, "district")
+            .containsEntry(REGION_NAME, "region name")
+            .containsEntry(ULB_GRADE, "municipality");
+        assertThat(row.get(SHAPE_FILE_LOCATION)).isNotNull();
+        assertThat(row.get(CAPTCHA)).isNotNull();
+        assertThat(row.get(CODE)).isNotNull();
+
     }
 
 }

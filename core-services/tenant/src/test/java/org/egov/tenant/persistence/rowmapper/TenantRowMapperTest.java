@@ -21,20 +21,20 @@ public class TenantRowMapperTest {
 
     @Test
     public void test_should_map_result_set_to_model() throws java.sql.SQLException {
-        when(resultSet.getLong(TenantSqlNames.id)).thenReturn(1L);
-        when(resultSet.getString(TenantSqlNames.code)).thenReturn("AP.KURNOOL");
-        when(resultSet.getString(TenantSqlNames.name)).thenReturn("kurnool");
-        when(resultSet.getString(TenantSqlNames.description)).thenReturn("description");
-        when(resultSet.getString(TenantSqlNames.domainUrl)).thenReturn("domainurl");
-        when(resultSet.getString(TenantSqlNames.logoId)).thenReturn("logoid");
-        when(resultSet.getString(TenantSqlNames.imageId)).thenReturn("imageid");
-        when(resultSet.getString(TenantSqlNames.type)).thenReturn("CITY");
-        when(resultSet.getString(TenantSqlNames.twitterUrl)).thenReturn("twitterUrl");
-        when(resultSet.getString(TenantSqlNames.facebookUrl)).thenReturn("faceBookUrl");
-        when(resultSet.getString(TenantSqlNames.emailId)).thenReturn("email");
-        when(resultSet.getString(TenantSqlNames.address)).thenReturn("address");
-        when(resultSet.getString(TenantSqlNames.contactNumber)).thenReturn("contactNumber");
-        when(resultSet.getString(TenantSqlNames.helplineNumber)).thenReturn("helpLineNumber");
+        when(resultSet.getLong(TenantSqlNames.ID)).thenReturn(1L);
+        when(resultSet.getString(TenantSqlNames.CODE)).thenReturn("AP.KURNOOL");
+        when(resultSet.getString(TenantSqlNames.NAME)).thenReturn("kurnool");
+        when(resultSet.getString(TenantSqlNames.DESCRIPTION)).thenReturn("description");
+        when(resultSet.getString(TenantSqlNames.DOMAIN_URL)).thenReturn("domainurl");
+        when(resultSet.getString(TenantSqlNames.LOGO_ID)).thenReturn("logoid");
+        when(resultSet.getString(TenantSqlNames.IMAGE_ID)).thenReturn("imageid");
+        when(resultSet.getString(TenantSqlNames.TYPE)).thenReturn("CITY");
+        when(resultSet.getString(TenantSqlNames.TWITTER_URL)).thenReturn("twitterUrl");
+        when(resultSet.getString(TenantSqlNames.FACEBOOK_URL)).thenReturn("faceBookUrl");
+        when(resultSet.getString(TenantSqlNames.EMAIL_ID)).thenReturn("email");
+        when(resultSet.getString(TenantSqlNames.ADDRESS)).thenReturn("address");
+        when(resultSet.getString(TenantSqlNames.CONTACT_NUMBER)).thenReturn("contactNumber");
+        when(resultSet.getString(TenantSqlNames.HELPLINE_NUMBER)).thenReturn("helpLineNumber");
 
         TenantRowMapper tenantRowMapper = new TenantRowMapper();
 

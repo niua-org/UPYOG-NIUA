@@ -2,6 +2,7 @@ package org.egov.tenant.domain.model;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,7 +16,7 @@ class DomainCityCoverageTest {
         assertThat(city.isNameAbsent()).isTrue();
         assertThat(city.isULBGradeAbsent()).isTrue();
 
-        Date now = new Date();
+        Date now = Date.from(Instant.parse("2024-06-15T12:00:00Z"));
         City built = City.builder().id(1L).name("name").localName("local").districtCode("dc")
                 .districtName("dn").regionName("rn").longitude(1d).latitude(2d).tenantCode("tc")
                 .ulbGrade("grade").createdBy(1L).createdDate(now).lastModifiedBy(2L).lastModifiedDate(now)

@@ -8,8 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.List;
-
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.egov.tenant.Resources;
@@ -25,7 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,16 +32,16 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(TenantController.class)
 class TenantControllerTest {
 
-    @MockBean
+    @MockitoBean
     TenantService tenantService;
 
-    @MockBean
+    @MockitoBean
     ResponseInfoFactory responseInfoFactory;
     
     @Autowired
     MockMvc mockMvc;
     
-    @MockBean
+    @MockitoBean
     ErrorQueueProducer errorQueueProducer;
     
     @Test

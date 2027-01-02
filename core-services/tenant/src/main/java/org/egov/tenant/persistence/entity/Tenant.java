@@ -6,6 +6,8 @@ import org.egov.tenant.domain.model.TenantType;
 
 import java.util.Date;
 
+/** JDBC row mapping uses {@link Date} for timestamp columns; see {@code SONAR_EXCEPTIONS.md}. */
+@SuppressWarnings("java:S2143")
 @Getter
 @Builder
 public class Tenant {
