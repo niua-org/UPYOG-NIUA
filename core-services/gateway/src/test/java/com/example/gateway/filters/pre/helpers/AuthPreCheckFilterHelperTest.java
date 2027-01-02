@@ -6,8 +6,8 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.example.gateway.testsupport.MockServerWebExchangeSupport;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.RequestPath;
@@ -42,7 +42,7 @@ class AuthPreCheckFilterHelperTest {
 
     @Test
     void apply_openEndpointWithBody_skipsAuth() {
-        ServerWebExchange exchange = exchangeFor("/open");
+        ServerWebExchange exchange = MockServerWebExchangeSupport.exchangeForPath("/open");
         Map<String, Object> body = new HashMap<>();
         body.put("tenantId", "pg");
 
@@ -54,7 +54,7 @@ class AuthPreCheckFilterHelperTest {
 
     @Test
     void apply_openEndpointWithNullBody_throwsNullPointerException() {
-        ServerWebExchange exchange = exchangeFor("/open");
+        ServerWebExchange exchange = MockServerWebExchangeSupport.exchangeForPath("/open");
 
         assertThatThrownBy(() -> helper.apply(exchange, null))
                 .isInstanceOf(NullPointerException.class);
@@ -62,7 +62,7 @@ class AuthPreCheckFilterHelperTest {
 
     @Test
     void apply_constructorWhitelistIgnored_requiresToken() {
-        ServerWebExchange exchange = exchangeFor("/ignored-open");
+        ServerWebExchange exchange = MockServerWebExchangeSupport.exchangeForPath("/ignored-open");
 
         assertThatThrownBy(() -> helper.apply(exchange, new HashMap<>()))
                 .isInstanceOfSatisfying(CustomException.class, exception -> {
@@ -74,7 +74,7 @@ class AuthPreCheckFilterHelperTest {
 
     @Test
     void apply_protectedEndpointWithoutToken_throwsUnauthorized() {
-        ServerWebExchange exchange = exchangeFor("/secure");
+        ServerWebExchange exchange = MockServerWebExchangeSupport.exchangeForPath("/secure");
 
         assertThatThrownBy(() -> helper.apply(exchange, new HashMap<>()))
                 .isInstanceOf(CustomException.class);
@@ -83,7 +83,7 @@ class AuthPreCheckFilterHelperTest {
 
     @Test
     void apply_protectedEndpointWithBodyToken_marksAuthRequired() {
-        ServerWebExchange exchange = exchangeFor("/secure");
+        ServerWebExchange exchange = MockServerWebExchangeSupport.exchangeForPath("/secure");
         Map<String, Object> body = new HashMap<>();
         body.put("RequestInfo", Map.of("authToken", "token-1"));
 
@@ -95,7 +95,7 @@ class AuthPreCheckFilterHelperTest {
 
     @Test
     void apply_protectedEndpointWithHeaderTokenAndNullBody_returnsEmpty() {
-        ServerWebExchange exchange = exchangeFor("/secure");
+        ServerWebExchange exchange = MockServerWebExchangeSupport.exchangeForPath("/secure");
         HttpHeaders headers = new HttpHeaders();
         headers.add("Auth-Token", "header-token");
         when(exchange.getRequest().getHeaders()).thenReturn(headers);
@@ -108,7 +108,7 @@ class AuthPreCheckFilterHelperTest {
 
     @Test
     void apply_mixedEndpointWithoutToken_skipsAuth() {
-        ServerWebExchange exchange = exchangeFor("/mixed");
+        ServerWebExchange exchange = MockServerWebExchangeSupport.exchangeForPath("/mixed");
         Map<String, Object> body = new HashMap<>();
 
         Map<?, ?> published = Mono.from(helper.apply(exchange, body)).block();
@@ -117,14 +117,4 @@ class AuthPreCheckFilterHelperTest {
         assertThat(exchange.getAttributes()).containsEntry(AUTH_BOOLEAN_FLAG_NAME, Boolean.FALSE);
     }
 
-    private static ServerWebExchange exchangeFor(String path) {
-        ServerWebExchange exchange = mock(ServerWebExchange.class);
-        ServerHttpRequest request = mock(ServerHttpRequest.class);
-        RequestPath requestPath = mock(RequestPath.class);
-        lenient().when(requestPath.value()).thenReturn(path);
-        lenient().when(request.getPath()).thenReturn(requestPath);
-        lenient().when(exchange.getRequest()).thenReturn(request);
-        lenient().when(exchange.getAttributes()).thenReturn(new HashMap<>());
-        return exchange;
-    }
 }

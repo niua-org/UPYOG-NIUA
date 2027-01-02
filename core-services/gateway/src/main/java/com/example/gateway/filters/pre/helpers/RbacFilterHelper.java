@@ -3,6 +3,7 @@ package com.example.gateway.filters.pre.helpers;
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.model.AuthorizationRequest;
 import com.example.gateway.model.AuthorizationRequestWrapper;
+import com.example.gateway.exception.RbacUserMissingException;
 import com.example.gateway.utils.CommonUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -70,7 +71,7 @@ public class RbacFilterHelper implements RewriteFunction<Map<String, Object>, Ma
         User user = requestInfo.getUserInfo();
 
         if (user == null) {
-            throw new RuntimeException("User information not found. Can't execute RBAC filter");
+            throw new RbacUserMissingException("User information not found. Can't execute RBAC filter");
         }
 
         Set<String> tenantIds = commonUtils.validateRequestAndSetRequestTenantId(exchange, map);

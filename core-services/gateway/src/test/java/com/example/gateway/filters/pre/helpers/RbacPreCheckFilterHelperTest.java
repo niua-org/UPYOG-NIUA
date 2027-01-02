@@ -1,23 +1,18 @@
 package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
+import com.example.gateway.testsupport.RbacPreCheckAssertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.List;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.server.RequestPath;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.server.ServerWebExchange;
-import reactor.core.publisher.Mono;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
-import static com.example.gateway.constants.GatewayConstants.RBAC_BOOLEAN_FLAG_NAME;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class RbacPreCheckFilterHelperTest {
@@ -36,45 +31,14 @@ class RbacPreCheckFilterHelperTest {
     @BeforeEach
     void setUp() {
         helper = new RbacPreCheckFilterHelper(List.of("/public/ping"), applicationProperties);
-        when(exchange.getRequest()).thenReturn(request);
-        when(request.getPath()).thenReturn(requestPath);
+        org.mockito.Mockito.when(exchange.getRequest()).thenReturn(request);
+        org.mockito.Mockito.when(request.getPath()).thenReturn(requestPath);
     }
 
-    @Test
-    void apply_openEndpoint_setsRbacFlagFalse() {
-        when(requestPath.value()).thenReturn("/user/_login");
-        when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of("/user/_login"));
-        Map<String, Object> attributes = new HashMap<>();
-        when(exchange.getAttributes()).thenReturn(attributes);
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> body = (Map<String, Object>) Mono.from(helper.apply(exchange, Map.of())).block();
-
-        assertThat(body).isNotNull();
-        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
-    }
-
-    @Test
-    void apply_protectedEndpoint_setsRbacFlagTrue() {
-        when(requestPath.value()).thenReturn("/billing-service/bill/v2/_search");
-        when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of());
-        Map<String, Object> attributes = new HashMap<>();
-        when(exchange.getAttributes()).thenReturn(attributes);
-
-        Mono.from(helper.apply(exchange, Map.of())).block();
-
-        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, true);
-    }
-
-    @Test
-    void apply_anonymousWhitelist_setsRbacFlagFalse() {
-        when(requestPath.value()).thenReturn("/public/ping");
-        when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(List.of());
-        Map<String, Object> attributes = new HashMap<>();
-        when(exchange.getAttributes()).thenReturn(attributes);
-
-        Mono.from(helper.apply(exchange, Map.of())).block();
-
-        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, false);
+    @ParameterizedTest(name = "path={0} open={1} -> rbacFlag={2}")
+    @MethodSource("com.example.gateway.testsupport.RbacPreCheckAssertions#standardRbacFlagCases")
+    void apply_setsRbacFlag(String path, java.util.List<String> openWhitelist, boolean expectedFlag) {
+        RbacPreCheckAssertions.assertJsonBodyRbacFlag(
+                helper, exchange, request, requestPath, applicationProperties, path, openWhitelist, expectedFlag);
     }
 }

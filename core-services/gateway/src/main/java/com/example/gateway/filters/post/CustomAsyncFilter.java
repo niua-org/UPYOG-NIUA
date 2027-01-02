@@ -17,6 +17,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -67,7 +68,7 @@ public class CustomAsyncFilter implements GlobalFilter, Ordered {
         CustomAsyncRequest customAsyncRequest = CustomAsyncRequest.builder()
                 .sourceUri(requestPath)
                 .queryParamMap(exchange.getRequest().getQueryParams())
-                .request(requestBody)
+                .request(requestBody.isEmpty() ? null : requestBody)
                 .build();
 
         gatewayCpuFixMetrics.recordCustomAsyncPublishAttempt();
@@ -106,7 +107,7 @@ public class CustomAsyncFilter implements GlobalFilter, Ordered {
     }
 
     private void invalidateUserCacheForLogout(Map<String, Object> requestBody) {
-        if (requestBody == null || !requestBody.containsKey(REQUEST_INFO_FIELD_NAME_PASCAL_CASE)) {
+        if (requestBody.isEmpty() || !requestBody.containsKey(REQUEST_INFO_FIELD_NAME_PASCAL_CASE)) {
             return;
         }
         try {
@@ -124,7 +125,7 @@ public class CustomAsyncFilter implements GlobalFilter, Ordered {
 
     private Map<String, Object> asRequestBodyMap(Object originalBody) {
         if (originalBody == null) {
-            return null;
+            return Collections.emptyMap();
         }
         return objectMapper.convertValue(originalBody, new TypeReference<Map<String, Object>>() {});
     }

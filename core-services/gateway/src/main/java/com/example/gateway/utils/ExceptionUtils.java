@@ -1,5 +1,6 @@
 package com.example.gateway.utils;
 
+import com.example.gateway.exception.RbacUserMissingException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -94,6 +95,10 @@ public final class ExceptionUtils {
         if (exceptionName.equalsIgnoreCase("CustomException")) {
             return setExceptionBody(exchange, HttpStatus.valueOf(401),
                     getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
+        }
+        if (e instanceof RbacUserMissingException) {
+            return setExceptionBody(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
+                    getErrorInfoObject("RuntimeException", exceptionMessage, exceptionMessage));
         }
         return setExceptionBody(exchange, HttpStatus.INTERNAL_SERVER_ERROR,
                 getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));

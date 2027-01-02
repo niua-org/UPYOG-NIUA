@@ -58,7 +58,7 @@ class ExceptionUtilsTest {
     }
 
     @Test
-    void raiseErrorFilterException_nullThrowableAndBadRequestWithInvalidTokenText_setsUnauthorized() throws Exception {
+    void raiseErrorFilterException_nullThrowableAndBadRequestWithInvalidTokenText_setsUnauthorized() {
         ServerHttpResponse response = mock(ServerHttpResponse.class, org.mockito.Mockito.withSettings()
                 .name("existing body mentions InvalidAccessTokenException"));
         Fixture fixture = fixture(HttpStatus.BAD_REQUEST, response);
@@ -198,11 +198,12 @@ class ExceptionUtilsTest {
     }
 
     @Test
-    void raiseErrorFilterException_rbacMissingUserRuntimeException_matchesErrorFilterContract() throws Exception {
+    void raiseErrorFilterException_rbacMissingUser_matchesLegacyRuntimeExceptionContract() throws Exception {
         String message = "User information not found. Can't execute RBAC filter";
         Fixture fixture = fixture(HttpStatus.OK);
 
-        Mono<Void> result = ExceptionUtils.raiseErrorFilterException(fixture.exchange, new RuntimeException(message));
+        Mono<Void> result = ExceptionUtils.raiseErrorFilterException(
+                fixture.exchange, new com.example.gateway.exception.RbacUserMissingException(message));
 
         assertThat(result).isNotNull();
         verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
@@ -210,23 +211,6 @@ class ExceptionUtilsTest {
                 .containsEntry("code", "RuntimeException")
                 .containsEntry("message", message)
                 .containsEntry("description", message);
-    }
-
-    @Test
-    void raiseErrorFilterException_responseStatusException_differsFromRbacMissingUserContract() throws Exception {
-        String message = "User information not found. Can't execute RBAC filter";
-        Fixture fixture = fixture(HttpStatus.OK);
-
-        Mono<Void> result = ExceptionUtils.raiseErrorFilterException(
-                fixture.exchange,
-                new org.springframework.web.server.ResponseStatusException(
-                        HttpStatus.INTERNAL_SERVER_ERROR, message));
-
-        assertThat(result).isNotNull();
-        verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
-        Map<String, Object> error = firstError(fixture.body());
-        assertThat(error).containsEntry("code", "ResponseStatusException");
-        assertThat(error.get("message")).asString().contains("User information not found");
     }
 
     @Test

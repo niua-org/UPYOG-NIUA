@@ -2,7 +2,6 @@ package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.utils.CommonUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.utils.MultiStateInstanceUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

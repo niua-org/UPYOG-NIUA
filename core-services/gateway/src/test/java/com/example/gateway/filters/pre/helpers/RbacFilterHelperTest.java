@@ -92,7 +92,7 @@ class RbacFilterHelperTest {
                 .thenReturn(requestInfo);
 
         assertThatThrownBy(() -> blockApply(exchange, body))
-                .isInstanceOf(RuntimeException.class)
+                .isInstanceOf(com.example.gateway.exception.RbacUserMissingException.class)
                 .hasMessageContaining("User information not found");
     }
 

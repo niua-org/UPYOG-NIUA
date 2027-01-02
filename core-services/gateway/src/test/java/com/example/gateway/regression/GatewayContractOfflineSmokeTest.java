@@ -32,8 +32,9 @@ class GatewayContractOfflineSmokeTest {
             contract = new Yaml().load(yamlIn);
         }
 
-        assertThat(contract).containsEntry("basePath", "/gateway");
-        assertThat(contract).containsKeys("paths", "info");
+        assertThat(contract)
+                .containsEntry("basePath", "/gateway")
+                .containsKeys("paths", "info");
 
         @SuppressWarnings("unchecked")
         Map<String, Object> paths = (Map<String, Object>) contract.get("paths");

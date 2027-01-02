@@ -27,14 +27,13 @@ Minimum ratios in `pom.xml` match the base branch (`0.57` line / `0.33` branch o
 - Hook DTO JSON names preserved via `@JsonProperty` with conventional Java field names (`PreHookFilterRequest`, `PostHookFilterRequest`).
 - Cognitive complexity reduced in `CorrelationIdFilterHelper`, `CommonUtils`, and `ExceptionUtils` via private method extraction only.
 - `URLProvider` hook maps held on the component instance (no static mutation from instance methods).
+- `RbacUserMissingException` with `ExceptionUtils` mapping to legacy `RuntimeException` error JSON (`Errors[].code`).
 
 ## Deferred Sonar issues (fix would change behavior or risk)
 
 | Area | Typical rules | Why deferred |
 |------|---------------|--------------|
 | `CustomAsyncFilter` publish `log.info` for path/topic/thread | S1312 / security hotspots | Downgrading logs changes operability used for CPU-fix diagnostics in production. |
-| `RbacFilterHelper` missing-user path uses `RuntimeException` | S112 | `ExceptionUtils` maps failures to eGov error JSON using the exception simple name; `ResponseStatusException` would change the `Errors[].code` field while status stays 500. |
-
 No `@SuppressWarnings` or Sonar suppress comments were added in production code.
 
 ## Regression coverage
