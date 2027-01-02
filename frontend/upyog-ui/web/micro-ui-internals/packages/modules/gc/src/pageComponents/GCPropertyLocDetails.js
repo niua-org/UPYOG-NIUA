@@ -137,7 +137,8 @@ const GCPropertyLocDetails = ({ t, config, onSelect, formData, renewApplication 
         (Array.isArray(prop.units) && prop.units.length > 0
           ? Math.max(1, Math.max(...prop.units.map((unit) => Number(unit.floorNo))) + 1)
           : 1);
-      const allFloors = buildFloorOptions(floorCount, t, { includeUnit2: true }).map((floor) => floor.code);
+      const hasMultipleGroundUnits = floorCount === 1 && Array.isArray(prop.units) && prop.units.length > 1;
+      const allFloors = buildFloorOptions(floorCount, t, { hasMultipleGroundUnits }).map((floor) => floor.code);
       const occupiedFloors = existingApps
         .filter((app) => app.floorNo)
         .flatMap((app) => app.floorNo.split(",").map((floor) => floor.trim()));

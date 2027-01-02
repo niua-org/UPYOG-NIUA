@@ -1,6 +1,7 @@
+import SVApplicationStatus from "./SVApplicationStatus";
 import React, { useCallback, useMemo, useEffect, useState } from "react"
 import { useForm, Controller } from "react-hook-form";
-import { TextInput, SubmitBar, DatePicker, CardLabelError, SearchForm, SearchField, Dropdown, Table, Card, MobileNumber, Loader } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, SubmitBar, DatePicker, CardLabelError, SearchForm, SearchField, Dropdown, Table, Card, MobileNumber, Loader, Header, CardText, CardLabel } from "@nudmcdgnpm/digit-ui-react-components";
 import { Link } from "react-router-dom";
 
 /** The SVSearchApplication component renders the input fields and table with its data
@@ -117,11 +118,11 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
             Header: t("SV_APPLICATION_STATUS"),
             Cell: ({ row }) => {
                 const status = row.original?.applicationStatus;
-                return <span className="sv-inbox-status" data-status={status} title={status}>{String(status)}</span>;
+                return <SVApplicationStatus status={status} t={t} />;
             },
             disableSortBy: true,
         },
-    ]), [])
+    ]), [t])
 
     // sorts the table data based on the defined field
     const onSort = useCallback((args) => {
@@ -150,8 +151,8 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
         {/* Following are the input fields which renders in the search application page and takes input for the parameters to search */}
         <div className="sv-application-page sv-application-search">
             <header className="sv-application-heading">
-                <h1>{t("SV_SEARCH_APPLICATIONS")}</h1>
-                <p>{t("SV_SEARCH_APPLICATION_HELP")}</p>
+                <Header>{t("SV_SEARCH_APPLICATIONS")}</Header>
+                <CardText className="p">{t("SV_SEARCH_APPLICATION_HELP")}</CardText>
             </header>
             <SearchForm className="sv-application-search-form" onSubmit={onSubmit} handleSubmit={handleSubmit}>
                 <SearchField>
@@ -330,7 +331,7 @@ const SVSearchApplication = ({ tenantId, isLoading, t, onSubmit, data, count, se
             </Card>
                 // Displaying the data in the table if data is stopped loading and its fetched
                 : (!isLoading && data !== "" ? <section className="sv-application-results">
-                    <h2>{t("SV_SEARCH_RESULTS")}</h2>
+                    <CardLabel>{t("SV_SEARCH_RESULTS")}</CardLabel>
                     <Table
                         t={t}
                         data={data}

@@ -1,5 +1,6 @@
 package org.egov.ewst.models;
 
+import digit.models.coremodels.user.AddressV2;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,7 +73,7 @@ public class EwasteApplication {
 	private Applicant applicant = null;
 
 	@JsonProperty("address")
-	private Address address = null;
+	private AddressV2 address = null;
 
 	@JsonProperty("auditDetails")
 	private AuditDetails auditDetails = null;
