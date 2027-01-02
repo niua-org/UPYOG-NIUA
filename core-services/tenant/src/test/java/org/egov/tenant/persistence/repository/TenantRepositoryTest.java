@@ -137,7 +137,8 @@ class TenantRepositoryTest {
             .containsEntry(LAST_MODIFIED_BY, 1L)
             .containsEntry(ADDRESS, "address")
             .containsEntry(CONTACT_NUMBER, "contactNumber")
-            .containsEntry(HELPLINE_NUMBER, "helpLineNumber");
+            .containsEntry(HELPLINE_NUMBER, "helpLineNumber")
+            .containsKeys(CREATED_DATE, LAST_MODIFIED_DATE, TWITTER_URL, FACEBOOK_URL, EMAIL_ID);
         assertThat(row.get(CREATED_DATE)).isNotNull();
         assertThat(row.get(LAST_MODIFIED_DATE)).isNotNull();
         assertThat(row.get(TWITTER_URL)).isNotNull();

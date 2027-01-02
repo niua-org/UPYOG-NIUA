@@ -17,6 +17,7 @@ import static org.egov.tenant.persistence.entity.CitySqlNames.*;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.mockito.Mockito.when;
 
+@SuppressWarnings("java:S2143")
 @RunWith(MockitoJUnitRunner.class)
 public class CityRowMapperTest {
 
