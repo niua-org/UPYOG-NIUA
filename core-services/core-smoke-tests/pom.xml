@@ -29,10 +29,10 @@
         <jacoco.version>0.8.11</jacoco.version>
         <jacoco.line.coverage.minimum>1.00</jacoco.line.coverage.minimum>
         <jacoco.branch.coverage.minimum>1.00</jacoco.branch.coverage.minimum>
-        <!-- Default skips every test. -Psmoke is required to execute @Tag("smoke"). -->
+        <!-- Default runs offline unit tests; @Tag("smoke") live checks need -Psmoke. -->
         <surefire.excludedGroups>smoke</surefire.excludedGroups>
         <surefire.groups></surefire.groups>
-        <skipTests>true</skipTests>
+        <skipTests>false</skipTests>
         <skipITs>true</skipITs>
         <!-- -Dservice=name filters one service; default all. -->
         <service>all</service>

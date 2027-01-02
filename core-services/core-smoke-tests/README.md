@@ -49,7 +49,7 @@ This runs WireMock-backed unit tests for catalog parsing, URL building, configur
 
 ### Post-deploy smoke
 
-Without `-Psmoke`, Surefire and Failsafe skip every tagged smoke test.
+Default `mvn verify` runs offline unit tests and skips `@Tag("smoke")` checks. Use `-Psmoke` to run live gateway smoke tests.
 
 ```bash
 export ENVIRONMENT=dev
