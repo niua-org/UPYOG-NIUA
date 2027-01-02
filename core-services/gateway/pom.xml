@@ -21,6 +21,7 @@
 		<maven.compiler.target>${java.version}</maven.compiler.target>
 		<!-- Sonar CI uses package -DskipTests; run-unit-tests-when-ci-skips runs tests unless this is true (e.g. Docker). -->
 		<gateway.skipTests>false</gateway.skipTests>
+		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 	</properties>
 	<dependencyManagement>
     <dependencies>

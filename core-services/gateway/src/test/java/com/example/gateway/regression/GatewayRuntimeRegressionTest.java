@@ -93,17 +93,17 @@ class GatewayRuntimeRegressionTest {
         ServerWebExchange exchange = exchangeForPath(ASYNC_URI);
         exchange.getAttributes().put(ORIGINAL_REQUEST_BODY, body);
 
-        CompletableFuture<SendResult<String, Object>> future = new CompletableFuture<>();
-        future.complete(mock(SendResult.class));
         AtomicReference<CustomAsyncRequest> payload = new AtomicReference<>();
+        CompletableFuture<Void> kafkaSendStarted = new CompletableFuture<>();
         when(kafkaTemplate.send(eq("custom-async-topic"), any(CustomAsyncRequest.class))).thenAnswer(invocation -> {
             payload.set(invocation.getArgument(1));
-            return future;
+            kafkaSendStarted.complete(null);
+            return CompletableFuture.completedFuture(mock(SendResult.class));
         });
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
         filter.filter(exchange, chain).block();
-        TimeUnit.MILLISECONDS.sleep(300);
+        kafkaSendStarted.get(2, TimeUnit.SECONDS);
 
         assertThat(payload.get()).isNotNull();
         assertThat(payload.get().getSourceUri()).isEqualTo(ASYNC_URI);
@@ -118,15 +118,17 @@ class GatewayRuntimeRegressionTest {
 
         AtomicReference<String> workerThread = new AtomicReference<>();
         CompletableFuture<SendResult<String, Object>> future = new CompletableFuture<>();
+        CompletableFuture<Void> kafkaSendStarted = new CompletableFuture<>();
         when(kafkaTemplate.send(any(), any())).thenAnswer(invocation -> {
             workerThread.set(Thread.currentThread().getName());
             future.complete(mock(SendResult.class));
+            kafkaSendStarted.complete(null);
             return future;
         });
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
         filter.filter(exchange, chain).block();
-        TimeUnit.MILLISECONDS.sleep(400);
+        kafkaSendStarted.get(2, TimeUnit.SECONDS);
 
         assertThat(workerThread.get()).isNotNull();
         assertThat(workerThread.get().toLowerCase()).contains("boundedelastic");
@@ -146,7 +148,6 @@ class GatewayRuntimeRegressionTest {
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
         filter.filter(exchange, chain).block();
-        TimeUnit.MILLISECONDS.sleep(200);
 
         verify(userAuthCache).invalidate("logout-token-1234");
     }
