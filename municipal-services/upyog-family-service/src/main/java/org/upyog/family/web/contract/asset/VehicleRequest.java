@@ -209,38 +209,20 @@ public class VehicleRequest {
     }
 
     private void applyVehicleFieldOverrides(UserVehicle target) {
-        if (StringUtils.isNotBlank(tenantId) && StringUtils.isBlank(target.getTenantId())) {
-            target.setTenantId(tenantId.trim());
-        }
-        if (StringUtils.isNotBlank(vehicleNumber) && StringUtils.isBlank(target.getVehicleNumber())) {
-            target.setVehicleNumber(vehicleNumber.trim());
-        }
-        if (StringUtils.isNotBlank(purchaseDate) && StringUtils.isBlank(target.getPurchaseDate())) {
-            target.setPurchaseDate(purchaseDate.trim());
-        }
+        overlayIfBlank(tenantId, target.getTenantId(), target::setTenantId);
+        overlayIfBlank(vehicleNumber, target.getVehicleNumber(), target::setVehicleNumber);
+        overlayIfBlank(purchaseDate, target.getPurchaseDate(), target::setPurchaseDate);
+        overlayIfBlank(validationSource, target.getValidationSource(), target::setValidationSource);
+        overlayIfBlank(rcDocId, target.getRcDocId(), target::setRcDocId);
+        overlayIfBlank(vehicleType, target.getVehicleType(), target::setVehicleType);
+        overlayIfBlank(makerModel, target.getMakerModel(), target::setMakerModel);
+        overlayIfBlank(fuelType, target.getFuelType(), target::setFuelType);
+        overlayIfBlank(category, target.getCategory(), target::setCategory);
         if (isVerified != null && target.getIsVerified() == null) {
             target.setIsVerified(isVerified);
         }
-        if (StringUtils.isNotBlank(validationSource) && StringUtils.isBlank(target.getValidationSource())) {
-            target.setValidationSource(validationSource.trim());
-        }
-        if (StringUtils.isNotBlank(rcDocId) && StringUtils.isBlank(target.getRcDocId())) {
-            target.setRcDocId(rcDocId.trim());
-        }
         if (rcDocument != null && target.getRcDocument() == null) {
             target.setRcDocument(rcDocument);
-        }
-        if (StringUtils.isNotBlank(vehicleType) && StringUtils.isBlank(target.getVehicleType())) {
-            target.setVehicleType(vehicleType.trim());
-        }
-        if (StringUtils.isNotBlank(makerModel) && StringUtils.isBlank(target.getMakerModel())) {
-            target.setMakerModel(makerModel.trim());
-        }
-        if (StringUtils.isNotBlank(fuelType) && StringUtils.isBlank(target.getFuelType())) {
-            target.setFuelType(fuelType.trim());
-        }
-        if (StringUtils.isNotBlank(category) && StringUtils.isBlank(target.getCategory())) {
-            target.setCategory(category.trim());
         }
         if (StringUtils.isNotBlank(status)) {
             target.setStatus(status.trim().toUpperCase());
@@ -249,6 +231,12 @@ public class VehicleRequest {
         }
         if (additionalDetails != null && target.getAdditionalDetails() == null) {
             target.setAdditionalDetails(additionalDetails);
+        }
+    }
+
+    private void overlayIfBlank(String source, String current, java.util.function.Consumer<String> setter) {
+        if (StringUtils.isNotBlank(source) && StringUtils.isBlank(current)) {
+            setter.accept(source.trim());
         }
     }
 }

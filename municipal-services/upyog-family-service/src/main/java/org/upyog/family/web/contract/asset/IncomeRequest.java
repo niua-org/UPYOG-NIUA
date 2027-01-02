@@ -236,6 +236,12 @@ public class IncomeRequest {
     }
 
     private void applyIncomeFieldOverrides(UserIncome target) {
+        applyIncomeSourceOverrides(target);
+        applyIncomeVerificationOverrides(target);
+        applyIncomeDocumentOverrides(target);
+    }
+
+    private void applyIncomeSourceOverrides(UserIncome target) {
         if (StringUtils.isNotBlank(this.sourceOfIncome)) {
             target.setSourceOfIncome(this.sourceOfIncome.trim());
         }
@@ -251,6 +257,9 @@ public class IncomeRequest {
         if (StringUtils.isNotBlank(this.identifierValue)) {
             target.setIdentifierValue(this.identifierValue.trim().toUpperCase());
         }
+    }
+
+    private void applyIncomeVerificationOverrides(UserIncome target) {
         if (this.isVerified != null) {
             target.setIsVerified(this.isVerified);
         }
@@ -263,6 +272,9 @@ public class IncomeRequest {
         if (this.otpVerified != null) {
             target.setOtpVerified(this.otpVerified);
         }
+    }
+
+    private void applyIncomeDocumentOverrides(UserIncome target) {
         if (this.salaryProofDocument != null) {
             target.setSalaryProofDocument(this.salaryProofDocument);
         }

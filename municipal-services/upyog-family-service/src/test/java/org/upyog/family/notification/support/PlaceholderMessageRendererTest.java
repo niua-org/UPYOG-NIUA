@@ -60,4 +60,13 @@ class PlaceholderMessageRendererTest {
         assertEquals("<p>Dear &lt;script&gt;alert(1)&lt;/script&gt;</p>", rendered);
         assertFalse(rendered.contains("<script>"));
     }
+
+    @Test
+    void nullPlaceholderValuesRenderAsEmpty() {
+        String rendered = renderer.render(
+                "Call {MOBILE_NUMBER} email {EMAIL}",
+                null,
+                NotificationRecipient.builder().name("Asha").build());
+        assertEquals("Call  email ", rendered);
+    }
 }

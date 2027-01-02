@@ -129,4 +129,28 @@ class UserIncomeQueryBuilderTest {
         customBuilder.buildSearchQuery(IncomeSearchCriteria.builder().userUuid("user-1").limit(200).build(), cappedParams);
         assertEquals(60, cappedParams.get("limit"));
     }
+
+    @Test
+    @DisplayName("Null criteria defaults to ACTIVE status filter")
+    void testBuildSearchQuery_NullCriteria() {
+        Map<String, Object> params = new HashMap<>();
+        String sql = queryBuilder.buildSearchQuery(null, params);
+        assertTrue(sql.contains("AND i.status = 'ACTIVE'"));
+        assertEquals(queryBuilder.getDefaultSearchLimit(), params.get("limit"));
+        assertEquals(queryBuilder.getDefaultSearchOffset(), params.get("offset"));
+    }
+
+    @Test
+    @DisplayName("Status ALL omits active filter and includeDeactivated keeps all rows")
+    void testBuildSearchQuery_StatusAllAndIncludeDeactivated() {
+        Map<String, Object> allParams = new HashMap<>();
+        String allSql = queryBuilder.buildSearchQuery(IncomeSearchCriteria.builder().status("ALL").build(), allParams);
+        assertFalse(allSql.contains("AND i.status = 'ACTIVE'"));
+        assertFalse(allSql.contains("AND i.status = :status"));
+
+        Map<String, Object> deactivatedParams = new HashMap<>();
+        String deactivatedSql = queryBuilder.buildSearchQuery(
+                IncomeSearchCriteria.builder().includeDeactivated(true).build(), deactivatedParams);
+        assertFalse(deactivatedSql.contains("AND i.status = 'ACTIVE'"));
+    }
 }

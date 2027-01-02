@@ -25,8 +25,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -157,6 +157,13 @@ class UserClientImplBranchCoverageTest {
     assertEquals("8888888888", profile.getAlternateMobileNumber());
     assertEquals("Guardian", profile.getGuardian());
     assertTrue(profile.getIsIdentityVerified());
+  }
+
+  @Test
+  void firstNonBlankString_usesFallbackWhenPrimaryBlank() {
+    assertEquals("fallback", ReflectionTestUtils.invokeMethod(userClient, "firstNonBlankString", "  ", "fallback"));
+    assertEquals("primary", ReflectionTestUtils.invokeMethod(userClient, "firstNonBlankString", "primary", "fallback"));
+    assertNull(ReflectionTestUtils.invokeMethod(userClient, "firstNonBlankString", null, null));
   }
 
   @Test
