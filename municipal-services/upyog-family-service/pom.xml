@@ -30,6 +30,7 @@
         <jacoco.version>0.8.11</jacoco.version>
         <jacoco.line.minimum>1.00</jacoco.line.minimum>
         <jacoco.branch.minimum>1.00</jacoco.branch.minimum>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.reporting.outputDirectory}/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencies>
@@ -243,4 +244,46 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Sonar CI uses `mvn package -DskipTests`; run tests + JaCoCo report before package for coverage import. -->
+        <profile>
+            <id>sonar-jacoco-on-skipped-tests</id>
+            <activation>
+                <property>
+                    <name>skipTests</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>run-tests-for-sonar-coverage</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <exec executable="mvn" dir="${project.basedir}" failonerror="true">
+                                            <arg value="-B"/>
+                                            <arg value="-ntp"/>
+                                            <arg value="-DskipTests=false"/>
+                                            <arg value="test"/>
+                                            <arg value="jacoco:report"/>
+                                        </exec>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
