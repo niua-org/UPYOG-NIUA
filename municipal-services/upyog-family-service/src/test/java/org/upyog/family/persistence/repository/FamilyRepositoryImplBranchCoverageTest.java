@@ -109,14 +109,22 @@ class FamilyRepositoryImplBranchCoverageTest {
 
     @Test
     void search_hydrationEarlyExitOnEmptyFamilies() {
-        when(jdbcTemplate.query(anyString(), eq(rowMapper), any(Object[].class))).thenReturn(Collections.emptyList());
+        org.upyog.family.testsupport.JdbcClientTestSupport.stubJdbcClientExtract(jdbcTemplate, Collections.emptyList());
         assertTrue(repository.search(FamilySearchCriteria.builder().familyId("X").build()).isEmpty());
     }
 
     @Test
     void findLineageByFamilyId_mapsRows() {
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), anyString(), anyString()))
+        org.mockito.Mockito.lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object.class), any(Object.class)))
                 .thenReturn(List.of(FamilyLineage.builder()
+                        .id("l1")
+                        .parentFamilyId("p")
+                        .childFamilyId("c")
+                        .actionType(LineageActionType.SPLIT)
+                        .reason("r")
+                        .createdTime(100L)
+                        .build()));
+        org.upyog.family.testsupport.JdbcClientTestSupport.stubJdbcClientQuery(jdbcTemplate, List.of(FamilyLineage.builder()
                         .id("l1")
                         .parentFamilyId("p")
                         .childFamilyId("c")
@@ -126,6 +134,35 @@ class FamilyRepositoryImplBranchCoverageTest {
                         .build()));
         assertEquals(1, repository.findLineageByFamilyId("FAM").size());
     }
+
+    @Test
+  void applyHydratedDocuments_splitsFamilyAndMemberDocs() {
+    Family family = Family.builder()
+        .familyId("FAM-101")
+        .members(List.of(FamilyMember.builder().memberId("MEM-1").build()))
+        .build();
+    FamilyDocument famDoc = FamilyDocument.builder()
+        .ownerId("FAM-101")
+        .ownerType(FamilyConstants.DOC_OWNER_FAMILY)
+        .filestoreId("fs-fam-1")
+        .build();
+    FamilyDocument memDoc = FamilyDocument.builder()
+        .ownerId("MEM-1")
+        .ownerType(FamilyConstants.DOC_OWNER_VOTER_ID)
+        .filestoreId("fs-voter-1")
+        .build();
+    java.util.Map<String, java.util.List<FamilyDocument>> familyDocs = new java.util.HashMap<>();
+    familyDocs.put("FAM-101", List.of(famDoc));
+    java.util.Map<String, java.util.List<FamilyDocument>> memberDocs = new java.util.HashMap<>();
+    memberDocs.put("MEM-1", List.of(memDoc));
+    java.util.Map<Boolean, java.util.Map<String, java.util.List<FamilyDocument>>> grouped = new java.util.HashMap<>();
+    grouped.put(Boolean.TRUE, familyDocs);
+    grouped.put(Boolean.FALSE, memberDocs);
+    ReflectionTestUtils.invokeMethod(repository, "applyHydratedDocuments", List.of(family), grouped);
+    assertEquals(1, family.getDocuments().size());
+    assertEquals("fs-fam-1", family.getDocuments().get(0).getFilestoreId());
+    assertEquals("fs-voter-1", family.getMembers().get(0).getVoterIdDocFilestoreId());
+  }
 
     @Test
     void mapAddressRow_andDocumentRow_viaReflection() throws SQLException {
@@ -197,7 +234,7 @@ class FamilyRepositoryImplBranchCoverageTest {
     @Test
     void findByFamilyIdAndTenantId_findsWhenPresent() {
         Family base = Family.builder().familyId("FAM-9").tenantId("pg.citya").build();
-        when(jdbcTemplate.query(anyString(), eq(rowMapper), any(Object[].class))).thenReturn(List.of(base));
+        org.upyog.family.testsupport.JdbcClientTestSupport.stubJdbcClientExtract(jdbcTemplate, List.of(base));
         Optional<Family> found = repository.findByFamilyIdAndTenantId("FAM-9", "pg.citya");
         assertTrue(found.isPresent());
     }

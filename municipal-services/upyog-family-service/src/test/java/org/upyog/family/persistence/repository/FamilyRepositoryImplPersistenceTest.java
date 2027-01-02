@@ -142,11 +142,14 @@ class FamilyRepositoryImplPersistenceTest {
         cols.put("reason", "test");
         cols.put("created_time", 99L);
         ResultSet rs = MockResultSetSupport.resultSet(cols);
-        when(jdbcTemplate.query(eq(FamilyQueryBuilder.SELECT_LINEAGE_BY_FAMILY_ID_SQL), any(RowMapper.class), any(), any()))
-                .thenAnswer(inv -> {
-                    RowMapper<FamilyLineage> mapper = inv.getArgument(1);
-                    return List.of(mapper.mapRow(rs, 0));
-                });
+        var answer = (org.mockito.stubbing.Answer<List<FamilyLineage>>) inv -> {
+            RowMapper<FamilyLineage> mapper = inv.getArgument(1);
+            return List.of(mapper.mapRow(rs, 0));
+        };
+        org.mockito.Mockito.lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object.class), any(Object.class)))
+                .thenAnswer(answer);
+        org.mockito.Mockito.lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class), any())).thenAnswer(answer);
+        org.mockito.Mockito.lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenAnswer(answer);
         List<FamilyLineage> lineages = repository.findLineageByFamilyId("FAM-P");
         assertEquals(1, lineages.size());
         assertEquals(LineageActionType.SPLIT, lineages.get(0).getActionType());
@@ -157,10 +160,9 @@ class FamilyRepositoryImplPersistenceTest {
     @SuppressWarnings("unchecked")
     void search_AddressHydrationFailure() {
         Family family = Family.builder().familyId("FAM-3").tenantId("pg.citya").members(List.of()).build();
-        when(jdbcTemplate.query(anyString(), any(FamilyRowMapper.class), any(Object[].class)))
-                .thenReturn(List.of(family));
-        when(jdbcTemplate.query(contains("ug_family_address_details"), any(RowMapper.class), any(Object[].class)))
-                .thenThrow(new DataRetrievalFailureException("db"));
+        org.upyog.family.testsupport.JdbcClientTestSupport.stubJdbcClientExtract(jdbcTemplate, List.of(family));
+        org.upyog.family.testsupport.JdbcClientTestSupport.stubJdbcClientQueryThrows(jdbcTemplate,
+                new DataRetrievalFailureException("db"));
 
         FamilySearchCriteria criteria = FamilySearchCriteria.builder().familyId("FAM-3").tenantId("pg.citya").build();
         CustomExceptionTestSupport.assertThrows( () -> repository.search(criteria));

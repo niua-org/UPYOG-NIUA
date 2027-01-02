@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.upyog.family.testsupport.JdbcClientTestSupport;
 import org.upyog.family.persistence.builder.FamilyMemberDetailQueryBuilder;
 import org.upyog.family.testsupport.MockResultSetSupport;
 import org.upyog.family.util.FamilyJsonConverter;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
@@ -71,10 +72,12 @@ class FamilyMemberDetailRepositoryTest {
         cols.put("last_modified_time", 2L);
         ResultSet rs = MockResultSetSupport.resultSet(cols);
 
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
+        var answer = (org.mockito.stubbing.Answer<List<FamilyMemberBankDetail>>) inv -> {
             RowMapper<FamilyMemberBankDetail> mapper = inv.getArgument(1);
             return List.of(mapper.mapRow(rs, 0));
-        });
+        };
+        lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class), any())).thenAnswer(answer);
+        lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenAnswer(answer);
 
         Map<String, List<FamilyMemberBankDetail>> result =
                 repository.findBankDetailsByMemberIds(List.of("MEM-1"));
@@ -86,8 +89,7 @@ class FamilyMemberDetailRepositoryTest {
     @DisplayName("detail queries wrap DataAccessException in CustomException")
     @SuppressWarnings("unchecked")
     void fetchGrouped_DbError() {
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
-                .thenThrow(new DataRetrievalFailureException("db"));
+        JdbcClientTestSupport.stubJdbcClientQueryThrows(jdbcTemplate, new DataRetrievalFailureException("db"));
         List<String> memberIds = List.of("MEM-2");
         CustomExceptionTestSupport.assertThrows(
                 () -> repository.findEducationalDetailsByMemberIds(memberIds));
@@ -97,8 +99,7 @@ class FamilyMemberDetailRepositoryTest {
     @DisplayName("other detail finders return grouped rows")
     @SuppressWarnings("unchecked")
     void otherFinders_GroupRows() throws Exception {
-        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
-                .thenReturn(Collections.emptyList());
+        JdbcClientTestSupport.stubJdbcClientQuery(jdbcTemplate, Collections.emptyList());
         assertTrue(repository.findAgricultureLandDetailsByMemberIds(List.of("M1")).isEmpty());
         assertTrue(repository.findPobDetailsByMemberIds(List.of("M1")).isEmpty());
         assertTrue(repository.findRelationDetailsByMemberIds(List.of("M1")).isEmpty());
