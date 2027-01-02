@@ -29,16 +29,6 @@ public class MultiReadRequestWrapper extends HttpServletRequestWrapper {
         this.cachedBytes = newBytes;
     }
 
-//    @Override
-//    public int getContentLength() {
-//        return this.cachedBytes.size();
-//    }
-//
-//    @Override
-//    public long getContentLengthLong() {
-//        return this.cachedBytes.size();
-//    }
-
     @Override
     public BufferedReader getReader() throws IOException{
         return new BufferedReader(new InputStreamReader(getInputStream()));
@@ -46,7 +36,6 @@ public class MultiReadRequestWrapper extends HttpServletRequestWrapper {
 
     private void cacheInputStream() throws IOException {
         cachedBytes = new ByteArrayOutputStream();
-        //IOUtils.copy(super.getInputStream(), cachedBytes);
         super.getInputStream().transferTo(cachedBytes);
     }
 
@@ -69,7 +58,7 @@ public class MultiReadRequestWrapper extends HttpServletRequestWrapper {
 
         @Override
         public void setReadListener(ReadListener readListener) {
-
+            // Non-async servlet requests do not use ReadListener.
         }
 
         @Override

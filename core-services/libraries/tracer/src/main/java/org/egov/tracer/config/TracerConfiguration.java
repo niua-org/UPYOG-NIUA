@@ -36,7 +36,6 @@ public class TracerConfiguration {
     @Bean(name = "logAwareRestTemplate")
     public RestTemplate logAwareRestTemplate(TracerProperties tracerProperties) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setOutputStreaming(false);
         RestTemplate restTemplate =
                 new RestTemplate(new BufferingClientHttpRequestFactory(requestFactory));
         restTemplate.setInterceptors(Collections.singletonList(new RestTemplateLoggingInterceptor(tracerProperties)));
@@ -53,10 +52,10 @@ public class TracerConfiguration {
     @Bean
     @ConditionalOnProperty(name = "tracer.filter.enabled",
             havingValue = "true", matchIfMissing = true)
-    public FilterRegistrationBean tracerFilter(ObjectMapperFactory objectMapperFactory,
+    public FilterRegistrationBean<TracerFilter> tracerFilter(ObjectMapperFactory objectMapperFactory,
                                                TracerProperties tracerProperties) {
         final TracerFilter tracerFilter = new TracerFilter(tracerProperties, objectMapperFactory);
-        FilterRegistrationBean registration = new FilterRegistrationBean(tracerFilter);
+        FilterRegistrationBean<TracerFilter> registration = new FilterRegistrationBean<>(tracerFilter);
         registration.addUrlPatterns("/*");
         registration.setName("TracerFilter");
         registration.setOrder(1);
