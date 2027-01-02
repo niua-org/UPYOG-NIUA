@@ -28,8 +28,8 @@ class DataEqualsBranchCoverageTest {
                 .requestBody("{}").requestHeaders(Map.of("a", "b")).additionalDetails(1).build());
         assertNotEquals(base, ApiDetails.builder().id("id").url("url").contentType("application/json").methodType("POST")
                 .requestBody("{}").requestHeaders(Map.of("h", 1)).additionalDetails(2).build());
-        assertNotEquals(base, null);
-        assertNotEquals(base, "x");
+        assertNotEquals(null, base);
+        assertNotEquals("x", base);
     }
 
     @Test
