@@ -10,19 +10,17 @@ import org.egov.infra.indexer.util.IndexerConstants;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.egov.infra.indexer.testutil.IndexerUtilsTestSupport;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.lang.reflect.Field;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,7 +40,7 @@ class PGRCustomIndexMessageListenerTest {
     private PGRCustomIndexMessageListener listener;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         listener = new PGRCustomIndexMessageListener(indexerService, transformationService, indexerUtils,
                 pgrCustomDecorator);
         when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
@@ -76,6 +74,8 @@ class PGRCustomIndexMessageListenerTest {
         doThrow(new RuntimeException("es")).when(indexerService).esIndexer(anyString(), anyString());
 
         listener.onMessage(new ConsumerRecord<>(IndexerConstants.SAVE_PGR_TOPIC, 0, 0L, "k", "json"));
+
+        verify(indexerService).esIndexer(eq(IndexerConstants.SAVE_PGR_TOPIC), anyString());
     }
 
     @Test
@@ -91,13 +91,9 @@ class PGRCustomIndexMessageListenerTest {
     }
 
     @Test
-    void onMessage_invalidServiceJson_swallowsException() {
+    void onMessage_invalidServiceJson_swallowsException() throws Exception {
         listener.onMessage(new ConsumerRecord<>("pgr-service-topic", 0, 0L, "k", "{bad"));
-    }
 
-    private static void inject(Object target, String name, Object value) throws Exception {
-        Field field = target.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
+        verify(indexerService, never()).esIndexer(anyString(), anyString());
     }
 }

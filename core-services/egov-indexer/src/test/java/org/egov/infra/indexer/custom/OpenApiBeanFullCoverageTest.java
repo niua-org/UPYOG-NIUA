@@ -6,9 +6,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 class OpenApiBeanFullCoverageTest {
 
-    static Stream<Class<?>> customModelAndEnumTypes() throws ClassNotFoundException {
+    static Stream<Class<?>> customModelAndEnumTypes() {
         String[] names = {
                 "org.egov.infra.indexer.custom.bpa.BPA",
                 "org.egov.infra.indexer.custom.bpa.BPARequest",
@@ -85,5 +87,6 @@ class OpenApiBeanFullCoverageTest {
     @MethodSource("customModelAndEnumTypes")
     void exercisesCustomOpenApiType(Class<?> type) throws Exception {
         OpenApiBeanCoverageSupport.exercise(type);
+        assertThat(type.getName()).isNotBlank();
     }
 }

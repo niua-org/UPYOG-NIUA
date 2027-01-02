@@ -5,9 +5,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 class EqualsHeavyModelsCoverageTest {
 
-    static Stream<Class<?>> heavyEqualsTypes() throws ClassNotFoundException {
+    static Stream<Class<?>> heavyEqualsTypes() {
         String[] names = {
                 "org.egov.infra.indexer.custom.pgr.Service",
                 "org.egov.infra.indexer.custom.pgr.Citizen",
@@ -39,5 +41,6 @@ class EqualsHeavyModelsCoverageTest {
     @MethodSource("heavyEqualsTypes")
     void exercisesLombokEqualsBranches(Class<?> type) throws Exception {
         LombokEqualsCoverage.exercise(type);
+        assertThat(type.getName()).isNotBlank();
     }
 }

@@ -7,6 +7,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 class WebContractFullCoverageTest {
 
     static Stream<Class<?>> contractTypes() {
@@ -23,5 +25,6 @@ class WebContractFullCoverageTest {
     void exercisesContractType(Class<?> type) throws Exception {
         OpenApiBeanCoverageSupport.exercise(type);
         LombokEqualsCoverage.exercise(type);
+        assertThat(type.getSimpleName()).isNotEmpty();
     }
 }

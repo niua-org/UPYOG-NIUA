@@ -9,7 +9,7 @@ import static org.mockito.Mockito.mock;
 class StoppingErrorHandlerTest {
 
     @Test
-    void handler_canBeConstructed() throws Exception {
+    void handler_canBeConstructed() {
         StoppingErrorHandler handler = new StoppingErrorHandler(mock(KafkaListenerEndpointRegistry.class));
         assertThat(handler).isNotNull();
     }

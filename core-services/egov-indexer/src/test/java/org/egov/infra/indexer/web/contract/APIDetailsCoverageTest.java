@@ -35,6 +35,13 @@ class APIDetailsCoverageTest {
                 .responseJsonPath(new String("$.hits"))
                 .build();
 
+        assertSymmetricEquality(left, right);
+        assertOptionalFieldNullBranches(left, sharedPagination);
+        assertQueryPathAndPaginationBranches();
+        left.hashCode();
+    }
+
+    private static void assertSymmetricEquality(APIDetails left, APIDetails right) {
         assertThat(left.equals(right)).isTrue();
         assertThat(right.equals(left)).isTrue();
         CanEqualFalse cannotEqual = new CanEqualFalse();
@@ -42,13 +49,17 @@ class APIDetailsCoverageTest {
         assertThat(cannotEqual.equals(left)).isFalse();
         assertThat(new CanEqualFalse().equals(new APIDetails())).isTrue();
 
-        APIDetails nullUri = APIDetails.builder().uri(null).paginationDetails(sharedPagination).responseJsonPath("p").build();
-        assertThat(left).isNotEqualTo(nullUri);
-
         APIDetails noRequestLeft = APIDetails.builder().uri("http://y").request(null).responseJsonPath("p").build();
         APIDetails noRequestRight = APIDetails.builder().uri("http://y").request(null).responseJsonPath("p").build();
-        assertThat(noRequestLeft).isEqualTo(noRequestRight);
-        assertThat(noRequestLeft.hashCode()).isEqualTo(noRequestRight.hashCode());
+        assertThat(noRequestLeft).isEqualTo(noRequestRight).hasSameHashCodeAs(noRequestRight);
+
+        assertThat(left.equals(new Object())).isFalse();
+        assertThat(left.equals(left)).isTrue();
+    }
+
+    private static void assertOptionalFieldNullBranches(APIDetails left, PaginationDetails sharedPagination) {
+        APIDetails nullUri = APIDetails.builder().uri(null).paginationDetails(sharedPagination).responseJsonPath("p").build();
+        assertThat(left).isNotEqualTo(nullUri);
 
         APIDetails nullTenant = APIDetails.builder().uri("u").tenantIdForOpenSearch(null).responseJsonPath("p").build();
         APIDetails withTenant = APIDetails.builder().uri("u").tenantIdForOpenSearch("t").responseJsonPath("p").build();
@@ -85,6 +96,16 @@ class APIDetailsCoverageTest {
         APIDetails withPath = APIDetails.builder().uri("u").responseJsonPath("$.p").build();
         assertThat(nullPath).isNotEqualTo(withPath);
 
+        APIDetails withRequest = APIDetails.builder().uri("u").request(new Object()).responseJsonPath("p").build();
+        APIDetails withoutRequest = APIDetails.builder().uri("u").request(null).responseJsonPath("p").build();
+        assertThat(withRequest).isNotEqualTo(withoutRequest);
+
+        APIDetails nullUriLeft = APIDetails.builder().uri(null).responseJsonPath("p").build();
+        APIDetails nullUriRight = APIDetails.builder().uri(null).responseJsonPath("p").build();
+        assertThat(nullUriLeft).isEqualTo(nullUriRight);
+    }
+
+    private static void assertQueryPathAndPaginationBranches() {
         APIDetails queryA = APIDetails.builder().uri("u").customQueryParam("alpha").responseJsonPath("p").build();
         APIDetails queryB = APIDetails.builder().uri("u").customQueryParam("beta").responseJsonPath("p").build();
         assertThat(queryA).isNotEqualTo(queryB);
@@ -95,14 +116,6 @@ class APIDetailsCoverageTest {
         APIDetails pageRight = APIDetails.builder().uri("u").paginationDetails(pageTwo).responseJsonPath("p").build();
         assertThat(pageLeft).isNotEqualTo(pageRight);
 
-        APIDetails withRequest = APIDetails.builder().uri("u").request(new Object()).responseJsonPath("p").build();
-        APIDetails withoutRequest = APIDetails.builder().uri("u").request(null).responseJsonPath("p").build();
-        assertThat(withRequest).isNotEqualTo(withoutRequest);
-
-        APIDetails nullUriLeft = APIDetails.builder().uri(null).responseJsonPath("p").build();
-        APIDetails nullUriRight = APIDetails.builder().uri(null).responseJsonPath("p").build();
-        assertThat(nullUriLeft).isEqualTo(nullUriRight);
-
         APIDetails tenantA = APIDetails.builder().uri("u").tenantIdForOpenSearch("a").responseJsonPath("p").build();
         APIDetails tenantB = APIDetails.builder().uri("u").tenantIdForOpenSearch("b").responseJsonPath("p").build();
         assertThat(tenantA).isNotEqualTo(tenantB);
@@ -110,9 +123,6 @@ class APIDetailsCoverageTest {
         APIDetails pathA = APIDetails.builder().uri("u").responseJsonPath("$.a").build();
         APIDetails pathB = APIDetails.builder().uri("u").responseJsonPath("$.b").build();
         assertThat(pathA).isNotEqualTo(pathB);
-
-        assertThat(left.equals(new Object())).isFalse();
-        assertThat(left.equals(left)).isTrue();
 
         APIDetails reqLeft = APIDetails.builder().uri("u").request(new String("payload")).responseJsonPath("p").build();
         APIDetails reqRight = APIDetails.builder().uri("u").request(new String("payload")).responseJsonPath("p").build();
@@ -131,7 +141,5 @@ class APIDetailsCoverageTest {
         APIDetails queryEqualLeft = APIDetails.builder().uri("u").customQueryParam(new String("q")).responseJsonPath("p").build();
         APIDetails queryEqualRight = APIDetails.builder().uri("u").customQueryParam(new String("q")).responseJsonPath("p").build();
         assertThat(queryEqualLeft).isEqualTo(queryEqualRight);
-
-        left.hashCode();
     }
 }

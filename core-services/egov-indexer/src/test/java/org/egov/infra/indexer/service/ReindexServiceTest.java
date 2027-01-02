@@ -32,7 +32,6 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -144,6 +143,8 @@ class ReindexServiceTest {
 		when(bulkIndexer.getESResponse(anyString(), any(), eq("PUT"))).thenReturn("FAIL");
 
 		reindexService.increaseMaxResultWindow(request, 10);
+
+		verify(bulkIndexer).getESResponse(ES_HOST + "citizen-index/_settings", Map.of(), "PUT");
 	}
 
 	@Test
@@ -160,7 +161,7 @@ class ReindexServiceTest {
 	}
 
 	@Test
-	void childThreadExecutor_publishesHitsToReindexTopic() throws Exception {
+	void childThreadExecutor_publishesHitsToReindexTopic() {
 		ReindexRequest request = baseReindexRequest();
 		request.setReindexTopic("reindex-data-topic");
 		Map<String, Object> payload = Map.of("hits", List.of(Map.of("id", "1")));

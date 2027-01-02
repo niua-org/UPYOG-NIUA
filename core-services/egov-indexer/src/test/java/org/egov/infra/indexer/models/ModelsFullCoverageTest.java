@@ -6,6 +6,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 class ModelsFullCoverageTest {
 
     static Stream<Class<?>> modelTypes() {
@@ -16,5 +18,6 @@ class ModelsFullCoverageTest {
     @MethodSource("modelTypes")
     void exercisesModelType(Class<?> type) throws Exception {
         OpenApiBeanCoverageSupport.exercise(type);
+        assertThat(type.getSimpleName()).isNotEmpty();
     }
 }

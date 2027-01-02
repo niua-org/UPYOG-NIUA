@@ -8,7 +8,6 @@ import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.egov.infra.indexer.testutil.IndexerUtilsTestSupport;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -73,8 +72,9 @@ class PTCustomIndexMessageListenerTest {
     }
 
     @Test
-    void onMessage_invalidJson_swallowsException() {
+    void onMessage_invalidJson_swallowsException() throws Exception {
         listener.onMessage(new ConsumerRecord<>("pt-create", 0, 0L, "k", "{bad"));
+        verify(indexerService, never()).esIndexer(anyString(), anyString());
     }
 
     private static void inject(Object target, String name, Object value) throws Exception {

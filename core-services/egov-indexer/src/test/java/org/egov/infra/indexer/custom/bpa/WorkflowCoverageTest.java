@@ -37,11 +37,8 @@ class WorkflowCoverageTest {
                 .varificationDocuments(List.of(doc))
                 .build();
 
-        assertThat(left).isEqualTo(right);
-        assertThat(left.hashCode()).isEqualTo(right.hashCode());
-        assertThat(left.equals(null)).isFalse();
-        assertThat(left.equals("other")).isFalse();
-        assertThat(left.equals(left)).isTrue();
+        assertThat(left).isEqualTo(right).hasSameHashCodeAs(right);
+        assertThat(left).isNotEqualTo(null).isNotEqualTo("other").isEqualTo(left);
 
         Workflow mismatch = Workflow.builder().action("b").build();
         assertThat(left).isNotEqualTo(mismatch);

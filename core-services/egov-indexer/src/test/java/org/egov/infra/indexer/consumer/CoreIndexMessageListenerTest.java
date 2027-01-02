@@ -20,7 +20,7 @@ class CoreIndexMessageListenerTest {
     private CoreIndexMessageListener listener;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         listener = new CoreIndexMessageListener(indexerService);
     }
 

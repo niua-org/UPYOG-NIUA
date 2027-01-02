@@ -2,6 +2,8 @@ package org.egov.infra.indexer.custom.pt;
 
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -93,7 +95,8 @@ class PropertyDetailBruteForceEqualsTest {
         blank.equals(new PropertyDetail());
 
         PropertyDetail minimal = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
-        minimal.equals(PropertyDetail.builder().tenantId("t").financialYear("fy").build());
+        assertThat(minimal).isEqualTo(PropertyDetail.builder().tenantId("t").financialYear("fy").build());
+        assertThat(sample).isEqualTo(sample).isNotEqualTo("other");
     }
 
     private static PropertyDetail base(Long floors, Float land, Float buildUp, Long assessmentDate,

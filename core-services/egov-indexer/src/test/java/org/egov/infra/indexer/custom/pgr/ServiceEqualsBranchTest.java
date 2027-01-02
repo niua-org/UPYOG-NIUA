@@ -13,9 +13,7 @@ class ServiceEqualsBranchTest {
     void equals_exercisesNullAndMismatchBranches() throws Exception {
         Service left = fullService();
         Service right = fullService();
-        assertThat(left).isEqualTo(right);
-        assertThat(left).isNotEqualTo(new Object());
-        assertThat(left.equals(null)).isFalse();
+        assertThat(left).isEqualTo(right).isNotEqualTo(new Object()).isNotEqualTo(null);
 
         ServiceIndexObject subtype = new ServiceIndexObject();
         subtype.setTenantId(left.getTenantId());

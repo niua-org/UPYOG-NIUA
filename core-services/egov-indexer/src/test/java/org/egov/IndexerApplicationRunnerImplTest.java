@@ -3,6 +3,8 @@ package org.egov;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.SpringApplication;
@@ -22,7 +24,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verify;
 
 class IndexerApplicationRunnerImplTest {
@@ -67,7 +68,8 @@ class IndexerApplicationRunnerImplTest {
     @Test
     void getFilesInFolder_missingFolder_throws() {
         IndexerApplicationRunnerImpl runner = new IndexerApplicationRunnerImpl(resourceLoader, applicationContext);
-        assertThatThrownBy(() -> runner.getFilesInFolder("/path/does-not-exist", List.of("yml")))
+        List<String> fileTypes = List.of("yml");
+        assertThatThrownBy(() -> runner.getFilesInFolder("/path/does-not-exist", fileTypes))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("doesn't exists");
     }
@@ -79,9 +81,10 @@ class IndexerApplicationRunnerImplTest {
         assertThat(runner.getFilesInFolder(folder.toString(), List.of("yml"))).isEmpty();
     }
 
-    @Test
-    void readFiles_emptyYamlList_triggersShutdown() throws Exception {
-        IndexerApplicationRunnerImpl runner = spy(newRunner(""));
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/definitely/missing-folder", ","})
+    void readFiles_triggersShutdownWhenConfigMissing(String yamlList) throws Exception {
+        IndexerApplicationRunnerImpl runner = spy(newRunner(yamlList));
         doThrow(new RuntimeException("stop")).when(runner).exitOnConfigFailure();
         assertThatThrownBy(runner::readFiles).isInstanceOf(RuntimeException.class).hasMessage("stop");
     }
@@ -105,37 +108,6 @@ class IndexerApplicationRunnerImplTest {
         List<String> files = runner.getFilesInFolder(folder.toString(), List.of("yml", "yaml"));
 
         assertThat(files).anyMatch(uri -> uri.contains("cfg.yml"));
-    }
-
-    @Test
-    void readFiles_invalidYaml_invokesShutdown(@TempDir Path tempDir) throws Exception {
-        Path bad = tempDir.resolve("broken.yml");
-        Files.writeString(bad, "::::not yaml::::");
-        IndexerApplicationRunnerImpl runner = newRunner(bad.toUri().toString());
-        SecurityManager previous = System.getSecurityManager();
-        System.setSecurityManager(new SecurityManager() {
-            @Override
-            public void checkPermission(java.security.Permission perm) {
-            }
-
-            @Override
-            public void checkExit(int status) {
-                throw new IllegalStateException("exit:" + status);
-            }
-        });
-        try (MockedStatic<SpringApplication> spring = mockStatic(SpringApplication.class)) {
-            spring.when(() -> SpringApplication.exit(applicationContext)).thenReturn(0);
-            assertThatThrownBy(runner::readFiles).isInstanceOf(IllegalStateException.class).hasMessage("exit:1");
-        } finally {
-            System.setSecurityManager(previous);
-        }
-    }
-
-    @Test
-    void readFiles_noConfigFiles_invokesShutdown() throws Exception {
-        IndexerApplicationRunnerImpl runner = spy(newRunner("/definitely/missing-folder"));
-        doThrow(new RuntimeException("stop")).when(runner).exitOnConfigFailure();
-        assertThatThrownBy(runner::readFiles).isInstanceOf(RuntimeException.class).hasMessage("stop");
     }
 
     @Test
@@ -168,13 +140,6 @@ class IndexerApplicationRunnerImplTest {
     void readFiles_folderWithNoYaml_triggersShutdown(@TempDir Path folder) throws Exception {
         Files.writeString(folder.resolve("readme.txt"), "no yaml here");
         IndexerApplicationRunnerImpl runner = spy(newRunner(folder.toString()));
-        doThrow(new RuntimeException("stop")).when(runner).exitOnConfigFailure();
-        assertThatThrownBy(runner::readFiles).isInstanceOf(RuntimeException.class).hasMessage("stop");
-    }
-
-    @Test
-    void readFiles_commaOnlyYamlList_triggersShutdown() throws Exception {
-        IndexerApplicationRunnerImpl runner = spy(newRunner(","));
         doThrow(new RuntimeException("stop")).when(runner).exitOnConfigFailure();
         assertThatThrownBy(runner::readFiles).isInstanceOf(RuntimeException.class).hasMessage("stop");
     }

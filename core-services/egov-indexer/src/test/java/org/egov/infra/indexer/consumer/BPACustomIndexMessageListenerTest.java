@@ -9,12 +9,9 @@ import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.egov.infra.indexer.testutil.IndexerUtilsTestSupport;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.lang.reflect.Field;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -36,7 +33,7 @@ class BPACustomIndexMessageListenerTest {
     private BPACustomIndexMessageListener listener;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         listener = new BPACustomIndexMessageListener(indexerService, indexerUtils, bpaCustomDecorator,
                 indexerProducer);
         when(indexerUtils.getObjectMapperWithNull()).thenReturn(new IndexerUtils(null, null, null).getObjectMapperWithNull());
@@ -55,8 +52,9 @@ class BPACustomIndexMessageListenerTest {
     }
 
     @Test
-    void onMessage_invalidJson_swallowsException() {
+    void onMessage_invalidJson_swallowsException() throws Exception {
         listener.onMessage(new ConsumerRecord<>("bpa-topic", 0, 0L, "k", "{not-json"));
+        verify(indexerService, org.mockito.Mockito.never()).esIndexer(anyString(), anyString());
     }
 
 }

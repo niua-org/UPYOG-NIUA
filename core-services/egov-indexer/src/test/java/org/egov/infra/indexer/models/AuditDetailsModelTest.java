@@ -28,8 +28,7 @@ class AuditDetailsModelTest {
                 .build();
         AuditDetails different = AuditDetails.builder().createdBy("u2").build();
 
-        assertThat(left).isEqualTo(right).hasSameHashCodeAs(right);
-        assertThat(left).isNotEqualTo(different);
+        assertThat(left).isEqualTo(right).hasSameHashCodeAs(right).isNotEqualTo(different);
         assertThat(left.toString()).contains("u1");
     }
 
@@ -44,10 +43,11 @@ class AuditDetailsModelTest {
     @Test
     void equals_detectsEachFieldDifference() {
         AuditDetails base = AuditDetails.builder().createdBy("a").lastModifiedBy("b").createdTime(1L).lastModifiedTime(2L).build();
-        assertThat(base).isNotEqualTo(AuditDetails.builder().createdBy("x").lastModifiedBy("b").createdTime(1L).lastModifiedTime(2L).build());
-        assertThat(base).isNotEqualTo(AuditDetails.builder().createdBy("a").lastModifiedBy("x").createdTime(1L).lastModifiedTime(2L).build());
-        assertThat(base).isNotEqualTo(AuditDetails.builder().createdBy("a").lastModifiedBy("b").createdTime(9L).lastModifiedTime(2L).build());
-        assertThat(base).isNotEqualTo(AuditDetails.builder().createdBy("a").lastModifiedBy("b").createdTime(1L).lastModifiedTime(9L).build());
+        assertThat(base)
+                .isNotEqualTo(AuditDetails.builder().createdBy("x").lastModifiedBy("b").createdTime(1L).lastModifiedTime(2L).build())
+                .isNotEqualTo(AuditDetails.builder().createdBy("a").lastModifiedBy("x").createdTime(1L).lastModifiedTime(2L).build())
+                .isNotEqualTo(AuditDetails.builder().createdBy("a").lastModifiedBy("b").createdTime(9L).lastModifiedTime(2L).build())
+                .isNotEqualTo(AuditDetails.builder().createdBy("a").lastModifiedBy("b").createdTime(1L).lastModifiedTime(9L).build());
         assertThat(base.toString()).contains("lastModifiedTime");
     }
 

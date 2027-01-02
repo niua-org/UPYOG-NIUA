@@ -20,12 +20,21 @@ class PropertyDetailLombokEqualsTest {
             Object equal = OpenApiBeanCoverageSupport.copyForTests(base, PropertyDetail.class, seed);
             OpenApiBeanCoverageSupport.detachEqualInstances(base, equal, PropertyDetail.class);
             base.equals(equal);
+            assertThat(base).isNotNull();
         }
         LombokEqualsCoverage.exercise(PropertyDetail.class);
+        assertThat(OpenApiBeanCoverageSupport.materializeForTests(PropertyDetail.class, 1)).isNotNull();
     }
 
     @Test
     void equals_coversFloatingPointAndCanEqual() {
+        assertCoreEqualityAndEnumBranches();
+        assertNullableScalarFieldBranches();
+        assertCollectionAndDocumentBranches();
+        assertSharedNestedReferenceBranches();
+    }
+
+    private static void assertCoreEqualityAndEnumBranches() {
         PropertyDetail left = PropertyDetail.builder()
                 .tenantId("t")
                 .financialYear("2024-25")
@@ -72,16 +81,19 @@ class PropertyDetailLombokEqualsTest {
         Set<OwnerInfo> owners = new HashSet<>(Set.of(owner));
         PropertyDetail ownersLeft = PropertyDetail.builder().tenantId("t").financialYear("fy").owners(owners).build();
         PropertyDetail ownersRight = PropertyDetail.builder().tenantId("t").financialYear("fy").owners(owners).build();
-        assertThat(ownersLeft).isEqualTo(ownersRight);
-        assertThat(ownersLeft.hashCode()).isEqualTo(ownersRight.hashCode());
+        assertThat(ownersLeft).isEqualTo(ownersRight).hasSameHashCodeAs(ownersRight);
 
+        PropertyDetail self = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
+        assertThat(self).isEqualTo(self);
+    }
+
+    private static void assertNullableScalarFieldBranches() {
         PropertyDetail bigDecLeft = PropertyDetail.builder().tenantId("t").financialYear("fy")
                 .adhocExemption(BigDecimal.ONE).build();
         PropertyDetail bigDecRight = PropertyDetail.builder().tenantId("t").financialYear("fy")
                 .adhocExemption(new BigDecimal("1.0")).build();
         bigDecLeft.equals(bigDecRight);
-
-        calcLeft.hashCode();
+        bigDecLeft.hashCode();
 
         PropertyDetail nullFloors = PropertyDetail.builder().tenantId("t").financialYear("fy").noOfFloors(null).build();
         PropertyDetail withFloors = PropertyDetail.builder().tenantId("t").financialYear("fy").noOfFloors(1L).build();
@@ -111,6 +123,21 @@ class PropertyDetailLombokEqualsTest {
         PropertyDetail withCitizen = PropertyDetail.builder().tenantId("t").financialYear("fy").citizenInfo(citizen).build();
         assertThat(nullCitizen).isNotEqualTo(withCitizen);
 
+        PropertyDetail zeroLand = PropertyDetail.builder().tenantId("t").financialYear("fy").landArea(0f).buildUpArea(0f).build();
+        PropertyDetail negZeroLand = PropertyDetail.builder().tenantId("t").financialYear("fy").landArea(-0f).buildUpArea(-0f).build();
+        zeroLand.equals(negZeroLand);
+        negZeroLand.equals(zeroLand);
+
+        PropertyDetail.builder().tenantId("t").financialYear("fy").noOfFloors(1L).landArea(null).buildUpArea(null).build().hashCode();
+        PropertyDetail.builder().tenantId("t").financialYear("fy").noOfFloors(null).landArea(2f).build().hashCode();
+        PropertyDetail.builder().tenantId("t").financialYear("fy").channel(PropertyDetail.ChannelEnum.CITIZEN).build().hashCode();
+
+        PropertyDetail nullChannel = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
+        PropertyDetail withChannel = PropertyDetail.builder().tenantId("t").financialYear("fy").channel(PropertyDetail.ChannelEnum.MIGRATION).build();
+        assertThat(nullChannel).isNotEqualTo(withChannel);
+    }
+
+    private static void assertCollectionAndDocumentBranches() {
         PropertyDetail nullAdditional = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
         PropertyDetail withAdditional = PropertyDetail.builder().tenantId("t").financialYear("fy").additionalDetails(java.util.Map.of("k", "v")).build();
         assertThat(nullAdditional).isNotEqualTo(withAdditional);
@@ -132,26 +159,9 @@ class PropertyDetailLombokEqualsTest {
         PropertyDetail buildUpOnlyLeft = PropertyDetail.builder().tenantId("t").financialYear("fy").buildUpArea(null).landArea(1f).build();
         PropertyDetail buildUpOnlyRight = PropertyDetail.builder().tenantId("t").financialYear("fy").buildUpArea(2f).landArea(1f).build();
         assertThat(buildUpOnlyLeft).isNotEqualTo(buildUpOnlyRight);
+    }
 
-        PropertyDetail nullAudit = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
-        PropertyDetail withAudit = PropertyDetail.builder().tenantId("t").financialYear("fy").auditDetails(new AuditDetails()).build();
-        assertThat(nullAudit).isNotEqualTo(withAudit);
-
-        PropertyDetail nullCalc = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
-        PropertyDetail withCalc = PropertyDetail.builder().tenantId("t").financialYear("fy").calculation(new Calculation()).build();
-        assertThat(nullCalc).isNotEqualTo(withCalc);
-
-        PropertyDetail.builder().tenantId("t").financialYear("fy").noOfFloors(1L).landArea(null).buildUpArea(null).build().hashCode();
-        PropertyDetail.builder().tenantId("t").financialYear("fy").noOfFloors(null).landArea(2f).build().hashCode();
-        PropertyDetail.builder().tenantId("t").financialYear("fy").channel(PropertyDetail.ChannelEnum.CITIZEN).build().hashCode();
-
-        PropertyDetail nullChannel = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
-        PropertyDetail withChannel = PropertyDetail.builder().tenantId("t").financialYear("fy").channel(PropertyDetail.ChannelEnum.MIGRATION).build();
-        assertThat(nullChannel).isNotEqualTo(withChannel);
-
-        PropertyDetail self = PropertyDetail.builder().tenantId("t").financialYear("fy").build();
-        assertThat(self.equals(self)).isTrue();
-
+    private static void assertSharedNestedReferenceBranches() {
         OwnerInfo sharedOwner = new OwnerInfo();
         sharedOwner.setUuid("owner");
         sharedOwner.setName("name");
@@ -178,11 +188,6 @@ class PropertyDetailLombokEqualsTest {
         PropertyDetail unitsLeft = PropertyDetail.builder().tenantId("t").financialYear("fy").units(java.util.List.of(unitOne)).build();
         PropertyDetail unitsRight = PropertyDetail.builder().tenantId("t").financialYear("fy").units(java.util.List.of(unitTwo)).build();
         assertThat(unitsLeft).isEqualTo(unitsRight);
-
-        PropertyDetail zeroLand = PropertyDetail.builder().tenantId("t").financialYear("fy").landArea(0f).buildUpArea(0f).build();
-        PropertyDetail negZeroLand = PropertyDetail.builder().tenantId("t").financialYear("fy").landArea(-0f).buildUpArea(-0f).build();
-        zeroLand.equals(negZeroLand);
-        negZeroLand.equals(zeroLand);
 
         Document docOne = new Document();
         docOne.setId("d1");

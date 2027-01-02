@@ -1,6 +1,5 @@
 package org.egov.infra.indexer.models;
 
-import org.egov.infra.indexer.models.AuditDetails;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,17 +66,18 @@ class IndexJobModelTest {
     @Test
     void equals_detectsDifferencesOnEveryField() {
         IndexJob base = fullJob();
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setJobId("other")));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setRequesterId("other")));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTypeOfJob(org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum.REINDEX)));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setOldIndex("old2")));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setNewIndex("new2")));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setJobStatus(IndexJob.StatusEnum.COMPLETED)));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTotalTimeTakenInMS(99L)));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setRecordsToBeIndexed(99)));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTotalRecordsIndexed(99)));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setTenantId("other")));
-        assertThat(base).isNotEqualTo(fullJobMutated(base, b -> b.setAuditDetails(AuditDetails.builder().createdBy("x").build())));
+        assertThat(base)
+                .isNotEqualTo(fullJobMutated(base, b -> b.setJobId("other")))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setRequesterId("other")))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setTypeOfJob(org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum.REINDEX)))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setOldIndex("old2")))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setNewIndex("new2")))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setJobStatus(IndexJob.StatusEnum.COMPLETED)))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setTotalTimeTakenInMS(99L)))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setRecordsToBeIndexed(99)))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setTotalRecordsIndexed(99)))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setTenantId("other")))
+                .isNotEqualTo(fullJobMutated(base, b -> b.setAuditDetails(AuditDetails.builder().createdBy("x").build())));
     }
 
     private static IndexJob fullJob() {

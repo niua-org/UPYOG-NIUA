@@ -46,8 +46,9 @@ class PGRCustomDecoratorTest {
     void enrichDepartmentPlaceholder_appendsDepartmentTokens() {
         String enriched = decorator.enrichDepartmentPlaceholderInPgrRequest("{\"service\":{\"serviceCode\":\"PGR\"}}");
 
-        assertThat(enriched).contains(IndexerConstants.DEPARTMENT_PLACEHOLDER);
-        assertThat(enriched).contains(IndexerConstants.DEPT_CODE_PLACEHOLDER);
+        assertThat(enriched)
+                .contains(IndexerConstants.DEPARTMENT_PLACEHOLDER)
+                .contains(IndexerConstants.DEPT_CODE_PLACEHOLDER);
     }
 
     @Test

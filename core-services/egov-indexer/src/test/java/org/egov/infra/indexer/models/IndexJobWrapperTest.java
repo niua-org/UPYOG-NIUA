@@ -38,15 +38,16 @@ class IndexJobWrapperTest {
                 .requestInfo(RequestInfo.builder().apiId("a").build())
                 .job(job)
                 .build();
-        assertThat(base).isNotEqualTo(IndexJobWrapper.builder()
+        assertThat(base)
+                .isNotEqualTo(IndexJobWrapper.builder()
                 .requestInfo(RequestInfo.builder().apiId("b").build())
                 .job(job)
-                .build());
-        assertThat(base).isNotEqualTo(IndexJobWrapper.builder()
+                .build())
+                .isNotEqualTo(IndexJobWrapper.builder()
                 .requestInfo(RequestInfo.builder().apiId("a").build())
                 .job(IndexJob.builder().jobId("j2").build())
                 .build());
-        assertThat(base.hashCode()).isEqualTo(base.hashCode());
+        assertThat(base).hasSameHashCodeAs(base);
     }
 
     @Test

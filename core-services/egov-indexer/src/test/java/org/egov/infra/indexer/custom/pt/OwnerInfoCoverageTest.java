@@ -161,7 +161,7 @@ class OwnerInfoCoverageTest {
     void relationshipEnum_fromValue_acceptsKnownValues() {
         assertThat(OwnerInfo.RelationshipEnum.fromValue("father")).isEqualTo(OwnerInfo.RelationshipEnum.FATHER);
         assertThat(OwnerInfo.RelationshipEnum.fromValue("unknown")).isNull();
-        assertThat(OwnerInfo.RelationshipEnum.FATHER.toString()).isEqualTo("FATHER");
+        assertThat(OwnerInfo.RelationshipEnum.FATHER).hasToString("FATHER");
     }
 
     @Test

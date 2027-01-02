@@ -2,6 +2,8 @@ package org.egov.infra.indexer.web.contract;
 
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.util.Arrays;
 import java.util.List;
 
@@ -58,8 +60,7 @@ class APIDetailsBruteForceEqualsTest {
         sample.equals(cannotEqual);
         cannotEqual.equals(sample);
         sample.equals(sample);
-        sample.equals(null);
-        sample.equals("other");
+        assertThat(sample).isEqualTo(sample).isNotEqualTo(cannotEqual).isNotEqualTo(null).isNotEqualTo("other");
     }
 
     private static APIDetails build(String uri, Object request, String tenant, String query,

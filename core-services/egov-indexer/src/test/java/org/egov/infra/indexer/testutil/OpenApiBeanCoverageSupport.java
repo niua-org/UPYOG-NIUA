@@ -180,7 +180,7 @@ public final class OpenApiBeanCoverageSupport {
 
             Object mismatchLeft = copyFrom(left, type, seed + 25);
             Object mismatchRight = copyFrom(left, type, seed + 25);
-            Object alternate = alternateValue(field, safeGet(field, mismatchRight), seed);
+            Object alternate = alternateValue(field, seed);
             setFieldValue(field, mismatchRight, alternate);
             mismatchLeft.equals(mismatchRight);
             mismatchRight.equals(mismatchLeft);
@@ -195,7 +195,7 @@ public final class OpenApiBeanCoverageSupport {
                 Object subLeft = copyFrom(left, type, seed + 40);
                 Object subRight = copyFrom(left, type, seed + 40);
                 field.setAccessible(true);
-                setFieldValue(field, subRight, alternateValue(field, safeGet(field, subRight), seed + 41));
+                setFieldValue(field, subRight, alternateValue(field, seed + 41));
                 subLeft.equals(subRight);
                 subRight.equals(subLeft);
             }
@@ -405,7 +405,7 @@ public final class OpenApiBeanCoverageSupport {
         }
     }
 
-    private static Object alternateValue(Field field, Object current, int seed) throws Exception {
+    private static Object alternateValue(Field field, int seed) throws Exception {
         return sampleValue(field.getType(), field.getGenericType(), seed + 31, 1);
     }
 
@@ -509,6 +509,6 @@ public final class OpenApiBeanCoverageSupport {
     }
 
     static Object sampleForTests(Field field, int seed) throws Exception {
-        return alternateValue(field, safeGet(field, materialize(field.getDeclaringClass(), seed, 0)), seed);
+        return alternateValue(field, seed);
     }
 }

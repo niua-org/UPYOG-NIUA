@@ -16,8 +16,7 @@ class PropertyDetailEqualsBranchTest {
     void equals_andHashCode_coverFieldBranches() throws Exception {
         PropertyDetail left = fullDetail();
         PropertyDetail right = copyOf(left);
-        assertThat(left).isEqualTo(right);
-        assertThat(left.hashCode()).isEqualTo(right.hashCode());
+        assertThat(left).isEqualTo(right).hasSameHashCodeAs(right);
 
         for (Field field : allFields(PropertyDetail.class)) {
             field.setAccessible(true);
@@ -113,7 +112,7 @@ class PropertyDetailEqualsBranchTest {
                 .build();
     }
 
-    private static Object alt(Field field) throws Exception {
+    private static Object alt(Field field) {
         return switch (field.getType().getSimpleName()) {
             case "String" -> "alt";
             case "Long" -> 9L;

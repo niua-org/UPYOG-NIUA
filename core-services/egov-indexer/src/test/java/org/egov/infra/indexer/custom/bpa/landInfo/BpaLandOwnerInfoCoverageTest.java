@@ -18,9 +18,7 @@ class BpaLandOwnerInfoCoverageTest {
         OwnerInfo other = fullOwner();
         other.setName("Other");
 
-        assertThat(source).isEqualTo(same);
-        assertThat(source).isNotEqualTo(other);
-        assertThat(source.hashCode()).isEqualTo(same.hashCode());
+        assertThat(source).isEqualTo(same).hasSameHashCodeAs(same).isNotEqualTo(other);
         assertThat(source.toString()).contains("tenantId");
 
         OwnerInfo copy = new OwnerInfo(source);

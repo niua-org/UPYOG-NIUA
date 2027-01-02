@@ -11,6 +11,9 @@ import org.json.JSONArray;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpEntity;
@@ -21,6 +24,8 @@ import org.springframework.web.client.RestTemplate;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -321,56 +327,38 @@ class IndexerUtilsBehavioursTest {
         verify(producer).producer(eq("property-index-enriched"), eq("doc-1"), any());
     }
 
-    @Test
-    void pushToKafka_collectionIndex_skipped() {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("pushSkipsPublishCases")
+    void pushToKafka_orDss_skipsPublish(String caseName, BiConsumer<IndexerUtilsBehavioursTest, Index> action) {
         Index index = new Index();
-        index.setName("payment-index");
-
-        indexerUtils.pushToKafka("k", "{}", index);
-
-        verify(producer, org.mockito.Mockito.never()).producer(anyString(), anyString(), any());
+        action.accept(this, index);
+        verify(producer, never()).producer(anyString(), anyString(), any());
     }
 
-    @Test
-    void pushToKafka_invalidJson_doesNotThrow() {
-        Index index = new Index();
-        index.setName("property-index");
-
-        indexerUtils.pushToKafka("k", "{bad-json", index);
-
-        verify(producer, org.mockito.Mockito.never()).producer(anyString(), anyString(), any());
-    }
-
-    @Test
-    void pushToKafka_whenFlagUnset_doesNotPublish() {
-        setField(indexerUtils, "topicPushEnable", null);
-        Index index = new Index();
-        index.setName("property-index");
-
-        indexerUtils.pushToKafka("k", "{}", index);
-
-        verify(producer, org.mockito.Mockito.never()).producer(anyString(), anyString(), any());
-    }
-
-    @Test
-    void pushToKafka_whenDisabled_doesNotPublish() {
-        setField(indexerUtils, "topicPushEnable", Boolean.FALSE);
-        Index index = new Index();
-        index.setName("property-index");
-
-        indexerUtils.pushToKafka("k", "{}", index);
-
-        verify(producer, org.mockito.Mockito.never()).producer(anyString(), anyString(), any());
-    }
-
-    @Test
-    void pushCollectionToDSSTopic_nonCollectionIndex_doesNotPublish() {
-        Index index = new Index();
-        index.setName("property-index");
-
-        indexerUtils.pushCollectionToDSSTopic("k", "{}", index);
-
-        verify(producer, org.mockito.Mockito.never()).producer(anyString(), any());
+    static Stream<Arguments> pushSkipsPublishCases() {
+        return Stream.of(
+                Arguments.of("collectionIndexSkipped", (BiConsumer<IndexerUtilsBehavioursTest, Index>) (t, index) -> {
+                    index.setName("payment-index");
+                    t.indexerUtils.pushToKafka("k", "{}", index);
+                }),
+                Arguments.of("invalidJson", (BiConsumer<IndexerUtilsBehavioursTest, Index>) (t, index) -> {
+                    index.setName("property-index");
+                    t.indexerUtils.pushToKafka("k", "{bad-json", index);
+                }),
+                Arguments.of("topicPushUnset", (BiConsumer<IndexerUtilsBehavioursTest, Index>) (t, index) -> {
+                    setField(t.indexerUtils, "topicPushEnable", null);
+                    index.setName("property-index");
+                    t.indexerUtils.pushToKafka("k", "{}", index);
+                }),
+                Arguments.of("topicPushDisabled", (BiConsumer<IndexerUtilsBehavioursTest, Index>) (t, index) -> {
+                    setField(t.indexerUtils, "topicPushEnable", Boolean.FALSE);
+                    index.setName("property-index");
+                    t.indexerUtils.pushToKafka("k", "{}", index);
+                }),
+                Arguments.of("dssNonCollection", (BiConsumer<IndexerUtilsBehavioursTest, Index>) (t, index) -> {
+                    index.setName("property-index");
+                    t.indexerUtils.pushCollectionToDSSTopic("k", "{}", index);
+                }));
     }
 
     @Test
@@ -381,16 +369,6 @@ class IndexerUtilsBehavioursTest {
         indexerUtils.pushCollectionToDSSTopic("k", "{not-json", index);
 
         verify(producer, org.mockito.Mockito.never()).producer(anyString(), any());
-    }
-
-    @Test
-    void pushToKafka_invalidJson_logsAndSkipsPublish() {
-        Index index = new Index();
-        index.setName("property-index");
-
-        indexerUtils.pushToKafka("k", "{bad-json", index);
-
-        verify(producer, org.mockito.Mockito.never()).producer(anyString(), anyString(), any());
     }
 
     @Test

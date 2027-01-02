@@ -16,7 +16,7 @@ class WebContractModelTest {
         assertThat(Mapping.ConfigKeyEnum.fromValue("INDEX")).isEqualTo(Mapping.ConfigKeyEnum.INDEX);
         assertThat(Mapping.ConfigKeyEnum.fromValue("legacyindex")).isEqualTo(Mapping.ConfigKeyEnum.LEGACYINDEX);
         assertThat(Mapping.ConfigKeyEnum.fromValue("missing")).isNull();
-        assertThat(Mapping.ConfigKeyEnum.INDEX.toString()).isEqualTo("INDEX");
+        assertThat(Mapping.ConfigKeyEnum.INDEX).hasToString("INDEX");
     }
 
     @Test

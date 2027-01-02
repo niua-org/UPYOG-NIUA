@@ -6,8 +6,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
-import org.springframework.web.client.RestTemplate;
-
 import java.lang.reflect.Field;
 
 import static org.assertj.core.api.Assertions.assertThat;
