@@ -268,12 +268,12 @@ class FamilyProfileServiceImplTest {
         when(assetAuthorizationService.resolveCallerUuid(empReq)).thenReturn("emp-uuid");
         when(familyRepository.findByFamilyIdAndTenantId("FAM-2026-001", "pg.citya")).thenReturn(Optional.of(family));
 
-        CustomException ex = assertThrows(CustomException.class, () ->
-                familyProfileService.searchFamilyProfile(FamilyProfileSearchRequest.builder()
-                        .requestInfo(empReq)
-                        .familyId("FAM-2026-001")
-                        .tenantId("pg.citya")
-                        .build()));
+        FamilyProfileSearchRequest searchRequest = FamilyProfileSearchRequest.builder()
+                .requestInfo(empReq)
+                .familyId("FAM-2026-001")
+                .tenantId("pg.citya")
+                .build();
+        CustomException ex = assertThrows(CustomException.class, () -> familyProfileService.searchFamilyProfile(searchRequest));
 
         assertEquals(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
     }
@@ -295,12 +295,12 @@ class FamilyProfileServiceImplTest {
         when(assetAuthorizationService.resolveCallerUuid(citizenRequestInfo)).thenReturn("citizen-caller-uuid");
         when(familyRepository.findByFamilyIdAndTenantId("FAM-2026-001", "pg.citya")).thenReturn(Optional.of(family));
 
-        CustomException ex = assertThrows(CustomException.class, () ->
-                familyProfileService.searchFamilyProfile(FamilyProfileSearchRequest.builder()
-                        .requestInfo(citizenRequestInfo)
-                        .familyId("FAM-2026-001")
-                        .tenantId("pg.citya")
-                        .build()));
+        FamilyProfileSearchRequest searchRequest = FamilyProfileSearchRequest.builder()
+                .requestInfo(citizenRequestInfo)
+                .familyId("FAM-2026-001")
+                .tenantId("pg.citya")
+                .build();
+        CustomException ex = assertThrows(CustomException.class, () -> familyProfileService.searchFamilyProfile(searchRequest));
 
         assertEquals(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
     }
@@ -405,12 +405,12 @@ class FamilyProfileServiceImplTest {
                                 .build()))
                         .build()));
 
-        CustomException ex = assertThrows(CustomException.class, () ->
-                familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
-                        .requestInfo(citizenRequestInfo)
-                        .aadhaarNumber("234567890124")
-                        .tenantId("pg.citya")
-                        .build()));
+        AadhaarHofCheckRequest aadhaarRequest = AadhaarHofCheckRequest.builder()
+                .requestInfo(citizenRequestInfo)
+                .aadhaarNumber("234567890124")
+                .tenantId("pg.citya")
+                .build();
+        CustomException ex = assertThrows(CustomException.class, () -> familyProfileService.checkAadhaarHof(aadhaarRequest));
 
         assertEquals(FamilyConstants.ERROR_NOT_HEAD_OF_FAMILY, ex.getCode());
     }
@@ -418,11 +418,11 @@ class FamilyProfileServiceImplTest {
     @Test
     @DisplayName("checkAadhaarHof: Rejects invalid Aadhaar format")
     void checkAadhaarHof_InvalidFormat_ThrowsInvalidRequest() {
-        CustomException ex = assertThrows(CustomException.class, () ->
-                familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
-                        .requestInfo(citizenRequestInfo)
-                        .aadhaarNumber("12345")
-                        .build()));
+        AadhaarHofCheckRequest aadhaarRequest = AadhaarHofCheckRequest.builder()
+                .requestInfo(citizenRequestInfo)
+                .aadhaarNumber("12345")
+                .build();
+        CustomException ex = assertThrows(CustomException.class, () -> familyProfileService.checkAadhaarHof(aadhaarRequest));
 
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
     }
@@ -454,12 +454,12 @@ class FamilyProfileServiceImplTest {
         when(familyRepository.findActiveFamilyIdsByMemberUuid("citizen-caller-uuid"))
                 .thenReturn(List.of("FAM-2026-000094"));
 
-        CustomException ex = assertThrows(CustomException.class, () ->
-                familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
-                        .requestInfo(citizenRequestInfo)
-                        .aadhaarNumber("955132249459")
-                        .tenantId("pg.citya")
-                        .build()));
+        AadhaarHofCheckRequest aadhaarRequest = AadhaarHofCheckRequest.builder()
+                .requestInfo(citizenRequestInfo)
+                .aadhaarNumber("955132249459")
+                .tenantId("pg.citya")
+                .build();
+        CustomException ex = assertThrows(CustomException.class, () -> familyProfileService.checkAadhaarHof(aadhaarRequest));
 
         assertEquals(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS, ex.getCode());
         assertEquals("Applicant already belongs to active family: FAM-2026-000094", ex.getMessage());
@@ -468,12 +468,12 @@ class FamilyProfileServiceImplTest {
     @Test
     @DisplayName("checkAadhaarHof: Rejects unauthenticated caller without userInfo.uuid")
     void checkAadhaarHof_MissingCallerInfo_ThrowsUnauthorized() {
-        CustomException ex = assertThrows(CustomException.class, () ->
-                familyProfileService.checkAadhaarHof(AadhaarHofCheckRequest.builder()
-                        .requestInfo(RequestInfo.builder().build())
-                        .aadhaarNumber("123456789012")
-                        .tenantId("pg.citya")
-                        .build()));
+        AadhaarHofCheckRequest aadhaarRequest = AadhaarHofCheckRequest.builder()
+                .requestInfo(RequestInfo.builder().build())
+                .aadhaarNumber("123456789012")
+                .tenantId("pg.citya")
+                .build();
+        CustomException ex = assertThrows(CustomException.class, () -> familyProfileService.checkAadhaarHof(aadhaarRequest));
 
         assertEquals(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
     }

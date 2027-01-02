@@ -107,7 +107,7 @@ public class FamilyMemberController {
     public ResponseEntity<JoinFamilyResponse> joinFamily(@Valid @RequestBody JoinFamilyRequest request) {
         log.info("[UPYOG-MEMBER-CONTROLLER] Received /_join request for family: {} by applicant: {}",
                 request.getFamilyId(), request.getApplicantUserUuid());
-        Family updatedFamily = memberService.joinFamily(request);
+        memberService.joinFamily(request);
         ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true);
 
         Long requestedOn = (request.getRequestInfo() != null && request.getRequestInfo().getTs() != null)

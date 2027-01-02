@@ -106,53 +106,7 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
         }
 
         String actorUuid = callerUuid;
-
-        // Security: Ignore client-supplied ID on create to prevent hijacking or overwriting foreign records
-        if (StringUtils.isNotBlank(prop.getId())) {
-            log.warn("[RURAL-PROP-SERVICE] Client-supplied property ID {} ignored during creation for citizen {}",
-                    prop.getId(), userUuid);
-            prop.setId(null);
-        }
-        if (rural.getId() != null || rural.getPropertyRecordId() != null) {
-            rural.setId(null);
-            rural.setPropertyRecordId(null);
-        }
-
-        // Natural key deduplication by property ID or survey number scoped strictly to this citizen
-        if (StringUtils.isNotBlank(rural.getPropertyId())) {
-            String existingId = propertyRepository.findRuralPropertyIdByPropertyId(userUuid, rural.getPropertyId());
-            if (existingId != null) {
-                prop.setId(existingId);
-            }
-        } else if (StringUtils.isNotBlank(rural.getSurveyNumber())) {
-            String existingId = propertyRepository.findRuralPropertyId(userUuid, rural.getSurveyNumber());
-            if (existingId != null) {
-                prop.setId(existingId);
-            }
-        }
-        if (StringUtils.isBlank(prop.getId())) {
-            prop.setId(UUID.randomUUID().toString());
-        }
-
-        // Generate formatted rural property ID via IdGen if not explicitly supplied
-        if (StringUtils.isBlank(rural.getPropertyId())) {
-            rural.setPropertyId(generateRuralPropertyId(request.getRequestInfo(), prop.getTenantId()));
-        }
-
-        prop.setUserUuid(userUuid);
-        prop.setLocalityType(AssetConstants.LOCALITY_TYPE_RURAL);
-        if (StringUtils.isBlank(prop.getStatus())) {
-            prop.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-        }
-        prop.setCreatedBy(actorUuid);
-        prop.setLastModifiedBy(actorUuid);
-
-        rural.setPropertyRecordId(prop.getId());
-        rural.setId(prop.getId());
-        rural.setUserUuid(userUuid);
-        rural.setTenantId(prop.getTenantId());
-        rural.setCreatedBy(actorUuid);
-        rural.setLastModifiedBy(actorUuid);
+        initializeNewRuralProperty(request, prop, rural, userUuid, actorUuid);
 
         // Attach verification document if supplied
         String docId = assetAuthorizationService.persistAssetDocument(
@@ -162,19 +116,7 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
             prop.setDocumentId(docId);
         }
 
-        // Prepare co-owners on aggregate before atomic Kafka persistence
-        if (!CollectionUtils.isEmpty(prop.getOwners())) {
-            for (PropertyOwner owner : prop.getOwners()) {
-                if (owner == null) continue;
-                if (StringUtils.isBlank(owner.getId())) {
-                    owner.setId(UUID.randomUUID().toString());
-                }
-                owner.setPropertyId(prop.getId());
-                owner.setTenantId(prop.getTenantId());
-                owner.setCreatedBy(actorUuid);
-                owner.setLastModifiedBy(actorUuid);
-            }
-        }
+        stampRuralOwners(prop.getOwners(), prop.getId(), prop.getTenantId(), actorUuid);
         prop.setRuralPropertyDetail(rural);
         propertyRepository.saveProperty(prop);
 
@@ -221,66 +163,8 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
 
         UserProperty incoming = request.resolveProperty();
 
-        // Merge base properties
-        if (StringUtils.isNotBlank(incoming.getOwnershipType())) {
-            existing.setOwnershipType(incoming.getOwnershipType());
-        }
-        if (incoming.getDeclarationConfirmed() != null) {
-            existing.setDeclarationConfirmed(incoming.getDeclarationConfirmed());
-        }
-        if (incoming.getAdditionalDetails() != null) {
-            existing.setAdditionalDetails(incoming.getAdditionalDetails());
-        }
-        if (StringUtils.isNotBlank(incoming.getStatus())) {
-            existing.setStatus(incoming.getStatus().trim().toUpperCase());
-        }
-        existing.setLastModifiedBy(actorUuid);
-
-        // Merge rural detail properties
-        RuralPropertyDetail incomingRural = incoming.getRuralPropertyDetail();
-        RuralPropertyDetail existingRural = existing.getRuralPropertyDetail();
-        if (existingRural == null) {
-            existingRural = new RuralPropertyDetail();
-            existingRural.setPropertyRecordId(existing.getId());
-            existingRural.setId(existing.getId());
-            existingRural.setTenantId(existing.getTenantId());
-            existing.setRuralPropertyDetail(existingRural);
-        }
-
-        if (incomingRural != null) {
-            if (StringUtils.isNotBlank(incomingRural.getGramPanchayat())) {
-                existingRural.setGramPanchayat(incomingRural.getGramPanchayat());
-            }
-            if (StringUtils.isNotBlank(incomingRural.getVillageName())) {
-                existingRural.setVillageName(incomingRural.getVillageName());
-            }
-            if (StringUtils.isNotBlank(incomingRural.getWardNumber())) {
-                existingRural.setWardNumber(incomingRural.getWardNumber());
-            }
-            if (StringUtils.isNotBlank(incomingRural.getPropertyAddress())) {
-                existingRural.setPropertyAddress(incomingRural.getPropertyAddress());
-            }
-            if (StringUtils.isNotBlank(incomingRural.getPropertyType())) {
-                existingRural.setPropertyType(incomingRural.getPropertyType());
-            }
-            if (StringUtils.isNotBlank(incomingRural.getPropertyUsage())) {
-                existingRural.setPropertyUsage(incomingRural.getPropertyUsage());
-            }
-            if (StringUtils.isNotBlank(incomingRural.getSurveyNumber())) {
-                existingRural.setSurveyNumber(incomingRural.getSurveyNumber());
-            }
-            if (StringUtils.isNotBlank(incomingRural.getPropertyId())) {
-                existingRural.setPropertyId(incomingRural.getPropertyId());
-            } else if (StringUtils.isBlank(existingRural.getPropertyId()) && idGenRepository != null) {
-                try {
-                    existingRural.setPropertyId(idGenRepository.generateRuralPropertyId(request.getRequestInfo(), existing.getTenantId()));
-                } catch (Exception e) {
-                    log.warn("[RURAL-PROP-SERVICE] Failed to generate rural property ID during update: {}", e.getMessage());
-                }
-            }
-        }
-        existingRural.setUserUuid(existing.getUserUuid());
-        existingRural.setLastModifiedBy(actorUuid);
+        mergeRuralBaseFields(existing, incoming, actorUuid);
+        RuralPropertyDetail existingRural = mergeRuralDetailFields(existing, incoming, request);
 
         // Update document proof if new document attached
         if (incoming.getDocument() != null && StringUtils.isNotBlank(incoming.getDocument().getFilestoreId())) {
@@ -292,18 +176,8 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
             existing.setDocument(incoming.getDocument());
         }
 
-        // Update or add co-owners if provided
         if (incoming.getOwners() != null && !incoming.getOwners().isEmpty()) {
-            for (PropertyOwner owner : incoming.getOwners()) {
-                if (owner == null) continue;
-                if (StringUtils.isBlank(owner.getId())) {
-                    owner.setId(UUID.randomUUID().toString());
-                }
-                owner.setPropertyId(existing.getId());
-                owner.setTenantId(existing.getTenantId());
-                owner.setCreatedBy(actorUuid);
-                owner.setLastModifiedBy(actorUuid);
-            }
+            stampRuralOwners(incoming.getOwners(), existing.getId(), existing.getTenantId(), actorUuid);
             existing.setOwners(incoming.getOwners());
         }
 
@@ -345,14 +219,12 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
                 effectiveCriteria::setUserUuid
         );
 
-        // Security Guard: Citizen callers must be scoped to an authorized userUuid
-        if (!assetAuthorizationService.isPrivilegedCaller(requestInfo)) {
-            if (StringUtils.isBlank(effectiveCriteria.getUserUuid())
-                    && (effectiveCriteria.getUserUuids() == null || effectiveCriteria.getUserUuids().isEmpty())) {
-                log.warn("[RURAL-PROP-SERVICE] Unscoped rural property search attempted by citizen caller {}", callerUuid);
-                throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
-                        "Citizen searches must be scoped to an authorized userUuid");
-            }
+        if (!assetAuthorizationService.isPrivilegedCaller(requestInfo)
+                && StringUtils.isBlank(effectiveCriteria.getUserUuid())
+                && (effectiveCriteria.getUserUuids() == null || effectiveCriteria.getUserUuids().isEmpty())) {
+            log.warn("[RURAL-PROP-SERVICE] Unscoped rural property search attempted by citizen caller {}", callerUuid);
+            throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Citizen searches must be scoped to an authorized userUuid");
         }
 
         if (!effectiveCriteria.hasAnyFilter()) {
@@ -381,7 +253,7 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
         }
         String propertyId = request.resolvePropertyId();
         String userUuid = request.resolveUserUuid();
-        return deactivateRuralProperty(propertyId, userUuid, request.getRequestInfo());
+        return deactivateRuralPropertyInternal(propertyId, userUuid, request.getRequestInfo());
     }
 
     /**
@@ -396,6 +268,10 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
     @Override
     @Transactional
     public UserProperty deactivateRuralProperty(String propertyId, String userUuid, RequestInfo requestInfo) {
+        return deactivateRuralPropertyInternal(propertyId, userUuid, requestInfo);
+    }
+
+    private UserProperty deactivateRuralPropertyInternal(String propertyId, String userUuid, RequestInfo requestInfo) {
         if (StringUtils.isBlank(propertyId)) {
             throw new CustomException(AssetConstants.ERROR_INVALID_PROPERTY_REQUEST, "Property ID is mandatory for deactivation");
         }
@@ -426,6 +302,141 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
         existing.setLastModifiedBy(actorUuid);
         log.info("[RURAL-PROP-SERVICE] Soft-deactivated rural property ID: {} for citizen UUID: {}", propertyId, existing.getUserUuid());
         return existing;
+    }
+
+    private void initializeNewRuralProperty(RuralPropertyRequest request, UserProperty prop, RuralPropertyDetail rural,
+                                            String userUuid, String actorUuid) {
+        if (StringUtils.isNotBlank(prop.getId())) {
+            log.warn("[RURAL-PROP-SERVICE] Client-supplied property ID {} ignored during creation for citizen {}",
+                    prop.getId(), userUuid);
+            prop.setId(null);
+        }
+        if (rural.getId() != null || rural.getPropertyRecordId() != null) {
+            rural.setId(null);
+            rural.setPropertyRecordId(null);
+        }
+        assignExistingRuralId(prop, rural, userUuid);
+        if (StringUtils.isBlank(prop.getId())) {
+            prop.setId(UUID.randomUUID().toString());
+        }
+        if (StringUtils.isBlank(rural.getPropertyId())) {
+            rural.setPropertyId(generateRuralPropertyId(request.getRequestInfo(), prop.getTenantId()));
+        }
+        prop.setUserUuid(userUuid);
+        prop.setLocalityType(AssetConstants.LOCALITY_TYPE_RURAL);
+        if (StringUtils.isBlank(prop.getStatus())) {
+            prop.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+        }
+        prop.setCreatedBy(actorUuid);
+        prop.setLastModifiedBy(actorUuid);
+        rural.setPropertyRecordId(prop.getId());
+        rural.setId(prop.getId());
+        rural.setUserUuid(userUuid);
+        rural.setTenantId(prop.getTenantId());
+        rural.setCreatedBy(actorUuid);
+        rural.setLastModifiedBy(actorUuid);
+    }
+
+    private void assignExistingRuralId(UserProperty prop, RuralPropertyDetail rural, String userUuid) {
+        if (StringUtils.isNotBlank(rural.getPropertyId())) {
+            String existingId = propertyRepository.findRuralPropertyIdByPropertyId(userUuid, rural.getPropertyId());
+            if (existingId != null) {
+                prop.setId(existingId);
+            }
+            return;
+        }
+        if (StringUtils.isNotBlank(rural.getSurveyNumber())) {
+            String existingId = propertyRepository.findRuralPropertyId(userUuid, rural.getSurveyNumber());
+            if (existingId != null) {
+                prop.setId(existingId);
+            }
+        }
+    }
+
+    private void mergeRuralBaseFields(UserProperty existing, UserProperty incoming, String actorUuid) {
+        if (StringUtils.isNotBlank(incoming.getOwnershipType())) {
+            existing.setOwnershipType(incoming.getOwnershipType());
+        }
+        if (incoming.getDeclarationConfirmed() != null) {
+            existing.setDeclarationConfirmed(incoming.getDeclarationConfirmed());
+        }
+        if (incoming.getAdditionalDetails() != null) {
+            existing.setAdditionalDetails(incoming.getAdditionalDetails());
+        }
+        if (StringUtils.isNotBlank(incoming.getStatus())) {
+            existing.setStatus(incoming.getStatus().trim().toUpperCase());
+        }
+        existing.setLastModifiedBy(actorUuid);
+    }
+
+    private RuralPropertyDetail mergeRuralDetailFields(UserProperty existing, UserProperty incoming, RuralPropertyRequest request) {
+        RuralPropertyDetail incomingRural = incoming.getRuralPropertyDetail();
+        RuralPropertyDetail existingRural = existing.getRuralPropertyDetail();
+        if (existingRural == null) {
+            existingRural = new RuralPropertyDetail();
+            existingRural.setPropertyRecordId(existing.getId());
+            existingRural.setId(existing.getId());
+            existingRural.setTenantId(existing.getTenantId());
+            existing.setRuralPropertyDetail(existingRural);
+        }
+        if (incomingRural != null) {
+            copyRuralDetailFields(existingRural, incomingRural, request, existing.getTenantId());
+        }
+        existingRural.setUserUuid(existing.getUserUuid());
+        existingRural.setLastModifiedBy(existing.getLastModifiedBy());
+        return existingRural;
+    }
+
+    private void copyRuralDetailFields(RuralPropertyDetail existingRural, RuralPropertyDetail incomingRural,
+                                       RuralPropertyRequest request, String tenantId) {
+        if (StringUtils.isNotBlank(incomingRural.getGramPanchayat())) {
+            existingRural.setGramPanchayat(incomingRural.getGramPanchayat());
+        }
+        if (StringUtils.isNotBlank(incomingRural.getVillageName())) {
+            existingRural.setVillageName(incomingRural.getVillageName());
+        }
+        if (StringUtils.isNotBlank(incomingRural.getWardNumber())) {
+            existingRural.setWardNumber(incomingRural.getWardNumber());
+        }
+        if (StringUtils.isNotBlank(incomingRural.getPropertyAddress())) {
+            existingRural.setPropertyAddress(incomingRural.getPropertyAddress());
+        }
+        if (StringUtils.isNotBlank(incomingRural.getPropertyType())) {
+            existingRural.setPropertyType(incomingRural.getPropertyType());
+        }
+        if (StringUtils.isNotBlank(incomingRural.getPropertyUsage())) {
+            existingRural.setPropertyUsage(incomingRural.getPropertyUsage());
+        }
+        if (StringUtils.isNotBlank(incomingRural.getSurveyNumber())) {
+            existingRural.setSurveyNumber(incomingRural.getSurveyNumber());
+        }
+        if (StringUtils.isNotBlank(incomingRural.getPropertyId())) {
+            existingRural.setPropertyId(incomingRural.getPropertyId());
+        } else if (StringUtils.isBlank(existingRural.getPropertyId()) && idGenRepository != null) {
+            try {
+                existingRural.setPropertyId(idGenRepository.generateRuralPropertyId(request.getRequestInfo(), tenantId));
+            } catch (Exception e) {
+                log.warn("[RURAL-PROP-SERVICE] Failed to generate rural property ID during update: {}", e.getMessage());
+            }
+        }
+    }
+
+    private void stampRuralOwners(List<PropertyOwner> owners, String propertyId, String tenantId, String actorUuid) {
+        if (CollectionUtils.isEmpty(owners)) {
+            return;
+        }
+        for (PropertyOwner owner : owners) {
+            if (owner == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(owner.getId())) {
+                owner.setId(UUID.randomUUID().toString());
+            }
+            owner.setPropertyId(propertyId);
+            owner.setTenantId(tenantId);
+            owner.setCreatedBy(actorUuid);
+            owner.setLastModifiedBy(actorUuid);
+        }
     }
 
     /**

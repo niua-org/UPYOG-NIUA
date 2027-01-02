@@ -23,7 +23,6 @@ import org.upyog.family.web.contract.FamilyHofCheckRequest;
 import org.upyog.family.web.contract.FamilyHofCheckResponse;
 import org.egov.common.contract.request.User;
 
-import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;

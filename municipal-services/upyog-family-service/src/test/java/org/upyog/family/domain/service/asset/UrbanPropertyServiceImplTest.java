@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 /**
  * Unit tests validating ownership business logic, OTP dispatch, verification, and consent handling in {@link UrbanPropertyServiceImpl}.
  */
-public class UrbanPropertyServiceImplTest {
+class UrbanPropertyServiceImplTest {
 
     private PropertyServiceClient propertyServiceClient;
     private UserPropertyRepository userPropertyRepository;
@@ -104,7 +104,7 @@ public class UrbanPropertyServiceImplTest {
         Map<String, Object> linkedRow = new HashMap<>();
         linkedRow.put("userUuid", "citizen-existing-1");
         linkedRow.put("mobileNumber", "9876543210");
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq(PROPERTY_ID)))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, PROPERTY_ID))
                 .thenReturn(Collections.singletonList(linkedRow));
 
         UrbanPropertyOtpRequest request = UrbanPropertyOtpRequest.builder()
@@ -135,7 +135,7 @@ public class UrbanPropertyServiceImplTest {
 
         when(propertyServiceClient.fetchPropertyById(eq(TENANT_ID), eq(PROPERTY_ID), any()))
                 .thenReturn(info);
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq(PROPERTY_ID)))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, PROPERTY_ID))
                 .thenReturn(Collections.emptyList());
 
         UrbanPropertyOtpRequest request = UrbanPropertyOtpRequest.builder()
@@ -180,7 +180,7 @@ public class UrbanPropertyServiceImplTest {
         linked.add(l1);
         linked.add(l2);
 
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq(PROPERTY_ID)))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, PROPERTY_ID))
                 .thenReturn(linked);
 
         UrbanPropertyOtpRequest request = UrbanPropertyOtpRequest.builder()
@@ -218,7 +218,7 @@ public class UrbanPropertyServiceImplTest {
         l1.put("mobileNumber", "9876543210");
         linked.add(l1);
 
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq(PROPERTY_ID)))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, PROPERTY_ID))
                 .thenReturn(linked);
 
         RequestInfo reqInfo = RequestInfo.builder()
@@ -261,7 +261,7 @@ public class UrbanPropertyServiceImplTest {
         l1.put("mobileNumber", "9876543210");
         linked.add(l1);
 
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq(PROPERTY_ID)))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, PROPERTY_ID))
                 .thenReturn(linked);
 
         UrbanPropertyOtpRequest request = UrbanPropertyOtpRequest.builder()
@@ -455,7 +455,7 @@ public class UrbanPropertyServiceImplTest {
 
         Map<String, Object> linkedRow = new HashMap<>();
         linkedRow.put("userUuid", "already-linked-user");
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq(PROPERTY_ID)))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, PROPERTY_ID))
                 .thenReturn(Collections.singletonList(linkedRow));
 
         sessionRegistry.registerConsentToken("TOKEN-FULL", PROPERTY_ID, TENANT_ID, "9876543210", null, "caller-uuid-1", 60000L);
@@ -490,7 +490,7 @@ public class UrbanPropertyServiceImplTest {
 
         when(propertyServiceClient.fetchPropertyById(eq(TENANT_ID), eq("PB-PT-RATE"), any()))
                 .thenReturn(info);
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq("PB-PT-RATE")))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, "PB-PT-RATE"))
                 .thenReturn(Collections.emptyList());
 
         UrbanPropertyOtpRequest req = UrbanPropertyOtpRequest.builder()
@@ -529,7 +529,7 @@ public class UrbanPropertyServiceImplTest {
 
         when(propertyServiceClient.fetchPropertyById(eq(TENANT_ID), eq("PB-PT-SHARED"), any()))
                 .thenReturn(info);
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq("PB-PT-SHARED")))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, "PB-PT-SHARED"))
                 .thenReturn(Collections.emptyList());
 
         // Attacker caller tries 3 times to send OTP for Owner 1
@@ -578,7 +578,7 @@ public class UrbanPropertyServiceImplTest {
         org.mockito.ArgumentCaptor<RequestInfo> requestInfoCaptor = org.mockito.ArgumentCaptor.forClass(RequestInfo.class);
         when(propertyServiceClient.fetchPropertyById(eq(TENANT_ID), eq("PB-PT-ROLE-CHECK"), requestInfoCaptor.capture()))
                 .thenReturn(info);
-        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(eq(TENANT_ID), eq("PB-PT-ROLE-CHECK")))
+        when(userPropertyRepository.findActiveLinkedUsersForUrbanProperty(TENANT_ID, "PB-PT-ROLE-CHECK"))
                 .thenReturn(Collections.emptyList());
 
         UrbanPropertyOtpRequest request = UrbanPropertyOtpRequest.builder()

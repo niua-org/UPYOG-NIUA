@@ -1,0 +1,307 @@
+swagger: "2.0"
+info:
+  version: 1.0.0
+  title: UPYOG Family Service
+  description: |
+    Family registry, household membership, citizen asset declarations, and interstate sync APIs for UPYOG.
+  contact:
+    name: UPYOG NUDM Team
+    email: "cdg-contact@niua.org"
+schemes:
+  - https
+basePath: /family
+x-api-id: org.upyog.family.service
+x-common-path: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml"
+paths:
+  /v1/family/_create:
+    post:
+      summary: Create family unit
+      description: |
+        When any member declares a **URBAN** property (`localityType: URBAN`), a property OTP **consentToken** is mandatory
+        on `UserProperty.consentToken` and/or `urbanPropertyDetail.consentToken` (urban-detail wins when both are set).
+        Obtain the token via `/v1/urban-property/otp/_send` and `/v1/urban-property/otp/_verify`.
+      tags: [Family]
+      responses:
+        "201": { description: Family created }
+        "400":
+          description: |
+            Validation failure. Urban property consent errors (see `Errors[].code`):
+            `PROPERTY_CONSENT_TOKEN_REQUIRED`, `INVALID_PROPERTY_CONSENT_TOKEN`.
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+  /v1/family/_search:
+    post:
+      summary: Search families
+      tags: [Family]
+      responses:
+        "200": { description: Search results }
+  /v1/family/_update:
+    post:
+      summary: Update family
+      tags: [Family]
+      responses:
+        "200": { description: Family updated }
+  /v1/family/_split:
+    post:
+      summary: Split family household
+      tags: [Family]
+      responses:
+        "200": { description: Family split recorded }
+  /v1/family/_merge:
+    post:
+      summary: Merge family households
+      tags: [Family]
+      responses:
+        "200": { description: Families merged }
+  /v1/family/_sendOtp:
+    post:
+      summary: Send OTP for family workflow
+      tags: [Family OTP]
+      responses:
+        "200": { description: OTP dispatched }
+  /v1/family/_verifyOtp:
+    post:
+      summary: Verify OTP for family workflow
+      tags: [Family OTP]
+      responses:
+        "200": { description: OTP verified }
+  /v1/family/_details:
+    post:
+      summary: Fetch aggregated family profile
+      tags: [Family Profile]
+      responses:
+        "200": { description: Family profile returned }
+  /v1/family/aadhaar/_checkHof:
+    post:
+      summary: Validate Aadhaar profile and HoF status
+      tags: [Family Profile]
+      responses:
+        "200": { description: HoF validation result }
+  /v1/member/_add:
+    post:
+      summary: Add family member
+      description: |
+        Urban declared assets require the same **consentToken** rules as family create (`PROPERTY_CONSENT_TOKEN_REQUIRED`,
+        `INVALID_PROPERTY_CONSENT_TOKEN`). Adult members still require Aadhaar OTP consent on the add request separately.
+      tags: [Family Member]
+      responses:
+        "200": { description: Member added }
+        "400":
+          description: Validation failure including urban property consent errors
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+  /v1/member/_join:
+    post:
+      summary: Join existing family
+      description: |
+        Urban declared assets require property OTP **consentToken** validation before join is accepted.
+      tags: [Family Member]
+      responses:
+        "200": { description: Member joined }
+        "400":
+          description: Validation failure including urban property consent errors
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+  /v1/member/_leave:
+    post:
+      summary: Leave family
+      tags: [Family Member]
+      responses:
+        "200": { description: Member left }
+  /v1/head/_assign:
+    post:
+      summary: Assign head of family
+      tags: [Family Head]
+      responses:
+        "200": { description: HoF assigned }
+  /v1/head/_isHof:
+    post:
+      summary: Check head-of-family status
+      tags: [Family Head]
+      responses:
+        "200": { description: HoF status }
+  /v1/dashboard/_search:
+    post:
+      summary: Family dashboard search
+      tags: [Family Dashboard]
+      responses:
+        "200": { description: Dashboard metrics }
+  /v1/income/_create:
+    post:
+      summary: Create member income record
+      tags: [Income Asset]
+      responses:
+        "200": { description: Income created }
+  /v1/income/_update:
+    post:
+      summary: Update member income record
+      tags: [Income Asset]
+      responses:
+        "200": { description: Income updated }
+  /v1/income/_search:
+    post:
+      summary: Search member income records
+      tags: [Income Asset]
+      responses:
+        "200": { description: Income search results }
+  /v1/income/_delete:
+    post:
+      summary: Delete member income record
+      tags: [Income Asset]
+      responses:
+        "200": { description: Income deleted }
+  /v1/vehicle/_create:
+    post:
+      summary: Create member vehicle record
+      tags: [Vehicle Asset]
+      responses:
+        "200": { description: Vehicle created }
+  /v1/vehicle/_update:
+    post:
+      summary: Update member vehicle record
+      tags: [Vehicle Asset]
+      responses:
+        "200": { description: Vehicle updated }
+  /v1/vehicle/_search:
+    post:
+      summary: Search member vehicle records
+      tags: [Vehicle Asset]
+      responses:
+        "200": { description: Vehicle search results }
+  /v1/vehicle/_delete:
+    post:
+      summary: Delete member vehicle record
+      tags: [Vehicle Asset]
+      responses:
+        "200": { description: Vehicle deleted }
+  /v1/rural-property/_create:
+    post:
+      summary: Create rural property asset
+      tags: [Rural Property]
+      responses:
+        "200": { description: Rural property created }
+  /v1/rural-property/_update:
+    post:
+      summary: Update rural property asset
+      tags: [Rural Property]
+      responses:
+        "200": { description: Rural property updated }
+  /v1/rural-property/_search:
+    post:
+      summary: Search rural property assets
+      tags: [Rural Property]
+      responses:
+        "200": { description: Rural property search results }
+  /v1/rural-property/_delete:
+    post:
+      summary: Delete rural property asset
+      tags: [Rural Property]
+      responses:
+        "200": { description: Rural property deleted }
+  /v1/rural-property/_generateId:
+    post:
+      summary: Generate rural property identifier
+      tags: [Rural Property]
+      responses:
+        "200": { description: Identifier generated }
+  /v1/urban-property/otp/_send:
+    post:
+      summary: Send OTP for urban property consent
+      tags: [Urban Property]
+      responses:
+        "200": { description: OTP sent }
+  /v1/urban-property/otp/_verify:
+    post:
+      summary: Verify urban property OTP
+      tags: [Urban Property]
+      responses:
+        "200": { description: OTP verified }
+  /v1/urban-property/consent/_validate:
+    post:
+      summary: Validate urban property owner consent token
+      description: |
+        Optional pre-check; family create/add/join validators call the in-process urban property consent registry via `UserClient`.
+      tags: [Urban Property]
+      responses:
+        "200": { description: Consent validated }
+  /v1/state/_sync:
+    post:
+      summary: Push interstate family sync payload
+      tags: [State Sync]
+      responses:
+        "200": { description: Sync accepted }
+  /v1/state/_search:
+    post:
+      summary: Search interstate sync records
+      tags: [State Sync]
+      responses:
+        "200": { description: Sync search results }
+  /v1/state/_details:
+    get:
+      summary: Fetch interstate sync details
+      tags: [State Sync]
+      responses:
+        "200": { description: Sync details returned }
+  /v1/state/_jitProvision:
+    post:
+      summary: JIT provision citizen from interstate reference
+      tags: [State Sync]
+      responses:
+        "200": { description: Citizen provisioned }
+  /v1/state/_login:
+    post:
+      summary: Interstate citizen login handshake
+      tags: [State Sync]
+      responses:
+        "200": { description: Login completed }
+  /health:
+    get:
+      summary: Health check
+      tags: [Ops]
+      responses:
+        "200": { description: Service UP }
+  /info:
+    get:
+      summary: Build or version info
+      tags: [Ops]
+      responses:
+        "200": { description: Version metadata }
+
+definitions:
+  UrbanPropertyConsentErrors:
+    type: object
+    description: Error codes returned when urban property OTP consent is missing or invalid
+    properties:
+      codes:
+        type: array
+        items:
+          type: string
+          enum:
+            - PROPERTY_CONSENT_TOKEN_REQUIRED
+            - INVALID_PROPERTY_CONSENT_TOKEN
+  UserPropertyAsset:
+    type: object
+    description: Declared property on a member or join payload
+    properties:
+      localityType:
+        type: string
+        enum: [URBAN, RURAL]
+      consentToken:
+        type: string
+        description: |
+          Mandatory for URBAN when linking a PT assessment. Issued by urban property OTP verify (`propertyConsentToken`).
+          May be supplied on this object or nested `urbanPropertyDetail.consentToken` (nested value takes precedence).
+      urbanPropertyDetail:
+        type: object
+        properties:
+          upyogPropertyId:
+            type: string
+          consentToken:
+            type: string
+            description: Optional override for property-level consentToken
+  UrbanPropertyConsentFlow:
+    type: object
+    description: |
+      1. POST `/v1/urban-property/otp/_send` with propertyId and owner mobile.
+      2. POST `/v1/urban-property/otp/_verify` → `propertyConsentToken`.
+      3. Attach token to urban `UserProperty` on create/add/join.

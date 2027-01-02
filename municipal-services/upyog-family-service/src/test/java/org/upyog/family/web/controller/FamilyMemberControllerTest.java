@@ -24,7 +24,6 @@ import org.upyog.family.web.contract.FamilyMember;
 import org.upyog.family.web.contract.JoinFamilyRequest;
 import org.upyog.family.web.contract.LeaveFamilyRequest;
 
-import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;

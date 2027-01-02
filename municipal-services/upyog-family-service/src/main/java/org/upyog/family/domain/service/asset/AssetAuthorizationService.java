@@ -385,21 +385,27 @@ public class AssetAuthorizationService {
                 return false;
             }
             for (Family family : families) {
-                if (family == null || !callerUuid.trim().equalsIgnoreCase(family.getHeadUserUuid())) {
-                    continue;
-                }
-                if (family.getMembers() != null) {
-                    for (FamilyMember member : family.getMembers()) {
-                        if (member != null && targetUserUuid.trim().equalsIgnoreCase(member.getUserUuid())
-                                && !Boolean.FALSE.equals(member.getActive())) {
-                            return true;
-                        }
-                    }
+                if (isCallerHeadWithActiveMember(family, callerUuid, targetUserUuid)) {
+                    return true;
                 }
             }
         } catch (Exception e) {
             log.warn("[ASSET-AUTH] Failed local HoF lookup for caller {} and member {}: {}",
                     callerUuid, targetUserUuid, e.getMessage());
+        }
+        return false;
+    }
+
+    private boolean isCallerHeadWithActiveMember(Family family, String callerUuid, String targetUserUuid) {
+        if (family == null || !callerUuid.trim().equalsIgnoreCase(family.getHeadUserUuid())
+                || family.getMembers() == null) {
+            return false;
+        }
+        for (FamilyMember member : family.getMembers()) {
+            if (member != null && targetUserUuid.trim().equalsIgnoreCase(member.getUserUuid())
+                    && !Boolean.FALSE.equals(member.getActive())) {
+                return true;
+            }
         }
         return false;
     }

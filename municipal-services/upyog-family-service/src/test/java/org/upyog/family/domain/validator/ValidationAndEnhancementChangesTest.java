@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
-import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,7 +45,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -54,6 +52,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Targeted tests covering Voter ID validation, strict UIDAI Verhoeff Aadhaar validation,
@@ -81,8 +80,9 @@ class ValidationAndEnhancementChangesTest {
         assertEquals("ABC1234567", valid.getVoterIdNumber());
 
         FamilyMember invalid = FamilyMember.builder().voterIdNumber("INVALID123").build();
-        assertThrows(CustomException.class,
-                () -> support.validateMemberDetailsAndDocuments(invalid, "pg.citya", new RequestInfo()));
+        RequestInfo requestInfo = new RequestInfo();
+        CustomExceptionTestSupport.assertThrows(
+                () -> support.validateMemberDetailsAndDocuments(invalid, "pg.citya", requestInfo));
     }
 
     @Test
@@ -102,19 +102,19 @@ class ValidationAndEnhancementChangesTest {
                         .aadhaarNumber("234567890123")
                         .build()))
                 .build();
-        assertThrows(CustomException.class,
-                () -> support.validateMemberDetailsAndDocuments(invalidRelAadhaar, "pg.citya", new RequestInfo()));
+        RequestInfo requestInfo = new RequestInfo();
+        CustomExceptionTestSupport.assertThrows(
+                () -> support.validateMemberDetailsAndDocuments(invalidRelAadhaar, "pg.citya", requestInfo));
     }
 
     @Test
     @DisplayName("Annual income validation: rejects 0 and negative values, allows > 0")
     void annualIncomeMustBeGreaterThanZero() {
-        assertThrows(CustomException.class, () -> support.validateIncomes(
-                List.of(UserIncomeDetail.builder().annualIncome(BigDecimal.ZERO).build()),
-                new RequestInfo(), "pg.citya"));
-        assertThrows(CustomException.class, () -> support.validateIncomes(
-                List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("-50")).build()),
-                new RequestInfo(), "pg.citya"));
+        RequestInfo requestInfo = new RequestInfo();
+        List<UserIncomeDetail> zeroIncome = List.of(UserIncomeDetail.builder().annualIncome(BigDecimal.ZERO).build());
+        CustomExceptionTestSupport.assertThrows( () -> support.validateIncomes(zeroIncome, requestInfo, "pg.citya"));
+        List<UserIncomeDetail> negativeIncome = List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("-50")).build());
+        CustomExceptionTestSupport.assertThrows( () -> support.validateIncomes(negativeIncome, requestInfo, "pg.citya"));
 
         support.validateIncomes(
                 List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("1")).build()),
@@ -171,8 +171,10 @@ class ValidationAndEnhancementChangesTest {
                 .electricityBillFilestoreId("fs-elec-missing")
                 .build();
 
-        assertThrows(CustomException.class, () ->
-                support.validateAddressDetails(List.of(addrWithInvalidElec), new RequestInfo(), "pg.citya"));
+        RequestInfo requestInfo = new RequestInfo();
+        List<FamilyAddressDetail> invalidAddresses = List.of(addrWithInvalidElec);
+        CustomExceptionTestSupport.assertThrows( () ->
+                support.validateAddressDetails(invalidAddresses, requestInfo, "pg.citya"));
     }
 
     @Test
@@ -197,11 +199,12 @@ class ValidationAndEnhancementChangesTest {
 
         mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "divorced");
         mdms.validateLandUnit(new RequestInfo(), "pg.citya", "ACRE");
-        assertThrows(CustomException.class, () -> mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "INVALID_STATUS"));
-        assertThrows(CustomException.class, () -> mdms.validateLandUnit(new RequestInfo(), "pg.citya", "KATHA"));
+        RequestInfo requestInfo = new RequestInfo();
+        CustomExceptionTestSupport.assertThrows( () -> mdms.validateMaritalStatus(requestInfo, "pg.citya", "INVALID_STATUS"));
+        CustomExceptionTestSupport.assertThrows( () -> mdms.validateLandUnit(requestInfo, "pg.citya", "KATHA"));
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Map.of("MdmsRes", Map.of()));
-        assertThrows(CustomException.class, () -> mdms.validateDistrict(new RequestInfo(), "pg.citya", "DISTRICT_1"));
+        CustomExceptionTestSupport.assertThrows( () -> mdms.validateDistrict(requestInfo, "pg.citya", "DISTRICT_1"));
     }
 
     @Test

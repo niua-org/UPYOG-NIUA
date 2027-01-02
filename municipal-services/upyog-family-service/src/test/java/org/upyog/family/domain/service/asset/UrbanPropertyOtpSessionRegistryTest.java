@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
  * Unit tests validating in-memory session registry lifecycle, challenge lockout,
  * rate limiting, and single-use consent token consumption in {@link UrbanPropertyOtpSessionRegistry}.
  */
-public class UrbanPropertyOtpSessionRegistryTest {
+class UrbanPropertyOtpSessionRegistryTest {
 
     private UrbanPropertyOtpSessionRegistry registry;
 

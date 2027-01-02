@@ -71,31 +71,34 @@ public class DefaultNotificationOrchestrator implements NotificationOrchestrator
             return;
         }
         for (NotificationChannelType type : NotificationChannelType.values()) {
-            if (!allowed.contains(type)) {
-                continue;
+            dispatchIfAllowed(context, allowed, type, tag);
+        }
+    }
+
+    private void dispatchIfAllowed(NotificationContext context, Set<NotificationChannelType> allowed,
+                                   NotificationChannelType type, String tag) {
+        if (!allowed.contains(type)) {
+            return;
+        }
+        NotificationChannel channel = channels.get(type);
+        if (channel == null) {
+            log.warn("{} No dispatcher registered for {}", tag, type);
+            return;
+        }
+        try {
+            String template = templateSource.template(context, type).orElse(null);
+            if (StringUtils.isBlank(template)) {
+                log.info("{} No localization template for {} {}_{}",
+                        tag, type, context.getAction(), context.getApplicationStatus());
+                return;
             }
-            NotificationChannel channel = channels.get(type);
-            if (channel == null) {
-                log.warn("{} No dispatcher registered for {}", tag, type);
-                continue;
-            }
-            try {
-                String template = templateSource.template(context, type).orElse(null);
-                if (StringUtils.isBlank(template)) {
-                    log.info("{} No localization template for {} {}_{}",
-                            tag, type, context.getAction(), context.getApplicationStatus());
-                    continue;
-                }
-                boolean escapeValues = type == NotificationChannelType.EMAIL;
-                List<RenderedNotice> notices = render(context, template, escapeValues);
-                if (notices.isEmpty()) {
-                    continue;
-                }
+            List<RenderedNotice> notices = render(context, template, type == NotificationChannelType.EMAIL);
+            if (!notices.isEmpty()) {
                 channel.dispatch(context, notices);
-            } catch (Exception ex) {
-                log.error("{} {} failed for application {}: {}",
-                        tag, type, context.getApplicationNumber(), ex.getMessage(), ex);
             }
+        } catch (Exception ex) {
+            log.error("{} {} failed for application {}: {}",
+                    tag, type, context.getApplicationNumber(), ex.getMessage(), ex);
         }
     }
 

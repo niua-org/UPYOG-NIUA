@@ -50,10 +50,11 @@ public class MdmsChannelCatalog {
         if (context == null || StringUtils.isBlank(context.getTenantId())) {
             return ChannelSelection.unavailable();
         }
-        List<Map<String, Object>> rows = rowsFor(context);
-        if (rows == null) {
+        java.util.Optional<List<Map<String, Object>>> maybeRows = rowsFor(context);
+        if (maybeRows.isEmpty()) {
             return ChannelSelection.unavailable();
         }
+        List<Map<String, Object>> rows = maybeRows.get();
         if (rows.isEmpty()) {
             return ChannelSelection.moduleAbsent();
         }
@@ -65,17 +66,13 @@ public class MdmsChannelCatalog {
         Set<NotificationChannelType> channels = EnumSet.noneOf(NotificationChannelType.class);
 
         for (Map<String, Object> row : rows) {
-            if (!matchesModule(row, moduleCode)) {
-                continue;
+            if (matchesModule(row, moduleCode)) {
+                moduleSeen = true;
+                if (equalsIgnoreCase(action, stringValue(row.get("action")))
+                        && matchesBusinessService(row, businessService)) {
+                    channels.addAll(parseChannels(row.get("channelNames")));
+                }
             }
-            moduleSeen = true;
-            if (!equalsIgnoreCase(action, stringValue(row.get("action")))) {
-                continue;
-            }
-            if (!matchesBusinessService(row, businessService)) {
-                continue;
-            }
-            channels.addAll(parseChannels(row.get("channelNames")));
         }
 
         if (!moduleSeen) {
@@ -123,17 +120,17 @@ public class MdmsChannelCatalog {
     }
 
     @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> rowsFor(NotificationContext context) {
+    private java.util.Optional<List<Map<String, Object>>> rowsFor(NotificationContext context) {
         String stateTenant = stateTenant(context.getTenantId());
         long ttl = settings.getMdmsCacheTtlMillis();
         CacheEntry cached = cache.get(stateTenant);
         if (cached != null && !cached.isExpired(ttl)) {
-            return cached.rows;
+            return java.util.Optional.of(cached.rows);
         }
 
         if (StringUtils.isBlank(settings.getMdmsHost()) || StringUtils.isBlank(settings.getMdmsSearchPath())) {
             log.warn("{} MDMS host or search path is not configured", settings.resolvedLogTag());
-            return null;
+            return java.util.Optional.empty();
         }
 
         String url = settings.getMdmsHost() + settings.getMdmsSearchPath();
@@ -141,7 +138,7 @@ public class MdmsChannelCatalog {
         try {
             Object response = serviceRequestRepository.fetchResult(url, request);
             if (response == null) {
-                return null;
+                return java.util.Optional.empty();
             }
             Object parsed = JsonPath.read(response, "$.MdmsRes." + settings.getMdmsChannelModule()
                     + "." + settings.getMdmsChannelMaster());
@@ -154,11 +151,11 @@ public class MdmsChannelCatalog {
                 }
             }
             cache.put(stateTenant, new CacheEntry(rows, System.currentTimeMillis()));
-            return rows;
+            return java.util.Optional.of(rows);
         } catch (Exception ex) {
             log.warn("{} Unable to read Channel.channelList from MDMS for tenant {}: {}",
                     settings.resolvedLogTag(), stateTenant, ex.getMessage());
-            return null;
+            return java.util.Optional.empty();
         }
     }
 

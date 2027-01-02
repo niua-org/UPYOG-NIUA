@@ -24,6 +24,7 @@ import org.upyog.family.util.RedisSessionStore;
 import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -161,7 +162,6 @@ public class RequesterDxClientImpl implements RequesterDxClient {
      * @return true if consent is valid and verified; false otherwise
      */
     @Override
-    @SuppressWarnings("unchecked")
     public boolean verifyConsentToken(String consentToken,
                                       String memberUuidOrAadhaar,
                                       String familyId,
@@ -174,132 +174,108 @@ public class RequesterDxClientImpl implements RequesterDxClient {
 
         String trimmedToken = consentToken.trim();
 
-        // 0. Registered HoF consent token check: Issued during verified family OTP workflow
-        Boolean registeredOutcome = verifyRegisteredToken(trimmedToken, memberUuidOrAadhaar, familyId);
-        if (registeredOutcome != null) {
-            return registeredOutcome;
+        Optional<Boolean> registeredOutcome = verifyRegisteredToken(trimmedToken, memberUuidOrAadhaar, familyId);
+        if (registeredOutcome.isPresent()) {
+            return registeredOutcome.get();
+        }
+        Optional<Boolean> mockOutcome = verifyMockToken(trimmedToken, memberUuidOrAadhaar, familyId);
+        if (mockOutcome.isPresent()) {
+            return mockOutcome.get();
         }
 
-        // 1. Mock Prefix Handling: Strictly gated behind family.consent.mock.enabled flag
-        if (trimmedToken.startsWith("CONSENT-VERIFIED-") || trimmedToken.startsWith("MOCK-OTP-") || trimmedToken.startsWith("TXN-MOCK-")) {
-            if (Boolean.TRUE.equals(configuration.getMockConsentEnabled())) {
-                log.info("[UPYOG-DX-CLIENT] Mock consent mode enabled (family.consent.mock.enabled=true). "
-                        + "Accepting mock consent token: '{}' for member: '{}', family: '{}'",
-                        MaskUtils.maskToken(trimmedToken), MaskUtils.maskAadhaar(memberUuidOrAadhaar), familyId);
-                recordTokenBinding(trimmedToken, memberUuidOrAadhaar, familyId);
-                return true;
-            } else {
-                log.warn("[UPYOG-DX-CLIENT] Security Alert: Mock consent token '{}' rejected. "
-                        + "Mock consent is disabled (family.consent.mock.enabled=false).", MaskUtils.maskToken(trimmedToken));
-                return false;
-            }
+        ParsedConsentToken parsed = parseConsentToken(trimmedToken);
+        if (isReplay(parsed.tokenKey())) {
+            TokenBinding existingBinding = resolveConsumedToken(parsed.tokenKey());
+            log.warn("[UPYOG-DX-CLIENT] Replay attack prevented! Token '{}' was previously consumed for member: '{}', family: '{}'.",
+                    MaskUtils.maskToken(parsed.tokenKey()),
+                    MaskUtils.maskAadhaar(existingBinding != null ? existingBinding.getMemberId() : null),
+                    existingBinding != null ? existingBinding.getFamilyId() : familyId);
+            return false;
         }
+        return verifyWithDxGateway(parsed, memberUuidOrAadhaar, familyId, requestInfo);
+    }
 
-        // 2. Parse Reference ID and OTP from consentToken payload
+    private Optional<Boolean> verifyMockToken(String trimmedToken, String memberUuidOrAadhaar, String familyId) {
+        if (!isMockTokenPrefix(trimmedToken)) {
+            return Optional.empty();
+        }
+        if (Boolean.TRUE.equals(configuration.getMockConsentEnabled())) {
+            log.info("[UPYOG-DX-CLIENT] Mock consent mode enabled (family.consent.mock.enabled=true). "
+                    + "Accepting mock consent token: '{}' for member: '{}', family: '{}'",
+                    MaskUtils.maskToken(trimmedToken), MaskUtils.maskAadhaar(memberUuidOrAadhaar), familyId);
+            recordTokenBinding(trimmedToken, memberUuidOrAadhaar, familyId);
+            return Optional.of(Boolean.TRUE);
+        }
+        log.warn("[UPYOG-DX-CLIENT] Security Alert: Mock consent token '{}' rejected. "
+                + "Mock consent is disabled (family.consent.mock.enabled=false).", MaskUtils.maskToken(trimmedToken));
+        return Optional.of(Boolean.FALSE);
+    }
+
+    private boolean isMockTokenPrefix(String trimmedToken) {
+        return trimmedToken.startsWith("CONSENT-VERIFIED-")
+                || trimmedToken.startsWith("MOCK-OTP-")
+                || trimmedToken.startsWith("TXN-MOCK-");
+    }
+
+    private ParsedConsentToken parseConsentToken(String trimmedToken) {
         String referenceId = null;
         String otp = null;
-
         if (trimmedToken.contains(":")) {
             String[] parts = trimmedToken.split(":", 2);
             referenceId = parts[0].trim();
             otp = parts[1].trim();
         } else if (trimmedToken.startsWith("{") && trimmedToken.endsWith("}")) {
-            try {
-                JsonNode root = objectMapper.readTree(trimmedToken);
-                if (root.has(FamilyConstants.JSON_KEY_REFERENCE_ID)) {
-                    referenceId = root.get(FamilyConstants.JSON_KEY_REFERENCE_ID).asText();
-                } else if (root.has(FamilyConstants.JSON_KEY_TXN_ID)) {
-                    referenceId = root.get(FamilyConstants.JSON_KEY_TXN_ID).asText();
-                }
-                if (root.has(FamilyConstants.JSON_KEY_OTP)) {
-                    otp = root.get(FamilyConstants.JSON_KEY_OTP).asText();
-                }
-            } catch (Exception e) {
-                log.warn("[UPYOG-DX-CLIENT] Failed to parse JSON consent token payload: {}", e.getMessage());
-            }
+            JsonOtpPayload payload = parseJsonOtpPayload(trimmedToken);
+            referenceId = payload.referenceId();
+            otp = payload.otp();
         }
-
         if (StringUtils.isBlank(referenceId)) {
             referenceId = trimmedToken;
         }
-
-        // 3. Replay Prevention: Check if token has already been consumed
         String tokenKey = StringUtils.isNotBlank(referenceId) ? referenceId : trimmedToken;
-        TokenBinding existingBinding = resolveConsumedToken(tokenKey);
-        if (existingBinding != null) {
-            log.warn("[UPYOG-DX-CLIENT] Replay attack prevented! Token '{}' was previously consumed for member: '{}', family: '{}'.",
-                    MaskUtils.maskToken(tokenKey), MaskUtils.maskAadhaar(existingBinding.getMemberId()), existingBinding.getFamilyId());
-            return false;
-        }
+        return new ParsedConsentToken(referenceId, otp, tokenKey);
+    }
 
-        if (configuration == null || StringUtils.isBlank(configuration.getRequesterDxHost())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_REQUESTER_DX_HOST_NOT_CONFIGURED);
-        }
-        if (StringUtils.isBlank(configuration.getRequesterDxVerifyOtpPath())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_REQUESTER_DX_VERIFY_PATH_NOT_CONFIGURED);
-        }
-        String url = configuration.getRequesterDxHost() + configuration.getRequesterDxVerifyOtpPath();
-        log.info("[UPYOG-DX-CLIENT] Calling requester-services-dx at: {} for referenceId: {}", url, MaskUtils.maskIdentifier(referenceId));
-
-        Map<String, Object> requestBody = new HashMap<>();
-        requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
-        requestBody.put(FamilyConstants.JSON_KEY_REFERENCE_ID, referenceId);
-        if (StringUtils.isNotBlank(otp)) {
-            requestBody.put(FamilyConstants.JSON_KEY_OTP, otp);
-        }
-        if (StringUtils.isNotBlank(memberUuidOrAadhaar)) {
-            requestBody.put(FamilyConstants.JSON_KEY_USER_UUID, memberUuidOrAadhaar);
-            if (memberUuidOrAadhaar.matches("^[2-9]{1}[0-9]{11}$")) {
-                requestBody.put(FamilyConstants.JSON_KEY_AADHAAR_NUMBER, memberUuidOrAadhaar);
+    private JsonOtpPayload parseJsonOtpPayload(String trimmedToken) {
+        try {
+            JsonNode root = objectMapper.readTree(trimmedToken);
+            String referenceId = null;
+            if (root.has(FamilyConstants.JSON_KEY_REFERENCE_ID)) {
+                referenceId = root.get(FamilyConstants.JSON_KEY_REFERENCE_ID).asText();
+            } else if (root.has(FamilyConstants.JSON_KEY_TXN_ID)) {
+                referenceId = root.get(FamilyConstants.JSON_KEY_TXN_ID).asText();
             }
+            String otp = root.has(FamilyConstants.JSON_KEY_OTP) ? root.get(FamilyConstants.JSON_KEY_OTP).asText() : null;
+            return new JsonOtpPayload(referenceId, otp);
+        } catch (Exception e) {
+            log.warn("[UPYOG-DX-CLIENT] Failed to parse JSON consent token payload: {}", e.getMessage());
+            return new JsonOtpPayload(null, null);
         }
+    }
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+    private boolean isReplay(String tokenKey) {
+        return resolveConsumedToken(tokenKey) != null;
+    }
 
+    @SuppressWarnings("unchecked")
+    private boolean verifyWithDxGateway(ParsedConsentToken parsed, String memberUuidOrAadhaar,
+                                        String familyId, RequestInfo requestInfo) {
+        HttpEntity<Map<String, Object>> entity = buildDxVerifyRequest(parsed, memberUuidOrAadhaar, requestInfo);
+        String url = configuration.getRequesterDxHost() + configuration.getRequesterDxVerifyOtpPath();
+        log.info("[UPYOG-DX-CLIENT] Calling requester-services-dx at: {} for referenceId: {}",
+                url, MaskUtils.maskIdentifier(parsed.referenceId()));
         try {
             Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
-            if (response == null || !response.containsKey(FamilyConstants.JSON_KEY_IS_VERIFIED)) {
-                log.warn("[UPYOG-DX-CLIENT] requester-services-dx returned invalid or empty verification response for referenceId: {}",
-                        MaskUtils.maskIdentifier(referenceId));
+            if (!isVerifiedResponse(response, parsed.referenceId())) {
                 return false;
             }
-
-            Object isVerifiedObj = response.get(FamilyConstants.JSON_KEY_IS_VERIFIED);
-            boolean isVerified = Boolean.TRUE.equals(isVerifiedObj) || "true".equalsIgnoreCase(String.valueOf(isVerifiedObj));
-            if (!isVerified) {
-                log.warn("[UPYOG-DX-CLIENT] requester-services-dx reported isVerified=false for referenceId: {}",
-                        MaskUtils.maskIdentifier(referenceId));
+            if (!aadhaarMatchesGateway(response, memberUuidOrAadhaar)) {
                 return false;
             }
-
-            // 5. Verify the token against member's Aadhaar reference if present
-            Object maskedAadhaarObj = response.get(FamilyConstants.JSON_KEY_MASKED_AADHAAR);
-            String responseMaskedAadhaar = maskedAadhaarObj != null ? String.valueOf(maskedAadhaarObj) : null;
-            if (StringUtils.isNotBlank(memberUuidOrAadhaar) && StringUtils.isNotBlank(responseMaskedAadhaar)) {
-                if (memberUuidOrAadhaar.matches("^[2-9]{1}[0-9]{11}$")) {
-                    String expectedLast4 = memberUuidOrAadhaar.substring(8);
-                    if (!responseMaskedAadhaar.endsWith(expectedLast4)) {
-                        log.error("[UPYOG-DX-CLIENT] Aadhaar mismatch: Gateway returned masked Aadhaar '{}', but member Aadhaar ends with '{}'",
-                                responseMaskedAadhaar, expectedLast4);
-                        return false;
-                    }
-                } else if (memberUuidOrAadhaar.matches("^[0-9]{4}$")) {
-                    if (!responseMaskedAadhaar.endsWith(memberUuidOrAadhaar)) {
-                        log.error("[UPYOG-DX-CLIENT] Aadhaar 4-digit suffix mismatch: Gateway returned '{}', expected '{}'",
-                                responseMaskedAadhaar, memberUuidOrAadhaar);
-                        return false;
-                    }
-                }
-            }
-
-            // 6. Record successful consumption to prevent future replay
-            recordTokenBinding(tokenKey, memberUuidOrAadhaar, familyId);
+            recordTokenBinding(parsed.tokenKey(), memberUuidOrAadhaar, familyId);
             log.info("[UPYOG-DX-CLIENT] Successfully validated consent token for referenceId: {}, member: {}, family: {}",
-                    MaskUtils.maskIdentifier(referenceId), MaskUtils.maskAadhaar(memberUuidOrAadhaar), familyId);
+                    MaskUtils.maskIdentifier(parsed.referenceId()), MaskUtils.maskAadhaar(memberUuidOrAadhaar), familyId);
             return true;
-
         } catch (Exception e) {
             log.error("[UPYOG-DX-CLIENT] requester-services-dx verification call returned error: {}. Consent verification failed (fail-closed).",
                     e.getMessage(), e);
@@ -307,7 +283,82 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         }
     }
 
-    private Boolean verifyRegisteredToken(String trimmedToken, String memberUuidOrAadhaar, String familyId) {
+    private HttpEntity<Map<String, Object>> buildDxVerifyRequest(ParsedConsentToken parsed,
+                                                                 String memberUuidOrAadhaar,
+                                                                 RequestInfo requestInfo) {
+        if (configuration == null || StringUtils.isBlank(configuration.getRequesterDxHost())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_REQUESTER_DX_HOST_NOT_CONFIGURED);
+        }
+        if (StringUtils.isBlank(configuration.getRequesterDxVerifyOtpPath())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_REQUESTER_DX_VERIFY_PATH_NOT_CONFIGURED);
+        }
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo);
+        requestBody.put(FamilyConstants.JSON_KEY_REFERENCE_ID, parsed.referenceId());
+        if (StringUtils.isNotBlank(parsed.otp())) {
+            requestBody.put(FamilyConstants.JSON_KEY_OTP, parsed.otp());
+        }
+        putMemberIdentity(requestBody, memberUuidOrAadhaar);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(requestBody, headers);
+    }
+
+    private void putMemberIdentity(Map<String, Object> requestBody, String memberUuidOrAadhaar) {
+        if (StringUtils.isBlank(memberUuidOrAadhaar)) {
+            return;
+        }
+        requestBody.put(FamilyConstants.JSON_KEY_USER_UUID, memberUuidOrAadhaar);
+        if (memberUuidOrAadhaar.matches("^[2-9]\\d{11}$")) {
+            requestBody.put(FamilyConstants.JSON_KEY_AADHAAR_NUMBER, memberUuidOrAadhaar);
+        }
+    }
+
+    private boolean isVerifiedResponse(Map<String, Object> response, String referenceId) {
+        if (response == null || !response.containsKey(FamilyConstants.JSON_KEY_IS_VERIFIED)) {
+            log.warn("[UPYOG-DX-CLIENT] requester-services-dx returned invalid or empty verification response for referenceId: {}",
+                    MaskUtils.maskIdentifier(referenceId));
+            return false;
+        }
+        Object isVerifiedObj = response.get(FamilyConstants.JSON_KEY_IS_VERIFIED);
+        boolean isVerified = Boolean.TRUE.equals(isVerifiedObj) || "true".equalsIgnoreCase(String.valueOf(isVerifiedObj));
+        if (!isVerified) {
+            log.warn("[UPYOG-DX-CLIENT] requester-services-dx reported isVerified=false for referenceId: {}",
+                    MaskUtils.maskIdentifier(referenceId));
+        }
+        return isVerified;
+    }
+
+    private boolean aadhaarMatchesGateway(Map<String, Object> response, String memberUuidOrAadhaar) {
+        Object maskedAadhaarObj = response.get(FamilyConstants.JSON_KEY_MASKED_AADHAAR);
+        String responseMaskedAadhaar = maskedAadhaarObj != null ? String.valueOf(maskedAadhaarObj) : null;
+        if (StringUtils.isBlank(memberUuidOrAadhaar) || StringUtils.isBlank(responseMaskedAadhaar)) {
+            return true;
+        }
+        if (memberUuidOrAadhaar.matches("^[2-9]\\d{11}$")) {
+            String expectedLast4 = memberUuidOrAadhaar.substring(8);
+            if (!responseMaskedAadhaar.endsWith(expectedLast4)) {
+                log.error("[UPYOG-DX-CLIENT] Aadhaar mismatch: Gateway returned masked Aadhaar '{}', but member Aadhaar ends with '{}'",
+                        responseMaskedAadhaar, expectedLast4);
+                return false;
+            }
+            return true;
+        }
+        if (memberUuidOrAadhaar.matches("^\\d{4}$") && !responseMaskedAadhaar.endsWith(memberUuidOrAadhaar)) {
+            log.error("[UPYOG-DX-CLIENT] Aadhaar 4-digit suffix mismatch: Gateway returned '{}', expected '{}'",
+                    responseMaskedAadhaar, memberUuidOrAadhaar);
+            return false;
+        }
+        return true;
+    }
+
+    private record ParsedConsentToken(String referenceId, String otp, String tokenKey) {
+    }
+
+    private record JsonOtpPayload(String referenceId, String otp) {
+    }
+
+    private Optional<Boolean> verifyRegisteredToken(String trimmedToken, String memberUuidOrAadhaar, String familyId) {
         RedisSessionStore.ReadResult<TokenBinding> redisResult =
                 redisStore.get(consentRedisKey(trimmedToken), TokenBinding.class);
         TokenBinding registeredBinding = redisResult.getValue();
@@ -319,7 +370,7 @@ public class RequesterDxClientImpl implements RequesterDxClient {
             }
         }
         if (registeredBinding == null) {
-            return null;
+            return Optional.empty();
         }
         if (configuration == null) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_CONFIGURATION_REQUIRED);
@@ -331,19 +382,19 @@ public class RequesterDxClientImpl implements RequesterDxClient {
             redisStore.delete(consentRedisKey(trimmedToken));
             log.warn("[UPYOG-DX-CLIENT] Registered consent token expired after {} ms (TTL limit: {} ms) for family '{}'",
                     elapsed, ttlMs, familyId);
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
         if (StringUtils.isNotBlank(familyId) && StringUtils.isNotBlank(registeredBinding.getFamilyId())
                 && !registeredBinding.getFamilyId().equals(familyId)) {
             log.warn("[UPYOG-DX-CLIENT] Registered consent token family mismatch: token bound to '{}', requested family '{}'",
                     registeredBinding.getFamilyId(), familyId);
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
         if (StringUtils.isNotBlank(registeredBinding.getMemberId()) && StringUtils.isNotBlank(memberUuidOrAadhaar)
                 && !registeredBinding.getMemberId().equals(memberUuidOrAadhaar)) {
             log.warn("[UPYOG-DX-CLIENT] Registered consent token applicant mismatch: token bound to applicant '{}', requested member '{}'",
                     MaskUtils.maskIdentifier(registeredBinding.getMemberId()), MaskUtils.maskIdentifier(memberUuidOrAadhaar));
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
 
         // Atomically consume single-use token in Redis (and local cache) to prevent concurrent replay
@@ -351,13 +402,13 @@ public class RequesterDxClientImpl implements RequesterDxClient {
                 redisStore.getAndDelete(consentRedisKey(trimmedToken), TokenBinding.class);
         registeredFamilyConsentTokens.remove(trimmedToken);
         if (deleted.isQueried() && deleted.getValue() == null) {
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
 
         log.info("[UPYOG-DX-CLIENT] Token '{}' successfully verified and consumed for family '{}'",
                 MaskUtils.maskToken(trimmedToken), familyId);
         recordTokenBinding(trimmedToken, memberUuidOrAadhaar, familyId);
-        return Boolean.TRUE;
+        return Optional.of(Boolean.TRUE);
     }
 
     private TokenBinding resolveConsumedToken(String tokenKey) {

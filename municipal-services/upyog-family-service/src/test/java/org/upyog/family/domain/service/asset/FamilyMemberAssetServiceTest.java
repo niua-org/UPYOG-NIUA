@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.upyog.family.domain.model.asset.PropertyOwner;
-import org.upyog.family.domain.model.asset.RuralPropertyDetail;
 import org.upyog.family.domain.model.asset.UrbanPropertyDetail;
 import org.upyog.family.domain.model.asset.UserIncome;
 import org.upyog.family.domain.model.asset.UserProperty;
@@ -39,7 +37,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -92,7 +89,6 @@ class FamilyMemberAssetServiceTest {
                 authService,
                 idGenRepository,
                 urbanPropertyService,
-                userClient,
                 memberDetailRepository
         );
         requestInfo = RequestInfo.builder()

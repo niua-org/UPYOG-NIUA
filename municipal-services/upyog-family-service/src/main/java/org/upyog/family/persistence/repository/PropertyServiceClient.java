@@ -122,43 +122,8 @@ public class PropertyServiceClient {
         String propertyType = node.path(AssetConstants.PT_JSON_PROPERTY_TYPE).asText(null);
         String ownershipCategory = node.path(AssetConstants.PT_JSON_OWNERSHIP_CATEGORY).asText(null);
 
-        // Address formatting
-        String formattedAddress = null;
-        JsonNode addressNode = node.get(AssetConstants.PT_JSON_ADDRESS);
-        if (addressNode != null) {
-            List<String> parts = new ArrayList<>();
-            if (addressNode.hasNonNull(AssetConstants.PT_JSON_DOOR_NO)) parts.add(addressNode.get(AssetConstants.PT_JSON_DOOR_NO).asText());
-            if (addressNode.hasNonNull(AssetConstants.PT_JSON_BUILDING_NAME)) parts.add(addressNode.get(AssetConstants.PT_JSON_BUILDING_NAME).asText());
-            if (addressNode.hasNonNull(AssetConstants.PT_JSON_STREET)) parts.add(addressNode.get(AssetConstants.PT_JSON_STREET).asText());
-            if (addressNode.hasNonNull(AssetConstants.PT_JSON_LANDMARK)) parts.add(addressNode.get(AssetConstants.PT_JSON_LANDMARK).asText());
-            if (addressNode.hasNonNull(AssetConstants.PT_JSON_CITY)) parts.add(addressNode.get(AssetConstants.PT_JSON_CITY).asText());
-            if (addressNode.hasNonNull(AssetConstants.PT_JSON_PINCODE)) parts.add(addressNode.get(AssetConstants.PT_JSON_PINCODE).asText());
-            formattedAddress = !parts.isEmpty() ? String.join(", ", parts) : null;
-        }
-
-        // Owners list
-        List<UrbanPropertyOwnerInfo> ownerList = new ArrayList<>();
-        JsonNode ownersNode = node.get(AssetConstants.PT_JSON_OWNERS);
-        if (ownersNode != null && ownersNode.isArray()) {
-            for (JsonNode ownerNode : ownersNode) {
-                String ownerStatus = ownerNode.path(AssetConstants.PT_JSON_STATUS).asText(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-                if (AssetConstants.STATUS_INACTIVE_UPPERCASE.equalsIgnoreCase(ownerStatus)) {
-                    continue; // Skip inactive owners
-                }
-
-                String rawMobile = ownerNode.path(AssetConstants.PT_JSON_MOBILE_NUMBER).asText(null);
-                ownerList.add(UrbanPropertyOwnerInfo.builder()
-                        .uuid(ownerNode.path(AssetConstants.PT_JSON_UUID).asText(null))
-                        .name(ownerNode.path(AssetConstants.PT_JSON_NAME).asText(null))
-                        .rawMobileNumber(rawMobile)
-                        .maskedMobileNumber(org.upyog.family.util.MaskUtils.maskMobile(rawMobile))
-                        .isPrimaryOwner(ownerNode.path(AssetConstants.PT_JSON_IS_PRIMARY_OWNER).asBoolean(false))
-                        .ownerShipPercentage(ownerNode.has(AssetConstants.PT_JSON_OWNERSHIP_PERCENTAGE) ? ownerNode.get(AssetConstants.PT_JSON_OWNERSHIP_PERCENTAGE).asDouble() : null)
-                        .ownerType(ownerNode.path(AssetConstants.PT_JSON_OWNER_TYPE).asText(null))
-                        .alreadyLinked(false)
-                        .build());
-            }
-        }
+        String formattedAddress = formatUrbanAddress(node.get(AssetConstants.PT_JSON_ADDRESS));
+        List<UrbanPropertyOwnerInfo> ownerList = mapUrbanOwners(node.get(AssetConstants.PT_JSON_OWNERS));
 
         return UrbanPropertyInfo.builder()
                 .propertyId(propId)
@@ -172,5 +137,57 @@ public class PropertyServiceClient {
                 .eligibleForLinking(true)
                 .owners(ownerList)
                 .build();
+    }
+
+    private String formatUrbanAddress(JsonNode addressNode) {
+        if (addressNode == null) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        if (addressNode.hasNonNull(AssetConstants.PT_JSON_DOOR_NO)) {
+            parts.add(addressNode.get(AssetConstants.PT_JSON_DOOR_NO).asText());
+        }
+        if (addressNode.hasNonNull(AssetConstants.PT_JSON_BUILDING_NAME)) {
+            parts.add(addressNode.get(AssetConstants.PT_JSON_BUILDING_NAME).asText());
+        }
+        if (addressNode.hasNonNull(AssetConstants.PT_JSON_STREET)) {
+            parts.add(addressNode.get(AssetConstants.PT_JSON_STREET).asText());
+        }
+        if (addressNode.hasNonNull(AssetConstants.PT_JSON_LANDMARK)) {
+            parts.add(addressNode.get(AssetConstants.PT_JSON_LANDMARK).asText());
+        }
+        if (addressNode.hasNonNull(AssetConstants.PT_JSON_CITY)) {
+            parts.add(addressNode.get(AssetConstants.PT_JSON_CITY).asText());
+        }
+        if (addressNode.hasNonNull(AssetConstants.PT_JSON_PINCODE)) {
+            parts.add(addressNode.get(AssetConstants.PT_JSON_PINCODE).asText());
+        }
+        return parts.isEmpty() ? null : String.join(", ", parts);
+    }
+
+    private List<UrbanPropertyOwnerInfo> mapUrbanOwners(JsonNode ownersNode) {
+        List<UrbanPropertyOwnerInfo> ownerList = new ArrayList<>();
+        if (ownersNode == null || !ownersNode.isArray()) {
+            return ownerList;
+        }
+        for (JsonNode ownerNode : ownersNode) {
+            String ownerStatus = ownerNode.path(AssetConstants.PT_JSON_STATUS).asText(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+            if (AssetConstants.STATUS_INACTIVE_UPPERCASE.equalsIgnoreCase(ownerStatus)) {
+                continue;
+            }
+            String rawMobile = ownerNode.path(AssetConstants.PT_JSON_MOBILE_NUMBER).asText(null);
+            ownerList.add(UrbanPropertyOwnerInfo.builder()
+                    .uuid(ownerNode.path(AssetConstants.PT_JSON_UUID).asText(null))
+                    .name(ownerNode.path(AssetConstants.PT_JSON_NAME).asText(null))
+                    .rawMobileNumber(rawMobile)
+                    .maskedMobileNumber(org.upyog.family.util.MaskUtils.maskMobile(rawMobile))
+                    .isPrimaryOwner(ownerNode.path(AssetConstants.PT_JSON_IS_PRIMARY_OWNER).asBoolean(false))
+                    .ownerShipPercentage(ownerNode.has(AssetConstants.PT_JSON_OWNERSHIP_PERCENTAGE)
+                            ? ownerNode.get(AssetConstants.PT_JSON_OWNERSHIP_PERCENTAGE).asDouble() : null)
+                    .ownerType(ownerNode.path(AssetConstants.PT_JSON_OWNER_TYPE).asText(null))
+                    .alreadyLinked(false)
+                    .build());
+        }
+        return ownerList;
     }
 }

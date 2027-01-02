@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class VehicleControllerTest {
+class VehicleControllerTest {
 
     private VehicleService vehicleService;
     private VehicleController controller;
@@ -38,14 +38,14 @@ public class VehicleControllerTest {
     private static final String TEST_USER_UUID = "citizen-uuid-001";
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         vehicleService = mock(VehicleService.class);
         controller = new VehicleController(vehicleService);
     }
 
     @Test
     @DisplayName("Should return HTTP 201 CREATED when vehicle is created successfully")
-    public void testCreateVehicle_ReturnsCreated() {
+    void testCreateVehicle_ReturnsCreated() {
         UserVehicle createdVehicle = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -76,7 +76,7 @@ public class VehicleControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when vehicle is updated successfully")
-    public void testUpdateVehicle_ReturnsOk() {
+    void testUpdateVehicle_ReturnsOk() {
         UserVehicle updatedVehicle = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -106,7 +106,7 @@ public class VehicleControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when searching vehicles with flat criteria")
-    public void testSearchVehicles_FlatCriteria_ReturnsOk() {
+    void testSearchVehicles_FlatCriteria_ReturnsOk() {
         UserVehicle vehicle = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -134,7 +134,7 @@ public class VehicleControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when searching vehicles with nested criteria wrapper")
-    public void testSearchVehicles_NestedCriteria_ReturnsOk() {
+    void testSearchVehicles_NestedCriteria_ReturnsOk() {
         UserVehicle vehicle = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -164,7 +164,7 @@ public class VehicleControllerTest {
 
     @Test
     @DisplayName("Should return HTTP 200 OK when deleting vehicle declaration")
-    public void testDeleteVehicle_ReturnsOk() {
+    void testDeleteVehicle_ReturnsOk() {
         UserVehicle deactivated = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)

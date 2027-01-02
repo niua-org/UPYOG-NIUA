@@ -15,8 +15,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Unit tests for {@link UrbanPropertyOwnershipValidator} validating linking eligibility
@@ -86,8 +86,9 @@ class UrbanPropertyOwnershipValidatorTest {
         linked.put("userUuid", "other-user-uuid");
         linked.put("mobileNumber", "9876543210");
 
-        CustomException ex = assertThrows(CustomException.class, () ->
-                validator.validateAndResolveTargetOwnerMobile(property, List.of(linked), "caller-uuid", null));
+        List<Map<String, Object>> linkedUsers = List.of(linked);
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
+                validator.validateAndResolveTargetOwnerMobile(property, linkedUsers, "caller-uuid", null));
         assertEquals("PROPERTY_ALREADY_LINKED", ex.getCode());
     }
 
@@ -110,8 +111,9 @@ class UrbanPropertyOwnershipValidatorTest {
         linked.put("userUuid", "caller-uuid");
         linked.put("mobileNumber", "9876543210");
 
-        CustomException ex = assertThrows(CustomException.class, () ->
-                validator.validateAndResolveTargetOwnerMobile(property, List.of(linked), "caller-uuid", null));
+        List<Map<String, Object>> linkedUsers = List.of(linked);
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
+                validator.validateAndResolveTargetOwnerMobile(property, linkedUsers, "caller-uuid", null));
         assertEquals("PROPERTY_ALREADY_LINKED_TO_CALLER", ex.getCode());
     }
 
@@ -126,7 +128,7 @@ class UrbanPropertyOwnershipValidatorTest {
                 ))
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () ->
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
                 validator.validateAndResolveTargetOwnerMobile(property, Collections.emptyList(), "caller-uuid", null));
         assertEquals("OWNER_MOBILE_NOT_FOUND", ex.getCode());
     }
@@ -143,7 +145,7 @@ class UrbanPropertyOwnershipValidatorTest {
                 ))
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () ->
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
                 validator.validateAndResolveTargetOwnerMobile(property, Collections.emptyList(), "caller-uuid", "9123456780"));
         assertEquals("OWNER_MOBILE_NOT_FOUND", ex.getCode());
     }
@@ -160,7 +162,7 @@ class UrbanPropertyOwnershipValidatorTest {
                 ))
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () ->
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () ->
                 validator.validateAndResolveTargetOwnerMobile(property, Collections.emptyList(), "caller-uuid", "98*****210"));
         assertEquals("INVALID_OWNER_MOBILE", ex.getCode());
     }

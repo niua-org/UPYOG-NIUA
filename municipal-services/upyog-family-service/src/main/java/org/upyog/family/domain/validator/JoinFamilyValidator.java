@@ -41,7 +41,6 @@ public class JoinFamilyValidator {
 
     private final FamilyRepository familyRepository;
     private final FamilyMasterDataService masterDataService;
-    private final RequesterDxClient requesterDxClient;
     private final UserClient userClient;
     private final FamilyConfigurationService familyConfigurationService;
     private final FileStoreClient fileStoreClient;
@@ -66,7 +65,7 @@ public class JoinFamilyValidator {
                                FileStoreClient fileStoreClient) {
         this.familyRepository = familyRepository;
         this.masterDataService = masterDataService;
-        this.requesterDxClient = requesterDxClient;
+        java.util.Objects.requireNonNull(requesterDxClient, "requesterDxClient");
         this.userClient = userClient;
         this.familyConfigurationService = familyConfigurationService;
         this.fileStoreClient = fileStoreClient;
@@ -119,66 +118,10 @@ public class JoinFamilyValidator {
                 request != null ? request.getApplicantUserUuid() : null,
                 request != null ? request.getFamilyId() : null);
 
-        if (request == null) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "JoinFamilyRequest cannot be null.");
-        }
-
-        if (existingFamily == null) {
-            throw new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
-                    "Family with ID " + request.getFamilyId() + " not found.");
-        }
-
-        if (existingFamily.getStatus() != FamilyStatus.ACTIVE) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Cannot join a family with status: " + existingFamily.getStatus());
-        }
-
+        requireJoinRequest(request, existingFamily);
         detailValidatorSupport.validateFamilyDocuments(request.getDocuments(), request.getTenantId());
-
-        if (StringUtils.isBlank(request.getApplicantUserUuid())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Applicant userUuid is mandatory.");
-        }
-
-        // Ensure caller is identity-verified in user registry database
-        userClient.validateCallerIsVerified(request.getRequestInfo());
-
-        // Validate state family configuration policy
-        if (familyConfigurationService != null) {
-            familyConfigurationService.validateUpyogNativeFamily(request.getRequestInfo(), request.getTenantId());
-        }
-
-        // Caller authorization: Authenticated caller details in RequestInfo.userInfo are mandatory to prevent impersonation
-        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null
-                || StringUtils.isBlank(request.getRequestInfo().getUserInfo().getUuid())) {
-            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                    "Authenticated caller details in RequestInfo.userInfo are mandatory.");
-        }
-        String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
-        if (!FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
-                && !callerUuid.equals(request.getApplicantUserUuid())) {
-            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                    "Applicant userUuid must match the authenticated caller.");
-        }
-
-        // Ensure applicant is identity-verified in user registry database
-        userClient.validateUserIsVerified(request.getApplicantUserUuid(), request.getRequestInfo());
-
-        // Validate relationship against UPYOG MDMS
-        masterDataService.validateRelationship(request.getRequestInfo(), request.getTenantId(), request.getRelationshipWithHead());
-
-        // Check if applicant already belongs to an active family
-        List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(request.getApplicantUserUuid());
-        if (!activeFamilyIds.isEmpty()) {
-            throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                    "Applicant already belongs to active family: " + activeFamilyIds.get(0));
-        }
-
-        // Validate HoF authorization transaction identifier (txnId)
-        if (StringUtils.isBlank(request.getTxnId())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Head of Family authorization transaction identifier (txnId) is mandatory to join this family.");
-        }
+        requireVerifiedApplicant(request);
+        requireJoinTxnId(request);
 
         // ========================================================================================================
         // 3NF Member Asset & Demographics Validations (Added for Parity with Family Creation / FamilyValidator)
@@ -204,6 +147,56 @@ public class JoinFamilyValidator {
         validateVehicles(request, request.getTenantId());
 
         log.info("[UPYOG-JOIN-FAMILY-VALIDATOR] Successfully validated join family request for applicant: {}", request.getApplicantUserUuid());
+    }
+
+    private void requireJoinRequest(JoinFamilyRequest request, Family existingFamily) {
+        if (request == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "JoinFamilyRequest cannot be null.");
+        }
+        if (existingFamily == null) {
+            throw new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
+                    "Family with ID " + request.getFamilyId() + " not found.");
+        }
+        if (existingFamily.getStatus() != FamilyStatus.ACTIVE) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "Cannot join a family with status: " + existingFamily.getStatus());
+        }
+        if (StringUtils.isBlank(request.getApplicantUserUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "Applicant userUuid is mandatory.");
+        }
+    }
+
+    private void requireVerifiedApplicant(JoinFamilyRequest request) {
+        userClient.validateCallerIsVerified(request.getRequestInfo());
+        if (familyConfigurationService != null) {
+            familyConfigurationService.validateUpyogNativeFamily(request.getRequestInfo(), request.getTenantId());
+        }
+        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null
+                || StringUtils.isBlank(request.getRequestInfo().getUserInfo().getUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Authenticated caller details in RequestInfo.userInfo are mandatory.");
+        }
+        String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
+        if (!FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
+                && !callerUuid.equals(request.getApplicantUserUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Applicant userUuid must match the authenticated caller.");
+        }
+        userClient.validateUserIsVerified(request.getApplicantUserUuid(), request.getRequestInfo());
+        masterDataService.validateRelationship(request.getRequestInfo(), request.getTenantId(), request.getRelationshipWithHead());
+        List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(request.getApplicantUserUuid());
+        if (!activeFamilyIds.isEmpty()) {
+            throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                    "Applicant already belongs to active family: " + activeFamilyIds.get(0));
+        }
+    }
+
+    private void requireJoinTxnId(JoinFamilyRequest request) {
+        if (StringUtils.isBlank(request.getTxnId())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "Head of Family authorization transaction identifier (txnId) is mandatory to join this family.");
+        }
     }
 
     /**
@@ -241,52 +234,65 @@ public class JoinFamilyValidator {
             return;
         }
         for (UserProperty prop : properties) {
-            if (StringUtils.isBlank(prop.getLocalityType())) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
-            }
-            masterDataService.validateOwnershipType(request.getRequestInfo(), tenantId, prop.getOwnershipType());
-            String locality = prop.getLocalityType().trim().toUpperCase();
-            if (FamilyConstants.LOCALITY_TYPE_RURAL.equals(locality)) {
-                if (prop.getRuralPropertyDetail() == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_PROPERTY_DETAIL_REQUIRED);
-                }
-                RuralPropertyDetail rural = prop.getRuralPropertyDetail();
-                if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
-                }
-                masterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
-                masterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
-            } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
-                if (prop.getUrbanPropertyDetail() == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
-                }
-                UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
-                if (StringUtils.isBlank(urban.getUpyogPropertyId())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
-                }
-                // Validate OTP ownership authorization consent token for declared urban property (mandatory for URBAN)
-                /*String consentToken = StringUtils.isNotBlank(urban.getConsentToken()) ? urban.getConsentToken() : prop.getConsentToken();
-                if (StringUtils.isBlank(consentToken)) {
-                    throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
-                            FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
-                }
-                if (userClient == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
-                }
-                boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, request.getRequestInfo());
-                if (!valid) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
-                            FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
-                }*/
-            } else {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
-            }
+            validateProperty(request, tenantId, prop);
+        }
+    }
 
-            if (prop.getDocument() != null) {
-                validateUserDocument(tenantId, prop.getDocument());
-            }
+    private void validateProperty(JoinFamilyRequest request, String tenantId, UserProperty prop) {
+        if (StringUtils.isBlank(prop.getLocalityType())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_LOCALITY_TYPE_MANDATORY);
+        }
+        masterDataService.validateOwnershipType(request.getRequestInfo(), tenantId, prop.getOwnershipType());
+        String locality = prop.getLocalityType().trim().toUpperCase();
+        if (FamilyConstants.LOCALITY_TYPE_RURAL.equals(locality)) {
+            validateRuralProperty(request, tenantId, prop);
+        } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
+            validateUrbanProperty(request, prop);
+        } else {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
+        }
+        if (prop.getDocument() != null) {
+            validateUserDocument(tenantId, prop.getDocument());
+        }
+    }
+
+    private void validateRuralProperty(JoinFamilyRequest request, String tenantId, UserProperty prop) {
+        if (prop.getRuralPropertyDetail() == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_PROPERTY_DETAIL_REQUIRED);
+        }
+        RuralPropertyDetail rural = prop.getRuralPropertyDetail();
+        if (StringUtils.isBlank(rural.getGramPanchayat()) || StringUtils.isBlank(rural.getVillageName())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_RURAL_GRAM_PANCHAYAT_VILLAGE_MANDATORY);
+        }
+        masterDataService.validatePropertyType(request.getRequestInfo(), tenantId, rural.getPropertyType());
+        masterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
+    }
+
+    private void validateUrbanProperty(JoinFamilyRequest request, UserProperty prop) {
+        if (prop.getUrbanPropertyDetail() == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
+        }
+        UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
+        if (StringUtils.isBlank(urban.getUpyogPropertyId())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_UPYOG_PROPERTY_ID_MANDATORY);
+        }
+        String consentToken = prop.getConsentToken();
+        if (StringUtils.isNotBlank(urban.getConsentToken())) {
+            consentToken = urban.getConsentToken();
+        }
+        if (StringUtils.isBlank(consentToken)) {
+            throw new CustomException(FamilyConstants.ERROR_PROPERTY_CONSENT_TOKEN_REQUIRED,
+                    FamilyConstants.MSG_PROPERTY_CONSENT_TOKEN_REQUIRED + urban.getUpyogPropertyId());
+        }
+        if (userClient == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_USER_CLIENT_UNAVAILABLE_FOR_CONSENT);
+        }
+        boolean valid = userClient.validatePropertyConsentToken(urban.getUpyogPropertyId(), consentToken, request.getRequestInfo());
+        if (!valid) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
+                    FamilyConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
         }
     }
 

@@ -216,6 +216,13 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
      * @return provisioned or updated Family domain aggregate
      * @throws CustomException if exclusivity constraints are violated or state family is not found
      */
+    private static final String DETAIL_MEMBER_ID = "memberId";
+    private static final String DETAIL_MOBILE_NUMBER = "mobileNumber";
+    private static final String DETAIL_MASKED_AADHAAR = "maskedAadhaar";
+    private static final String DETAIL_GENDER = "gender";
+    private static final String DETAIL_NAME = "name";
+    private static final String DETAIL_AADHAAR_NUMBER = "aadhaarNumber";
+
     @Override
     @Transactional
     public Family jitProvisionFamilyAndMember(StateFamilyJitProvisionRequest request) {
@@ -226,193 +233,78 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
         log.info("[STATE-FAMILY-SYNC-SVC] Executing JIT check & provision: stateFamilyId={}, userUuid={}, tenant={}",
                 stateFamilyId, userUuid, tenantId);
 
-        // Validate state family configuration policy
         if (familyConfigurationService != null) {
             familyConfigurationService.validateStateRegistryFamily(request.getRequestInfo(), tenantId);
         }
+        enforceMultiFamilyExclusivity(userUuid, stateFamilyId);
 
-        // Enforce Multi-Family Exclusivity: Verify citizen is not already an active member of another family
-        if (StringUtils.isNotBlank(userUuid)) {
-            List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(userUuid);
-            if (!CollectionUtils.isEmpty(activeFamilyIds)) {
-                for (String activeFamId : activeFamilyIds) {
-                    if (!activeFamId.equalsIgnoreCase(stateFamilyId)) {
-                        log.error("[STATE-FAMILY-SYNC-SVC] Multi-family exclusivity violation: Citizen {} is already an active member of family: {}",
-                                userUuid, activeFamId);
-                        throw new CustomException(
-                                FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                                "Citizen profile " + userUuid + " is already an active member of family: " + activeFamId + ". A citizen can only belong to one family."
-                        );
-                    }
-                }
-            }
-        }
-
-        // 1. Check whether the family already exists in UPYOG
-        FamilySearchCriteria criteria = FamilySearchCriteria.builder()
+        List<Family> existingFamilies = familyRepository.search(FamilySearchCriteria.builder()
                 .familyId(stateFamilyId)
                 .tenantId(tenantId)
-                .build();
-        List<Family> existingFamilies = familyRepository.search(criteria);
-
+                .build());
         long now = System.currentTimeMillis();
-
-        // Branch A: Family DOES exist in UPYOG
         if (!CollectionUtils.isEmpty(existingFamilies)) {
-            Family existingFamily = existingFamilies.get(0);
-            log.info("[STATE-FAMILY-SYNC-SVC] Family EXISTS in UPYOG (familyId: {}). Checking member mapping for userUuid: {}",
-                    stateFamilyId, userUuid);
+            return provisionExistingFamily(request, existingFamilies.get(0), stateFamilyId, tenantId, userUuid, now);
+        }
+        return createFamilyFromStaged(request, stateFamilyId, tenantId, userUuid, now);
+    }
 
-            boolean memberAlreadyMapped = existingFamily.getMembers() != null && existingFamily.getMembers().stream()
-                    .anyMatch(m -> Boolean.TRUE.equals(m.getActive()) && userUuid.equals(m.getUserUuid()));
-
-            if (memberAlreadyMapped) {
-                log.info("[STATE-FAMILY-SYNC-SVC] User {} is already an active member of family {}.",
-                        userUuid, stateFamilyId);
-                return existingFamily;
+    private void enforceMultiFamilyExclusivity(String userUuid, String stateFamilyId) {
+        if (StringUtils.isBlank(userUuid)) {
+            return;
+        }
+        List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(userUuid);
+        if (CollectionUtils.isEmpty(activeFamilyIds)) {
+            return;
+        }
+        for (String activeFamId : activeFamilyIds) {
+            if (!activeFamId.equalsIgnoreCase(stateFamilyId)) {
+                log.error("[STATE-FAMILY-SYNC-SVC] Multi-family exclusivity violation: Citizen {} is already an active member of family: {}",
+                        userUuid, activeFamId);
+                throw new CustomException(
+                        FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                        "Citizen profile " + userUuid + " is already an active member of family: " + activeFamId + ". A citizen can only belong to one family."
+                );
             }
+        }
+    }
 
-            // Staged state family lookup to assist member matching
-            StateFamily stagedStateFamily = null;
-            if (StringUtils.isNotBlank(request.getReferenceId())) {
-                stagedStateFamily = stateFamilySyncRepository.findByReferenceId(request.getReferenceId());
-            }
-            if (stagedStateFamily == null) {
-                stagedStateFamily = stateFamilySyncRepository.findByStateFamilyId(stateFamilyId);
-            }
-
-            // Locate target StateFamilyMember from staged records if available
-            StateFamilyMember stagedMember = null;
-            int stagedMemberIndex = -1;
-            if (stagedStateFamily != null && !CollectionUtils.isEmpty(stagedStateFamily.getMembers())) {
-                for (int i = 0; i < stagedStateFamily.getMembers().size(); i++) {
-                    StateFamilyMember sm = stagedStateFamily.getMembers().get(i);
-                    boolean match = (StringUtils.isNotBlank(request.getSelectedMemberId()) && request.getSelectedMemberId().equals(sm.getMemberId()))
-                            || (StringUtils.isNotBlank(request.getMobileNumber()) && request.getMobileNumber().equals(sm.getMobileNumber()))
-                            || (StringUtils.isNotBlank(request.getAadhaarNumber()) && request.getAadhaarNumber().equals(sm.getAadhaarNumber()));
-                    if (match) {
-                        stagedMember = sm;
-                        stagedMemberIndex = i;
-                        break;
-                    }
-                }
-            }
-
-            // Identify eligible placeholder members awaiting citizen account linkage
-            List<FamilyMember> placeholderMembers = existingFamily.getMembers() != null ? existingFamily.getMembers().stream()
-                    .filter(m -> Boolean.TRUE.equals(m.getActive()) && (m.getUserUuid() == null || m.getUserUuid().startsWith(FamilyConstants.PREFIX_EXT)))
-                    .collect(Collectors.toList()) : new ArrayList<>();
-
-            FamilyMember matchedMember = null;
-            String targetMemberId = request.getSelectedMemberId() != null ? request.getSelectedMemberId() : (stagedMember != null ? stagedMember.getMemberId() : null);
-            String targetMobile = request.getMobileNumber() != null ? request.getMobileNumber() : (stagedMember != null ? stagedMember.getMobileNumber() : null);
-            String targetAadhaar = request.getAadhaarNumber() != null ? request.getAadhaarNumber() : (stagedMember != null ? stagedMember.getAadhaarNumber() : null);
-
-            // 1. Match by memberId in additionalDetails
-            if (StringUtils.isNotBlank(targetMemberId)) {
-                matchedMember = placeholderMembers.stream()
-                        .filter(m -> targetMemberId.equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), "memberId")))
-                        .findFirst().orElse(null);
-            }
-
-            // 2. Match by mobileNumber
-            if (matchedMember == null && StringUtils.isNotBlank(targetMobile)) {
-                matchedMember = placeholderMembers.stream()
-                        .filter(m -> targetMobile.equals(m.getMobileNumber()) || targetMobile.equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), "mobileNumber")))
-                        .findFirst().orElse(null);
-            }
-
-            // 3. Match by aadhaarNumber
-            if (matchedMember == null && StringUtils.isNotBlank(targetAadhaar)) {
-                matchedMember = placeholderMembers.stream()
-                        .filter(m -> targetAadhaar.equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), "aadhaarNumber"))
-                                || MaskUtils.maskAadhaar(targetAadhaar).equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), "maskedAadhaar")))
-                        .findFirst().orElse(null);
-            }
-
-            if (matchedMember != null) {
-                log.info("[STATE-FAMILY-SYNC-SVC] Updating existing placeholder member (id={}, oldUuid={}) to userUuid={}",
-                        matchedMember.getId(), matchedMember.getUserUuid(), userUuid);
-
-                matchedMember.setUserUuid(userUuid);
-                matchedMember.setIsVerified(true);
-                matchedMember.setActive(true);
-                matchedMember.setStatus(MemberStatus.ACTIVE);
-                if (matchedMember.getAuditDetails() == null) {
-                    matchedMember.setAuditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build());
-                }
-                matchedMember.getAuditDetails().setLastModifiedBy(userUuid);
-                matchedMember.getAuditDetails().setLastModifiedTime(now);
-
-                Map<String, Object> memberDetailsMap = getOrConvertToMap(matchedMember.getAdditionalDetails());
-                if (StringUtils.isNotBlank(targetMemberId)) memberDetailsMap.put("memberId", targetMemberId);
-                if (StringUtils.isNotBlank(targetMobile)) memberDetailsMap.put("mobileNumber", targetMobile);
-                if (StringUtils.isNotBlank(targetAadhaar)) memberDetailsMap.put("maskedAadhaar", MaskUtils.maskAadhaar(targetAadhaar));
-                if (stagedMember != null) {
-                    if (StringUtils.isNotBlank(stagedMember.getName()) && !memberDetailsMap.containsKey("name")) {
-                        memberDetailsMap.put("name", stagedMember.getName());
-                    }
-                    if (StringUtils.isNotBlank(stagedMember.getGender()) && !memberDetailsMap.containsKey("gender")) {
-                        memberDetailsMap.put("gender", stagedMember.getGender());
-                    }
-                }
-                matchedMember.setAdditionalDetails(memberDetailsMap);
-
-                if (Boolean.TRUE.equals(matchedMember.getIsHead()) || (existingFamily.getHeadUserUuid() != null && existingFamily.getHeadUserUuid().startsWith(FamilyConstants.PREFIX_EXT))) {
-                    existingFamily.setHeadUserUuid(userUuid);
-                }
-            } else {
-                // Member not mapped yet and no placeholder slot exists -> Add member to existing family
-                log.info("[STATE-FAMILY-SYNC-SVC] No placeholder slot found. Mapping user {} as new member to existing family {}",
-                        userUuid, stateFamilyId);
-
-                Map<String, Object> newMemberDetails = new HashMap<>();
-                if (StringUtils.isNotBlank(targetMemberId)) newMemberDetails.put("memberId", targetMemberId);
-                if (StringUtils.isNotBlank(targetMobile)) newMemberDetails.put("mobileNumber", targetMobile);
-                if (StringUtils.isNotBlank(targetAadhaar)) newMemberDetails.put("maskedAadhaar", MaskUtils.maskAadhaar(targetAadhaar));
-                if (stagedMember != null) {
-                    if (StringUtils.isNotBlank(stagedMember.getName())) newMemberDetails.put("name", stagedMember.getName());
-                    if (StringUtils.isNotBlank(stagedMember.getGender())) newMemberDetails.put("gender", stagedMember.getGender());
-                }
-
-                FamilyMember newMember = FamilyMember.builder()
-                        .id(UUID.randomUUID().toString())
-                        .memberId(StringUtils.isNotBlank(targetMemberId) ? targetMemberId : UUID.randomUUID().toString())
-                        .familyId(existingFamily.getFamilyId())
-                        .tenantId(tenantId)
-                        .userUuid(userUuid)
-                        .relationshipWithHead(stagedMember != null && StringUtils.isNotBlank(stagedMember.getRelationshipWithHead()) ? stagedMember.getRelationshipWithHead() : "MEMBER")
-                        .isHead(stagedMember != null && Boolean.TRUE.equals(stagedMember.getIsHead()))
-                        .isVerified(true)
-                        .active(true)
-                        .status(MemberStatus.ACTIVE)
-                        .effectiveFrom(now)
-                        .additionalDetails(newMemberDetails)
-                        .auditDetails(AuditDetails.builder()
-                                .createdBy(userUuid)
-                                .createdTime(now)
-                                .lastModifiedBy(userUuid)
-                                .lastModifiedTime(now)
-                                .build())
-                        .build();
-
-                if (existingFamily.getMembers() == null) {
-                    existingFamily.setMembers(new ArrayList<>());
-                }
-                existingFamily.getMembers().add(newMember);
-            }
-
-            if (existingFamily.getAuditDetails() != null) {
-                existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
-                existingFamily.getAuditDetails().setLastModifiedTime(now);
-            }
-            return familyRepository.update(existingFamily);
+    private Family provisionExistingFamily(StateFamilyJitProvisionRequest request, Family existingFamily,
+                                           String stateFamilyId, String tenantId, String userUuid, long now) {
+        log.info("[STATE-FAMILY-SYNC-SVC] Family EXISTS in UPYOG (familyId: {}). Checking member mapping for userUuid: {}",
+                stateFamilyId, userUuid);
+        if (isAlreadyActiveMember(existingFamily, userUuid)) {
+            log.info("[STATE-FAMILY-SYNC-SVC] User {} is already an active member of family {}.",
+                    userUuid, stateFamilyId);
+            return existingFamily;
         }
 
-        // Branch B: Family DOES NOT exist in UPYOG -> Create Family & Map User
-        log.info("[STATE-FAMILY-SYNC-SVC] Family DOES NOT exist in UPYOG. Creating new family unit for stateFamilyId: {}",
-                stateFamilyId);
+        StateFamily stagedStateFamily = findStagedStateFamily(request, stateFamilyId);
+        StateFamilyMember stagedMember = findStagedMember(request, stagedStateFamily);
+        String targetMemberId = firstNonNull(request.getSelectedMemberId(), stagedMember != null ? stagedMember.getMemberId() : null);
+        String targetMobile = firstNonNull(request.getMobileNumber(), stagedMember != null ? stagedMember.getMobileNumber() : null);
+        String targetAadhaar = firstNonNull(request.getAadhaarNumber(), stagedMember != null ? stagedMember.getAadhaarNumber() : null);
+        FamilyMember matchedMember = matchPlaceholderMember(existingFamily, targetMemberId, targetMobile, targetAadhaar);
+        MemberMappingContext mapping = new MemberMappingContext(stagedMember, userUuid, now,
+                targetMemberId, targetMobile, targetAadhaar);
+        if (matchedMember != null) {
+            linkPlaceholderMember(matchedMember, existingFamily, mapping);
+        } else {
+            addNewMappedMember(existingFamily, tenantId, mapping);
+        }
+        if (existingFamily.getAuditDetails() != null) {
+            existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
+            existingFamily.getAuditDetails().setLastModifiedTime(now);
+        }
+        return familyRepository.update(existingFamily);
+    }
 
+    private boolean isAlreadyActiveMember(Family existingFamily, String userUuid) {
+        return existingFamily.getMembers() != null && existingFamily.getMembers().stream()
+                .anyMatch(m -> Boolean.TRUE.equals(m.getActive()) && userUuid.equals(m.getUserUuid()));
+    }
+
+    private StateFamily findStagedStateFamily(StateFamilyJitProvisionRequest request, String stateFamilyId) {
         StateFamily stagedStateFamily = null;
         if (StringUtils.isNotBlank(request.getReferenceId())) {
             stagedStateFamily = stateFamilySyncRepository.findByReferenceId(request.getReferenceId());
@@ -420,7 +312,220 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
         if (stagedStateFamily == null) {
             stagedStateFamily = stateFamilySyncRepository.findByStateFamilyId(stateFamilyId);
         }
+        return stagedStateFamily;
+    }
 
+    private StateFamilyMember findStagedMember(StateFamilyJitProvisionRequest request, StateFamily stagedStateFamily) {
+        if (stagedStateFamily == null || CollectionUtils.isEmpty(stagedStateFamily.getMembers())) {
+            return null;
+        }
+        for (StateFamilyMember sm : stagedStateFamily.getMembers()) {
+            if (matchesSelectedMember(request, sm)) {
+                return sm;
+            }
+        }
+        return null;
+    }
+
+    private boolean matchesSelectedMember(StateFamilyJitProvisionRequest request, StateFamilyMember sm) {
+        return (StringUtils.isNotBlank(request.getSelectedMemberId()) && request.getSelectedMemberId().equals(sm.getMemberId()))
+                || (StringUtils.isNotBlank(request.getMobileNumber()) && request.getMobileNumber().equals(sm.getMobileNumber()))
+                || (StringUtils.isNotBlank(request.getAadhaarNumber()) && request.getAadhaarNumber().equals(sm.getAadhaarNumber()));
+    }
+
+    private String firstNonNull(String primary, String fallback) {
+        return primary != null ? primary : fallback;
+    }
+
+    private FamilyMember matchPlaceholderMember(Family existingFamily, String targetMemberId,
+                                                String targetMobile, String targetAadhaar) {
+        List<FamilyMember> placeholderMembers = existingFamily.getMembers() != null ? existingFamily.getMembers().stream()
+                .filter(m -> Boolean.TRUE.equals(m.getActive()) && (m.getUserUuid() == null || m.getUserUuid().startsWith(FamilyConstants.PREFIX_EXT)))
+                .toList() : new ArrayList<>();
+        FamilyMember matchedMember = null;
+        if (StringUtils.isNotBlank(targetMemberId)) {
+            matchedMember = placeholderMembers.stream()
+                    .filter(m -> targetMemberId.equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), DETAIL_MEMBER_ID)))
+                    .findFirst().orElse(null);
+        }
+        if (matchedMember == null && StringUtils.isNotBlank(targetMobile)) {
+            matchedMember = placeholderMembers.stream()
+                    .filter(m -> targetMobile.equals(m.getMobileNumber())
+                            || targetMobile.equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), DETAIL_MOBILE_NUMBER)))
+                    .findFirst().orElse(null);
+        }
+        if (matchedMember == null && StringUtils.isNotBlank(targetAadhaar)) {
+            matchedMember = placeholderMembers.stream()
+                    .filter(m -> targetAadhaar.equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), DETAIL_AADHAAR_NUMBER))
+                            || MaskUtils.maskAadhaar(targetAadhaar).equals(extractFieldFromAdditionalDetails(m.getAdditionalDetails(), DETAIL_MASKED_AADHAAR)))
+                    .findFirst().orElse(null);
+        }
+        return matchedMember;
+    }
+
+    private void linkPlaceholderMember(FamilyMember matchedMember, Family existingFamily, MemberMappingContext mapping) {
+        log.info("[STATE-FAMILY-SYNC-SVC] Updating existing placeholder member (id={}, oldUuid={}) to userUuid={}",
+                matchedMember.getId(), matchedMember.getUserUuid(), mapping.userUuid());
+        matchedMember.setUserUuid(mapping.userUuid());
+        matchedMember.setIsVerified(true);
+        matchedMember.setActive(true);
+        matchedMember.setStatus(MemberStatus.ACTIVE);
+        if (matchedMember.getAuditDetails() == null) {
+            matchedMember.setAuditDetails(AuditDetails.builder().createdBy(mapping.userUuid()).createdTime(mapping.now()).build());
+        }
+        matchedMember.getAuditDetails().setLastModifiedBy(mapping.userUuid());
+        matchedMember.getAuditDetails().setLastModifiedTime(mapping.now());
+        matchedMember.setAdditionalDetails(buildLinkedMemberDetails(matchedMember.getAdditionalDetails(), mapping.stagedMember(),
+                mapping.targetMemberId(), mapping.targetMobile(), mapping.targetAadhaar(), false));
+        if (Boolean.TRUE.equals(matchedMember.getIsHead())
+                || (existingFamily.getHeadUserUuid() != null && existingFamily.getHeadUserUuid().startsWith(FamilyConstants.PREFIX_EXT))) {
+            existingFamily.setHeadUserUuid(mapping.userUuid());
+        }
+    }
+
+    private void addNewMappedMember(Family existingFamily, String tenantId, MemberMappingContext mapping) {
+        StateFamilyMember stagedMember = mapping.stagedMember();
+        log.info("[STATE-FAMILY-SYNC-SVC] No placeholder slot found. Mapping user {} as new member to existing family {}",
+                mapping.userUuid(), existingFamily.getFamilyId());
+        FamilyMember newMember = FamilyMember.builder()
+                .id(UUID.randomUUID().toString())
+                .memberId(StringUtils.isNotBlank(mapping.targetMemberId()) ? mapping.targetMemberId() : UUID.randomUUID().toString())
+                .familyId(existingFamily.getFamilyId())
+                .tenantId(tenantId)
+                .userUuid(mapping.userUuid())
+                .relationshipWithHead(stagedMember != null && StringUtils.isNotBlank(stagedMember.getRelationshipWithHead())
+                        ? stagedMember.getRelationshipWithHead() : FamilyConstants.RELATIONSHIP_MEMBER)
+                .isHead(stagedMember != null && Boolean.TRUE.equals(stagedMember.getIsHead()))
+                .isVerified(true)
+                .active(true)
+                .status(MemberStatus.ACTIVE)
+                .effectiveFrom(mapping.now())
+                .additionalDetails(buildLinkedMemberDetails(null, stagedMember, mapping.targetMemberId(),
+                        mapping.targetMobile(), mapping.targetAadhaar(), true))
+                .auditDetails(AuditDetails.builder()
+                        .createdBy(mapping.userUuid())
+                        .createdTime(mapping.now())
+                        .lastModifiedBy(mapping.userUuid())
+                        .lastModifiedTime(mapping.now())
+                        .build())
+                .build();
+        if (existingFamily.getMembers() == null) {
+            existingFamily.setMembers(new ArrayList<>());
+        }
+        existingFamily.getMembers().add(newMember);
+    }
+
+    private Map<String, Object> buildLinkedMemberDetails(Object existingDetails, StateFamilyMember stagedMember,
+                                                         String targetMemberId, String targetMobile, String targetAadhaar,
+                                                         boolean overwriteNameAndGender) {
+        Map<String, Object> memberDetailsMap = existingDetails == null ? new HashMap<>() : getOrConvertToMap(existingDetails);
+        if (StringUtils.isNotBlank(targetMemberId)) {
+            memberDetailsMap.put(DETAIL_MEMBER_ID, targetMemberId);
+        }
+        if (StringUtils.isNotBlank(targetMobile)) {
+            memberDetailsMap.put(DETAIL_MOBILE_NUMBER, targetMobile);
+        }
+        if (StringUtils.isNotBlank(targetAadhaar)) {
+            memberDetailsMap.put(DETAIL_MASKED_AADHAAR, MaskUtils.maskAadhaar(targetAadhaar));
+        }
+        if (stagedMember == null) {
+            return memberDetailsMap;
+        }
+        if (StringUtils.isNotBlank(stagedMember.getName())) {
+            if (overwriteNameAndGender) {
+                memberDetailsMap.put(DETAIL_NAME, stagedMember.getName());
+            } else {
+                memberDetailsMap.computeIfAbsent(DETAIL_NAME, key -> stagedMember.getName());
+            }
+        }
+        if (StringUtils.isNotBlank(stagedMember.getGender())) {
+            if (overwriteNameAndGender) {
+                memberDetailsMap.put(DETAIL_GENDER, stagedMember.getGender());
+            } else {
+                memberDetailsMap.computeIfAbsent(DETAIL_GENDER, key -> stagedMember.getGender());
+            }
+        }
+        return memberDetailsMap;
+    }
+
+    private List<FamilyMember> buildMembersFromStaged(StateFamilyJitProvisionRequest request, StateFamily stagedStateFamily,
+                                                      String stateFamilyId, String tenantId, String userUuid, long now) {
+        List<FamilyMember> members = new ArrayList<>();
+        if (stagedStateFamily == null || CollectionUtils.isEmpty(stagedStateFamily.getMembers())) {
+            return members;
+        }
+        boolean headAssigned = false;
+        for (StateFamilyMember sm : stagedStateFamily.getMembers()) {
+            boolean isSelectedMember = matchesSelectedMember(request, sm);
+            boolean isHead = Boolean.TRUE.equals(sm.getIsHead()) || (isSelectedMember && !headAssigned);
+            if (isHead) {
+                headAssigned = true;
+            }
+            members.add(toFamilyMemberFromStaged(sm, isSelectedMember, isHead, stateFamilyId, tenantId, userUuid, now));
+        }
+        return members;
+    }
+
+    private FamilyMember toFamilyMemberFromStaged(StateFamilyMember sm, boolean isSelectedMember, boolean isHead,
+                                                  String stateFamilyId, String tenantId, String userUuid, long now) {
+        String memberUserUuid = isSelectedMember ? userUuid : FamilyConstants.PREFIX_EXT + UUID.randomUUID().toString().substring(0, 16);
+        Map<String, Object> memberAdditionalDetails = new HashMap<>();
+        putIfNotBlank(memberAdditionalDetails, DETAIL_MEMBER_ID, sm.getMemberId());
+        putIfNotBlank(memberAdditionalDetails, DETAIL_NAME, sm.getName());
+        putIfNotBlank(memberAdditionalDetails, DETAIL_MOBILE_NUMBER, sm.getMobileNumber());
+        putIfNotBlank(memberAdditionalDetails, DETAIL_GENDER, sm.getGender());
+        putIfNotBlank(memberAdditionalDetails, DETAIL_AADHAAR_NUMBER, sm.getAadhaarNumber());
+        return FamilyMember.builder()
+                .id(UUID.randomUUID().toString())
+                .memberId(StringUtils.isNotBlank(sm.getMemberId()) ? sm.getMemberId() : UUID.randomUUID().toString())
+                .familyId(stateFamilyId)
+                .tenantId(tenantId)
+                .userUuid(memberUserUuid)
+                .name(sm.getName())
+                .mobileNumber(sm.getMobileNumber())
+                .gender(sm.getGender())
+                .relationshipWithHead(resolveStagedRelationship(sm, isHead))
+                .isHead(isHead)
+                .isVerified(isSelectedMember)
+                .active(true)
+                .status(MemberStatus.ACTIVE)
+                .effectiveFrom(now)
+                .additionalDetails(memberAdditionalDetails)
+                .auditDetails(AuditDetails.builder()
+                        .createdBy(userUuid)
+                        .createdTime(now)
+                        .lastModifiedBy(userUuid)
+                        .lastModifiedTime(now)
+                        .build())
+                .build();
+    }
+
+    private String resolveStagedRelationship(StateFamilyMember sm, boolean isHead) {
+        if (StringUtils.isNotBlank(sm.getRelationshipWithHead())
+                && !FamilyConstants.LEGACY_RELATIONSHIP_HEAD.equalsIgnoreCase(sm.getRelationshipWithHead())) {
+            return sm.getRelationshipWithHead();
+        }
+        return isHead ? FamilyConstants.RELATIONSHIP_SELF : FamilyConstants.RELATIONSHIP_MEMBER;
+    }
+
+    private void putIfNotBlank(Map<String, Object> details, String key, String value) {
+        if (StringUtils.isNotBlank(value)) {
+            details.put(key, value);
+        }
+    }
+
+    private String resolveStagedCategory(StateFamily stagedStateFamily) {
+        if (stagedStateFamily != null && StringUtils.isNotBlank(stagedStateFamily.getCategory())) {
+            return stagedStateFamily.getCategory();
+        }
+        return FamilyConstants.CATEGORY_GENERAL;
+    }
+
+    private Family createFamilyFromStaged(StateFamilyJitProvisionRequest request, String stateFamilyId,
+                                          String tenantId, String userUuid, long now) {
+        log.info("[STATE-FAMILY-SYNC-SVC] Family DOES NOT exist in UPYOG. Creating new family unit for stateFamilyId: {}",
+                stateFamilyId);
+        StateFamily stagedStateFamily = findStagedStateFamily(request, stateFamilyId);
         Map<String, Object> additionalDetails = new HashMap<>();
         additionalDetails.put("source", FamilyConstants.SOURCE_STATE_REGISTRY_WRAPPER);
         if (stagedStateFamily != null) {
@@ -428,65 +533,7 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
             additionalDetails.put("familyName", stagedStateFamily.getFamilyName());
             additionalDetails.put("address", stagedStateFamily.getAddress());
         }
-
-        List<FamilyMember> members = new ArrayList<>();
-        boolean headAssigned = false;
-
-        if (stagedStateFamily != null && !CollectionUtils.isEmpty(stagedStateFamily.getMembers())) {
-            for (StateFamilyMember sm : stagedStateFamily.getMembers()) {
-                boolean isSelectedMember = (StringUtils.isNotBlank(request.getSelectedMemberId()) && request.getSelectedMemberId().equals(sm.getMemberId()))
-                        || (StringUtils.isNotBlank(request.getMobileNumber()) && request.getMobileNumber().equals(sm.getMobileNumber()))
-                        || (StringUtils.isNotBlank(request.getAadhaarNumber()) && request.getAadhaarNumber().equals(sm.getAadhaarNumber()));
-
-                String memberUserUuid = isSelectedMember ? userUuid : FamilyConstants.PREFIX_EXT + UUID.randomUUID().toString().substring(0, 16);
-                boolean isHead = Boolean.TRUE.equals(sm.getIsHead()) || (isSelectedMember && !headAssigned);
-                if (isHead) headAssigned = true;
-
-                Map<String, Object> memberAdditionalDetails = new HashMap<>();
-                if (StringUtils.isNotBlank(sm.getMemberId())) {
-                    memberAdditionalDetails.put("memberId", sm.getMemberId());
-                }
-                if (StringUtils.isNotBlank(sm.getName())) {
-                    memberAdditionalDetails.put("name", sm.getName());
-                }
-                if (StringUtils.isNotBlank(sm.getMobileNumber())) {
-                    memberAdditionalDetails.put("mobileNumber", sm.getMobileNumber());
-                }
-                if (StringUtils.isNotBlank(sm.getGender())) {
-                    memberAdditionalDetails.put("gender", sm.getGender());
-                }
-                if (StringUtils.isNotBlank(sm.getAadhaarNumber())) {
-                    memberAdditionalDetails.put("aadhaarNumber", sm.getAadhaarNumber());
-                }
-
-                FamilyMember fm = FamilyMember.builder()
-                        .id(UUID.randomUUID().toString())
-                        .memberId(StringUtils.isNotBlank(sm.getMemberId()) ? sm.getMemberId() : UUID.randomUUID().toString())
-                        .familyId(stateFamilyId)
-                        .tenantId(tenantId)
-                        .userUuid(memberUserUuid)
-                        .name(sm.getName())
-                        .mobileNumber(sm.getMobileNumber())
-                        .gender(sm.getGender())
-                        .relationshipWithHead(StringUtils.isNotBlank(sm.getRelationshipWithHead()) && !FamilyConstants.RELATIONSHIP_HEAD.equalsIgnoreCase(sm.getRelationshipWithHead())
-                                ? sm.getRelationshipWithHead()
-                                : (isHead ? FamilyConstants.RELATIONSHIP_SELF : "MEMBER"))
-                        .isHead(isHead)
-                        .isVerified(isSelectedMember)
-                        .active(true)
-                        .status(MemberStatus.ACTIVE)
-                        .effectiveFrom(now)
-                        .additionalDetails(memberAdditionalDetails)
-                        .auditDetails(AuditDetails.builder()
-                                .createdBy(userUuid)
-                                .createdTime(now)
-                                .lastModifiedBy(userUuid)
-                                .lastModifiedTime(now)
-                                .build())
-                        .build();
-                members.add(fm);
-            }
-        }
+        List<FamilyMember> members = buildMembersFromStaged(request, stagedStateFamily, stateFamilyId, tenantId, userUuid, now);
 
         // If no members derived from staging, add the authenticated citizen as HoF
         if (members.isEmpty()) {
@@ -517,7 +564,7 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
                 .familyId(stateFamilyId)
                 .tenantId(tenantId)
                 .headUserUuid(userUuid)
-                .category(stagedStateFamily != null && StringUtils.isNotBlank(stagedStateFamily.getCategory()) ? stagedStateFamily.getCategory() : FamilyConstants.CATEGORY_GENERAL)
+                .category(resolveStagedCategory(stagedStateFamily))
                 .status(FamilyStatus.ACTIVE)
                 .familyType(FamilyConstants.TYPE_STATE_REGISTRY)
                 .additionalDetails(additionalDetails)
@@ -615,5 +662,14 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
             }
         }
         return new HashMap<>();
+    }
+
+    private record MemberMappingContext(
+            StateFamilyMember stagedMember,
+            String userUuid,
+            long now,
+            String targetMemberId,
+            String targetMobile,
+            String targetAadhaar) {
     }
 }

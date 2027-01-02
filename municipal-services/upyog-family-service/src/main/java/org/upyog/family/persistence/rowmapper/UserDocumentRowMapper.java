@@ -91,7 +91,7 @@ public class UserDocumentRowMapper implements RowMapper<UserDocument> {
         }
         if (field.isTextual()) {
             String raw = field.asText().trim();
-            if (raw.matches("^-?[0-9]+$")) {
+            if (raw.matches("^-?\\d+$")) {
                 try {
                     return Long.parseLong(raw);
                 } catch (NumberFormatException ignored) {

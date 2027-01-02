@@ -341,3 +341,20 @@ services:
   versionPath: /info
   dependsOn:
   - egov-mdms-service
+- name: upyog-family-service
+  basePath: /family
+  healthPath: /health
+  versionPath: /info
+  dependsOn:
+  - egov-mdms-service
+  - egov-idgen
+  - egov-workflow-v2
+  - egov-user
+  coreRead:
+    method: POST
+    path: /v1/family/_search
+  coreWrite:
+    method: POST
+    path: /v1/family/_create
+  # Urban property OTP consent (validators enforce consentToken on URBAN UserProperty for create/add/join):
+  # POST {basePath}/v1/urban-property/otp/_send|_verify and attach propertyConsentToken to declared assets.

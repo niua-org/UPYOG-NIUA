@@ -38,8 +38,8 @@ public class FamilyJsonConverter {
         if (obj == null) {
             return null;
         }
-        if (obj instanceof String) {
-            return (String) obj;
+        if (obj instanceof String string) {
+            return string;
         }
         try {
             return objectMapper.writeValueAsString(obj);

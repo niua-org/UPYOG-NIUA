@@ -28,6 +28,9 @@ public class UserVehicleQueryBuilder {
     public static final String SELECT_ACTIVE_VEHICLE_OWNER_BY_NUMBER_SQL =
             "SELECT user_uuid FROM ug_user_vehicle WHERE UPPER(vehicle_number) = UPPER(:vehicle_number) AND status = 'ACTIVE' LIMIT 1";
 
+    private static final String AND_V_STATUS_ACTIVE = " AND v.status = 'ACTIVE'";
+    private static final String ORDER_BY_V_CREATED_TIME_DESC = " ORDER BY v.created_time DESC";
+
     private final FamilyConfiguration familyConfiguration;
 
     /**
@@ -111,11 +114,11 @@ public class UserVehicleQueryBuilder {
     public String buildVehiclesByUserQuery(Boolean active) {
         StringBuilder query = new StringBuilder(SELECT_VEHICLES_BY_USER_BASE_SQL);
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND v.status = 'ACTIVE'");
+            query.append(AND_V_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND v.status = 'INACTIVE'");
         }
-        query.append(" ORDER BY v.created_time DESC");
+        query.append(ORDER_BY_V_CREATED_TIME_DESC);
         return query.toString();
     }
 
@@ -140,11 +143,11 @@ public class UserVehicleQueryBuilder {
                 "WHERE v.user_uuid IN (:user_uuids)"
         );
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND v.status = 'ACTIVE'");
+            query.append(AND_V_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND v.status = 'INACTIVE'");
         }
-        query.append(" ORDER BY v.created_time DESC");
+        query.append(ORDER_BY_V_CREATED_TIME_DESC);
         return query.toString();
     }
 
@@ -171,12 +174,22 @@ public class UserVehicleQueryBuilder {
         );
 
         if (criteria == null) {
-            query.append(" AND v.status = 'ACTIVE' ORDER BY v.created_time DESC LIMIT :limit OFFSET :offset");
+            query.append(AND_V_STATUS_ACTIVE).append(ORDER_BY_V_CREATED_TIME_DESC).append(" LIMIT :limit OFFSET :offset");
             params.put("limit", getDefaultSearchLimit());
             params.put("offset", getDefaultSearchOffset());
             return query.toString();
         }
 
+        appendVehicleIdentityFilters(query, params, criteria);
+        appendVehicleAttributeFilters(query, params, criteria);
+        appendVehicleStatusFilter(query, params, criteria);
+        query.append(ORDER_BY_V_CREATED_TIME_DESC);
+        appendVehicleLimitOffset(query, params, criteria);
+        return query.toString();
+    }
+
+    private void appendVehicleIdentityFilters(StringBuilder query, Map<String, Object> params,
+                                              VehicleSearchCriteria criteria) {
         String userUuid = criteria.resolveUserUuid();
         if (StringUtils.isNotBlank(userUuid)) {
             query.append(" AND v.user_uuid = :user_uuid");
@@ -185,7 +198,6 @@ public class UserVehicleQueryBuilder {
             query.append(" AND v.user_uuid IN (:user_uuids)");
             params.put("user_uuids", criteria.getUserUuids());
         }
-
         String vehicleId = criteria.resolveVehicleId();
         if (StringUtils.isNotBlank(vehicleId)) {
             query.append(" AND v.id = :id");
@@ -194,48 +206,51 @@ public class UserVehicleQueryBuilder {
             query.append(" AND v.id IN (:ids)");
             params.put("ids", criteria.getVehicleIds());
         }
+    }
 
-        if (StringUtils.isNotBlank(criteria.getVehicleNumber())) {
-            query.append(" AND UPPER(v.vehicle_number) = UPPER(:vehicle_number)");
-            params.put("vehicle_number", criteria.getVehicleNumber().trim());
+    private void appendVehicleAttributeFilters(StringBuilder query, Map<String, Object> params,
+                                               VehicleSearchCriteria criteria) {
+        appendVehicleEquals(query, params, " AND UPPER(v.vehicle_number) = UPPER(:vehicle_number)",
+                "vehicle_number", criteria.getVehicleNumber());
+        appendVehicleEquals(query, params, " AND v.tenant_id = :tenant_id", "tenant_id", criteria.getTenantId());
+        appendVehicleEquals(query, params, " AND UPPER(v.vehicle_type) = UPPER(:vehicle_type)",
+                "vehicle_type", criteria.getVehicleType());
+        appendVehicleEquals(query, params, " AND UPPER(v.fuel_type) = UPPER(:fuel_type)",
+                "fuel_type", criteria.getFuelType());
+        appendVehicleEquals(query, params, " AND UPPER(v.category) = UPPER(:category)",
+                "category", criteria.getCategory());
+    }
+
+    private void appendVehicleEquals(StringBuilder query, Map<String, Object> params, String sql, String param, String value) {
+        if (StringUtils.isBlank(value)) {
+            return;
         }
+        query.append(sql);
+        params.put(param, value.trim());
+    }
 
-        if (StringUtils.isNotBlank(criteria.getTenantId())) {
-            query.append(" AND v.tenant_id = :tenant_id");
-            params.put("tenant_id", criteria.getTenantId().trim());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getVehicleType())) {
-            query.append(" AND UPPER(v.vehicle_type) = UPPER(:vehicle_type)");
-            params.put("vehicle_type", criteria.getVehicleType().trim());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getFuelType())) {
-            query.append(" AND UPPER(v.fuel_type) = UPPER(:fuel_type)");
-            params.put("fuel_type", criteria.getFuelType().trim());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getCategory())) {
-            query.append(" AND UPPER(v.category) = UPPER(:category)");
-            params.put("category", criteria.getCategory().trim());
-        }
-
-        // Status filter handling
+    private void appendVehicleStatusFilter(StringBuilder query, Map<String, Object> params,
+                                           VehicleSearchCriteria criteria) {
         if (StringUtils.isNotBlank(criteria.getStatus())) {
             String st = criteria.getStatus().trim().toUpperCase();
             if (!AssetConstants.STATUS_ALL.equalsIgnoreCase(st)) {
                 query.append(" AND v.status = :status");
                 params.put("status", st);
             }
-        } else if (criteria.getActive() != null) {
-            query.append(" AND v.status = :status");
-            params.put("status", Boolean.TRUE.equals(criteria.getActive()) ? AssetConstants.STATUS_ACTIVE_UPPERCASE : AssetConstants.STATUS_INACTIVE_UPPERCASE);
-        } else {
-            query.append(" AND v.status = 'ACTIVE'");
+            return;
         }
+        if (criteria.getActive() != null) {
+            query.append(" AND v.status = :status");
+            params.put("status", Boolean.TRUE.equals(criteria.getActive())
+                    ? AssetConstants.STATUS_ACTIVE_UPPERCASE
+                    : AssetConstants.STATUS_INACTIVE_UPPERCASE);
+            return;
+        }
+        query.append(AND_V_STATUS_ACTIVE);
+    }
 
-        query.append(" ORDER BY v.created_time DESC");
-
+    private void appendVehicleLimitOffset(StringBuilder query, Map<String, Object> params,
+                                          VehicleSearchCriteria criteria) {
         int limit = getDefaultSearchLimit();
         if (criteria.getLimit() != null && criteria.getLimit() > 0) {
             limit = Math.min(criteria.getLimit(), getMaxSearchLimit());
@@ -244,11 +259,8 @@ public class UserVehicleQueryBuilder {
         if (criteria.getOffset() != null && criteria.getOffset() >= 0) {
             offset = criteria.getOffset();
         }
-
         query.append(" LIMIT :limit OFFSET :offset");
         params.put("limit", limit);
         params.put("offset", offset);
-
-        return query.toString();
     }
 }

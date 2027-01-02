@@ -66,11 +66,12 @@ class FamilyDocumentRepositoryTest {
         when(rs.getObject("last_modified_time")).thenReturn(1000L);
         when(rs.getLong("last_modified_time")).thenReturn(1000L);
 
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
-                .thenAnswer(inv -> {
-                    RowMapper<UserDocument> mapper = inv.getArgument(2);
-                    return List.of(mapper.mapRow(rs, 0));
-                });
+        var answer = (org.mockito.stubbing.Answer<List<UserDocument>>) inv -> {
+            RowMapper<UserDocument> mapper = inv.getArgument(1);
+            return List.of(mapper.mapRow(rs, 0));
+        };
+        org.mockito.Mockito.lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class), any())).thenAnswer(answer);
+        org.mockito.Mockito.lenient().when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenAnswer(answer);
 
         Map<String, UserDocument> result = repository.findDocumentsByIds(List.of("doc-1"));
 

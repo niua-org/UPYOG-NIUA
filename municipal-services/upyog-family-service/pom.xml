@@ -27,6 +27,12 @@
         <springdoc.version>2.3.0</springdoc.version>
         <postgresql.version>42.7.1</postgresql.version>
         <lombok.version>1.18.32</lombok.version>
+        <jacoco.version>0.8.11</jacoco.version>
+        <jacoco.line.minimum>1.00</jacoco.line.minimum>
+        <jacoco.branch.minimum>1.00</jacoco.branch.minimum>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.reporting.outputDirectory}/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- Docker/production: -Dupyog.family.skipTests=true skips unit tests and Sonar JaCoCo prep (default: run tests). -->
+        <upyog.family.skipTests>false</upyog.family.skipTests>
     </properties>
 
     <dependencies>
@@ -173,6 +179,67 @@
     <build>
         <plugins>
             <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <configuration>
+                    <excludes>
+                        <exclude>**/FamilyApplication.class</exclude>
+                        <exclude>**/config/**</exclude>
+                        <exclude>**/web/contract/**</exclude>
+                        <exclude>**/domain/model/**</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>coverage-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.line.minimum}</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.branch.minimum}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <skipTests>${upyog.family.skipTests}</skipTests>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
@@ -186,4 +253,47 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Sonar CI uses `mvn package -DskipTests`; unless upyog.family.skipTests=true, run tests + JaCoCo before package. -->
+        <profile>
+            <id>sonar-jacoco-on-skipped-tests</id>
+            <activation>
+                <property>
+                    <name>skipTests</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>run-tests-for-sonar-coverage</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${upyog.family.skipTests}</skip>
+                                    <target>
+                                        <exec executable="mvn" dir="${project.basedir}" failonerror="true">
+                                            <arg value="-B"/>
+                                            <arg value="-ntp"/>
+                                            <arg value="-DskipTests=false"/>
+                                            <arg value="test"/>
+                                            <arg value="jacoco:report"/>
+                                        </exec>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

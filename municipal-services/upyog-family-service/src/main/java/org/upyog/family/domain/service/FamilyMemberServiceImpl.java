@@ -43,12 +43,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Domain service implementation orchestrating member addition, joining, and leaving flows in UPYOG.
- *
- * @author UPYOG Team
- * @since 1.0.0
- */
-/**
  * Domain service implementation managing individual family member lifecycle events in UPYOG.
  *
  * <p>Implements {@link FamilyMemberService} handling member additions with Aadhaar consent, direct member join flows
@@ -171,99 +165,15 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         addMemberValidator.validate(request, existingFamily);
 
         RequestInfo requestInfo = request.getRequestInfo();
-        String userUuid = requestInfo != null && requestInfo.getUserInfo() != null
-                ? requestInfo.getUserInfo().getUuid()
-                : FamilyConstants.SYSTEM_USER;
+        String userUuid = resolveActorUuid(requestInfo);
         Long now = System.currentTimeMillis();
 
         FamilyMember newMember = request.getMember();
         mergeRequestedMemberAssets(newMember, request);
-
-        // Derive transient demographic attributes from citizenDetails if present
-        if (newMember.getCitizenDetails() != null) {
-            CitizenProfile profile = newMember.getCitizenDetails();
-            if (StringUtils.isBlank(newMember.getName()) && StringUtils.isNotBlank(profile.getName())) {
-                newMember.setName(profile.getName());
-            }
-            if (StringUtils.isBlank(newMember.getMobileNumber()) && StringUtils.isNotBlank(profile.getMobileNumber())) {
-                newMember.setMobileNumber(profile.getMobileNumber());
-            }
-            if (StringUtils.isBlank(newMember.getGender()) && StringUtils.isNotBlank(profile.getGender())) {
-                newMember.setGender(profile.getGender());
-            }
-            if (newMember.getDob() == null && profile.getDob() != null) {
-                newMember.setDob(profile.getDob());
-            }
-            if (StringUtils.isBlank(newMember.getPhoto()) && StringUtils.isNotBlank(profile.getPhoto())) {
-                newMember.setPhoto(profile.getPhoto());
-            }
-            if (StringUtils.isBlank(newMember.getUserUuid()) && StringUtils.isNotBlank(profile.getUuid())) {
-                newMember.setUserUuid(profile.getUuid());
-            }
-        }
-
-        if (StringUtils.isBlank(newMember.getUserUuid()) && StringUtils.isNotBlank(request.getUserUuid())) {
-            newMember.setUserUuid(request.getUserUuid());
-        }
-        if (StringUtils.isBlank(newMember.getRelationshipWithHead()) && StringUtils.isNotBlank(request.getRelationshipWithHead())) {
-            newMember.setRelationshipWithHead(request.getRelationshipWithHead());
-        }
-
-        boolean newlyCreatedRemoteProfile = false;
-        if (StringUtils.isBlank(newMember.getUserUuid()) && StringUtils.isNotBlank(newMember.getMobileNumber())) {
-            List<CitizenProfile> profiles = userClient.searchUsersByMobile(newMember.getMobileNumber(), request.getTenantId(), requestInfo);
-            if (profiles != null && !profiles.isEmpty()) {
-                newMember.setUserUuid(profiles.get(0).getUuid());
-            } else {
-                CitizenProfile profileToCreate = buildProfileForCreate(newMember, request.getTenantId());
-                CitizenProfile created = userClient.createCitizenProfile(profileToCreate, requestInfo);
-                if (created == null || StringUtils.isBlank(created.getUuid())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Unable to create citizen profile for new member");
-                }
-                newMember.setUserUuid(created.getUuid());
-                newlyCreatedRemoteProfile = true;
-            }
-
-            // Verify exclusivity after resolving user UUID
-            if (existingFamily.getMembers() != null) {
-                boolean alreadyActive = existingFamily.getMembers().stream()
-                        .anyMatch(m -> newMember.getUserUuid().equals(m.getUserUuid()) && Boolean.TRUE.equals(m.getActive()));
-                if (alreadyActive) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                            "Citizen is already an active member of family " + existingFamily.getFamilyId());
-                }
-            }
-            List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(newMember.getUserUuid());
-            for (String activeFamId : activeFamilyIds) {
-                if (!activeFamId.equals(existingFamily.getFamilyId())) {
-                    throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                            "Citizen " + newMember.getUserUuid() + " already belongs to active family: " + activeFamId);
-                }
-            }
-        }
-
-        if (StringUtils.isBlank(newMember.getId())) {
-            newMember.setId(UUID.randomUUID().toString());
-        }
-        if (StringUtils.isBlank(newMember.getMemberId())) {
-            newMember.setMemberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
-        }
-        newMember.setFamilyId(existingFamily.getFamilyId());
-        newMember.setTenantId(existingFamily.getTenantId());
-        boolean verified = StringUtils.isNotBlank(request.getConsentToken())
-                || Boolean.TRUE.equals(newMember.getIsVerified());
-        newMember.setIsVerified(verified);
-        newMember.setActive(true);
-        newMember.setStatus(MemberStatus.ACTIVE);
-        newMember.setConsentToken(maskOrHashConsentToken(request.getConsentToken()));
-        newMember.setConsentDate(now);
-        newMember.setEffectiveFrom(now);
-        newMember.setAuditDetails(AuditDetails.builder()
-                .createdBy(userUuid)
-                .createdTime(now)
-                .lastModifiedBy(userUuid)
-                .lastModifiedTime(now)
-                .build());
+        copyCitizenDetailsOntoMember(newMember);
+        copyRequestIdentifiersOntoMember(newMember, request);
+        boolean newlyCreatedRemoteProfile = resolveNewMemberUserUuid(newMember, existingFamily, request, requestInfo);
+        stampNewMember(newMember, existingFamily, request, requestInfo, userUuid, now);
 
         // Fix for PR parity with createFamily / 3NF member assets:
         // Ensure userUuid and tenantId are properly populated on declared properties, income, and vehicles
@@ -319,9 +229,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         joinFamilyValidator.validate(request, existingFamily);
 
         RequestInfo requestInfo = request.getRequestInfo();
-        String userUuid = requestInfo != null && requestInfo.getUserInfo() != null
-                ? requestInfo.getUserInfo().getUuid()
-                : FamilyConstants.SYSTEM_USER;
+        String userUuid = resolveActorUuid(requestInfo);
         Long now = System.currentTimeMillis();
 
         // Citizen demographics (name, mobile, gender, dob, photo) are derived from citizenDetails as the Single Source of Truth (3NF)
@@ -340,21 +248,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
             existingFamily.setMembers(new ArrayList<>());
         }
         existingFamily.getMembers().add(joinedMember);
-
-        if (request.getDocuments() != null && !request.getDocuments().isEmpty()) {
-            if (existingFamily.getDocuments() == null) {
-                existingFamily.setDocuments(new ArrayList<>());
-            }
-            for (FamilyDocument document : request.getDocuments()) {
-                FamilyDetailEnricher.enrichDocument(
-                        document,
-                        existingFamily.getFamilyId(),
-                        FamilyConstants.DOC_OWNER_FAMILY,
-                        existingFamily.getTenantId(),
-                        existingFamily.getAuditDetails());
-                existingFamily.getDocuments().add(document);
-            }
-        }
+        attachJoinDocuments(request, existingFamily);
 
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
@@ -393,9 +287,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         leaveFamilyValidator.validate(request, existingFamily);
 
         RequestInfo requestInfo = request.getRequestInfo();
-        String userUuid = requestInfo != null && requestInfo.getUserInfo() != null
-                ? requestInfo.getUserInfo().getUuid()
-                : FamilyConstants.SYSTEM_USER;
+        String userUuid = resolveActorUuid(requestInfo);
         Long now = System.currentTimeMillis();
 
         for (FamilyMember member : existingFamily.getMembers()) {
@@ -458,7 +350,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
 
         if (allMemberUuids.isEmpty()) {
             return;
@@ -527,27 +419,138 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
         if (m == null) {
             return false;
         }
-        if (m.getCitizenDetails() != null) {
-            if (m.getCitizenDetails().getDocuments() != null && !m.getCitizenDetails().getDocuments().isEmpty()) {
-                return true;
+        CitizenProfile details = m.getCitizenDetails();
+        boolean citizenSignals = details != null
+                && ((details.getDocuments() != null && !details.getDocuments().isEmpty())
+                || StringUtils.isNotBlank(details.getCaste())
+                || details.getIsSpeciallyAbled() != null);
+        return citizenSignals
+                || (m.getProperties() != null && !m.getProperties().isEmpty())
+                || (m.getIncomes() != null && !m.getIncomes().isEmpty())
+                || (m.getVehicles() != null && !m.getVehicles().isEmpty());
+    }
+
+    private String resolveActorUuid(RequestInfo requestInfo) {
+        if (requestInfo != null && requestInfo.getUserInfo() != null) {
+            return requestInfo.getUserInfo().getUuid();
+        }
+        return FamilyConstants.SYSTEM_USER;
+    }
+
+    private void copyCitizenDetailsOntoMember(FamilyMember newMember) {
+        if (newMember.getCitizenDetails() == null) {
+            return;
+        }
+        CitizenProfile profile = newMember.getCitizenDetails();
+        if (StringUtils.isBlank(newMember.getName()) && StringUtils.isNotBlank(profile.getName())) {
+            newMember.setName(profile.getName());
+        }
+        if (StringUtils.isBlank(newMember.getMobileNumber()) && StringUtils.isNotBlank(profile.getMobileNumber())) {
+            newMember.setMobileNumber(profile.getMobileNumber());
+        }
+        if (StringUtils.isBlank(newMember.getGender()) && StringUtils.isNotBlank(profile.getGender())) {
+            newMember.setGender(profile.getGender());
+        }
+        if (newMember.getDob() == null && profile.getDob() != null) {
+            newMember.setDob(profile.getDob());
+        }
+        if (StringUtils.isBlank(newMember.getPhoto()) && StringUtils.isNotBlank(profile.getPhoto())) {
+            newMember.setPhoto(profile.getPhoto());
+        }
+        if (StringUtils.isBlank(newMember.getUserUuid()) && StringUtils.isNotBlank(profile.getUuid())) {
+            newMember.setUserUuid(profile.getUuid());
+        }
+    }
+
+    private void copyRequestIdentifiersOntoMember(FamilyMember newMember, AddMemberRequest request) {
+        if (StringUtils.isBlank(newMember.getUserUuid()) && StringUtils.isNotBlank(request.getUserUuid())) {
+            newMember.setUserUuid(request.getUserUuid());
+        }
+        if (StringUtils.isBlank(newMember.getRelationshipWithHead()) && StringUtils.isNotBlank(request.getRelationshipWithHead())) {
+            newMember.setRelationshipWithHead(request.getRelationshipWithHead());
+        }
+    }
+
+    private boolean resolveNewMemberUserUuid(FamilyMember newMember, Family existingFamily,
+                                             AddMemberRequest request, RequestInfo requestInfo) {
+        if (StringUtils.isNotBlank(newMember.getUserUuid()) || StringUtils.isBlank(newMember.getMobileNumber())) {
+            return false;
+        }
+        boolean newlyCreatedRemoteProfile = false;
+        List<CitizenProfile> profiles = userClient.searchUsersByMobile(newMember.getMobileNumber(), request.getTenantId(), requestInfo);
+        if (profiles != null && !profiles.isEmpty()) {
+            newMember.setUserUuid(profiles.get(0).getUuid());
+        } else {
+            CitizenProfile created = userClient.createCitizenProfile(buildProfileForCreate(newMember, request.getTenantId()), requestInfo);
+            if (created == null || StringUtils.isBlank(created.getUuid())) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Unable to create citizen profile for new member");
             }
-            if (StringUtils.isNotBlank(m.getCitizenDetails().getCaste())) {
-                return true;
+            newMember.setUserUuid(created.getUuid());
+            newlyCreatedRemoteProfile = true;
+        }
+        assertMemberExclusivity(newMember, existingFamily);
+        return newlyCreatedRemoteProfile;
+    }
+
+    private void assertMemberExclusivity(FamilyMember newMember, Family existingFamily) {
+        if (existingFamily.getMembers() != null) {
+            boolean alreadyActive = existingFamily.getMembers().stream()
+                    .anyMatch(m -> newMember.getUserUuid().equals(m.getUserUuid()) && Boolean.TRUE.equals(m.getActive()));
+            if (alreadyActive) {
+                throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                        "Citizen is already an active member of family " + existingFamily.getFamilyId());
             }
-            if (m.getCitizenDetails().getIsSpeciallyAbled() != null) {
-                return true;
+        }
+        List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(newMember.getUserUuid());
+        for (String activeFamId : activeFamilyIds) {
+            if (!activeFamId.equals(existingFamily.getFamilyId())) {
+                throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                        "Citizen " + newMember.getUserUuid() + " already belongs to active family: " + activeFamId);
             }
         }
-        if (m.getProperties() != null && !m.getProperties().isEmpty()) {
-            return true;
+    }
+
+    private void stampNewMember(FamilyMember newMember, Family existingFamily, AddMemberRequest request,
+                                RequestInfo requestInfo, String userUuid, Long now) {
+        if (StringUtils.isBlank(newMember.getId())) {
+            newMember.setId(UUID.randomUUID().toString());
         }
-        if (m.getIncomes() != null && !m.getIncomes().isEmpty()) {
-            return true;
+        if (StringUtils.isBlank(newMember.getMemberId())) {
+            newMember.setMemberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()));
         }
-        if (m.getVehicles() != null && !m.getVehicles().isEmpty()) {
-            return true;
+        newMember.setFamilyId(existingFamily.getFamilyId());
+        newMember.setTenantId(existingFamily.getTenantId());
+        newMember.setIsVerified(StringUtils.isNotBlank(request.getConsentToken())
+                || Boolean.TRUE.equals(newMember.getIsVerified()));
+        newMember.setActive(true);
+        newMember.setStatus(MemberStatus.ACTIVE);
+        newMember.setConsentToken(maskOrHashConsentToken(request.getConsentToken()));
+        newMember.setConsentDate(now);
+        newMember.setEffectiveFrom(now);
+        newMember.setAuditDetails(AuditDetails.builder()
+                .createdBy(userUuid)
+                .createdTime(now)
+                .lastModifiedBy(userUuid)
+                .lastModifiedTime(now)
+                .build());
+    }
+
+    private void attachJoinDocuments(JoinFamilyRequest request, Family existingFamily) {
+        if (request.getDocuments() == null || request.getDocuments().isEmpty()) {
+            return;
         }
-        return false;
+        if (existingFamily.getDocuments() == null) {
+            existingFamily.setDocuments(new ArrayList<>());
+        }
+        for (FamilyDocument document : request.getDocuments()) {
+            FamilyDetailEnricher.enrichDocument(
+                    document,
+                    existingFamily.getFamilyId(),
+                    FamilyConstants.DOC_OWNER_FAMILY,
+                    existingFamily.getTenantId(),
+                    existingFamily.getAuditDetails());
+            existingFamily.getDocuments().add(document);
+        }
     }
 
     private void mergeRequestedMemberAssets(FamilyMember newMember, AddMemberRequest request) {
@@ -572,15 +575,15 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                                            String actorUuid,
                                            Long now,
                                            RequestInfo requestInfo) {
-        return FamilyMember.builder()
+        FamilyMember.FamilyMemberBuilder builder = FamilyMember.builder()
                 .id(UUID.randomUUID().toString())
                 .memberId(generateMemberIdOrDefault(requestInfo, existingFamily.getTenantId()))
                 .familyId(existingFamily.getFamilyId())
                 .tenantId(existingFamily.getTenantId())
                 .userUuid(request.getApplicantUserUuid())
-                .name(profile != null && StringUtils.isNotBlank(profile.getName()) ? profile.getName() : null)
-                .mobileNumber(profile != null && StringUtils.isNotBlank(profile.getMobileNumber()) ? profile.getMobileNumber() : null)
-                .gender(profile != null && StringUtils.isNotBlank(profile.getGender()) ? profile.getGender() : null)
+                .name(nonBlankOrNull(profile != null ? profile.getName() : null))
+                .mobileNumber(nonBlankOrNull(profile != null ? profile.getMobileNumber() : null))
+                .gender(nonBlankOrNull(profile != null ? profile.getGender() : null))
                 .dob(profile != null ? profile.getDob() : null)
                 .photo(profile != null ? profile.getPhoto() : null)
                 .relationshipWithHead(request.getRelationshipWithHead())
@@ -591,42 +594,57 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .consentToken(maskOrHashConsentToken(request.getTxnId()))
                 .consentDate(now)
                 .effectiveFrom(now)
-                .residingInIndia(requestedMemberDetails != null ? requestedMemberDetails.getResidingInIndia() : null)
-                .maritalStatus(requestedMemberDetails != null ? requestedMemberDetails.getMaritalStatus() : null)
-                .isVoterInState(requestedMemberDetails != null ? requestedMemberDetails.getIsVoterInState() : null)
-                .voterIdNumber(requestedMemberDetails != null ? requestedMemberDetails.getVoterIdNumber() : null)
-                .voterIdDocFilestoreId(requestedMemberDetails != null ? requestedMemberDetails.getVoterIdDocFilestoreId() : null)
-                .voterIdIssueDate(requestedMemberDetails != null ? requestedMemberDetails.getVoterIdIssueDate() : null)
-                .voterElectoralRegistrationOfficer(requestedMemberDetails != null ? requestedMemberDetails.getVoterElectoralRegistrationOfficer() : null)
-                .isDivyang(requestedMemberDetails != null ? requestedMemberDetails.getIsDivyang() : null)
-                .divyangType(requestedMemberDetails != null ? requestedMemberDetails.getDivyangType() : null)
-                .divyangPercentage(requestedMemberDetails != null ? requestedMemberDetails.getDivyangPercentage() : null)
-                .divyangDocFilestoreId(requestedMemberDetails != null ? requestedMemberDetails.getDivyangDocFilestoreId() : null)
-                .divyangCertificateIssuedBy(requestedMemberDetails != null ? requestedMemberDetails.getDivyangCertificateIssuedBy() : null)
-                .divyangCertificateValidity(requestedMemberDetails != null ? requestedMemberDetails.getDivyangCertificateValidity() : null)
-                .bankDetails(requestedMemberDetails != null && !CollectionUtils.isEmpty(requestedMemberDetails.getBankDetails())
-                        ? requestedMemberDetails.getBankDetails() : new ArrayList<>())
-                .agricultureLandDetails(requestedMemberDetails != null && !CollectionUtils.isEmpty(requestedMemberDetails.getAgricultureLandDetails())
-                        ? requestedMemberDetails.getAgricultureLandDetails() : new ArrayList<>())
-                .educationalDetails(requestedMemberDetails != null && !CollectionUtils.isEmpty(requestedMemberDetails.getEducationalDetails())
-                        ? requestedMemberDetails.getEducationalDetails() : new ArrayList<>())
-                .pobDetails(requestedMemberDetails != null && !CollectionUtils.isEmpty(requestedMemberDetails.getPobDetails())
-                        ? requestedMemberDetails.getPobDetails() : new ArrayList<>())
-                .relationDetails(requestedMemberDetails != null && !CollectionUtils.isEmpty(requestedMemberDetails.getRelationDetails())
-                        ? requestedMemberDetails.getRelationDetails() : new ArrayList<>())
-                .documents(requestedMemberDetails != null && !CollectionUtils.isEmpty(requestedMemberDetails.getDocuments())
-                        ? requestedMemberDetails.getDocuments() : new ArrayList<>())
                 .citizenDetails(profile)
-                .properties(!CollectionUtils.isEmpty(request.getProperties()) ? request.getProperties() : new ArrayList<>())
-                .incomes(!CollectionUtils.isEmpty(request.getIncomes()) ? request.getIncomes() : new ArrayList<>())
-                .vehicles(!CollectionUtils.isEmpty(request.getVehicles()) ? request.getVehicles() : new ArrayList<>())
+                .properties(copyOrEmpty(request.getProperties()))
+                .incomes(copyOrEmpty(request.getIncomes()))
+                .vehicles(copyOrEmpty(request.getVehicles()))
                 .auditDetails(AuditDetails.builder()
                         .createdBy(actorUuid)
                         .createdTime(now)
                         .lastModifiedBy(actorUuid)
                         .lastModifiedTime(now)
-                        .build())
-                .build();
+                        .build());
+        applyRequestedMemberDetails(builder, requestedMemberDetails);
+        return builder.build();
+    }
+
+    private void applyRequestedMemberDetails(FamilyMember.FamilyMemberBuilder builder, FamilyMember requested) {
+        if (requested == null) {
+            builder.bankDetails(new ArrayList<>())
+                    .agricultureLandDetails(new ArrayList<>())
+                    .educationalDetails(new ArrayList<>())
+                    .pobDetails(new ArrayList<>())
+                    .relationDetails(new ArrayList<>())
+                    .documents(new ArrayList<>());
+            return;
+        }
+        builder.residingInIndia(requested.getResidingInIndia())
+                .maritalStatus(requested.getMaritalStatus())
+                .isVoterInState(requested.getIsVoterInState())
+                .voterIdNumber(requested.getVoterIdNumber())
+                .voterIdDocFilestoreId(requested.getVoterIdDocFilestoreId())
+                .voterIdIssueDate(requested.getVoterIdIssueDate())
+                .voterElectoralRegistrationOfficer(requested.getVoterElectoralRegistrationOfficer())
+                .isDivyang(requested.getIsDivyang())
+                .divyangType(requested.getDivyangType())
+                .divyangPercentage(requested.getDivyangPercentage())
+                .divyangDocFilestoreId(requested.getDivyangDocFilestoreId())
+                .divyangCertificateIssuedBy(requested.getDivyangCertificateIssuedBy())
+                .divyangCertificateValidity(requested.getDivyangCertificateValidity())
+                .bankDetails(copyOrEmpty(requested.getBankDetails()))
+                .agricultureLandDetails(copyOrEmpty(requested.getAgricultureLandDetails()))
+                .educationalDetails(copyOrEmpty(requested.getEducationalDetails()))
+                .pobDetails(copyOrEmpty(requested.getPobDetails()))
+                .relationDetails(copyOrEmpty(requested.getRelationDetails()))
+                .documents(copyOrEmpty(requested.getDocuments()));
+    }
+
+    private String nonBlankOrNull(String value) {
+        return StringUtils.isNotBlank(value) ? value : null;
+    }
+
+    private <T> List<T> copyOrEmpty(List<T> values) {
+        return !CollectionUtils.isEmpty(values) ? values : new ArrayList<>();
     }
 
     private CitizenProfile buildProfileForCreate(FamilyMember member, String tenantId) {

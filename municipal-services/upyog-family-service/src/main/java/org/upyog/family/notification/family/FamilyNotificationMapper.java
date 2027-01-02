@@ -59,16 +59,6 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
         return fromInternal(request);
     }
 
-    /**
-     * @param request family event published on the create or update topic
-     * @return context when the event is a workflow transition with at least one recipient
-     * @deprecated use {@link #map(FamilyRequest)}
-     */
-    @Deprecated
-    public Optional<NotificationContext> from(FamilyRequest request) {
-        return map(request);
-    }
-
     private Optional<NotificationContext> fromInternal(FamilyRequest request) {
         if (request == null || request.getFamily() == null) {
             return Optional.empty();
@@ -129,27 +119,27 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
         String applicantUuid = applicantUuid(requestInfo);
         if (family.getMembers() != null) {
             for (FamilyMember member : family.getMembers()) {
-                if (member == null || Boolean.FALSE.equals(member.getActive())) {
-                    continue;
-                }
-                if (!matchesScope(member, family, applicantUuid, scope)) {
-                    continue;
-                }
-                if (StringUtils.isBlank(member.getUserUuid()) && StringUtils.isBlank(member.getMobileNumber())) {
-                    continue;
-                }
-                String name = StringUtils.defaultString(member.getName());
-                recipients.add(NotificationRecipient.builder()
-                        .userUuid(member.getUserUuid())
-                        .name(name)
-                        .mobileNumber(member.getMobileNumber())
-                        .audience(NotificationRecipientAudience.CITIZEN)
-                        .build());
+                addMemberRecipientIfEligible(recipients, member, family, applicantUuid, scope);
             }
         }
         appendEmployeeActor(recipients, scope, requestInfo);
         appendWorkflowAssignees(recipients, workflow);
         return enrich(recipients, requestInfo);
+    }
+
+    private void addMemberRecipientIfEligible(List<NotificationRecipient> recipients, FamilyMember member,
+                                              Family family, String applicantUuid, NotificationRecipientScope scope) {
+        if (member == null || Boolean.FALSE.equals(member.getActive())
+                || !matchesScope(member, family, applicantUuid, scope)
+                || (StringUtils.isBlank(member.getUserUuid()) && StringUtils.isBlank(member.getMobileNumber()))) {
+            return;
+        }
+        recipients.add(NotificationRecipient.builder()
+                .userUuid(member.getUserUuid())
+                .name(StringUtils.defaultString(member.getName()))
+                .mobileNumber(member.getMobileNumber())
+                .audience(NotificationRecipientAudience.CITIZEN)
+                .build());
     }
 
     private void appendEmployeeActor(List<NotificationRecipient> recipients, NotificationRecipientScope scope,

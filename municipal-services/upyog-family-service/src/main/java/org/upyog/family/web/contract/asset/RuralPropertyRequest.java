@@ -199,44 +199,49 @@ public class RuralPropertyRequest {
         }
 
         target.setLocalityType(AssetConstants.LOCALITY_TYPE_RURAL);
+        applyRuralFieldOverrides(target);
+        attachRuralDetail(target);
+        return target;
+    }
 
+    private void applyRuralFieldOverrides(UserProperty target) {
+        applyRuralOwnershipOverride(target);
+        if (this.declarationConfirmed != null) {
+            target.setDeclarationConfirmed(this.declarationConfirmed);
+        }
+        if (StringUtils.isNotBlank(this.status)) {
+            target.setStatus(this.status);
+        }
+        if (this.additionalDetails != null) {
+            target.setAdditionalDetails(this.additionalDetails);
+        }
+        if (this.document != null) {
+            target.setDocument(this.document);
+        }
+        if (this.owners != null && !this.owners.isEmpty()) {
+            target.setOwners(this.owners);
+        }
+    }
+
+    private void applyRuralOwnershipOverride(UserProperty target) {
         if (StringUtils.isNotBlank(this.ownershipType)) {
             target.setOwnershipType(this.ownershipType);
         } else if (StringUtils.isBlank(target.getOwnershipType())) {
             target.setOwnershipType("INDIVIDUAL");
         }
+    }
 
-        if (this.declarationConfirmed != null) {
-            target.setDeclarationConfirmed(this.declarationConfirmed);
-        }
-
-        if (StringUtils.isNotBlank(this.status)) {
-            target.setStatus(this.status);
-        }
-
-        if (this.additionalDetails != null) {
-            target.setAdditionalDetails(this.additionalDetails);
-        }
-
-        if (this.document != null) {
-            target.setDocument(this.document);
-        }
-
-        if (this.owners != null && !this.owners.isEmpty()) {
-            target.setOwners(this.owners);
-        }
-
+    private void attachRuralDetail(UserProperty target) {
         RuralPropertyDetail effectiveRural = this.ruralProperty != null ? this.ruralProperty : target.getRuralPropertyDetail();
-        if (effectiveRural != null) {
-            if (StringUtils.isBlank(effectiveRural.getTenantId())) {
-                effectiveRural.setTenantId(target.getTenantId());
-            }
-            if (StringUtils.isBlank(effectiveRural.getPropertyRecordId())) {
-                effectiveRural.setPropertyRecordId(target.getId());
-            }
-            target.setRuralPropertyDetail(effectiveRural);
+        if (effectiveRural == null) {
+            return;
         }
-
-        return target;
+        if (StringUtils.isBlank(effectiveRural.getTenantId())) {
+            effectiveRural.setTenantId(target.getTenantId());
+        }
+        if (StringUtils.isBlank(effectiveRural.getPropertyRecordId())) {
+            effectiveRural.setPropertyRecordId(target.getId());
+        }
+        target.setRuralPropertyDetail(effectiveRural);
     }
 }

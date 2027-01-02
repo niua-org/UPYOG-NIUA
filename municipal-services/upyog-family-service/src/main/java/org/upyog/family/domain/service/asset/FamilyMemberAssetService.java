@@ -17,7 +17,6 @@ import org.upyog.family.domain.model.asset.UserProperty;
 import org.upyog.family.domain.model.asset.UserVehicle;
 import org.upyog.family.persistence.repository.FamilyMemberDetailRepository;
 import org.upyog.family.persistence.repository.IdGenRepository;
-import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.persistence.repository.UserPropertyRepository;
 import org.upyog.family.persistence.repository.UserVehicleRepository;
@@ -59,7 +58,6 @@ public class FamilyMemberAssetService {
     private final AssetAuthorizationService assetAuthorizationService;
     private final IdGenRepository idGenRepository;
     private final UrbanPropertyService urbanPropertyService;
-    private final UserClient userClient;
     private final FamilyMemberDetailRepository memberDetailRepository;
 
     /**
@@ -71,7 +69,6 @@ public class FamilyMemberAssetService {
      * @param assetAuthorizationService asset authorization service
      * @param idGenRepository           ID generator repository
      * @param urbanPropertyService      urban property consent service
-     * @param userClient                user service integration client
      * @param memberDetailRepository    read-only repository for member detail collections
      */
     @Autowired
@@ -81,7 +78,6 @@ public class FamilyMemberAssetService {
                                     AssetAuthorizationService assetAuthorizationService,
                                     IdGenRepository idGenRepository,
                                     UrbanPropertyService urbanPropertyService,
-                                    UserClient userClient,
                                     FamilyMemberDetailRepository memberDetailRepository) {
         this.propertyRepository = Objects.requireNonNull(propertyRepository, "propertyRepository must not be null");
         this.incomeRepository = Objects.requireNonNull(incomeRepository, "incomeRepository must not be null");
@@ -89,7 +85,6 @@ public class FamilyMemberAssetService {
         this.assetAuthorizationService = Objects.requireNonNull(assetAuthorizationService, "assetAuthorizationService must not be null");
         this.idGenRepository = Objects.requireNonNull(idGenRepository, "idGenRepository must not be null");
         this.urbanPropertyService = Objects.requireNonNull(urbanPropertyService, "urbanPropertyService must not be null");
-        this.userClient = Objects.requireNonNull(userClient, "userClient must not be null");
         this.memberDetailRepository = Objects.requireNonNull(memberDetailRepository, "memberDetailRepository must not be null");
     }
 
@@ -105,22 +100,29 @@ public class FamilyMemberAssetService {
         if (CollectionUtils.isEmpty(members)) {
             return;
         }
-        String actorUuid = (requestInfo != null && requestInfo.getUserInfo() != null
-                && StringUtils.isNotBlank(requestInfo.getUserInfo().getUuid()))
-                ? requestInfo.getUserInfo().getUuid().trim()
-                : AssetConstants.SYSTEM_USER_UUID;
-
+        String actorUuid = resolvePersistActorUuid(requestInfo);
         for (FamilyMember member : members) {
-            if (member == null || StringUtils.isBlank(member.getUserUuid())) {
-                continue;
-            }
-            String userUuid = member.getUserUuid().trim();
-            String effectiveTenant = StringUtils.isNotBlank(member.getTenantId()) ? member.getTenantId() : tenantId;
-
-            persistProperties(member.getProperties(), userUuid, effectiveTenant, actorUuid, requestInfo);
-            persistIncomes(member.getIncomes(), userUuid, effectiveTenant, actorUuid, requestInfo);
-            persistVehicles(member.getVehicles(), userUuid, effectiveTenant, actorUuid, requestInfo);
+            persistAssetsForMember(member, tenantId, actorUuid, requestInfo);
         }
+    }
+
+    private String resolvePersistActorUuid(RequestInfo requestInfo) {
+        if (requestInfo != null && requestInfo.getUserInfo() != null
+                && StringUtils.isNotBlank(requestInfo.getUserInfo().getUuid())) {
+            return requestInfo.getUserInfo().getUuid().trim();
+        }
+        return AssetConstants.SYSTEM_USER_UUID;
+    }
+
+    private void persistAssetsForMember(FamilyMember member, String tenantId, String actorUuid, RequestInfo requestInfo) {
+        if (member == null || StringUtils.isBlank(member.getUserUuid())) {
+            return;
+        }
+        String userUuid = member.getUserUuid().trim();
+        String effectiveTenant = StringUtils.isNotBlank(member.getTenantId()) ? member.getTenantId() : tenantId;
+        persistProperties(member.getProperties(), userUuid, effectiveTenant, actorUuid, requestInfo);
+        persistIncomes(member.getIncomes(), userUuid, effectiveTenant, actorUuid, requestInfo);
+        persistVehicles(member.getVehicles(), userUuid, effectiveTenant, actorUuid, requestInfo);
     }
 
     /**
@@ -147,14 +149,14 @@ public class FamilyMemberAssetService {
                 .map(FamilyMember::getUserUuid)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         List<String> memberIds = families.stream()
                 .filter(f -> f != null && f.getMembers() != null)
                 .flatMap(f -> f.getMembers().stream())
                 .map(this::resolveMemberKey)
                 .filter(StringUtils::isNotBlank)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         if (memberIds.isEmpty()) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                     FamilyConstants.MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION);
@@ -183,58 +185,78 @@ public class FamilyMemberAssetService {
         Map<String, List<FamilyMemberRelationDetail>> relationsByMember = safeMap(
                 memberDetailRepository.findRelationDetailsByMemberIds(memberIds));
 
-        Map<String, UserDocument> hydratedDocs = hydrateReferencedDocuments(
-                propsByUser, incomesByUser, vehiclesByUser, families.get(0).getTenantId(), requestInfo);
+        Map<String, UserDocument> hydratedDocs = hydrateReferencedDocuments(propsByUser, incomesByUser, vehiclesByUser);
+        MemberHydrationBundles bundles = new MemberHydrationBundles(propsByUser, incomesByUser, vehiclesByUser,
+                banksByMember, agriByMember, eduByMember, pobByMember, relationsByMember, hydratedDocs);
+        hydrateAllFamilyMembers(families, bundles);
+    }
 
+    private void hydrateAllFamilyMembers(List<Family> families, MemberHydrationBundles bundles) {
+        for (FamilyMember member : collectMembers(families)) {
+            hydrateSingleMemberAssets(member, bundles);
+        }
+    }
+
+    private List<FamilyMember> collectMembers(List<Family> families) {
+        List<FamilyMember> members = new ArrayList<>();
         for (Family family : families) {
-            if (family.getMembers() == null) {
-                continue;
+            if (family != null && family.getMembers() != null) {
+                members.addAll(family.getMembers());
             }
-            for (FamilyMember member : family.getMembers()) {
-                if (member == null) {
-                    continue;
-                }
-                String uuid = member.getUserUuid();
-                if (StringUtils.isNotBlank(uuid)) {
-                    List<UserProperty> dbProps = propsByUser.get(uuid);
-                    if (!CollectionUtils.isEmpty(dbProps)) {
-                        member.setProperties(dbProps.stream()
-                                .map(p -> toContractProperty(p, hydratedDocs))
-                                .collect(Collectors.toList()));
-                    }
-                    List<UserIncome> dbIncomes = incomesByUser.get(uuid);
-                    if (!CollectionUtils.isEmpty(dbIncomes)) {
-                        member.setIncomes(dbIncomes.stream()
-                                .map(inc -> toContractIncome(inc, hydratedDocs))
-                                .collect(Collectors.toList()));
-                    }
-                    List<UserVehicle> dbVehicles = vehiclesByUser.get(uuid);
-                    if (!CollectionUtils.isEmpty(dbVehicles)) {
-                        member.setVehicles(dbVehicles.stream()
-                                .map(v -> toContractVehicle(v, hydratedDocs))
-                                .collect(Collectors.toList()));
-                    }
-                }
-                String memberKey = resolveMemberKey(member);
-                if (StringUtils.isNotBlank(memberKey)) {
-                    if (!CollectionUtils.isEmpty(banksByMember.get(memberKey))) {
-                        member.setBankDetails(banksByMember.get(memberKey));
-                    }
-                    if (!CollectionUtils.isEmpty(agriByMember.get(memberKey))) {
-                        member.setAgricultureLandDetails(agriByMember.get(memberKey));
-                    }
-                    if (!CollectionUtils.isEmpty(eduByMember.get(memberKey))) {
-                        member.setEducationalDetails(eduByMember.get(memberKey));
-                    }
-                    if (!CollectionUtils.isEmpty(pobByMember.get(memberKey))) {
-                        member.setPobDetails(pobByMember.get(memberKey));
-                    }
-                    if (!CollectionUtils.isEmpty(relationsByMember.get(memberKey))) {
-                        member.setRelationDetails(relationsByMember.get(memberKey));
-                    }
-                }
-                hydrateRelationDeathCertFilestoreIds(member);
-            }
+        }
+        return members;
+    }
+
+    private void hydrateSingleMemberAssets(FamilyMember member, MemberHydrationBundles bundles) {
+        if (member == null) {
+            return;
+        }
+        String uuid = member.getUserUuid();
+        if (StringUtils.isNotBlank(uuid)) {
+            assignAssetLists(member, bundles.propsByUser().get(uuid), bundles.incomesByUser().get(uuid),
+                    bundles.vehiclesByUser().get(uuid), bundles.hydratedDocs());
+        }
+        String memberKey = resolveMemberKey(member);
+        if (StringUtils.isNotBlank(memberKey)) {
+            assignDetailLists(member, memberKey, bundles.banksByMember(), bundles.agriByMember(), bundles.eduByMember(),
+                    bundles.pobByMember(), bundles.relationsByMember());
+        }
+        hydrateRelationDeathCertFilestoreIds(member);
+    }
+
+    private void assignAssetLists(FamilyMember member, List<UserProperty> dbProps, List<UserIncome> dbIncomes,
+                                  List<UserVehicle> dbVehicles, Map<String, UserDocument> hydratedDocs) {
+        if (!CollectionUtils.isEmpty(dbProps)) {
+            member.setProperties(dbProps.stream().map(p -> toContractProperty(p, hydratedDocs)).toList());
+        }
+        if (!CollectionUtils.isEmpty(dbIncomes)) {
+            member.setIncomes(dbIncomes.stream().map(inc -> toContractIncome(inc, hydratedDocs)).toList());
+        }
+        if (!CollectionUtils.isEmpty(dbVehicles)) {
+            member.setVehicles(dbVehicles.stream().map(v -> toContractVehicle(v, hydratedDocs)).toList());
+        }
+    }
+
+    private void assignDetailLists(FamilyMember member, String memberKey,
+                                   Map<String, List<FamilyMemberBankDetail>> banksByMember,
+                                   Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember,
+                                   Map<String, List<FamilyMemberEducationalDetail>> eduByMember,
+                                   Map<String, List<FamilyMemberPobDetail>> pobByMember,
+                                   Map<String, List<FamilyMemberRelationDetail>> relationsByMember) {
+        if (!CollectionUtils.isEmpty(banksByMember.get(memberKey))) {
+            member.setBankDetails(banksByMember.get(memberKey));
+        }
+        if (!CollectionUtils.isEmpty(agriByMember.get(memberKey))) {
+            member.setAgricultureLandDetails(agriByMember.get(memberKey));
+        }
+        if (!CollectionUtils.isEmpty(eduByMember.get(memberKey))) {
+            member.setEducationalDetails(eduByMember.get(memberKey));
+        }
+        if (!CollectionUtils.isEmpty(pobByMember.get(memberKey))) {
+            member.setPobDetails(pobByMember.get(memberKey));
+        }
+        if (!CollectionUtils.isEmpty(relationsByMember.get(memberKey))) {
+            member.setRelationDetails(relationsByMember.get(memberKey));
         }
     }
 
@@ -253,25 +275,33 @@ public class FamilyMemberAssetService {
         List<FamilyDocument> deathDocs = member.getDocuments().stream()
                 .filter(d -> d != null && FamilyConstants.DOC_OWNER_DEATH_CERT.equalsIgnoreCase(d.getOwnerType())
                         && StringUtils.isNotBlank(d.getFilestoreId()))
-                .collect(Collectors.toList());
+                .toList();
         if (deathDocs.isEmpty()) {
             return;
         }
         for (FamilyMemberRelationDetail rel : member.getRelationDetails()) {
-            if (rel == null || StringUtils.isNotBlank(rel.getDeathCertificateFilestoreId())) {
-                continue;
-            }
-            for (FamilyDocument doc : deathDocs) {
-                String relId = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_ID);
-                String relType = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_TYPE);
-                boolean idMatch = StringUtils.isNotBlank(relId) && relId.equals(rel.getId());
-                boolean typeMatch = StringUtils.isNotBlank(relType) && relType.equalsIgnoreCase(rel.getRelationType());
-                if (idMatch || typeMatch || (relId == null && relType == null && Boolean.FALSE.equals(rel.getIsAlive()))) {
-                    rel.setDeathCertificateFilestoreId(doc.getFilestoreId());
-                    break;
-                }
+            assignDeathCertificateIfMissing(rel, deathDocs);
+        }
+    }
+
+    private void assignDeathCertificateIfMissing(FamilyMemberRelationDetail rel, List<FamilyDocument> deathDocs) {
+        if (rel == null || StringUtils.isNotBlank(rel.getDeathCertificateFilestoreId())) {
+            return;
+        }
+        for (FamilyDocument doc : deathDocs) {
+            if (matchesRelationDeathDoc(rel, doc)) {
+                rel.setDeathCertificateFilestoreId(doc.getFilestoreId());
+                return;
             }
         }
+    }
+
+    private boolean matchesRelationDeathDoc(FamilyMemberRelationDetail rel, FamilyDocument doc) {
+        String relId = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_ID);
+        String relType = extractMetaField(doc.getAdditionalDetails(), FamilyConstants.META_KEY_RELATION_TYPE);
+        boolean idMatch = StringUtils.isNotBlank(relId) && relId.equals(rel.getId());
+        boolean typeMatch = StringUtils.isNotBlank(relType) && relType.equalsIgnoreCase(rel.getRelationType());
+        return idMatch || typeMatch || (relId == null && relType == null && Boolean.FALSE.equals(rel.getIsAlive()));
     }
 
     private String extractMetaField(Object additionalDetails, String key) {
@@ -302,113 +332,143 @@ public class FamilyMemberAssetService {
                 continue;
             }
             UserProperty prop = toDomainProperty(cp, userUuid, tenantId);
-            boolean isNewUrbanLink = false;
-
-            if (StringUtils.isBlank(prop.getId())) {
-                if (prop.getUrbanPropertyDetail() != null
-                        && StringUtils.isNotBlank(prop.getUrbanPropertyDetail().getUpyogPropertyId())) {
-                    String existingId = propertyRepository.findUrbanPropertyId(
-                            userUuid, prop.getUrbanPropertyDetail().getUpyogPropertyId());
-                    if (existingId != null) {
-                        prop.setId(existingId);
-                    } else {
-                        isNewUrbanLink = true;
-                    }
-                } else if (prop.getRuralPropertyDetail() != null
-                        && StringUtils.isNotBlank(prop.getRuralPropertyDetail().getPropertyId())) {
-                    String existingId = propertyRepository.findRuralPropertyIdByPropertyId(
-                            userUuid, prop.getRuralPropertyDetail().getPropertyId());
-                    if (existingId != null) {
-                        prop.setId(existingId);
-                    }
-                } else if (prop.getRuralPropertyDetail() != null
-                        && StringUtils.isNotBlank(prop.getRuralPropertyDetail().getSurveyNumber())) {
-                    String existingId = propertyRepository.findRuralPropertyId(
-                            userUuid, prop.getRuralPropertyDetail().getSurveyNumber());
-                    if (existingId != null) {
-                        prop.setId(existingId);
-                    }
-                }
-                if (StringUtils.isBlank(prop.getId())) {
-                    prop.setId(UUID.randomUUID().toString());
-                }
-            } else {
-                String existingOwner = propertyRepository.findUserUuidByPropertyId(prop.getId());
-                if (existingOwner != null && !existingOwner.equals(userUuid)) {
-                    log.warn("[FAMILY-ASSET-SERVICE] Cross-user property access blocked for ID {}", prop.getId());
-                    prop.setId(UUID.randomUUID().toString());
-                    isNewUrbanLink = prop.getUrbanPropertyDetail() != null;
-                }
-            }
-
-            prop.setUserUuid(userUuid);
-            prop.setTenantId(StringUtils.isNotBlank(prop.getTenantId()) ? prop.getTenantId() : tenantId);
-            if (StringUtils.isBlank(prop.getStatus())) {
-                prop.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-            }
-            prop.setCreatedBy(actorUuid);
-            prop.setLastModifiedBy(actorUuid);
-
-            if (assetAuthorizationService != null) {
-                String docId = assetAuthorizationService.persistAssetDocument(
-                        prop.getDocument(), userUuid, prop.getTenantId(),
-                        AssetConstants.DOC_REF_TYPE_PROPERTY, prop.getId(), actorUuid, requestInfo);
-                if (StringUtils.isNotBlank(docId)) {
-                    prop.setDocumentId(docId);
-                }
-            }
-
-            if (AssetConstants.LOCALITY_TYPE_URBAN.equalsIgnoreCase(prop.getLocalityType())
-                    && prop.getUrbanPropertyDetail() != null) {
-                UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
-                if (isNewUrbanLink && StringUtils.isNotBlank(prop.getConsentToken()) && urbanPropertyService != null) {
-                    boolean consumed = urbanPropertyService.consumeConsentToken(
-                            urban.getUpyogPropertyId(), prop.getConsentToken(), actorUuid, prop.getTenantId());
-                    if (!consumed) {
-                        throw new CustomException(AssetConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
-                                AssetConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
-                    }
-                }
-                urban.setPropertyRecordId(prop.getId());
-                urban.setUserUuid(userUuid);
-                urban.setTenantId(prop.getTenantId());
-                urban.setCreatedBy(actorUuid);
-                urban.setLastModifiedBy(actorUuid);
-            }
-
-            if (AssetConstants.LOCALITY_TYPE_RURAL.equalsIgnoreCase(prop.getLocalityType())
-                    && prop.getRuralPropertyDetail() != null) {
-                RuralPropertyDetail rural = prop.getRuralPropertyDetail();
-                if (StringUtils.isBlank(rural.getPropertyId()) && idGenRepository != null) {
-                    try {
-                        rural.setPropertyId(idGenRepository.generateRuralPropertyId(requestInfo, prop.getTenantId()));
-                    } catch (Exception e) {
-                        log.warn("[FAMILY-ASSET-SERVICE] Failed to generate rural property ID: {}", e.getMessage());
-                    }
-                }
-                rural.setPropertyRecordId(prop.getId());
-                rural.setUserUuid(userUuid);
-                rural.setTenantId(prop.getTenantId());
-                rural.setCreatedBy(actorUuid);
-                rural.setLastModifiedBy(actorUuid);
-            }
-
-            if (!CollectionUtils.isEmpty(prop.getOwners())) {
-                for (PropertyOwner owner : prop.getOwners()) {
-                    if (owner == null) {
-                        continue;
-                    }
-                    if (StringUtils.isBlank(owner.getId())) {
-                        owner.setId(UUID.randomUUID().toString());
-                    }
-                    owner.setPropertyId(prop.getId());
-                    owner.setTenantId(prop.getTenantId());
-                    owner.setCreatedBy(actorUuid);
-                    owner.setLastModifiedBy(actorUuid);
-                }
-            }
-
+            boolean isNewUrbanLink = resolvePersistedPropertyId(prop, userUuid);
+            stampPropertyAudit(prop, userUuid, tenantId, actorUuid);
+            persistPropertyDocument(prop, userUuid, actorUuid, requestInfo);
+            applyUrbanPropertyLink(prop, isNewUrbanLink, userUuid, actorUuid);
+            applyRuralPropertyLink(prop, userUuid, actorUuid, requestInfo);
+            stampPropertyOwners(prop, actorUuid);
             propertyRepository.saveProperty(prop);
+        }
+    }
+
+    private boolean resolvePersistedPropertyId(UserProperty prop, String userUuid) {
+        boolean isNewUrbanLink = false;
+        if (StringUtils.isBlank(prop.getId())) {
+            isNewUrbanLink = assignExistingPropertyId(prop, userUuid);
+            if (StringUtils.isBlank(prop.getId())) {
+                prop.setId(UUID.randomUUID().toString());
+            }
+            return isNewUrbanLink;
+        }
+        String existingOwner = propertyRepository.findUserUuidByPropertyId(prop.getId());
+        if (existingOwner != null && !existingOwner.equals(userUuid)) {
+            log.warn("[FAMILY-ASSET-SERVICE] Cross-user property access blocked for ID {}", prop.getId());
+            prop.setId(UUID.randomUUID().toString());
+            return prop.getUrbanPropertyDetail() != null;
+        }
+        return false;
+    }
+
+    private boolean assignExistingPropertyId(UserProperty prop, String userUuid) {
+        if (prop.getUrbanPropertyDetail() != null
+                && StringUtils.isNotBlank(prop.getUrbanPropertyDetail().getUpyogPropertyId())) {
+            String existingId = propertyRepository.findUrbanPropertyId(
+                    userUuid, prop.getUrbanPropertyDetail().getUpyogPropertyId());
+            if (existingId != null) {
+                prop.setId(existingId);
+                return false;
+            }
+            return true;
+        }
+        if (prop.getRuralPropertyDetail() != null
+                && StringUtils.isNotBlank(prop.getRuralPropertyDetail().getPropertyId())) {
+            String existingId = propertyRepository.findRuralPropertyIdByPropertyId(
+                    userUuid, prop.getRuralPropertyDetail().getPropertyId());
+            if (existingId != null) {
+                prop.setId(existingId);
+            }
+            return false;
+        }
+        if (prop.getRuralPropertyDetail() != null
+                && StringUtils.isNotBlank(prop.getRuralPropertyDetail().getSurveyNumber())) {
+            String existingId = propertyRepository.findRuralPropertyId(
+                    userUuid, prop.getRuralPropertyDetail().getSurveyNumber());
+            if (existingId != null) {
+                prop.setId(existingId);
+            }
+        }
+        return false;
+    }
+
+    private void stampPropertyAudit(UserProperty prop, String userUuid, String tenantId, String actorUuid) {
+        prop.setUserUuid(userUuid);
+        prop.setTenantId(StringUtils.isNotBlank(prop.getTenantId()) ? prop.getTenantId() : tenantId);
+        if (StringUtils.isBlank(prop.getStatus())) {
+            prop.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+        }
+        prop.setCreatedBy(actorUuid);
+        prop.setLastModifiedBy(actorUuid);
+    }
+
+    private void persistPropertyDocument(UserProperty prop, String userUuid, String actorUuid, RequestInfo requestInfo) {
+        if (assetAuthorizationService == null) {
+            return;
+        }
+        String docId = assetAuthorizationService.persistAssetDocument(
+                prop.getDocument(), userUuid, prop.getTenantId(),
+                AssetConstants.DOC_REF_TYPE_PROPERTY, prop.getId(), actorUuid, requestInfo);
+        if (StringUtils.isNotBlank(docId)) {
+            prop.setDocumentId(docId);
+        }
+    }
+
+    private void applyUrbanPropertyLink(UserProperty prop, boolean isNewUrbanLink, String userUuid, String actorUuid) {
+        if (!AssetConstants.LOCALITY_TYPE_URBAN.equalsIgnoreCase(prop.getLocalityType())
+                || prop.getUrbanPropertyDetail() == null) {
+            return;
+        }
+        UrbanPropertyDetail urban = prop.getUrbanPropertyDetail();
+        if (isNewUrbanLink && StringUtils.isNotBlank(prop.getConsentToken()) && urbanPropertyService != null) {
+            boolean consumed = urbanPropertyService.consumeConsentToken(
+                    urban.getUpyogPropertyId(), prop.getConsentToken(), actorUuid, prop.getTenantId());
+            if (!consumed) {
+                throw new CustomException(AssetConstants.ERROR_INVALID_PROPERTY_CONSENT_TOKEN,
+                        AssetConstants.MSG_INVALID_PROPERTY_CONSENT_TOKEN_PREFIX + urban.getUpyogPropertyId());
+            }
+        }
+        urban.setPropertyRecordId(prop.getId());
+        urban.setUserUuid(userUuid);
+        urban.setTenantId(prop.getTenantId());
+        urban.setCreatedBy(actorUuid);
+        urban.setLastModifiedBy(actorUuid);
+    }
+
+    private void applyRuralPropertyLink(UserProperty prop, String userUuid, String actorUuid, RequestInfo requestInfo) {
+        if (!AssetConstants.LOCALITY_TYPE_RURAL.equalsIgnoreCase(prop.getLocalityType())
+                || prop.getRuralPropertyDetail() == null) {
+            return;
+        }
+        RuralPropertyDetail rural = prop.getRuralPropertyDetail();
+        if (StringUtils.isBlank(rural.getPropertyId()) && idGenRepository != null) {
+            try {
+                rural.setPropertyId(idGenRepository.generateRuralPropertyId(requestInfo, prop.getTenantId()));
+            } catch (Exception e) {
+                log.warn("[FAMILY-ASSET-SERVICE] Failed to generate rural property ID: {}", e.getMessage());
+            }
+        }
+        rural.setPropertyRecordId(prop.getId());
+        rural.setUserUuid(userUuid);
+        rural.setTenantId(prop.getTenantId());
+        rural.setCreatedBy(actorUuid);
+        rural.setLastModifiedBy(actorUuid);
+    }
+
+    private void stampPropertyOwners(UserProperty prop, String actorUuid) {
+        if (CollectionUtils.isEmpty(prop.getOwners())) {
+            return;
+        }
+        for (PropertyOwner owner : prop.getOwners()) {
+            if (owner == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(owner.getId())) {
+                owner.setId(UUID.randomUUID().toString());
+            }
+            owner.setPropertyId(prop.getId());
+            owner.setTenantId(prop.getTenantId());
+            owner.setCreatedBy(actorUuid);
+            owner.setLastModifiedBy(actorUuid);
         }
     }
 
@@ -418,43 +478,7 @@ public class FamilyMemberAssetService {
             return;
         }
         for (UserIncomeDetail contractIncome : contractIncomes) {
-            if (contractIncome == null) {
-                continue;
-            }
-            UserIncome income = toDomainIncome(contractIncome, userUuid, tenantId);
-            if (StringUtils.isBlank(income.getId())) {
-                income.setId(UUID.randomUUID().toString());
-            } else {
-                String existingOwner = incomeRepository.findUserUuidByIncomeId(income.getId());
-                if (existingOwner != null && !existingOwner.equals(userUuid)) {
-                    log.warn("[FAMILY-ASSET-SERVICE] Cross-user income access blocked for ID {}", income.getId());
-                    income.setId(UUID.randomUUID().toString());
-                }
-            }
-            income.setUserUuid(userUuid);
-            income.setTenantId(StringUtils.isNotBlank(income.getTenantId()) ? income.getTenantId() : tenantId);
-            if (StringUtils.isBlank(income.getStatus())) {
-                income.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-            }
-            income.setCreatedBy(actorUuid);
-            income.setLastModifiedBy(actorUuid);
-
-            if (assetAuthorizationService != null) {
-                String salaryDocId = assetAuthorizationService.persistAssetDocument(
-                        income.getSalaryProofDocument(), userUuid, income.getTenantId(),
-                        AssetConstants.DOC_REF_TYPE_INCOME_SALARY, income.getId(), actorUuid, requestInfo);
-                if (StringUtils.isNotBlank(salaryDocId)) {
-                    income.setSalaryProofDocId(salaryDocId);
-                }
-                String taxDocId = assetAuthorizationService.persistAssetDocument(
-                        income.getTaxProofDocument(), userUuid, income.getTenantId(),
-                        AssetConstants.DOC_REF_TYPE_INCOME_TAX, income.getId(), actorUuid, requestInfo);
-                if (StringUtils.isNotBlank(taxDocId)) {
-                    income.setTaxProofDocId(taxDocId);
-                }
-            }
-
-            incomeRepository.saveIncome(income);
+            persistOneIncome(contractIncome, userUuid, tenantId, actorUuid, requestInfo);
         }
     }
 
@@ -464,53 +488,111 @@ public class FamilyMemberAssetService {
             return;
         }
         for (UserVehicleDetail cv : contractVehicles) {
-            if (cv == null) {
-                continue;
+            persistOneVehicle(cv, userUuid, tenantId, actorUuid, requestInfo);
+        }
+    }
+
+    private void persistOneIncome(UserIncomeDetail contractIncome, String userUuid, String tenantId,
+                                  String actorUuid, RequestInfo requestInfo) {
+        if (contractIncome == null) {
+            return;
+        }
+        UserIncome income = toDomainIncome(contractIncome, userUuid, tenantId);
+        resolveIncomeId(income, userUuid);
+        income.setUserUuid(userUuid);
+        income.setTenantId(StringUtils.isNotBlank(income.getTenantId()) ? income.getTenantId() : tenantId);
+        if (StringUtils.isBlank(income.getStatus())) {
+            income.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+        }
+        income.setCreatedBy(actorUuid);
+        income.setLastModifiedBy(actorUuid);
+        persistIncomeDocuments(income, userUuid, actorUuid, requestInfo);
+        incomeRepository.saveIncome(income);
+    }
+
+    private void persistOneVehicle(UserVehicleDetail cv, String userUuid, String tenantId,
+                                   String actorUuid, RequestInfo requestInfo) {
+        if (cv == null) {
+            return;
+        }
+        UserVehicle veh = toDomainVehicle(cv, userUuid, tenantId);
+        resolveVehicleId(veh, userUuid);
+        veh.setUserUuid(userUuid);
+        veh.setTenantId(StringUtils.isNotBlank(veh.getTenantId()) ? veh.getTenantId() : tenantId);
+        if (StringUtils.isBlank(veh.getStatus())) {
+            veh.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+        }
+        veh.setCreatedBy(actorUuid);
+        veh.setLastModifiedBy(actorUuid);
+        persistVehicleDocument(veh, userUuid, actorUuid, requestInfo);
+        vehicleRepository.saveVehicle(veh);
+    }
+
+    private void resolveIncomeId(UserIncome income, String userUuid) {
+        if (StringUtils.isBlank(income.getId())) {
+            income.setId(UUID.randomUUID().toString());
+            return;
+        }
+        String existingOwner = incomeRepository.findUserUuidByIncomeId(income.getId());
+        if (existingOwner != null && !existingOwner.equals(userUuid)) {
+            log.warn("[FAMILY-ASSET-SERVICE] Cross-user income access blocked for ID {}", income.getId());
+            income.setId(UUID.randomUUID().toString());
+        }
+    }
+
+    private void persistIncomeDocuments(UserIncome income, String userUuid, String actorUuid, RequestInfo requestInfo) {
+        if (assetAuthorizationService == null) {
+            return;
+        }
+        String salaryDocId = assetAuthorizationService.persistAssetDocument(
+                income.getSalaryProofDocument(), userUuid, income.getTenantId(),
+                AssetConstants.DOC_REF_TYPE_INCOME_SALARY, income.getId(), actorUuid, requestInfo);
+        if (StringUtils.isNotBlank(salaryDocId)) {
+            income.setSalaryProofDocId(salaryDocId);
+        }
+        String taxDocId = assetAuthorizationService.persistAssetDocument(
+                income.getTaxProofDocument(), userUuid, income.getTenantId(),
+                AssetConstants.DOC_REF_TYPE_INCOME_TAX, income.getId(), actorUuid, requestInfo);
+        if (StringUtils.isNotBlank(taxDocId)) {
+            income.setTaxProofDocId(taxDocId);
+        }
+    }
+
+    private void resolveVehicleId(UserVehicle veh, String userUuid) {
+        if (StringUtils.isBlank(veh.getId())) {
+            if (StringUtils.isNotBlank(veh.getVehicleNumber())) {
+                String existingId = vehicleRepository.findVehicleIdByUserAndNumber(userUuid, veh.getVehicleNumber());
+                if (existingId != null) {
+                    veh.setId(existingId);
+                }
             }
-            UserVehicle veh = toDomainVehicle(cv, userUuid, tenantId);
             if (StringUtils.isBlank(veh.getId())) {
-                if (StringUtils.isNotBlank(veh.getVehicleNumber())) {
-                    String existingId = vehicleRepository.findVehicleIdByUserAndNumber(userUuid, veh.getVehicleNumber());
-                    if (existingId != null) {
-                        veh.setId(existingId);
-                    }
-                }
-                if (StringUtils.isBlank(veh.getId())) {
-                    veh.setId(UUID.randomUUID().toString());
-                }
-            } else {
-                String existingOwner = vehicleRepository.findUserUuidByVehicleId(veh.getId());
-                if (existingOwner != null && !existingOwner.equals(userUuid)) {
-                    log.warn("[FAMILY-ASSET-SERVICE] Cross-user vehicle access blocked for ID {}", veh.getId());
-                    veh.setId(UUID.randomUUID().toString());
-                }
+                veh.setId(UUID.randomUUID().toString());
             }
-            veh.setUserUuid(userUuid);
-            veh.setTenantId(StringUtils.isNotBlank(veh.getTenantId()) ? veh.getTenantId() : tenantId);
-            if (StringUtils.isBlank(veh.getStatus())) {
-                veh.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-            }
-            veh.setCreatedBy(actorUuid);
-            veh.setLastModifiedBy(actorUuid);
+            return;
+        }
+        String existingOwner = vehicleRepository.findUserUuidByVehicleId(veh.getId());
+        if (existingOwner != null && !existingOwner.equals(userUuid)) {
+            log.warn("[FAMILY-ASSET-SERVICE] Cross-user vehicle access blocked for ID {}", veh.getId());
+            veh.setId(UUID.randomUUID().toString());
+        }
+    }
 
-            if (assetAuthorizationService != null) {
-                String rcDocId = assetAuthorizationService.persistAssetDocument(
-                        veh.getRcDocument(), userUuid, veh.getTenantId(),
-                        AssetConstants.DOC_REF_TYPE_VEHICLE_RC, veh.getId(), actorUuid, requestInfo);
-                if (StringUtils.isNotBlank(rcDocId)) {
-                    veh.setRcDocId(rcDocId);
-                }
-            }
-
-            vehicleRepository.saveVehicle(veh);
+    private void persistVehicleDocument(UserVehicle veh, String userUuid, String actorUuid, RequestInfo requestInfo) {
+        if (assetAuthorizationService == null) {
+            return;
+        }
+        String rcDocId = assetAuthorizationService.persistAssetDocument(
+                veh.getRcDocument(), userUuid, veh.getTenantId(),
+                AssetConstants.DOC_REF_TYPE_VEHICLE_RC, veh.getId(), actorUuid, requestInfo);
+        if (StringUtils.isNotBlank(rcDocId)) {
+            veh.setRcDocId(rcDocId);
         }
     }
 
     private Map<String, UserDocument> hydrateReferencedDocuments(Map<String, List<UserProperty>> propsByUser,
                                                                  Map<String, List<UserIncome>> incomesByUser,
-                                                                 Map<String, List<UserVehicle>> vehiclesByUser,
-                                                                 String tenantId,
-                                                                 RequestInfo requestInfo) {
+                                                                 Map<String, List<UserVehicle>> vehiclesByUser) {
         if (assetAuthorizationService == null) {
             return Collections.emptyMap();
         }
@@ -527,7 +609,7 @@ public class FamilyMemberAssetService {
         });
         vehiclesByUser.values().stream().flatMap(List::stream)
                 .map(UserVehicle::getRcDocId).filter(StringUtils::isNotBlank).forEach(docIds::add);
-        List<String> uniqueIds = docIds.stream().distinct().collect(Collectors.toList());
+        List<String> uniqueIds = docIds.stream().distinct().toList();
         if (uniqueIds.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -539,53 +621,6 @@ public class FamilyMemberAssetService {
         if (StringUtils.isBlank(effectiveConsent) && cp.getUrbanPropertyDetail() != null) {
             effectiveConsent = cp.getUrbanPropertyDetail().getConsentToken();
         }
-        UrbanPropertyDetail urban = null;
-        if (cp.getUrbanPropertyDetail() != null) {
-            org.upyog.family.web.contract.UrbanPropertyDetail cu = cp.getUrbanPropertyDetail();
-            urban = UrbanPropertyDetail.builder()
-                    .id(cu.getId())
-                    .propertyRecordId(cu.getPropertyId())
-                    .tenantId(StringUtils.isNotBlank(cp.getTenantId()) ? cp.getTenantId() : tenantId)
-                    .userUuid(userUuid)
-                    .upyogPropertyId(cu.getUpyogPropertyId())
-                    .propertyTaxAmount(cu.getPropertyTaxAmount())
-                    .urbanAddress(cu.getUrbanAddress())
-                    .build();
-        }
-        RuralPropertyDetail rural = null;
-        if (cp.getRuralPropertyDetail() != null) {
-            org.upyog.family.web.contract.RuralPropertyDetail cr = cp.getRuralPropertyDetail();
-            rural = RuralPropertyDetail.builder()
-                    .id(cr.getId())
-                    .propertyRecordId(cr.getPropertyId())
-                    .propertyId(StringUtils.isNotBlank(cr.getPropertyId()) ? cr.getPropertyId() : cp.getPropertyId())
-                    .tenantId(StringUtils.isNotBlank(cp.getTenantId()) ? cp.getTenantId() : tenantId)
-                    .userUuid(userUuid)
-                    .gramPanchayat(cr.getGramPanchayat())
-                    .villageName(cr.getVillageName())
-                    .wardNumber(cr.getWardNumber())
-                    .propertyAddress(cr.getPropertyAddress())
-                    .propertyType(cr.getPropertyType())
-                    .propertyUsage(cr.getPropertyUsage())
-                    .surveyNumber(cr.getSurveyNumber())
-                    .build();
-        }
-        List<PropertyOwner> owners = new ArrayList<>();
-        if (cp.getOwners() != null) {
-            for (org.upyog.family.web.contract.PropertyOwner co : cp.getOwners()) {
-                if (co == null) {
-                    continue;
-                }
-                owners.add(PropertyOwner.builder()
-                        .id(co.getId())
-                        .propertyId(co.getPropertyId())
-                        .userUuid(co.getUserUuid())
-                        .ownerType(co.getOwnerType())
-                        .active(co.getActive())
-                        .additionalDetails(co.getAdditionalDetails())
-                        .build());
-            }
-        }
         return UserProperty.builder()
                 .id(cp.getId())
                 .userUuid(StringUtils.isNotBlank(cp.getUserUuid()) ? cp.getUserUuid() : userUuid)
@@ -596,10 +631,68 @@ public class FamilyMemberAssetService {
                 .consentToken(effectiveConsent)
                 .document(cp.getDocument())
                 .documentId(cp.getDocument() != null ? cp.getDocument().getId() : null)
-                .urbanPropertyDetail(urban)
-                .ruralPropertyDetail(rural)
-                .owners(owners)
+                .urbanPropertyDetail(toDomainUrbanDetail(cp, userUuid, tenantId))
+                .ruralPropertyDetail(toDomainRuralDetail(cp, userUuid, tenantId))
+                .owners(toDomainOwners(cp))
                 .build();
+    }
+
+    private UrbanPropertyDetail toDomainUrbanDetail(org.upyog.family.web.contract.UserProperty cp, String userUuid, String tenantId) {
+        if (cp.getUrbanPropertyDetail() == null) {
+            return null;
+        }
+        org.upyog.family.web.contract.UrbanPropertyDetail cu = cp.getUrbanPropertyDetail();
+        return UrbanPropertyDetail.builder()
+                .id(cu.getId())
+                .propertyRecordId(cu.getPropertyId())
+                .tenantId(StringUtils.isNotBlank(cp.getTenantId()) ? cp.getTenantId() : tenantId)
+                .userUuid(userUuid)
+                .upyogPropertyId(cu.getUpyogPropertyId())
+                .propertyTaxAmount(cu.getPropertyTaxAmount())
+                .urbanAddress(cu.getUrbanAddress())
+                .build();
+    }
+
+    private RuralPropertyDetail toDomainRuralDetail(org.upyog.family.web.contract.UserProperty cp, String userUuid, String tenantId) {
+        if (cp.getRuralPropertyDetail() == null) {
+            return null;
+        }
+        org.upyog.family.web.contract.RuralPropertyDetail cr = cp.getRuralPropertyDetail();
+        return RuralPropertyDetail.builder()
+                .id(cr.getId())
+                .propertyRecordId(cr.getPropertyId())
+                .propertyId(StringUtils.isNotBlank(cr.getPropertyId()) ? cr.getPropertyId() : cp.getPropertyId())
+                .tenantId(StringUtils.isNotBlank(cp.getTenantId()) ? cp.getTenantId() : tenantId)
+                .userUuid(userUuid)
+                .gramPanchayat(cr.getGramPanchayat())
+                .villageName(cr.getVillageName())
+                .wardNumber(cr.getWardNumber())
+                .propertyAddress(cr.getPropertyAddress())
+                .propertyType(cr.getPropertyType())
+                .propertyUsage(cr.getPropertyUsage())
+                .surveyNumber(cr.getSurveyNumber())
+                .build();
+    }
+
+    private List<PropertyOwner> toDomainOwners(org.upyog.family.web.contract.UserProperty cp) {
+        List<PropertyOwner> owners = new ArrayList<>();
+        if (cp.getOwners() == null) {
+            return owners;
+        }
+        for (org.upyog.family.web.contract.PropertyOwner co : cp.getOwners()) {
+            if (co == null) {
+                continue;
+            }
+            owners.add(PropertyOwner.builder()
+                    .id(co.getId())
+                    .propertyId(co.getPropertyId())
+                    .userUuid(co.getUserUuid())
+                    .ownerType(co.getOwnerType())
+                    .active(co.getActive())
+                    .additionalDetails(co.getAdditionalDetails())
+                    .build());
+        }
+        return owners;
     }
 
     private UserIncome toDomainIncome(UserIncomeDetail ci, String userUuid, String tenantId) {
@@ -766,5 +859,17 @@ public class FamilyMemberAssetService {
             return docs.get(docId);
         }
         return existingDoc;
+    }
+
+    private record MemberHydrationBundles(
+            Map<String, List<UserProperty>> propsByUser,
+            Map<String, List<UserIncome>> incomesByUser,
+            Map<String, List<UserVehicle>> vehiclesByUser,
+            Map<String, List<FamilyMemberBankDetail>> banksByMember,
+            Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember,
+            Map<String, List<FamilyMemberEducationalDetail>> eduByMember,
+            Map<String, List<FamilyMemberPobDetail>> pobByMember,
+            Map<String, List<FamilyMemberRelationDetail>> relationsByMember,
+            Map<String, UserDocument> hydratedDocs) {
     }
 }

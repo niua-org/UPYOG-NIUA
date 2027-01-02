@@ -55,7 +55,14 @@ public class PlaceholderMessageRenderer implements MessageRenderer {
         if (message == null || token == null || !message.contains("{" + token + "}")) {
             return message;
         }
-        String substituted = value == null ? "" : (escape ? HtmlUtils.htmlEscape(value) : value);
+        String substituted = resolvePlaceholderValue(value, escape);
         return message.replace("{" + token + "}", substituted);
+    }
+
+    private static String resolvePlaceholderValue(String value, boolean escape) {
+        if (value == null) {
+            return "";
+        }
+        return escape ? HtmlUtils.htmlEscape(value) : value;
     }
 }

@@ -135,4 +135,83 @@ class OtpClientImplTest {
         assertFalse(otpClient.validateOtp("9876543210", "", "pg.citya", "REF", requestInfo));
         assertFalse(otpClient.validateOtp("9876543210", "123456", "pg.citya", "", requestInfo));
     }
+
+    @Test
+    @DisplayName("sendOtp throws when OTP host or create path is not configured")
+    void sendOtp_MissingConfiguration_Throws() {
+        when(configuration.getOtpHost()).thenReturn("");
+        assertThrows(CustomException.class, () -> otpClient.sendOtp("9876543210", "pg.citya", requestInfo));
+        when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
+        when(configuration.getOtpCreatePath()).thenReturn("");
+        assertThrows(CustomException.class, () -> otpClient.sendOtp("9876543210", "pg.citya", requestInfo));
+    }
+
+    @Test
+    @DisplayName("sendOtp throws when OTP service returns blank OTP value")
+    void sendOtp_BlankOtpFromService_Throws() {
+        when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
+        when(configuration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
+        when(serviceRequestRepository.fetchResult(any(String.class), any(HttpEntity.class)))
+                .thenReturn(Map.of("otp", Map.of("UUID", "id-1", "otp", "")));
+        assertThrows(CustomException.class, () -> otpClient.sendOtp("9876543210", "pg.citya", requestInfo));
+    }
+
+    @Test
+    @DisplayName("sendOtp throws when SMS template is missing but notification topic is configured")
+    void sendOtp_SmsTemplateMissing_Throws() {
+        when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
+        when(configuration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
+        when(configuration.getSmsNotifTopic()).thenReturn("sms.topic");
+        when(configuration.getSmsOtpMessageTemplate()).thenReturn("");
+        when(serviceRequestRepository.fetchResult(any(String.class), any(HttpEntity.class)))
+                .thenReturn(Map.of("otp", Map.of("UUID", "id-1", "otp", "123456")));
+        assertThrows(CustomException.class, () -> otpClient.sendOtp("9876543210", "pg.citya", requestInfo));
+    }
+
+    @Test
+    @DisplayName("sendOtp registers session using lowercase uuid field from egov-otp")
+    void sendOtp_LowercaseUuidField_Success() {
+        when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
+        when(configuration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
+        when(configuration.getFamilyOtpReferenceTtlMs()).thenReturn(600_000L);
+        when(configuration.getFamilyOtpVerifyMaxAttempts()).thenReturn(3);
+        when(serviceRequestRepository.fetchResult(any(String.class), any(HttpEntity.class)))
+                .thenReturn(Map.of("otp", Map.of("uuid", "lowercase-uuid", "otp", "999999")));
+        assertEquals("lowercase-uuid", otpClient.sendOtp("9876543210", "pg.citya", requestInfo));
+    }
+
+    @Test
+    @DisplayName("validateOtp delegates to egov-otp when mock consent is disabled")
+    void validateOtp_EgovOtpValidation_ParsesValidationFlag() {
+        when(configuration.getMockConsentEnabled()).thenReturn(false);
+        when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
+        when(configuration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
+        when(configuration.getOtpValidatePath()).thenReturn("/otp/v1/_validate");
+        when(configuration.getFamilyOtpReferenceTtlMs()).thenReturn(600_000L);
+        when(configuration.getFamilyOtpVerifyMaxAttempts()).thenReturn(3);
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8089/otp/v1/_create"), any(HttpEntity.class)))
+                .thenReturn(Map.of("otp", Map.of("UUID", "ref-egov", "otp", "111111")));
+        when(serviceRequestRepository.fetchResult(eq("http://localhost:8089/otp/v1/_validate"), any(HttpEntity.class)))
+                .thenReturn(Map.of("otp", Map.of("validationSuccessful", "true")));
+
+        String ref = otpClient.sendOtp("9876543210", "pg.citya", requestInfo);
+        assertTrue(otpClient.validateOtp("9876543210", "222222", "pg.citya", ref, requestInfo));
+    }
+
+    @Test
+    @DisplayName("validateOtp records failed attempts and invalidates exhausted sessions")
+    void validateOtp_FailedAttempts_InvalidateSession() {
+        when(configuration.getMockConsentEnabled()).thenReturn(true);
+        when(configuration.getMockFixedOtp()).thenReturn("123456");
+        when(configuration.getFamilyOtpVerifyMaxAttempts()).thenReturn(1);
+        when(configuration.getOtpHost()).thenReturn("http://localhost:8089");
+        when(configuration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
+        when(configuration.getFamilyOtpReferenceTtlMs()).thenReturn(600_000L);
+        when(serviceRequestRepository.fetchResult(any(String.class), any(HttpEntity.class)))
+                .thenThrow(new ServiceCallException("down"));
+
+        String ref = otpClient.sendOtp("9876543210", "pg.citya", requestInfo);
+        assertFalse(otpClient.validateOtp("9876543210", "000000", "pg.citya", ref, requestInfo));
+        assertFalse(otpClient.validateOtp("9876543210", "123456", "pg.citya", ref, requestInfo));
+    }
 }

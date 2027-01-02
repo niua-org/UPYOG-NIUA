@@ -120,14 +120,7 @@ public class IncomeServiceImpl implements IncomeService {
 
         String callerUuid = assetAuthorizationService.resolveCallerUuid(request.getRequestInfo());
         UserIncome inc = request.resolveIncome();
-        String userUuid = inc.getUserUuid();
-        if (StringUtils.isBlank(userUuid)) {
-            if (assetAuthorizationService.isPrivilegedCaller(request.getRequestInfo())) {
-                throw new CustomException(AssetConstants.ERROR_USER_UUID_REQUIRED, AssetConstants.MSG_CITIZEN_USER_UUID_REQUIRED);
-            }
-            userUuid = callerUuid;
-            inc.setUserUuid(userUuid);
-        }
+        String userUuid = resolveIncomeOwnerUuid(request, inc, callerUuid);
 
         // Enforce caller authorization: caller must be self, Head of Family for member, or privileged employee
         assetAuthorizationService.validateAssetAccess(callerUuid, userUuid, inc.getTenantId(), request.getRequestInfo());
@@ -140,36 +133,7 @@ public class IncomeServiceImpl implements IncomeService {
             throw new CustomException("INVALID_TENANT_ID", "tenantId is mandatory for income declarations");
         }
 
-        boolean unemployed = AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(StringUtils.trimToEmpty(inc.getSourceOfIncome()));
-        boolean panAbsent = Boolean.FALSE.equals(inc.getHasPanCard());
-
-        // Validate mandatory income fields unless citizen has no PAN or is unemployed
-        if (!unemployed && !panAbsent) {
-            if (StringUtils.isBlank(inc.getSourceOfIncome()) || inc.getAnnualIncome() == null
-                    || StringUtils.isBlank(inc.getIdentifierType())) {
-                throw new CustomException(AssetConstants.ERROR_INCOME_MANDATORY_FIELDS, AssetConstants.MSG_INCOME_MANDATORY_FIELDS);
-            }
-        }
-
-        // Validate source of income against MDMS Family.IncomeSource
-        validateSourceOfIncomeIfPresent(request.getRequestInfo(), inc.getTenantId(), inc.getSourceOfIncome());
-
-        // Validate annual income figure when provided (must be strictly greater than zero)
-        if (inc.getAnnualIncome() != null && inc.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
-        }
-
-        // Validate identifier type against allowable fiscal types when provided
-        if (StringUtils.isNotBlank(inc.getIdentifierType())) {
-            Set<String> allowedIdentifierTypes = getAllowedIdentifierTypes(request.getRequestInfo(), inc.getTenantId());
-            String identifierType = inc.getIdentifierType().trim().toUpperCase();
-            if (!allowedIdentifierTypes.contains(identifierType)) {
-                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
-                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + identifierType
-                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
-            }
-            inc.setIdentifierType(identifierType);
-        }
+        validateCreateIncomeFields(request, inc);
 
         String actorUuid = callerUuid;
 
@@ -243,61 +207,7 @@ public class IncomeServiceImpl implements IncomeService {
         String actorUuid = callerUuid;
         UserIncome incoming = request.resolveIncome();
 
-        if (StringUtils.isNotBlank(incoming.getSourceOfIncome())) {
-            validateSourceOfIncomeIfPresent(request.getRequestInfo(), existing.getTenantId(), incoming.getSourceOfIncome());
-            existing.setSourceOfIncome(incoming.getSourceOfIncome().trim());
-        }
-
-        if (incoming.getHasPanCard() != null) {
-            existing.setHasPanCard(incoming.getHasPanCard());
-        }
-
-        if (incoming.getAnnualIncome() != null) {
-            if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
-            }
-            existing.setAnnualIncome(incoming.getAnnualIncome());
-        }
-
-        if (StringUtils.isNotBlank(incoming.getIdentifierType())) {
-            Set<String> allowedIdentifierTypes = getAllowedIdentifierTypes(request.getRequestInfo(), existing.getTenantId());
-            String idType = incoming.getIdentifierType().trim().toUpperCase();
-            if (!allowedIdentifierTypes.contains(idType)) {
-                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
-                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + idType
-                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
-            }
-            existing.setIdentifierType(idType);
-        }
-
-        if (StringUtils.isNotBlank(incoming.getIdentifierValue())) {
-            existing.setIdentifierValue(incoming.getIdentifierValue().trim().toUpperCase());
-        }
-
-        if (incoming.getIsVerified() != null) {
-            existing.setIsVerified(incoming.getIsVerified());
-        }
-
-        if (StringUtils.isNotBlank(incoming.getVerificationSource())) {
-            existing.setVerificationSource(incoming.getVerificationSource().trim());
-        }
-
-        if (incoming.getVerificationDate() != null) {
-            existing.setVerificationDate(incoming.getVerificationDate());
-        }
-
-        if (incoming.getOtpVerified() != null) {
-            existing.setOtpVerified(incoming.getOtpVerified());
-        }
-
-        if (StringUtils.isNotBlank(incoming.getStatus())) {
-            existing.setStatus(incoming.getStatus().trim().toUpperCase());
-        }
-
-        if (incoming.getAdditionalDetails() != null) {
-            existing.setAdditionalDetails(incoming.getAdditionalDetails());
-        }
-
+        applyIncomingIncomeFields(request, existing, incoming);
         existing.setLastModifiedBy(actorUuid);
 
         // Update salary proof document if provided
@@ -356,14 +266,12 @@ public class IncomeServiceImpl implements IncomeService {
                 effectiveCriteria::setUserUuid
         );
 
-        // Security Guard: Citizen callers must be scoped to an authorized userUuid
-        if (!assetAuthorizationService.isPrivilegedCaller(requestInfo)) {
-            if (StringUtils.isBlank(effectiveCriteria.getUserUuid())
-                    && (effectiveCriteria.getUserUuids() == null || effectiveCriteria.getUserUuids().isEmpty())) {
-                log.warn("[INCOME-SERVICE] Unscoped income search attempted by citizen caller {}", callerUuid);
-                throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
-                        "Citizen searches must be scoped to an authorized userUuid");
-            }
+        if (!assetAuthorizationService.isPrivilegedCaller(requestInfo)
+                && StringUtils.isBlank(effectiveCriteria.getUserUuid())
+                && (effectiveCriteria.getUserUuids() == null || effectiveCriteria.getUserUuids().isEmpty())) {
+            log.warn("[INCOME-SERVICE] Unscoped income search attempted by citizen caller {}", callerUuid);
+            throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Citizen searches must be scoped to an authorized userUuid");
         }
 
         if (!effectiveCriteria.hasAnyFilter()) {
@@ -392,7 +300,7 @@ public class IncomeServiceImpl implements IncomeService {
         }
         String incomeId = request.resolveIncomeId();
         String userUuid = request.resolveUserUuid();
-        return deactivateIncome(incomeId, userUuid, request.getRequestInfo());
+        return deactivateIncomeInternal(incomeId, userUuid, request.getRequestInfo());
     }
 
     /**
@@ -407,6 +315,10 @@ public class IncomeServiceImpl implements IncomeService {
     @Override
     @Transactional
     public UserIncome deactivateIncome(String incomeId, String userUuid, RequestInfo requestInfo) {
+        return deactivateIncomeInternal(incomeId, userUuid, requestInfo);
+    }
+
+    private UserIncome deactivateIncomeInternal(String incomeId, String userUuid, RequestInfo requestInfo) {
         if (StringUtils.isBlank(incomeId)) {
             throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, "Income ID is mandatory for deactivation");
         }
@@ -459,49 +371,54 @@ public class IncomeServiceImpl implements IncomeService {
         if (entry != null && !entry.isExpired(ttlMillis)) {
             return entry.getTypes();
         }
+        Set<String> allowedTypes = loadIdentifierTypes(requestInfo, stateTenant);
+        CacheEntry newEntry = new CacheEntry(allowedTypes, System.currentTimeMillis());
+        identifierTypeCache.put(stateTenant, newEntry);
+        return newEntry.getTypes();
+    }
 
-        Set<String> allowedTypes = new HashSet<>();
+    private Set<String> loadIdentifierTypes(RequestInfo requestInfo, String stateTenant) {
         if (familyConfiguration.getMdmsIncomeIdentifierTypeEnabled() == null) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
                     "mdms.income.identifier.type.enabled is not configured");
         }
-        boolean mdmsEnabled = Boolean.TRUE.equals(familyConfiguration.getMdmsIncomeIdentifierTypeEnabled());
-        String mdmsHost = familyConfiguration.getMdmsHost();
-        String mdmsPath = familyConfiguration.getMdmsSearchPath();
-
-        if (mdmsEnabled) {
-            if (serviceRequestRepository == null || StringUtils.isBlank(mdmsHost) || StringUtils.isBlank(mdmsPath)) {
-                throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
-                        "MDMS host and path must be configured when MDMS is enabled for income identifier types");
-            }
-            try {
-                allowedTypes = fetchIdentifierTypesFromMdms(requestInfo, stateTenant, mdmsHost, mdmsPath);
-                if (allowedTypes != null && !allowedTypes.isEmpty()) {
-                    log.info("[INCOME-MDMS] Successfully loaded {} identifier types from MDMS for tenant {}: {}",
-                            allowedTypes.size(), stateTenant, allowedTypes);
-                    CacheEntry newEntry = new CacheEntry(allowedTypes, System.currentTimeMillis());
-                    identifierTypeCache.put(stateTenant, newEntry);
-                    return newEntry.getTypes();
-                }
-            } catch (CustomException ce) {
-                throw ce;
-            } catch (Exception e) {
-                log.warn("[INCOME-MDMS] Failed to fetch identifier types from MDMS ({}). Falling back to application.properties: {}",
-                        e.getClass().getSimpleName(), e.getMessage());
+        if (Boolean.TRUE.equals(familyConfiguration.getMdmsIncomeIdentifierTypeEnabled())) {
+            Set<String> mdmsTypes = loadIdentifierTypesFromMdms(requestInfo, stateTenant);
+            if (mdmsTypes != null && !mdmsTypes.isEmpty()) {
+                return mdmsTypes;
             }
         }
-
-        // Fallback to application.properties (configured in income.identifier.types.allowed)
-        allowedTypes = parsePropertiesAllowedTypes();
+        Set<String> allowedTypes = parsePropertiesAllowedTypes();
         if (allowedTypes.isEmpty()) {
             throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
                     "No valid identifier types found in income.identifier.types.allowed");
         }
         log.info("[INCOME-MDMS] Loaded {} identifier types from application.properties: {}",
                 allowedTypes.size(), allowedTypes);
-        CacheEntry newEntry = new CacheEntry(allowedTypes, System.currentTimeMillis());
-        identifierTypeCache.put(stateTenant, newEntry);
-        return newEntry.getTypes();
+        return allowedTypes;
+    }
+
+    private Set<String> loadIdentifierTypesFromMdms(RequestInfo requestInfo, String stateTenant) {
+        String mdmsHost = familyConfiguration.getMdmsHost();
+        String mdmsPath = familyConfiguration.getMdmsSearchPath();
+        if (serviceRequestRepository == null || StringUtils.isBlank(mdmsHost) || StringUtils.isBlank(mdmsPath)) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_REQUEST,
+                    "MDMS host and path must be configured when MDMS is enabled for income identifier types");
+        }
+        try {
+            Set<String> allowedTypes = fetchIdentifierTypesFromMdms(requestInfo, stateTenant, mdmsHost, mdmsPath);
+            if (allowedTypes != null && !allowedTypes.isEmpty()) {
+                log.info("[INCOME-MDMS] Successfully loaded {} identifier types from MDMS for tenant {}: {}",
+                        allowedTypes.size(), stateTenant, allowedTypes);
+                return allowedTypes;
+            }
+        } catch (CustomException ce) {
+            throw ce;
+        } catch (Exception e) {
+            log.warn("[INCOME-MDMS] Failed to fetch identifier types from MDMS ({}). Falling back to application.properties: {}",
+                    e.getClass().getSimpleName(), e.getMessage());
+        }
+        return Collections.emptySet();
     }
 
     private Set<String> fetchIdentifierTypesFromMdms(RequestInfo requestInfo, String stateTenant, String mdmsHost, String mdmsPath) {
@@ -545,18 +462,120 @@ public class IncomeServiceImpl implements IncomeService {
                 ? serviceRequestRepository.fetchResult(url, criteriaReq, JsonNode.class)
                 : null;
 
+        return parseMdmsIdentifierTypes(responseNode, moduleName, masterName);
+    }
+
+    private Set<String> parseMdmsIdentifierTypes(JsonNode responseNode, String moduleName, String masterName) {
         Set<String> types = new HashSet<>();
-        if (responseNode != null) {
-            JsonNode mdmsRes = responseNode.path("MdmsRes").path(moduleName).path(masterName);
-            if (mdmsRes != null && mdmsRes.isArray()) {
-                for (JsonNode item : mdmsRes) {
-                    if (item.hasNonNull("code")) {
-                        types.add(item.get("code").asText().trim().toUpperCase());
-                    }
-                }
+        if (responseNode == null) {
+            return types;
+        }
+        JsonNode mdmsRes = responseNode.path("MdmsRes").path(moduleName).path(masterName);
+        if (mdmsRes == null || !mdmsRes.isArray()) {
+            return types;
+        }
+        for (JsonNode item : mdmsRes) {
+            if (item.hasNonNull("code")) {
+                types.add(item.get("code").asText().trim().toUpperCase());
             }
         }
         return types;
+    }
+
+    private String resolveIncomeOwnerUuid(IncomeRequest request, UserIncome inc, String callerUuid) {
+        String userUuid = inc.getUserUuid();
+        if (StringUtils.isNotBlank(userUuid)) {
+            return userUuid;
+        }
+        if (assetAuthorizationService.isPrivilegedCaller(request.getRequestInfo())) {
+            throw new CustomException(AssetConstants.ERROR_USER_UUID_REQUIRED, AssetConstants.MSG_CITIZEN_USER_UUID_REQUIRED);
+        }
+        inc.setUserUuid(callerUuid);
+        return callerUuid;
+    }
+
+    private void validateCreateIncomeFields(IncomeRequest request, UserIncome inc) {
+        boolean unemployed = AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(StringUtils.trimToEmpty(inc.getSourceOfIncome()));
+        boolean panAbsent = Boolean.FALSE.equals(inc.getHasPanCard());
+        if (!unemployed && !panAbsent
+                && (StringUtils.isBlank(inc.getSourceOfIncome()) || inc.getAnnualIncome() == null
+                || StringUtils.isBlank(inc.getIdentifierType()))) {
+            throw new CustomException(AssetConstants.ERROR_INCOME_MANDATORY_FIELDS, AssetConstants.MSG_INCOME_MANDATORY_FIELDS);
+        }
+        validateSourceOfIncomeIfPresent(request.getRequestInfo(), inc.getTenantId(), inc.getSourceOfIncome());
+        if (inc.getAnnualIncome() != null && inc.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
+        }
+        if (StringUtils.isNotBlank(inc.getIdentifierType())) {
+            Set<String> allowedIdentifierTypes = getAllowedIdentifierTypes(request.getRequestInfo(), inc.getTenantId());
+            String identifierType = inc.getIdentifierType().trim().toUpperCase();
+            if (!allowedIdentifierTypes.contains(identifierType)) {
+                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
+                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + identifierType
+                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
+            }
+            inc.setIdentifierType(identifierType);
+        }
+    }
+
+    private void applyIncomingIncomeFields(IncomeRequest request, UserIncome existing, UserIncome incoming) {
+        applyIncomingIncomeSourceAndAmount(request, existing, incoming);
+        applyIncomingIncomeIdentifier(request, existing, incoming);
+        applyIncomingIncomeVerification(existing, incoming);
+    }
+
+    private void applyIncomingIncomeSourceAndAmount(IncomeRequest request, UserIncome existing, UserIncome incoming) {
+        if (StringUtils.isNotBlank(incoming.getSourceOfIncome())) {
+            validateSourceOfIncomeIfPresent(request.getRequestInfo(), existing.getTenantId(), incoming.getSourceOfIncome());
+            existing.setSourceOfIncome(incoming.getSourceOfIncome().trim());
+        }
+        if (incoming.getHasPanCard() != null) {
+            existing.setHasPanCard(incoming.getHasPanCard());
+        }
+        if (incoming.getAnnualIncome() == null) {
+            return;
+        }
+        if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
+        }
+        existing.setAnnualIncome(incoming.getAnnualIncome());
+    }
+
+    private void applyIncomingIncomeIdentifier(IncomeRequest request, UserIncome existing, UserIncome incoming) {
+        if (StringUtils.isNotBlank(incoming.getIdentifierType())) {
+            Set<String> allowedIdentifierTypes = getAllowedIdentifierTypes(request.getRequestInfo(), existing.getTenantId());
+            String idType = incoming.getIdentifierType().trim().toUpperCase();
+            if (!allowedIdentifierTypes.contains(idType)) {
+                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST,
+                        AssetConstants.MSG_INVALID_IDENTIFIER_TYPE_PREFIX + idType
+                                + AssetConstants.MSG_ALLOWABLE_TYPES_SUFFIX + String.join(", ", allowedIdentifierTypes));
+            }
+            existing.setIdentifierType(idType);
+        }
+        if (StringUtils.isNotBlank(incoming.getIdentifierValue())) {
+            existing.setIdentifierValue(incoming.getIdentifierValue().trim().toUpperCase());
+        }
+    }
+
+    private void applyIncomingIncomeVerification(UserIncome existing, UserIncome incoming) {
+        if (incoming.getIsVerified() != null) {
+            existing.setIsVerified(incoming.getIsVerified());
+        }
+        if (StringUtils.isNotBlank(incoming.getVerificationSource())) {
+            existing.setVerificationSource(incoming.getVerificationSource().trim());
+        }
+        if (incoming.getVerificationDate() != null) {
+            existing.setVerificationDate(incoming.getVerificationDate());
+        }
+        if (incoming.getOtpVerified() != null) {
+            existing.setOtpVerified(incoming.getOtpVerified());
+        }
+        if (StringUtils.isNotBlank(incoming.getStatus())) {
+            existing.setStatus(incoming.getStatus().trim().toUpperCase());
+        }
+        if (incoming.getAdditionalDetails() != null) {
+            existing.setAdditionalDetails(incoming.getAdditionalDetails());
+        }
     }
 
     private void validateSourceOfIncomeIfPresent(RequestInfo requestInfo, String tenantId, String sourceOfIncome) {

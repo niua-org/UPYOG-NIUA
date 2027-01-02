@@ -86,6 +86,8 @@ public class UserIncomeQueryBuilder {
     public static final String SELECT_INCOME_USER_UUID_BY_ID_SQL =
             "SELECT user_uuid FROM ug_user_income WHERE id = :id";
 
+    private static final String AND_STATUS_ACTIVE = " AND i.status = 'ACTIVE'";
+
     private static final String INCOME_SELECT_COLUMNS =
             "SELECT i.id as i_id, i.user_uuid as i_user_uuid, i.tenant_id as i_tenant_id, " +
             "i.source_of_income as i_source_of_income, i.has_pan_card as i_has_pan_card, i.annual_income as i_annual_income, " +
@@ -115,7 +117,7 @@ public class UserIncomeQueryBuilder {
     public String buildIncomeByUserQuery(Boolean active) {
         StringBuilder query = new StringBuilder(SELECT_INCOME_BY_USER_BASE_SQL);
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND i.status = 'ACTIVE'");
+            query.append(AND_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND i.status = 'INACTIVE'");
         }
@@ -133,7 +135,7 @@ public class UserIncomeQueryBuilder {
         StringBuilder query = new StringBuilder(INCOME_SELECT_COLUMNS)
                 .append("WHERE i.user_uuid IN (:user_uuids)");
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND i.status = 'ACTIVE'");
+            query.append(AND_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND i.status = 'INACTIVE'");
         }
@@ -151,58 +153,65 @@ public class UserIncomeQueryBuilder {
     public String buildSearchQuery(IncomeSearchCriteria criteria, Map<String, Object> params) {
         StringBuilder query = new StringBuilder(INCOME_SELECT_COLUMNS).append("WHERE 1=1");
 
-        if (criteria != null) {
-            if (StringUtils.isNotBlank(criteria.getUserUuid())) {
-                query.append(" AND i.user_uuid = :user_uuid");
-                params.put("user_uuid", criteria.getUserUuid().trim());
-            } else if (!CollectionUtils.isEmpty(criteria.getUserUuids())) {
-                query.append(" AND i.user_uuid IN (:user_uuids)");
-                params.put("user_uuids", criteria.getUserUuids());
-            }
-
-            String effectiveId = criteria.resolveIncomeId();
-            if (StringUtils.isNotBlank(effectiveId)) {
-                query.append(" AND i.id = :id");
-                params.put("id", effectiveId);
-            } else if (!CollectionUtils.isEmpty(criteria.getIncomeIds())) {
-                query.append(" AND i.id IN (:ids)");
-                params.put("ids", criteria.getIncomeIds());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getTenantId())) {
-                query.append(" AND i.tenant_id = :tenant_id");
-                params.put("tenant_id", criteria.getTenantId().trim());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getSourceOfIncome())) {
-                query.append(" AND i.source_of_income = :source_of_income");
-                params.put("source_of_income", criteria.getSourceOfIncome().trim());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getIdentifierType())) {
-                query.append(" AND i.identifier_type = :identifier_type");
-                params.put("identifier_type", criteria.getIdentifierType().trim());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getIdentifierValue())) {
-                query.append(" AND i.identifier_value = :identifier_value");
-                params.put("identifier_value", criteria.getIdentifierValue().trim());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getStatus())) {
-                if (!"ALL".equalsIgnoreCase(criteria.getStatus().trim())) {
-                    query.append(" AND i.status = :status");
-                    params.put("status", criteria.getStatus().trim().toUpperCase());
-                }
-            } else if (!Boolean.TRUE.equals(criteria.getIncludeDeactivated())) {
-                query.append(" AND i.status = 'ACTIVE'");
-            }
-        } else {
-            query.append(" AND i.status = 'ACTIVE'");
-        }
-
+        appendIncomeFilters(query, params, criteria);
         query.append(" ORDER BY i.created_time DESC");
+        appendLimitOffset(query, params, criteria);
+        return query.toString();
+    }
 
+    private void appendIncomeFilters(StringBuilder query, Map<String, Object> params, IncomeSearchCriteria criteria) {
+        if (criteria == null) {
+            query.append(AND_STATUS_ACTIVE);
+            return;
+        }
+        appendEqualsOrIn(query, params, "i.user_uuid", "user_uuid", "user_uuids",
+                criteria.getUserUuid(), criteria.getUserUuids());
+        appendEqualsOrIn(query, params, "i.id", "id", "ids",
+                criteria.resolveIncomeId(), criteria.getIncomeIds());
+        appendEquals(query, params, " AND i.tenant_id = :tenant_id", "tenant_id", criteria.getTenantId());
+        appendEquals(query, params, " AND i.source_of_income = :source_of_income", "source_of_income",
+                criteria.getSourceOfIncome());
+        appendEquals(query, params, " AND i.identifier_type = :identifier_type", "identifier_type",
+                criteria.getIdentifierType());
+        appendEquals(query, params, " AND i.identifier_value = :identifier_value", "identifier_value",
+                criteria.getIdentifierValue());
+        appendIncomeStatusFilter(query, params, criteria);
+    }
+
+    private void appendIncomeStatusFilter(StringBuilder query, Map<String, Object> params, IncomeSearchCriteria criteria) {
+        if (StringUtils.isNotBlank(criteria.getStatus())) {
+            if (!"ALL".equalsIgnoreCase(criteria.getStatus().trim())) {
+                query.append(" AND i.status = :status");
+                params.put("status", criteria.getStatus().trim().toUpperCase());
+            }
+            return;
+        }
+        if (!Boolean.TRUE.equals(criteria.getIncludeDeactivated())) {
+            query.append(AND_STATUS_ACTIVE);
+        }
+    }
+
+    private void appendEquals(StringBuilder query, Map<String, Object> params, String sql, String param, String value) {
+        if (StringUtils.isBlank(value)) {
+            return;
+        }
+        query.append(sql);
+        params.put(param, value.trim());
+    }
+
+    private void appendEqualsOrIn(StringBuilder query, Map<String, Object> params, String column,
+                                  String singleParam, String listParam, String singleValue,
+                                  java.util.Collection<String> listValue) {
+        if (StringUtils.isNotBlank(singleValue)) {
+            query.append(" AND ").append(column).append(" = :").append(singleParam);
+            params.put(singleParam, singleValue.trim());
+        } else if (!CollectionUtils.isEmpty(listValue)) {
+            query.append(" AND ").append(column).append(" IN (:").append(listParam).append(")");
+            params.put(listParam, listValue);
+        }
+    }
+
+    private void appendLimitOffset(StringBuilder query, Map<String, Object> params, IncomeSearchCriteria criteria) {
         int limit = getDefaultSearchLimit();
         if (criteria != null && criteria.getLimit() != null && criteria.getLimit() > 0) {
             limit = Math.min(criteria.getLimit(), getMaxSearchLimit());
@@ -211,11 +220,8 @@ public class UserIncomeQueryBuilder {
         if (criteria != null && criteria.getOffset() != null && criteria.getOffset() >= 0) {
             offset = criteria.getOffset();
         }
-
         query.append(" LIMIT :limit OFFSET :offset");
         params.put("limit", limit);
         params.put("offset", offset);
-
-        return query.toString();
     }
 }

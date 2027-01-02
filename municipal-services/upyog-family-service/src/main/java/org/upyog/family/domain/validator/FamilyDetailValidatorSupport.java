@@ -155,41 +155,56 @@ public class FamilyDetailValidatorSupport {
         validateFileStoreId(tenantId, member.getVoterIdDocFilestoreId());
         validateFileStoreId(tenantId, member.getDivyangDocFilestoreId());
 
-        if (member.getEducationalDetails() != null) {
-            for (FamilyMemberEducationalDetail ed : member.getEducationalDetails()) {
-                if (ed == null) {
-                    continue;
-                }
-                if (StringUtils.isBlank(ed.getEducationQualification())) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_EDUCATION_QUALIFICATION_MANDATORY);
-                }
-                masterDataService.validateEducationQualification(requestInfo, tenantId, ed.getEducationQualification());
-            }
-        }
-        if (member.getAgricultureLandDetails() != null) {
-            for (FamilyMemberAgricultureLandDetail ag : member.getAgricultureLandDetails()) {
-                if (ag == null) {
-                    continue;
-                }
-                masterDataService.validateLandUnit(requestInfo, tenantId, ag.getLandUnit());
-                masterDataService.validateDistrict(requestInfo, tenantId, ag.getDistrict());
-            }
-        }
-        if (member.getPobDetails() != null) {
-            for (FamilyMemberPobDetail pob : member.getPobDetails()) {
-                if (pob == null) {
-                    continue;
-                }
-                String area = StringUtils.trimToEmpty(pob.getAreaType()).toUpperCase();
-                if (!FamilyConstants.LOCALITY_TYPE_URBAN.equals(area) && !FamilyConstants.LOCALITY_TYPE_RURAL.equals(area)) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_POB_AREA_TYPE_INVALID);
-                }
-                masterDataService.validateDistrict(requestInfo, tenantId, pob.getDistrict());
-            }
-        }
+        validateEducationalDetails(member, tenantId, requestInfo);
+        validateAgricultureLandDetails(member, tenantId, requestInfo);
+        validatePobDetails(member, tenantId, requestInfo);
         validateRelationDetails(member, tenantId);
+    }
+
+    private void validateEducationalDetails(FamilyMember member, String tenantId, RequestInfo requestInfo) {
+        if (member.getEducationalDetails() == null) {
+            return;
+        }
+        for (FamilyMemberEducationalDetail ed : member.getEducationalDetails()) {
+            if (ed == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(ed.getEducationQualification())) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                        FamilyConstants.MSG_EDUCATION_QUALIFICATION_MANDATORY);
+            }
+            masterDataService.validateEducationQualification(requestInfo, tenantId, ed.getEducationQualification());
+        }
+    }
+
+    private void validateAgricultureLandDetails(FamilyMember member, String tenantId, RequestInfo requestInfo) {
+        if (member.getAgricultureLandDetails() == null) {
+            return;
+        }
+        for (FamilyMemberAgricultureLandDetail ag : member.getAgricultureLandDetails()) {
+            if (ag == null) {
+                continue;
+            }
+            masterDataService.validateLandUnit(requestInfo, tenantId, ag.getLandUnit());
+            masterDataService.validateDistrict(requestInfo, tenantId, ag.getDistrict());
+        }
+    }
+
+    private void validatePobDetails(FamilyMember member, String tenantId, RequestInfo requestInfo) {
+        if (member.getPobDetails() == null) {
+            return;
+        }
+        for (FamilyMemberPobDetail pob : member.getPobDetails()) {
+            if (pob == null) {
+                continue;
+            }
+            String area = StringUtils.trimToEmpty(pob.getAreaType()).toUpperCase();
+            if (!FamilyConstants.LOCALITY_TYPE_URBAN.equals(area) && !FamilyConstants.LOCALITY_TYPE_RURAL.equals(area)) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                        FamilyConstants.MSG_POB_AREA_TYPE_INVALID);
+            }
+            masterDataService.validateDistrict(requestInfo, tenantId, pob.getDistrict());
+        }
     }
 
     /**
@@ -228,35 +243,35 @@ public class FamilyDetailValidatorSupport {
         Iterator<FamilyMemberRelationDetail> iterator = member.getRelationDetails().iterator();
         while (iterator.hasNext()) {
             FamilyMemberRelationDetail rel = iterator.next();
-            if (rel == null) {
+            if (rel == null || removeEmptySpouseStub(iterator, rel, spouseNotApplicable)) {
                 continue;
             }
-            String relType = StringUtils.trimToEmpty(rel.getRelationType()).toUpperCase();
-            if (spouseNotApplicable && FamilyConstants.RELATION_SPOUSE.equals(relType) && isEmptySpouseStub(rel)) {
-                iterator.remove();
-                continue;
-            }
-            if (StringUtils.isBlank(relType) || rel.getIsAlive() == null
-                    || StringUtils.isBlank(rel.getFirstName())) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_RELATION_MANDATORY_FIELDS);
-            }
-            if (!VALID_RELATION_TYPES.contains(relType)) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_INVALID_RELATION_TYPE_PREFIX + rel.getRelationType()
-                                + FamilyConstants.MSG_ALLOWED_RELATION_TYPES_SUFFIX);
-            }
-            rel.setRelationType(relType);
-            if (StringUtils.isNotBlank(rel.getAadhaarNumber())) {
-                String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rel.getAadhaarNumber());
-                if (normalizedAadhaar == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_INVALID_RELATION_AADHAAR_FORMAT);
-                }
-                rel.setAadhaarNumber(normalizedAadhaar);
-            }
-            validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId());
+            validateOneRelationDetail(tenantId, rel);
         }
+    }
+
+    private void validateOneRelationDetail(String tenantId, FamilyMemberRelationDetail rel) {
+        String relType = StringUtils.trimToEmpty(rel.getRelationType()).toUpperCase();
+        if (StringUtils.isBlank(relType) || rel.getIsAlive() == null
+                || StringUtils.isBlank(rel.getFirstName())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_RELATION_MANDATORY_FIELDS);
+        }
+        if (!VALID_RELATION_TYPES.contains(relType)) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_RELATION_TYPE_PREFIX + rel.getRelationType()
+                            + FamilyConstants.MSG_ALLOWED_RELATION_TYPES_SUFFIX);
+        }
+        rel.setRelationType(relType);
+        if (StringUtils.isNotBlank(rel.getAadhaarNumber())) {
+            String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rel.getAadhaarNumber());
+            if (normalizedAadhaar == null) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                        FamilyConstants.MSG_INVALID_RELATION_AADHAAR_FORMAT);
+            }
+            rel.setAadhaarNumber(normalizedAadhaar);
+        }
+        validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId());
     }
 
     /**
@@ -265,6 +280,17 @@ public class FamilyDetailValidatorSupport {
      * @param rel relation entry
      * @return true when all descriptive fields are unset or blank
      */
+    private boolean removeEmptySpouseStub(Iterator<FamilyMemberRelationDetail> iterator,
+                                         FamilyMemberRelationDetail rel,
+                                         boolean spouseNotApplicable) {
+        String relType = StringUtils.trimToEmpty(rel.getRelationType()).toUpperCase();
+        if (spouseNotApplicable && FamilyConstants.RELATION_SPOUSE.equals(relType) && isEmptySpouseStub(rel)) {
+            iterator.remove();
+            return true;
+        }
+        return false;
+    }
+
     private boolean isEmptySpouseStub(FamilyMemberRelationDetail rel) {
         return rel.getIsAlive() == null
                 && StringUtils.isBlank(rel.getFirstName())

@@ -82,9 +82,7 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
             throw new CustomException(AssetConstants.ERROR_OTP_SERVICE_CONFIG_MISSING, AssetConstants.MSG_OTP_SERVICE_CONFIG_MISSING);
         }
 
-        String url = otpHost.endsWith("/")
-                ? otpHost + (otpCreateEndpoint.startsWith("/") ? otpCreateEndpoint.substring(1) : otpCreateEndpoint)
-                : otpHost + (otpCreateEndpoint.startsWith("/") ? otpCreateEndpoint : "/" + otpCreateEndpoint);
+        String url = joinOtpUrl(otpHost, otpCreateEndpoint);
 
         Map<String, Object> innerOtp = new HashMap<>();
         innerOtp.put(AssetConstants.OTP_JSON_IDENTITY, mobileNumber);
@@ -102,29 +100,36 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
 
         try {
             Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
-            if (response == null || !response.containsKey(AssetConstants.OTP_JSON_OTP)) {
-                log.error("[PROPERTY-OTP-CLIENT] OTP service returned null or missing OTP response object at {}", url);
-                throw new CustomException(AssetConstants.ERROR_OTP_DISPATCH_FAILED, AssetConstants.MSG_OTP_DISPATCH_FAILED);
-            }
-            Object otpObj = response.get(AssetConstants.OTP_JSON_OTP);
-            if (otpObj instanceof Map) {
-                Map<String, Object> otpMap = (Map<String, Object>) otpObj;
-                String otpVal = otpMap.get(AssetConstants.OTP_JSON_OTP) != null ? String.valueOf(otpMap.get(AssetConstants.OTP_JSON_OTP)) : null;
-
-                if (StringUtils.isNotBlank(familyConfiguration.getSmsNotifTopic()) && kafkaProducer != null && otpVal != null) {
-                    Map<String, Object> smsPayload = new HashMap<>();
-                    smsPayload.put(AssetConstants.PT_JSON_MOBILE_NUMBER, mobileNumber);
-                    smsPayload.put("message", AssetConstants.OTP_SMS_TEMPLATE_PREFIX + otpVal + AssetConstants.OTP_SMS_TEMPLATE_SUFFIX);
-                    smsPayload.put("category", "OTP");
-                    kafkaProducer.push(familyConfiguration.getSmsNotifTopic(), smsPayload);
-                }
-            }
+            publishOtpSmsIfPresent(response, url, mobileNumber);
         } catch (CustomException ce) {
             throw ce;
         } catch (Exception e) {
             log.error("[PROPERTY-OTP-CLIENT] Failed to dispatch OTP via egov-otp at {}: {}", url, e.getMessage());
             throw new CustomException(AssetConstants.ERROR_OTP_DISPATCH_FAILED, AssetConstants.MSG_OTP_DISPATCH_FAILED);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void publishOtpSmsIfPresent(Map<String, Object> response, String url, String mobileNumber) {
+        if (response == null || !response.containsKey(AssetConstants.OTP_JSON_OTP)) {
+            log.error("[PROPERTY-OTP-CLIENT] OTP service returned null or missing OTP response object at {}", url);
+            throw new CustomException(AssetConstants.ERROR_OTP_DISPATCH_FAILED, AssetConstants.MSG_OTP_DISPATCH_FAILED);
+        }
+        Object otpObj = response.get(AssetConstants.OTP_JSON_OTP);
+        if (!(otpObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> otpMap = (Map<String, Object>) otpObj;
+        String otpVal = otpMap.get(AssetConstants.OTP_JSON_OTP) != null
+                ? String.valueOf(otpMap.get(AssetConstants.OTP_JSON_OTP)) : null;
+        if (StringUtils.isBlank(familyConfiguration.getSmsNotifTopic()) || kafkaProducer == null || otpVal == null) {
+            return;
+        }
+        Map<String, Object> smsPayload = new HashMap<>();
+        smsPayload.put(AssetConstants.PT_JSON_MOBILE_NUMBER, mobileNumber);
+        smsPayload.put("message", AssetConstants.OTP_SMS_TEMPLATE_PREFIX + otpVal + AssetConstants.OTP_SMS_TEMPLATE_SUFFIX);
+        smsPayload.put("category", "OTP");
+        kafkaProducer.push(familyConfiguration.getSmsNotifTopic(), smsPayload);
     }
 
     /**
@@ -148,9 +153,7 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
             return false;
         }
 
-        String url = otpHost.endsWith("/")
-                ? otpHost + (otpValidateEndpoint.startsWith("/") ? otpValidateEndpoint.substring(1) : otpValidateEndpoint)
-                : otpHost + (otpValidateEndpoint.startsWith("/") ? otpValidateEndpoint : "/" + otpValidateEndpoint);
+        String url = joinOtpUrl(otpHost, otpValidateEndpoint);
 
         Map<String, Object> innerOtp = new HashMap<>();
         innerOtp.put(AssetConstants.OTP_JSON_IDENTITY, mobileNumber);
@@ -184,5 +187,12 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
             log.error("[PROPERTY-OTP-CLIENT] Exception during OTP validation via egov-otp at {}: {}", url, e.getMessage());
             return false;
         }
+    }
+
+    private String joinOtpUrl(String host, String path) {
+        if (host.endsWith("/")) {
+            return host + (path.startsWith("/") ? path.substring(1) : path);
+        }
+        return host + (path.startsWith("/") ? path : "/" + path);
     }
 }

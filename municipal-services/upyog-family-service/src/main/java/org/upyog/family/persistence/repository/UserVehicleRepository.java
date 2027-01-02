@@ -14,10 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -35,6 +37,8 @@ import java.util.UUID;
 @Repository
 @Slf4j
 public class UserVehicleRepository {
+
+    private static final String PARAM_USER_UUID = "user_uuid";
 
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private final ObjectMapper objectMapper;
@@ -81,26 +85,7 @@ public class UserVehicleRepository {
      * @param vehicle vehicle declaration entity
      */
     public void saveVehicle(UserVehicle vehicle) {
-        // Natural key deduplication: if id is blank, lookup existing active vehicle by (user_uuid, vehicle_number)
-        if (StringUtils.isBlank(vehicle.getId())) {
-            if (StringUtils.isNotBlank(vehicle.getVehicleNumber())) {
-                String existingId = findVehicleIdByUserAndNumber(vehicle.getUserUuid(), vehicle.getVehicleNumber());
-                if (existingId != null) {
-                    vehicle.setId(existingId);
-                }
-            }
-            if (StringUtils.isBlank(vehicle.getId())) {
-                vehicle.setId(UUID.randomUUID().toString());
-            }
-        } else {
-            // Ownership boundary check: verify client-supplied id does not belong to another citizen
-            String existingOwner = findUserUuidByVehicleId(vehicle.getId());
-            if (existingOwner != null && !existingOwner.equals(vehicle.getUserUuid())) {
-                log.warn("[USER-VEHICLE-REPO] Blocked attempt to overwrite foreign vehicle ID {} owned by {} with data for {}",
-                        vehicle.getId(), existingOwner, vehicle.getUserUuid());
-                vehicle.setId(UUID.randomUUID().toString());
-            }
-        }
+        assignVehiclePersistenceId(vehicle);
         long now = System.currentTimeMillis();
         if (vehicle.getCreatedTime() == null) {
             vehicle.setCreatedTime(now);
@@ -113,9 +98,7 @@ public class UserVehicleRepository {
             vehicle.setIsVerified(false);
         }
 
-        // Normalize purchaseDate to ISO yyyy-MM-dd string so persister CAST(::date) handles all input formats
-        Date parsedDate = parsePurchaseDate(vehicle.getPurchaseDate());
-        vehicle.setPurchaseDate(parsedDate != null ? parsedDate.toString() : null);
+        vehicle.setPurchaseDate(normalizePurchaseDate(vehicle.getPurchaseDate()));
 
         Map<String, Object> payload = new HashMap<>();
         payload.put("auditId", UUID.randomUUID().toString());
@@ -131,42 +114,55 @@ public class UserVehicleRepository {
                 vehicle.getId(), vehicle.getUserUuid(), topic);
     }
 
-    /**
-     * Parses a flexible vehicle purchase date string (epoch timestamp, ISO yyyy-MM-dd, or dd-MM-yyyy) into a SQL Date.
-     *
-     * @param dateStr input date string
-     * @return parsed {@link Date} object or null if input is empty or cannot be parsed
-     */
-    private Date parsePurchaseDate(String dateStr) {
-        if (StringUtils.isBlank(dateStr)) return null;
-        try {
-            if (dateStr.matches("^\\d+$")) {
-                long epoch = Long.parseLong(dateStr);
-                return new Date(epoch);
+    private void assignVehiclePersistenceId(UserVehicle vehicle) {
+        if (StringUtils.isBlank(vehicle.getId())) {
+            assignNewOrExistingVehicleId(vehicle);
+            return;
+        }
+        String existingOwner = findUserUuidByVehicleId(vehicle.getId());
+        if (existingOwner != null && !existingOwner.equals(vehicle.getUserUuid())) {
+            log.warn("[USER-VEHICLE-REPO] Blocked attempt to overwrite foreign vehicle ID {} owned by {} with data for {}",
+                    vehicle.getId(), existingOwner, vehicle.getUserUuid());
+            vehicle.setId(UUID.randomUUID().toString());
+        }
+    }
+
+    private void assignNewOrExistingVehicleId(UserVehicle vehicle) {
+        if (StringUtils.isNotBlank(vehicle.getVehicleNumber())) {
+            String existingId = findVehicleIdByUserAndNumber(vehicle.getUserUuid(), vehicle.getVehicleNumber());
+            if (existingId != null) {
+                vehicle.setId(existingId);
             }
-            if (dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
-                return Date.valueOf(dateStr);
-            }
-            SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
-            return new Date(sdf.parse(dateStr).getTime());
-        } catch (Exception e) {
-            log.warn("[USER-VEHICLE-REPO] Unable to parse purchase date '{}': {}", dateStr, e.getMessage());
-            return null;
+        }
+        if (StringUtils.isBlank(vehicle.getId())) {
+            vehicle.setId(UUID.randomUUID().toString());
         }
     }
 
     /**
-     * Serializes an arbitrary object to a JSON string representation for JSONB column storage.
+     * Parses a flexible vehicle purchase date string (epoch timestamp, ISO yyyy-MM-dd, or dd-MM-yyyy)
+     * into an ISO {@code yyyy-MM-dd} value.
      *
-     * @param obj object to serialize
-     * @return JSON string or null if object is null or serialization fails
+     * @param dateStr input date string
+     * @return normalized date string or null if input is empty or cannot be parsed
      */
-    private String serializeJson(Object obj) {
-        if (obj == null) return null;
+    private String normalizePurchaseDate(String dateStr) {
+        if (StringUtils.isBlank(dateStr)) {
+            return null;
+        }
         try {
-            return objectMapper.writeValueAsString(obj);
+            if (dateStr.matches("^\\d+$")) {
+                return Instant.ofEpochMilli(Long.parseLong(dateStr))
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                        .toString();
+            }
+            if (dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+                return LocalDate.parse(dateStr).toString();
+            }
+            return LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("dd-MM-yyyy")).toString();
         } catch (Exception e) {
-            log.warn("[USER-VEHICLE-REPO] Failed to serialize additionalDetails: {}", e.getMessage());
+            log.warn("[USER-VEHICLE-REPO] Unable to parse purchase date '{}': {}", dateStr, e.getMessage());
             return null;
         }
     }
@@ -184,7 +180,7 @@ public class UserVehicleRepository {
         }
         try {
             Map<String, Object> params = new HashMap<>();
-            params.put("user_uuid", userUuid);
+            params.put(PARAM_USER_UUID, userUuid);
             params.put("vehicle_number", vehicleNumber.trim());
             List<String> list = namedParameterJdbcTemplate.query(
                     UserVehicleQueryBuilder.SELECT_ACTIVE_VEHICLE_ID_BY_USER_AND_NUMBER_SQL,
@@ -214,7 +210,7 @@ public class UserVehicleRepository {
             List<String> list = namedParameterJdbcTemplate.query(
                     UserVehicleQueryBuilder.SELECT_ACTIVE_VEHICLE_OWNER_BY_NUMBER_SQL,
                     params,
-                    (rs, rowNum) -> rs.getString("user_uuid")
+                    (rs, rowNum) -> rs.getString(PARAM_USER_UUID)
             );
             return (list != null && !list.isEmpty()) ? list.get(0) : null;
         } catch (Exception e) {
@@ -238,7 +234,7 @@ public class UserVehicleRepository {
             List<String> list = namedParameterJdbcTemplate.query(
                     UserVehicleQueryBuilder.SELECT_VEHICLE_USER_UUID_BY_ID_SQL,
                     params,
-                    (rs, rowNum) -> rs.getString("user_uuid")
+                    (rs, rowNum) -> rs.getString(PARAM_USER_UUID)
             );
             return (list != null && !list.isEmpty()) ? list.get(0) : null;
         } catch (Exception e) {
@@ -302,7 +298,7 @@ public class UserVehicleRepository {
             return Collections.emptyList();
         }
         try {
-            Map<String, Object> params = Collections.singletonMap("user_uuid", userUuid.trim());
+            Map<String, Object> params = Collections.singletonMap(PARAM_USER_UUID, userUuid.trim());
             String sql = queryBuilder.buildVehiclesByUserQuery(active);
             return namedParameterJdbcTemplate.query(sql, params, (rs, rowNum) -> mapRowToUserVehicle(rs));
         } catch (Exception e) {
@@ -375,8 +371,8 @@ public class UserVehicleRepository {
             }
         }
 
-        Date pDate = rs.getDate("v_purchase_date");
-        String purchaseDateStr = pDate != null ? pDate.toString() : null;
+        java.sql.Date pDate = rs.getDate("v_purchase_date");
+        String purchaseDateStr = pDate != null ? pDate.toLocalDate().toString() : null;
 
         return UserVehicle.builder()
                 .id(rs.getString("v_id"))

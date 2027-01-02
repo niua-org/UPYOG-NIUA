@@ -160,6 +160,27 @@ public class IdGenRepositoryImpl implements IdGenRepository {
         if (count <= 0) {
             return Collections.emptyList();
         }
+        validateIdGenParameters(tenantId, idName);
+
+        String rootTenant = tenantId.split("\\.")[0];
+        String url = buildUrl(configuration.getIdGenHost(), configuration.getIdGenPath());
+        log.info("[UPYOG-IDGEN-CLIENT] Requesting ID generation for idName: {}, tenant: {}, count: {} from: {}",
+                idName, rootTenant, count, url);
+
+        HttpEntity<Map<String, Object>> entity = buildIdGenHttpEntity(requestInfo, idName, format, count, rootTenant);
+
+        try {
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
+            return parseGeneratedIds(response, count, idName);
+        } catch (CustomException ce) {
+            throw ce;
+        } catch (Exception e) {
+            log.error("[UPYOG-IDGEN-CLIENT] Failed to generate ID from IDGen for {}: {}", idName, e.getMessage());
+            throw new CustomException("IDGEN_ERROR", "Error generating ID from idgen service: " + e.getMessage());
+        }
+    }
+
+    private void validateIdGenParameters(String tenantId, String idName) {
         if (configuration == null || StringUtils.isBlank(configuration.getIdGenHost())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_IDGEN_HOST_NOT_CONFIGURED);
         }
@@ -172,12 +193,10 @@ public class IdGenRepositoryImpl implements IdGenRepository {
         if (StringUtils.isBlank(tenantId)) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "tenantId is mandatory for ID generation");
         }
+    }
 
-        String rootTenant = tenantId.split("\\.")[0];
-        String url = buildUrl(configuration.getIdGenHost(), configuration.getIdGenPath());
-        log.info("[UPYOG-IDGEN-CLIENT] Requesting ID generation for idName: {}, tenant: {}, count: {} from: {}",
-                idName, rootTenant, count, url);
-
+    private HttpEntity<Map<String, Object>> buildIdGenHttpEntity(RequestInfo requestInfo, String idName, String format,
+                                                                 int count, String rootTenant) {
         List<Map<String, Object>> idRequests = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             Map<String, Object> req = new HashMap<>();
@@ -195,30 +214,31 @@ public class IdGenRepositoryImpl implements IdGenRepository {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+        return new HttpEntity<>(requestBody, headers);
+    }
 
-        try {
-            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
-            if (response != null && response.containsKey("idResponses")) {
-                List<Map<String, Object>> idResponses = (List<Map<String, Object>>) response.get("idResponses");
-                if (!CollectionUtils.isEmpty(idResponses)) {
-                    List<String> generatedIds = idResponses.stream()
-                            .map(r -> (String) r.get("id"))
-                            .filter(StringUtils::isNotBlank)
-                            .collect(Collectors.toList());
-                    if (generatedIds.size() == count) {
-                        log.info("[UPYOG-IDGEN-CLIENT] Successfully generated {} IDs for idName: {}", count, idName);
-                        return generatedIds;
-                    }
-                }
-            }
-            throw new CustomException("IDGEN_ERROR", "Incomplete or empty ID responses received from IDGen for " + idName);
-        } catch (CustomException ce) {
-            throw ce;
-        } catch (Exception e) {
-            log.error("[UPYOG-IDGEN-CLIENT] Failed to generate ID from IDGen for {}: {}", idName, e.getMessage());
-            throw new CustomException("IDGEN_ERROR", "Error generating ID from idgen service: " + e.getMessage());
+    @SuppressWarnings("unchecked")
+    private List<String> parseGeneratedIds(Map<String, Object> response, int count, String idName) {
+        if (response == null || !response.containsKey("idResponses")) {
+            throw incompleteIdGenResponse(idName);
         }
+        List<Map<String, Object>> idResponses = (List<Map<String, Object>>) response.get("idResponses");
+        if (CollectionUtils.isEmpty(idResponses)) {
+            throw incompleteIdGenResponse(idName);
+        }
+        List<String> generatedIds = idResponses.stream()
+                .map(r -> (String) r.get("id"))
+                .filter(StringUtils::isNotBlank)
+                .toList();
+        if (generatedIds.size() != count) {
+            throw incompleteIdGenResponse(idName);
+        }
+        log.info("[UPYOG-IDGEN-CLIENT] Successfully generated {} IDs for idName: {}", count, idName);
+        return generatedIds;
+    }
+
+    private static CustomException incompleteIdGenResponse(String idName) {
+        return new CustomException("IDGEN_ERROR", "Incomplete or empty ID responses received from IDGen for " + idName);
     }
 
     /**

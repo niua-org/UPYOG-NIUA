@@ -31,6 +31,8 @@ class MaskUtilsTest {
         assertEquals("******12", MaskUtils.maskMobileLast4("12"));
         assertEquals("******", MaskUtils.maskMobileLast4(null));
         assertEquals("******", MaskUtils.maskMobileLast4(""));
+        assertEquals("hint", MaskUtils.maskMobileLast4(null, "hint"));
+        assertEquals("******2345", MaskUtils.maskMobileLast4("12345"));
     }
 
     @Test
@@ -71,5 +73,7 @@ class MaskUtilsTest {
         assertEquals("******@domain.com", MaskUtils.maskEmail("j@domain.com"));
         assertNull(MaskUtils.maskEmail(null));
         assertNull(MaskUtils.maskEmail(""));
+        assertEquals("******", MaskUtils.maskEmail("nodomain"));
+        assertEquals("fb", MaskUtils.maskEmail("", "fb"));
     }
 }

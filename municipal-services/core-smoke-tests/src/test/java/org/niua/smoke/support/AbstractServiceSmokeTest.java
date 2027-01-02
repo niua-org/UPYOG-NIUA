@@ -6,8 +6,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
-
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.anyOf;
@@ -37,10 +35,14 @@ public abstract class AbstractServiceSmokeTest {
     @Test
     void health_up_retriesWarmUp() {
         String url = service.serviceUrl(SmokeConfig.baseUrl()) + service.getHealthPath();
+        Response[] last = new Response[1];
         Polling.untilTrue(() -> {
             Response r = given().spec(specFactory.anonymous()).get(url).then().extract().response();
+            last[0] = r;
             return r.statusCode() == 200 && r.getBody().asString().toUpperCase().contains("UP");
         }, SmokeConfig.healthWarmUp());
+        assertThat(last[0].statusCode()).isEqualTo(200);
+        assertThat(last[0].getBody().asString().toUpperCase()).contains("UP");
     }
 
     @Test

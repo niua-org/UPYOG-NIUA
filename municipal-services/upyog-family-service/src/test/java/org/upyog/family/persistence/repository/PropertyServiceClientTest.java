@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 /**
  * Unit tests validating property-services REST integration, response parsing, and owner mapping in {@link PropertyServiceClient}.
  */
-public class PropertyServiceClientTest {
+class PropertyServiceClientTest {
 
     private ServiceRequestRepository serviceRequestRepository;
     private FamilyConfiguration userConfiguration;
@@ -43,30 +43,32 @@ public class PropertyServiceClientTest {
     @Test
     @DisplayName("Should parse and map property response from property-services correctly")
     void testFetchPropertyById_Success() {
-        String mockResponse = "{\n" +
-                "  \"Properties\": [\n" +
-                "    {\n" +
-                "      \"propertyId\": \"PT-101\",\n" +
-                "      \"tenantId\": \"pb.amritsar\",\n" +
-                "      \"status\": \"ACTIVE\",\n" +
-                "      \"ownershipCategory\": \"INDIVIDUAL.SINGLEOWNER\",\n" +
-                "      \"address\": {\n" +
-                "        \"doorNo\": \"123\",\n" +
-                "        \"street\": \"Mall Road\",\n" +
-                "        \"city\": \"Amritsar\"\n" +
-                "      },\n" +
-                "      \"owners\": [\n" +
-                "        {\n" +
-                "          \"uuid\": \"owner-1\",\n" +
-                "          \"name\": \"Ramesh Kumar\",\n" +
-                "          \"mobileNumber\": \"9876543210\",\n" +
-                "          \"status\": \"ACTIVE\",\n" +
-                "          \"isPrimaryOwner\": true\n" +
-                "        }\n" +
-                "      ]\n" +
-                "    }\n" +
-                "  ]\n" +
-                "}";
+        String mockResponse = """
+                {
+                  "Properties": [
+                    {
+                      "propertyId": "PT-101",
+                      "tenantId": "pb.amritsar",
+                      "status": "ACTIVE",
+                      "ownershipCategory": "INDIVIDUAL.SINGLEOWNER",
+                      "address": {
+                        "doorNo": "123",
+                        "street": "Mall Road",
+                        "city": "Amritsar"
+                      },
+                      "owners": [
+                        {
+                          "uuid": "owner-1",
+                          "name": "Ramesh Kumar",
+                          "mobileNumber": "9876543210",
+                          "status": "ACTIVE",
+                          "isPrimaryOwner": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+                """;
 
         when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class), eq(String.class)))
                 .thenReturn(mockResponse);

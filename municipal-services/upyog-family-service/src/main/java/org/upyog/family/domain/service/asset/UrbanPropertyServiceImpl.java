@@ -120,12 +120,7 @@ public class UrbanPropertyServiceImpl implements UrbanPropertyService {
             throw new CustomException(AssetConstants.ERROR_PROPERTY_NOT_FOUND, AssetConstants.MSG_URBAN_PROPERTY_NOT_FOUND_PREFIX + propertyId);
         }
 
-        List<Map<String, Object>> linkedUsers = userPropertyRepository.findActiveLinkedUsersForUrbanProperty(tenantId, propertyId);
-        if (linkedUsers == null) {
-            linkedUsers = Collections.emptyList();
-        } else if (!linkedUsers.isEmpty() && userClient != null) {
-            enrichLinkedUserMobiles(linkedUsers, requestInfo);
-        }
+        List<Map<String, Object>> linkedUsers = loadLinkedUsers(tenantId, propertyId, requestInfo);
 
         // Enforce ownership rules and resolve destination owner contact via validator (SRP)
         String targetOwnerMobile = ownershipValidator.validateAndResolveTargetOwnerMobile(
@@ -319,6 +314,17 @@ public class UrbanPropertyServiceImpl implements UrbanPropertyService {
                 .build();
     }
 
+    private List<Map<String, Object>> loadLinkedUsers(String tenantId, String propertyId, RequestInfo requestInfo) {
+        List<Map<String, Object>> linkedUsers = userPropertyRepository.findActiveLinkedUsersForUrbanProperty(tenantId, propertyId);
+        if (linkedUsers == null) {
+            return Collections.emptyList();
+        }
+        if (!linkedUsers.isEmpty() && userClient != null) {
+            enrichLinkedUserMobiles(linkedUsers, requestInfo);
+        }
+        return linkedUsers;
+    }
+
     private void enrichLinkedUserMobiles(List<Map<String, Object>> linkedUsers, RequestInfo requestInfo) {
         List<String> uuidsToFetch = linkedUsers.stream()
                 .filter(row -> row.get(AssetConstants.PT_JSON_MOBILE_NUMBER) == null
@@ -326,7 +332,7 @@ public class UrbanPropertyServiceImpl implements UrbanPropertyService {
                         && StringUtils.isNotBlank(u))
                 .map(row -> String.valueOf(row.get(AssetConstants.JSON_KEY_USER_UUID)))
                 .distinct()
-                .collect(java.util.stream.Collectors.toList());
+                .toList();
         if (uuidsToFetch.isEmpty()) {
             return;
         }

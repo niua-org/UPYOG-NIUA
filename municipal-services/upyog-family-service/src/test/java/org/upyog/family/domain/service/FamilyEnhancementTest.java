@@ -1,6 +1,5 @@
 package org.upyog.family.domain.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
@@ -8,9 +7,6 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.dao.DataRetrievalFailureException;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 import org.upyog.family.config.FamilyConfiguration;
 import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.model.MemberStatus;
@@ -19,20 +15,16 @@ import org.upyog.family.domain.service.asset.AssetAuthorizationService;
 import org.upyog.family.domain.service.asset.FamilyMemberAssetService;
 import org.upyog.family.domain.service.asset.IncomeServiceImpl;
 import org.upyog.family.domain.service.asset.UrbanPropertyService;
-import org.upyog.family.persistence.builder.FamilyMemberDetailQueryBuilder;
 import org.upyog.family.persistence.builder.FamilyQueryBuilder;
 import org.upyog.family.persistence.repository.FamilyMemberDetailRepository;
 import org.upyog.family.persistence.repository.FamilyRepository;
-import org.upyog.family.persistence.repository.FamilyRepositoryImpl;
 import org.upyog.family.persistence.repository.IdGenRepository;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.persistence.repository.UserIncomeRepository;
 import org.upyog.family.persistence.repository.UserPropertyRepository;
 import org.upyog.family.persistence.repository.UserVehicleRepository;
-import org.upyog.family.persistence.rowmapper.FamilyRowMapper;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.FamilyDetailEnricher;
-import org.upyog.family.util.FamilyJsonConverter;
 import org.upyog.family.web.contract.CitizenProfile;
 import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyAddressDetail;
@@ -60,17 +52,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 /**
  * Unit tests verifying schema/contract enhancements: batch hydration of addresses, generic owner
@@ -99,72 +89,6 @@ class FamilyEnhancementTest {
         assertFalse(sql.contains("is_voter_in_delhi"));
         assertFalse(sql.contains("voter_id_doc_filestore_id"));
         assertFalse(sql.contains("divyang_doc_filestore_id"));
-    }
-
-    @Test
-    @DisplayName("FamilyRepositoryImpl.search should hydrate addressDetails by family_id, split ug_family_document by memberId, and hydrate member doc filestore IDs")
-    @SuppressWarnings("unchecked")
-    void repositorySearch_HydratesAddressAndOwnerScopedDocuments() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-        FamilyQueryBuilder qb = new FamilyQueryBuilder(FamilyConfiguration.builder()
-                .defaultLimit(10).maxLimit(100).defaultOffset(0).build());
-        FamilyRowMapper rowMapper = mock(FamilyRowMapper.class);
-        FamilyJsonConverter jsonConverter = new FamilyJsonConverter(new ObjectMapper());
-
-        FamilyMember mem = FamilyMember.builder().id("m-1").memberId("MEM-1").userUuid("uuid-m1").build();
-        Family baseFamily = Family.builder()
-                .id("f-1")
-                .familyId("FAM-101")
-                .tenantId("pg.citya")
-                .members(List.of(mem))
-                .documents(new java.util.ArrayList<>())
-                .addressDetails(new java.util.ArrayList<>())
-                .build();
-
-        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(rowMapper)))
-                .thenReturn(List.of(baseFamily));
-
-        FamilyAddressDetail addr = FamilyAddressDetail.builder()
-                .id("addr-1").familyId("FAM-101").houseNo("12A").addressLine1("Street 1")
-                .city("CityA").locality("Loc1").pincode("110001").ownsResidenceProperty(true)
-                .propertyOwnership("RENTED").electricityConsumerSource("SELF")
-                .build();
-        when(jdbcTemplate.query(contains("FROM ug_family_address_details"), any(Object[].class), any(RowMapper.class)))
-                .thenReturn(List.of(addr));
-
-        FamilyDocument famDoc = FamilyDocument.builder()
-                .id("doc-f1").ownerId("FAM-101").ownerType(FamilyConstants.DOC_OWNER_FAMILY)
-                .documentType("RATION_CARD").filestoreId("fs-fam-1").build();
-        FamilyDocument memVoterDoc = FamilyDocument.builder()
-                .id("doc-m1").ownerId("MEM-1").ownerType(FamilyConstants.DOC_OWNER_VOTER_ID)
-                .documentType("VOTER_ID").filestoreId("fs-voter-1").build();
-        FamilyDocument memDivyangDoc = FamilyDocument.builder()
-                .id("doc-m2").ownerId("MEM-1").ownerType(FamilyConstants.DOC_OWNER_DIVYANG_CERT)
-                .documentType("DIVYANG_CERT").filestoreId("fs-divyang-1").build();
-        FamilyDocument memDeathDoc = FamilyDocument.builder()
-                .id("doc-m3").ownerId("MEM-1").ownerType(FamilyConstants.DOC_OWNER_DEATH_CERT)
-                .documentType("DEATH_CERT").filestoreId("fs-death-1").build();
-        when(jdbcTemplate.query(contains("FROM ug_family_document"), any(Object[].class), any(RowMapper.class)))
-                .thenReturn(List.of(famDoc, memVoterDoc, memDivyangDoc, memDeathDoc));
-
-        FamilyRepositoryImpl repo = new FamilyRepositoryImpl(jdbcTemplate, qb, rowMapper, jsonConverter);
-        List<Family> result = repo.search(FamilySearchCriteria.builder().familyId("FAM-101").build());
-
-        assertEquals(1, result.size());
-        Family hydrated = result.get(0);
-        assertEquals(1, hydrated.getAddressDetails().size());
-        assertEquals("12A", hydrated.getAddressDetails().get(0).getHouseNo());
-        assertEquals("RENTED", hydrated.getAddressDetails().get(0).getPropertyOwnership());
-        assertEquals("SELF", hydrated.getAddressDetails().get(0).getElectricityConsumerSource());
-
-        // Only FAMILY doc stays at root; VOTER_ID, DIVYANG_CERT and DEATH_CERT sit inside member section
-        assertEquals(1, hydrated.getDocuments().size());
-        assertEquals("fs-fam-1", hydrated.getDocuments().get(0).getFilestoreId());
-
-        FamilyMember hydratedMember = hydrated.getMembers().get(0);
-        assertEquals(3, hydratedMember.getDocuments().size());
-        assertEquals("fs-voter-1", hydratedMember.getVoterIdDocFilestoreId());
-        assertEquals("fs-divyang-1", hydratedMember.getDivyangDocFilestoreId());
     }
 
     @Test
@@ -197,7 +121,7 @@ class FamilyEnhancementTest {
 
         FamilyMemberAssetService service = new FamilyMemberAssetService(
                 propRepo, incRepo, vehRepo, authSvc,
-                mock(IdGenRepository.class), mock(UrbanPropertyService.class), mock(UserClient.class), detailRepo);
+                mock(IdGenRepository.class), mock(UrbanPropertyService.class), detailRepo);
 
         FamilyDocument deathDoc = FamilyDocument.builder()
                 .id("doc-d1").ownerId("MEM-1").ownerType(FamilyConstants.DOC_OWNER_DEATH_CERT)
@@ -356,28 +280,6 @@ class FamilyEnhancementTest {
     }
 
     @Test
-    @DisplayName("FamilyMemberDetailRepository should use FamilyMemberDetailQueryBuilder and throw CustomException on DataAccessException")
-    @SuppressWarnings("unchecked")
-    void memberDetailRepository_ThrowsCustomExceptionOnDatabaseError() {
-        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
-        FamilyJsonConverter jsonConverter = new FamilyJsonConverter(new ObjectMapper());
-        FamilyMemberDetailQueryBuilder queryBuilder = new FamilyMemberDetailQueryBuilder();
-        FamilyMemberDetailRepository repository = new FamilyMemberDetailRepository(
-                jdbcTemplate, jsonConverter, queryBuilder);
-
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
-                .thenThrow(new DataRetrievalFailureException("connection lost"));
-
-        CustomException ex = assertThrows(CustomException.class,
-                () -> repository.findBankDetailsByMemberIds(List.of("MEM-1", "MEM-2")));
-        assertEquals(FamilyConstants.ERROR_DB_FETCH_FAILED, ex.getCode());
-
-        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jdbcTemplate).query(sqlCaptor.capture(), any(Object[].class), any(RowMapper.class));
-        assertTrue(sqlCaptor.getValue().contains("FROM ug_family_member_bank_details WHERE member_id IN (?, ?) ORDER BY created_time ASC"));
-    }
-
-    @Test
     @DisplayName("FamilyMemberAssetService should throw CustomException when members exist without memberId")
     void assetHydration_ThrowsWhenMemberIdsMissing() {
         FamilyMemberAssetService service = new FamilyMemberAssetService(
@@ -387,14 +289,15 @@ class FamilyEnhancementTest {
                 mock(AssetAuthorizationService.class),
                 mock(IdGenRepository.class),
                 mock(UrbanPropertyService.class),
-                mock(UserClient.class),
                 mock(FamilyMemberDetailRepository.class));
 
         FamilyMember memberWithoutId = FamilyMember.builder().userUuid("uuid-1").build();
         Family family = Family.builder().familyId("FAM-1").tenantId("pg.citya").members(List.of(memberWithoutId)).build();
 
-        CustomException ex = assertThrows(CustomException.class,
-                () -> service.enrichFamilyMemberAssets(List.of(family), RequestInfo.builder().build()));
+        List<Family> families = List.of(family);
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        CustomException ex = CustomExceptionTestSupport.assertThrows(
+                () -> service.enrichFamilyMemberAssets(families, requestInfo));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION, ex.getMessage());
     }

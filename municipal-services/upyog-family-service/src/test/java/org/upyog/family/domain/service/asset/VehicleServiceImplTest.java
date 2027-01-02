@@ -27,7 +27,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -40,7 +39,7 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class VehicleServiceImplTest {
+class VehicleServiceImplTest {
 
     private UserVehicleRepository vehicleRepository;
     private UserClient userClient;
@@ -57,7 +56,7 @@ public class VehicleServiceImplTest {
     private static final Long TEST_OPERATOR_ID = 50L;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         vehicleRepository = mock(UserVehicleRepository.class);
         userClient = mock(UserClient.class);
         familyRepository = mock(FamilyRepository.class);
@@ -120,7 +119,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should create vehicle successfully when valid request is provided")
-    public void testCreateVehicle_Success() {
+    void testCreateVehicle_Success() {
         stubCitizenExists(TEST_USER_UUID);
 
         UserVehicle savedVehicle = UserVehicle.builder()
@@ -162,7 +161,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should create vehicle and persist attached RC document proof")
-    public void testCreateVehicle_WithRcDocument() {
+    void testCreateVehicle_WithRcDocument() {
         stubCitizenExists(TEST_USER_UUID);
 
         UserDocument rcDoc = UserDocument.builder()
@@ -203,7 +202,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should deduplicate existing vehicle by vehicle registration number if ID is not passed")
-    public void testCreateVehicle_NaturalKeyDeduplication() {
+    void testCreateVehicle_NaturalKeyDeduplication() {
         stubCitizenExists(TEST_USER_UUID);
         when(vehicleRepository.findVehicleIdByUserAndNumber(TEST_USER_UUID, "DL01AB1234"))
                 .thenReturn("existing-veh-id-888");
@@ -231,7 +230,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when vehicle is already actively mapped to another citizen")
-    public void testCreateVehicle_AlreadyMappedToAnotherCitizen_ThrowsException() {
+    void testCreateVehicle_AlreadyMappedToAnotherCitizen_ThrowsException() {
         stubCitizenExists(TEST_USER_UUID);
         when(vehicleRepository.findActiveOwnerByVehicleNumber("DL01AB1234")).thenReturn("another-citizen-uuid-999");
 
@@ -250,14 +249,14 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when vehicle creation request is null")
-    public void testCreateVehicle_NullRequest_ThrowsException() {
+    void testCreateVehicle_NullRequest_ThrowsException() {
         CustomException ex = assertThrows(CustomException.class, () -> vehicleService.createVehicle(null));
         assertEquals(AssetConstants.ERROR_INVALID_VEHICLE_REQUEST, ex.getCode());
     }
 
     @Test
     @DisplayName("Should throw CustomException when userUuid is missing")
-    public void testCreateVehicle_MissingUserUuid_ThrowsException() {
+    void testCreateVehicle_MissingUserUuid_ThrowsException() {
         VehicleRequest request = VehicleRequest.builder()
                 .requestInfo(createTestRequestInfo())
                 .tenantId(TEST_TENANT_ID)
@@ -271,7 +270,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when citizen does not exist in eg_user")
-    public void testCreateVehicle_CitizenNotFound_ThrowsException() {
+    void testCreateVehicle_CitizenNotFound_ThrowsException() {
         when(userClient.searchUsersByUuids(any(), any())).thenReturn(Collections.emptyMap());
 
         VehicleRequest request = VehicleRequest.builder()
@@ -288,7 +287,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when mandatory vehicle fields are missing")
-    public void testCreateVehicle_MissingMandatoryFields_ThrowsException() {
+    void testCreateVehicle_MissingMandatoryFields_ThrowsException() {
         stubCitizenExists(TEST_USER_UUID);
 
         VehicleRequest request = VehicleRequest.builder()
@@ -305,7 +304,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when RequestInfo caller userInfo is missing")
-    public void testCreateVehicle_MissingCallerInfo_ThrowsException() {
+    void testCreateVehicle_MissingCallerInfo_ThrowsException() {
         stubCitizenExists(TEST_USER_UUID);
 
         VehicleRequest request = VehicleRequest.builder()
@@ -322,7 +321,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should update vehicle attributes successfully")
-    public void testUpdateVehicle_Success() {
+    void testUpdateVehicle_Success() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -353,7 +352,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should throw CustomException when updating non-existent vehicle")
-    public void testUpdateVehicle_NotFound_ThrowsException() {
+    void testUpdateVehicle_NotFound_ThrowsException() {
         when(vehicleRepository.findVehicleById(TEST_VEHICLE_ID)).thenReturn(null);
 
         VehicleRequest request = VehicleRequest.builder()
@@ -368,7 +367,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should reject unauthorized cross-citizen vehicle update attempt")
-    public void testUpdateVehicle_UnauthorizedCrossCitizen_ThrowsException() {
+    void testUpdateVehicle_UnauthorizedCrossCitizen_ThrowsException() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid("citizen-original-owner")
@@ -389,7 +388,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should reject vehicle number update if new plate number is already actively registered to another citizen")
-    public void testUpdateVehicle_NumberAlreadyMappedToAnotherCitizen_ThrowsException() {
+    void testUpdateVehicle_NumberAlreadyMappedToAnotherCitizen_ThrowsException() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -413,7 +412,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should search vehicles by criteria successfully")
-    public void testSearchVehicles_Success() {
+    void testSearchVehicles_Success() {
         UserVehicle veh = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -434,7 +433,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should soft-deactivate vehicle by setting status to INACTIVE")
-    public void testDeleteVehicle_Success() {
+    void testDeleteVehicle_Success() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_USER_UUID)
@@ -459,7 +458,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should reject unauthorized cross-citizen vehicle deletion attempt")
-    public void testDeleteVehicle_UnauthorizedCrossCitizen_ThrowsException() {
+    void testDeleteVehicle_UnauthorizedCrossCitizen_ThrowsException() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid("citizen-original-owner")
@@ -479,7 +478,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should permit citizen to create own vehicle declaration")
-    public void testCreateVehicle_CitizenSelfAccess_Success() {
+    void testCreateVehicle_CitizenSelfAccess_Success() {
         stubCitizenExists(TEST_USER_UUID);
 
         UserVehicle savedVehicle = UserVehicle.builder()
@@ -503,7 +502,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should permit Head of Family to create vehicle declaration for household member")
-    public void testCreateVehicle_HeadOfFamily_Success() {
+    void testCreateVehicle_HeadOfFamily_Success() {
         stubCitizenExists(TEST_MEMBER_UUID);
         stubHeadOfFamily(TEST_USER_UUID, TEST_MEMBER_UUID, true);
 
@@ -527,7 +526,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should reject vehicle creation when citizen caller is NOT Head of Family")
-    public void testCreateVehicle_UnauthorizedCitizen_ThrowsException() {
+    void testCreateVehicle_UnauthorizedCitizen_ThrowsException() {
         stubHeadOfFamily(TEST_USER_UUID, "stranger-uuid", false);
 
         VehicleRequest request = VehicleRequest.builder()
@@ -544,7 +543,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should auto-scope unconstrained citizen vehicle search to caller UUID")
-    public void testSearchVehicles_CitizenSelfSearch_AutoScoped() {
+    void testSearchVehicles_CitizenSelfSearch_AutoScoped() {
         VehicleSearchCriteria criteria = VehicleSearchCriteria.builder()
                 .tenantId(TEST_TENANT_ID)
                 .build();
@@ -563,7 +562,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should reject citizen attacker attempting to update another citizen's vehicle even if victim's userUuid is sent in payload")
-    public void testUpdateVehicle_AttackerCitizenSendingVictimUserUuid_ThrowsUnauthorizedAccess() {
+    void testUpdateVehicle_AttackerCitizenSendingVictimUserUuid_ThrowsUnauthorizedAccess() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid("citizen-victim-uuid")
@@ -591,7 +590,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should reject citizen attacker attempting to deactivate another citizen's vehicle even if victim's userUuid is sent in payload")
-    public void testDeleteVehicle_AttackerCitizenSendingVictimUserUuid_ThrowsUnauthorizedAccess() {
+    void testDeleteVehicle_AttackerCitizenSendingVictimUserUuid_ThrowsUnauthorizedAccess() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid("citizen-victim-uuid")
@@ -615,7 +614,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should permit Head of Family to update vehicle declaration of a household member")
-    public void testUpdateVehicle_HeadOfFamily_Success() {
+    void testUpdateVehicle_HeadOfFamily_Success() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_MEMBER_UUID)
@@ -644,7 +643,7 @@ public class VehicleServiceImplTest {
 
     @Test
     @DisplayName("Should permit Head of Family to deactivate vehicle declaration of a household member")
-    public void testDeleteVehicle_HeadOfFamily_Success() {
+    void testDeleteVehicle_HeadOfFamily_Success() {
         UserVehicle existing = UserVehicle.builder()
                 .id(TEST_VEHICLE_ID)
                 .userUuid(TEST_MEMBER_UUID)

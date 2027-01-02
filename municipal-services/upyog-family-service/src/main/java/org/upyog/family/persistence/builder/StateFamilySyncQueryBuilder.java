@@ -1,7 +1,5 @@
 package org.upyog.family.persistence.builder;
 
-import org.springframework.stereotype.Component;
-
 /**
  * SQL Query Builder component for State Family Sync persistence targeting {@code ug_state_family_sync}.
  * Follows the standard UPYOG QueryBuilder architectural pattern.
@@ -9,8 +7,11 @@ import org.springframework.stereotype.Component;
  * @author UPYOG Team
  * @since 1.0.0
  */
-@Component
-public class StateFamilySyncQueryBuilder {
+public final class StateFamilySyncQueryBuilder {
+
+    private StateFamilySyncQueryBuilder() {
+        // utility holder for SQL constants
+    }
 
     public static final String INSERT_SYNC_SQL =
             "INSERT INTO ug_state_family_sync (reference_id, state_code, state_family_id, tenant_id, "

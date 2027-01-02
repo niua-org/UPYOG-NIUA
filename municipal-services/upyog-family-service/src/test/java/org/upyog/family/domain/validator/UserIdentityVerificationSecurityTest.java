@@ -16,15 +16,13 @@ import org.upyog.family.domain.model.FamilyStatus;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;
 import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
-import org.upyog.family.persistence.repository.RequesterDxClient;
 import org.upyog.family.persistence.repository.ServiceRequestRepository;
-import org.upyog.family.persistence.repository.UserClient;
+import org.upyog.family.persistence.repository.RequesterDxClient;
 import org.upyog.family.persistence.repository.UserClientImpl;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.*;
 import org.springframework.http.HttpEntity;
 
-import java.math.BigDecimal;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +31,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class UserIdentityVerificationSecurityTest {
+class UserIdentityVerificationSecurityTest {
 
     @Mock
     private ServiceRequestRepository serviceRequestRepository;
@@ -66,7 +64,8 @@ public class UserIdentityVerificationSecurityTest {
         userClient = new UserClientImpl(serviceRequestRepository, configuration);
         familyValidator = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, userClient);
         addMemberValidator = new AddMemberValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
-        joinFamilyValidator = new JoinFamilyValidator(familyRepository, familyMasterDataService, requesterDxClient, userClient, null, fileStoreClient);
+        joinFamilyValidator = new JoinFamilyValidator(familyRepository, familyMasterDataService, requesterDxClient,
+                userClient, null, fileStoreClient);
     }
 
     private RequestInfo createCitizenRequestInfo(String uuid) {

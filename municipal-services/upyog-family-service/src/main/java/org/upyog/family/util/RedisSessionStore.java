@@ -141,8 +141,8 @@ public class RedisSessionStore {
         }
         try {
             Object val = redisTemplate.opsForValue().get(key);
-            if (val instanceof Number) {
-                return ((Number) val).intValue();
+            if (val instanceof Number number) {
+                return number.intValue();
             }
             if (val != null) {
                 return Integer.parseInt(val.toString().trim());

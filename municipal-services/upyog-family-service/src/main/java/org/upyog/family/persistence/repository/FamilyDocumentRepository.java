@@ -8,6 +8,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.upyog.family.persistence.builder.FamilyQueryBuilder;
+import org.upyog.family.persistence.support.JdbcClientSupport;
 import org.upyog.family.persistence.rowmapper.UserDocumentRowMapper;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.UserDocument;
@@ -62,14 +63,14 @@ public class FamilyDocumentRepository {
                 .filter(StringUtils::isNotBlank)
                 .map(String::trim)
                 .distinct()
-                .collect(Collectors.toList());
+                .toList();
         if (uniqueIds.isEmpty()) {
             return Collections.emptyMap();
         }
         String sql = queryBuilder.buildBatchInQuery(
                 FamilyQueryBuilder.SELECT_DOCS_BY_IDS_PREFIX, uniqueIds.size(), FamilyQueryBuilder.ACTIVE_DOC_SUFFIX);
         try {
-            List<UserDocument> rows = jdbcTemplate.query(sql, uniqueIds.toArray(), rowMapper);
+            List<UserDocument> rows = JdbcClientSupport.query(jdbcTemplate, sql, rowMapper, uniqueIds.toArray());
             Map<String, UserDocument> result = new LinkedHashMap<>();
             if (rows != null) {
                 for (UserDocument row : rows) {

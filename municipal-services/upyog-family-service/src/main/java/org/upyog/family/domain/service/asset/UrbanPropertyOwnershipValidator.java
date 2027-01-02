@@ -37,6 +37,7 @@ public class UrbanPropertyOwnershipValidator {
      */
     @Autowired
     public UrbanPropertyOwnershipValidator() {
+        /* default constructor for Spring component scanning */
     }
 
     /**
@@ -94,6 +95,7 @@ public class UrbanPropertyOwnershipValidator {
         if (property == null) {
             throw new CustomException(AssetConstants.ERROR_PROPERTY_NOT_FOUND, AssetConstants.MSG_URBAN_PROPERTY_NOT_FOUND_PREFIX);
         }
+        log.trace("[URBAN-PROPERTY-VALIDATOR] Resolving owner mobile; requestInfo present={}", requestInfo != null);
         if (linkedUsers == null) {
             linkedUsers = Collections.emptyList();
         }
@@ -113,7 +115,7 @@ public class UrbanPropertyOwnershipValidator {
         Set<String> linkedMobiles = linkedUsers.stream()
                 .map(m -> (String) m.get(AssetConstants.PT_JSON_MOBILE_NUMBER))
                 .filter(StringUtils::isNotBlank)
-                .map(m -> decryptMobileIfEncrypted(m, requestInfo))
+                .map(this::decryptMobileIfEncrypted)
                 .filter(StringUtils::isNotBlank)
                 .collect(Collectors.toSet());
 
@@ -121,91 +123,93 @@ public class UrbanPropertyOwnershipValidator {
         boolean isMultiple = category.contains(AssetConstants.CATEGORY_MULTIPLE) || category.contains(AssetConstants.CATEGORY_JOINT);
 
         if (!isMultiple) {
-            // Case A: Individual Property Rule
-            if (!linkedUsers.isEmpty()) {
-                log.warn("[URBAN-PROPERTY-VALIDATOR] Individual property {} already linked to {} citizen(s)", propertyId, linkedUsers.size());
-                throw new CustomException(AssetConstants.ERROR_PROPERTY_ALREADY_LINKED,
-                        AssetConstants.MSG_PROPERTY_ALREADY_LINKED);
-            }
-            if (property.getOwners() == null || property.getOwners().isEmpty()) {
-                throw new CustomException(AssetConstants.ERROR_OWNER_NOT_FOUND, AssetConstants.MSG_OWNER_NOT_FOUND_PREFIX + propertyId);
-            }
-            UrbanPropertyOwnerInfo owner = property.getOwners().get(0);
-            String targetOwnerMobile = owner.getRawMobileNumber();
-            if (StringUtils.isBlank(targetOwnerMobile) || targetOwnerMobile.contains(AssetConstants.MASK_CHAR)) {
+            return resolveIndividualOwnerMobile(property, linkedUsers, propertyId);
+        }
+        return resolveMultipleOwnerMobile(property, linkedUsers, linkedMobiles, requestedMobileNumber, propertyId);
+    }
+
+    private String resolveIndividualOwnerMobile(UrbanPropertyInfo property, List<Map<String, Object>> linkedUsers, String propertyId) {
+        if (!linkedUsers.isEmpty()) {
+            log.warn("[URBAN-PROPERTY-VALIDATOR] Individual property {} already linked to {} citizen(s)", propertyId, linkedUsers.size());
+            throw new CustomException(AssetConstants.ERROR_PROPERTY_ALREADY_LINKED,
+                    AssetConstants.MSG_PROPERTY_ALREADY_LINKED);
+        }
+        if (property.getOwners() == null || property.getOwners().isEmpty()) {
+            throw new CustomException(AssetConstants.ERROR_OWNER_NOT_FOUND, AssetConstants.MSG_OWNER_NOT_FOUND_PREFIX + propertyId);
+        }
+        UrbanPropertyOwnerInfo owner = property.getOwners().get(0);
+        String targetOwnerMobile = owner.getRawMobileNumber();
+        if (StringUtils.isBlank(targetOwnerMobile) || targetOwnerMobile.contains(AssetConstants.MASK_CHAR)) {
+            throw new CustomException(AssetConstants.ERROR_OWNER_MOBILE_NOT_FOUND,
+                    AssetConstants.MSG_OWNER_MOBILE_NOT_FOUND);
+        }
+        return targetOwnerMobile.trim();
+    }
+
+    private String resolveMultipleOwnerMobile(UrbanPropertyInfo property, List<Map<String, Object>> linkedUsers,
+                                              Set<String> linkedMobiles, String requestedMobileNumber, String propertyId) {
+        if (property.getOwners() == null || property.getOwners().isEmpty()) {
+            throw new CustomException(AssetConstants.ERROR_OWNER_NOT_FOUND, AssetConstants.MSG_OWNER_NOT_FOUND_PREFIX + propertyId);
+        }
+        if (linkedUsers.size() >= property.getOwners().size()) {
+            log.warn("[URBAN-PROPERTY-VALIDATOR] All owner slots filled for multi-owner property {}: {} of {}",
+                    propertyId, linkedUsers.size(), property.getOwners().size());
+            throw new CustomException(AssetConstants.ERROR_PROPERTY_MAX_OWNERS_EXCEEDED,
+                    AssetConstants.MSG_PROPERTY_MAX_OWNERS_EXCEEDED);
+        }
+        requireUnmaskedOwnerMobiles(property, propertyId);
+        List<UrbanPropertyOwnerInfo> unlinkedOwners = property.getOwners().stream()
+                .filter(o -> o.getRawMobileNumber() != null && !linkedMobiles.contains(o.getRawMobileNumber().trim()))
+                .toList();
+        if (unlinkedOwners.isEmpty()) {
+            throw new CustomException(AssetConstants.ERROR_PROPERTY_MAX_OWNERS_EXCEEDED,
+                    AssetConstants.MSG_PROPERTY_MAX_OWNERS_EXCEEDED);
+        }
+        if (StringUtils.isNotBlank(requestedMobileNumber)) {
+            return resolveRequestedOwnerMobile(property, linkedMobiles, requestedMobileNumber, propertyId);
+        }
+        if (unlinkedOwners.size() == 1) {
+            String targetMobile = unlinkedOwners.get(0).getRawMobileNumber();
+            if (StringUtils.isBlank(targetMobile) || targetMobile.contains(AssetConstants.MASK_CHAR)) {
                 throw new CustomException(AssetConstants.ERROR_OWNER_MOBILE_NOT_FOUND,
                         AssetConstants.MSG_OWNER_MOBILE_NOT_FOUND);
             }
-            return targetOwnerMobile.trim();
-        } else {
-            // Case B: Multiple Owners Property Rule
-            if (property.getOwners() == null || property.getOwners().isEmpty()) {
-                throw new CustomException(AssetConstants.ERROR_OWNER_NOT_FOUND, AssetConstants.MSG_OWNER_NOT_FOUND_PREFIX + propertyId);
-            }
+            return targetMobile.trim();
+        }
+        throw new CustomException(AssetConstants.ERROR_OWNER_SELECTION_REQUIRED,
+                AssetConstants.MSG_OWNER_SELECTION_REQUIRED);
+    }
 
-            int totalOwners = property.getOwners().size();
-            int linkedCount = linkedUsers.size();
-
-            if (linkedCount >= totalOwners) {
-                log.warn("[URBAN-PROPERTY-VALIDATOR] All owner slots filled for multi-owner property {}: {} of {}",
-                        propertyId, linkedCount, totalOwners);
-                throw new CustomException(AssetConstants.ERROR_PROPERTY_MAX_OWNERS_EXCEEDED,
-                        AssetConstants.MSG_PROPERTY_MAX_OWNERS_EXCEEDED);
-            }
-
-            // Guard against masked or missing owner mobiles from PT response across all registered owners
-            for (UrbanPropertyOwnerInfo owner : property.getOwners()) {
-                String rawMobile = owner.getRawMobileNumber();
-                if (StringUtils.isBlank(rawMobile) || rawMobile.contains(AssetConstants.MASK_CHAR)) {
-                    log.warn("[URBAN-PROPERTY-VALIDATOR] Owner mobile is missing or masked for multi-owner property {}: {}",
-                            propertyId, MaskUtils.maskMobile(rawMobile));
-                    throw new CustomException(AssetConstants.ERROR_OWNER_MOBILE_NOT_FOUND,
-                            AssetConstants.MSG_OWNER_MOBILE_NOT_FOUND);
-                }
-            }
-
-            // Identify unlinked owners
-            List<UrbanPropertyOwnerInfo> unlinkedOwners = property.getOwners().stream()
-                    .filter(o -> o.getRawMobileNumber() != null && !linkedMobiles.contains(o.getRawMobileNumber().trim()))
-                    .collect(Collectors.toList());
-
-            if (unlinkedOwners.isEmpty()) {
-                throw new CustomException(AssetConstants.ERROR_PROPERTY_MAX_OWNERS_EXCEEDED,
-                        AssetConstants.MSG_PROPERTY_MAX_OWNERS_EXCEEDED);
-            }
-
-            if (StringUtils.isNotBlank(requestedMobileNumber)) {
-                String requestedMobile = requestedMobileNumber.trim();
-                if (requestedMobile.contains(AssetConstants.MASK_CHAR)) {
-                    throw new CustomException(AssetConstants.ERROR_INVALID_OWNER_MOBILE,
-                            AssetConstants.MSG_INVALID_OWNER_MOBILE_PREFIX + propertyId);
-                }
-                boolean matchesOwner = property.getOwners().stream()
-                        .anyMatch(o -> requestedMobile.equalsIgnoreCase(o.getRawMobileNumber()));
-                boolean alreadyLinked = linkedMobiles.contains(requestedMobile);
-                // Mitigate Phone Oracle vulnerability: return uniform error whether mobile is non-owner or already linked
-                if (!matchesOwner || alreadyLinked) {
-                    throw new CustomException(AssetConstants.ERROR_INVALID_OWNER_MOBILE,
-                            AssetConstants.MSG_INVALID_OWNER_MOBILE_PREFIX + propertyId);
-                }
-                return requestedMobile;
-            } else {
-                if (unlinkedOwners.size() == 1) {
-                    String targetMobile = unlinkedOwners.get(0).getRawMobileNumber();
-                    if (StringUtils.isBlank(targetMobile) || targetMobile.contains(AssetConstants.MASK_CHAR)) {
-                        throw new CustomException(AssetConstants.ERROR_OWNER_MOBILE_NOT_FOUND,
-                                AssetConstants.MSG_OWNER_MOBILE_NOT_FOUND);
-                    }
-                    return targetMobile.trim();
-                } else {
-                    throw new CustomException(AssetConstants.ERROR_OWNER_SELECTION_REQUIRED,
-                            AssetConstants.MSG_OWNER_SELECTION_REQUIRED);
-                }
+    private void requireUnmaskedOwnerMobiles(UrbanPropertyInfo property, String propertyId) {
+        for (UrbanPropertyOwnerInfo owner : property.getOwners()) {
+            String rawMobile = owner.getRawMobileNumber();
+            if (StringUtils.isBlank(rawMobile) || rawMobile.contains(AssetConstants.MASK_CHAR)) {
+                log.warn("[URBAN-PROPERTY-VALIDATOR] Owner mobile is missing or masked for multi-owner property {}: {}",
+                        propertyId, MaskUtils.maskMobile(rawMobile));
+                throw new CustomException(AssetConstants.ERROR_OWNER_MOBILE_NOT_FOUND,
+                        AssetConstants.MSG_OWNER_MOBILE_NOT_FOUND);
             }
         }
     }
 
-    private String decryptMobileIfEncrypted(String rawMobile, RequestInfo requestInfo) {
+    private String resolveRequestedOwnerMobile(UrbanPropertyInfo property, Set<String> linkedMobiles,
+                                               String requestedMobileNumber, String propertyId) {
+        String requestedMobile = requestedMobileNumber.trim();
+        if (requestedMobile.contains(AssetConstants.MASK_CHAR)) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_OWNER_MOBILE,
+                    AssetConstants.MSG_INVALID_OWNER_MOBILE_PREFIX + propertyId);
+        }
+        boolean matchesOwner = property.getOwners().stream()
+                .anyMatch(o -> requestedMobile.equalsIgnoreCase(o.getRawMobileNumber()));
+        boolean alreadyLinked = linkedMobiles.contains(requestedMobile);
+        if (!matchesOwner || alreadyLinked) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_OWNER_MOBILE,
+                    AssetConstants.MSG_INVALID_OWNER_MOBILE_PREFIX + propertyId);
+        }
+        return requestedMobile;
+    }
+
+    private String decryptMobileIfEncrypted(String rawMobile) {
         if (StringUtils.isBlank(rawMobile)) {
             return rawMobile;
         }

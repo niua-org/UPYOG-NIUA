@@ -23,11 +23,9 @@ import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyHofCheckRequest;
 import org.upyog.family.web.contract.FamilyHofCheckResponse;
 import org.upyog.family.web.contract.FamilyMember;
-import org.upyog.family.web.contract.FamilySearchCriteria;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

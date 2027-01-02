@@ -22,13 +22,13 @@ import static org.mockito.Mockito.when;
  * @author UPYOG Team
  * @since 1.0.0
  */
-public class UserVehicleQueryBuilderTest {
+class UserVehicleQueryBuilderTest {
 
     private UserVehicleQueryBuilder queryBuilder;
     private FamilyConfiguration userConfiguration;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userConfiguration = mock(FamilyConfiguration.class);
         when(userConfiguration.getAssetSearchDefaultLimit()).thenReturn(50);
         when(userConfiguration.getAssetSearchMaxLimit()).thenReturn(100);
@@ -38,7 +38,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should build vehicles by user query with active status filter")
-    public void testBuildVehiclesByUserQuery_Active() {
+    void testBuildVehiclesByUserQuery_Active() {
         String sql = queryBuilder.buildVehiclesByUserQuery(true);
         assertNotNull(sql);
         assertTrue(sql.contains("WHERE v.user_uuid = :user_uuid"));
@@ -48,7 +48,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should build vehicles by user query with inactive status filter")
-    public void testBuildVehiclesByUserQuery_Inactive() {
+    void testBuildVehiclesByUserQuery_Inactive() {
         String sql = queryBuilder.buildVehiclesByUserQuery(false);
         assertNotNull(sql);
         assertTrue(sql.contains("WHERE v.user_uuid = :user_uuid"));
@@ -58,7 +58,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should build vehicles by user query without status filter when active is null")
-    public void testBuildVehiclesByUserQuery_AllStatus() {
+    void testBuildVehiclesByUserQuery_AllStatus() {
         String sql = queryBuilder.buildVehiclesByUserQuery(null);
         assertNotNull(sql);
         assertTrue(sql.contains("WHERE v.user_uuid = :user_uuid"));
@@ -68,7 +68,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should build criteria search query with all filter parameters")
-    public void testBuildSearchQuery_WithFullCriteria() {
+    void testBuildSearchQuery_WithFullCriteria() {
         Map<String, Object> params = new HashMap<>();
         VehicleSearchCriteria criteria = VehicleSearchCriteria.builder()
                 .userUuid("user-uuid-001")
@@ -111,7 +111,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should build default active status search query when criteria is null")
-    public void testBuildSearchQuery_NullCriteria() {
+    void testBuildSearchQuery_NullCriteria() {
         Map<String, Object> params = new HashMap<>();
         String sql = queryBuilder.buildSearchQuery(null, params);
 
@@ -125,7 +125,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should cap vehicle search limit to MAX_SEARCH_LIMIT when requested limit exceeds cap")
-    public void testBuildSearchQuery_CappedLimit() {
+    void testBuildSearchQuery_CappedLimit() {
         Map<String, Object> params = new HashMap<>();
         VehicleSearchCriteria criteria = VehicleSearchCriteria.builder()
                 .userUuid("user-uuid-001")
@@ -142,7 +142,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should use vehicle search pagination limits from FamilyConfiguration when configured")
-    public void testBuildSearchQuery_CustomConfiguration() {
+    void testBuildSearchQuery_CustomConfiguration() {
         org.upyog.family.config.FamilyConfiguration config = org.upyog.family.config.FamilyConfiguration.builder()
                 .assetSearchDefaultLimit(30)
                 .assetSearchMaxLimit(80)
@@ -161,7 +161,7 @@ public class UserVehicleQueryBuilderTest {
 
     @Test
     @DisplayName("Should return valid static select-by-id and deduplication SQL queries")
-    public void testStaticQueries() {
+    void testStaticQueries() {
         assertNotNull(UserVehicleQueryBuilder.SELECT_VEHICLE_BY_ID_SQL);
         assertTrue(UserVehicleQueryBuilder.SELECT_VEHICLE_BY_ID_SQL.contains("WHERE v.id = :id"));
         assertNotNull(UserVehicleQueryBuilder.SELECT_ACTIVE_VEHICLE_ID_BY_USER_AND_NUMBER_SQL);

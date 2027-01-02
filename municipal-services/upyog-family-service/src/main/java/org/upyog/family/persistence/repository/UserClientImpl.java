@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -150,13 +151,45 @@ public class UserClientImpl implements UserClient {
         String url = buildUrl(configuration.getUserHost(), configuration.getUserCreatePath());
         log.info("[UPYOG-USER-CLIENT] Auto-creating citizen profile for mobile: {} at: {}", MaskUtils.maskMobile(profile.getMobileNumber()), url);
 
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(
+                buildCreateCitizenRequestBody(profile, requestInfo), createInterServiceHeaders());
+
+        try {
+            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
+            if (response != null && response.containsKey(FamilyConstants.JSON_KEY_USER)) {
+                List<Map<String, Object>> userList = (List<Map<String, Object>>) response.get(FamilyConstants.JSON_KEY_USER);
+                if (userList != null && !userList.isEmpty()) {
+                    return mapToCitizenProfile(userList.get(0));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[UPYOG-USER-CLIENT] Remote citizen profile creation failed: {}. Provisioning local UUID.", e.getMessage());
+        }
+
+        return CitizenProfile.builder()
+                .uuid(UUID.randomUUID().toString())
+                .name(profile.getName())
+                .mobileNumber(profile.getMobileNumber())
+                .gender(profile.getGender())
+                .build();
+    }
+
+    private Map<String, Object> buildCreateCitizenRequestBody(CitizenProfile profile, RequestInfo requestInfo) {
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put(FamilyConstants.JSON_KEY_REQUEST_INFO, requestInfo != null ? requestInfo : new RequestInfo());
         putIfNotBlank(requestBody, FamilyConstants.PARAM_TENANT_ID, profile.getTenantId());
-        requestBody.put(FamilyConstants.JSON_KEY_NAME, StringUtils.isNotBlank(profile.getName()) ? profile.getName().trim() : FamilyConstants.DEFAULT_CITIZEN_NAME);
+        requestBody.put(FamilyConstants.JSON_KEY_NAME, StringUtils.isNotBlank(profile.getName())
+                ? profile.getName().trim() : FamilyConstants.DEFAULT_CITIZEN_NAME);
         putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_MOBILE_NUMBER, profile.getMobileNumber());
-        requestBody.put(FamilyConstants.JSON_KEY_GENDER, StringUtils.isNotBlank(profile.getGender()) ? profile.getGender().trim() : FamilyConstants.GENDER_OTHERS);
-        requestBody.put(FamilyConstants.JSON_KEY_TYPE, StringUtils.isNotBlank(profile.getType()) ? profile.getType().trim() : FamilyConstants.USER_TYPE_CITIZEN);
+        requestBody.put(FamilyConstants.JSON_KEY_GENDER, StringUtils.isNotBlank(profile.getGender())
+                ? profile.getGender().trim() : FamilyConstants.GENDER_OTHERS);
+        requestBody.put(FamilyConstants.JSON_KEY_TYPE, StringUtils.isNotBlank(profile.getType())
+                ? profile.getType().trim() : FamilyConstants.USER_TYPE_CITIZEN);
+        putCreateCitizenOptionalFields(requestBody, profile);
+        return requestBody;
+    }
+
+    private void putCreateCitizenOptionalFields(Map<String, Object> requestBody, CitizenProfile profile) {
         putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_FATHER_NAME, profile.getFatherName());
         putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_MOTHER_NAME, profile.getMotherName());
         putIfNotBlank(requestBody, FamilyConstants.JSON_KEY_SPOUSE_NAME, profile.getSpouseName());
@@ -183,27 +216,6 @@ public class UserClientImpl implements UserClient {
         if (profile.getDocuments() != null && !profile.getDocuments().isEmpty()) {
             requestBody.put(FamilyConstants.JSON_KEY_DOCUMENTS, profile.getDocuments());
         }
-
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, createInterServiceHeaders());
-
-        try {
-            Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
-            if (response != null && response.containsKey(FamilyConstants.JSON_KEY_USER)) {
-                List<Map<String, Object>> userList = (List<Map<String, Object>>) response.get(FamilyConstants.JSON_KEY_USER);
-                if (userList != null && !userList.isEmpty()) {
-                    return mapToCitizenProfile(userList.get(0));
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[UPYOG-USER-CLIENT] Remote citizen profile creation failed: {}. Provisioning local UUID.", e.getMessage());
-        }
-
-        return CitizenProfile.builder()
-                .uuid(UUID.randomUUID().toString())
-                .name(profile.getName())
-                .mobileNumber(profile.getMobileNumber())
-                .gender(profile.getGender())
-                .build();
     }
 
     /**
@@ -358,43 +370,20 @@ public class UserClientImpl implements UserClient {
     private CitizenProfile mapToCitizenProfile(Map<String, Object> map) {
         Long dob = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_DOB));
 
-        Boolean isIdentityVerified = null;
-        Object idVerifiedObj = map.get(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED);
-        if (idVerifiedObj instanceof Boolean) {
-            isIdentityVerified = (Boolean) idVerifiedObj;
-        } else if (idVerifiedObj != null) {
-            isIdentityVerified = Boolean.valueOf(String.valueOf(idVerifiedObj));
-        }
-
-        Boolean isSpeciallyAbled = null;
-        Object speciallyAbledObj = map.get(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED);
-        if (speciallyAbledObj instanceof Boolean) {
-            isSpeciallyAbled = (Boolean) speciallyAbledObj;
-        } else if (speciallyAbledObj != null) {
-            isSpeciallyAbled = Boolean.valueOf(String.valueOf(speciallyAbledObj));
-        }
-
-        String altMobile = (String) map.get(FamilyConstants.JSON_KEY_ALTERNATE_MOBILE_NUMBER);
-        if (StringUtils.isBlank(altMobile)) {
-            altMobile = (String) map.get("alternatemobilenumber");
-        }
-
-        String guardian = (String) map.get(FamilyConstants.JSON_KEY_GUARDIAN);
-        if (StringUtils.isBlank(guardian)) {
-            guardian = (String) map.get("fatherOrHusbandName");
-        }
-
-        String guardianRelation = (String) map.get(FamilyConstants.JSON_KEY_GUARDIAN_RELATION);
-        if (StringUtils.isBlank(guardianRelation)) {
-            guardianRelation = (String) map.get("relationship");
-        }
+        Boolean isIdentityVerified = parseBoolean(map.get(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED)).orElse(null);
+        Boolean isSpeciallyAbled = parseBoolean(map.get(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED)).orElse(null);
+        String altMobile = firstNonBlankString(map.get(FamilyConstants.JSON_KEY_ALTERNATE_MOBILE_NUMBER),
+                map.get("alternatemobilenumber"));
+        String guardian = firstNonBlankString(map.get(FamilyConstants.JSON_KEY_GUARDIAN),
+                map.get("fatherOrHusbandName"));
+        String guardianRelation = firstNonBlankString(map.get(FamilyConstants.JSON_KEY_GUARDIAN_RELATION),
+                map.get("relationship"));
 
         Long id = map.get("id") instanceof Number n ? n.longValue() : null;
         Long idVerifiedDate = parseEpochMillis(map.get("identityVerifiedDate"));
         Long lastResyncDate = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_LAST_RESYNC_DATE));
         Integer edittedCount = map.get(FamilyConstants.JSON_KEY_EDITTED_COUNT) instanceof Number n ? n.intValue() : null;
-        Boolean active = map.get("active") instanceof Boolean b ? b
-                : (map.get("active") != null ? Boolean.valueOf(String.valueOf(map.get("active"))) : null);
+        Boolean active = parseBoolean(map.get(FamilyConstants.JSON_KEY_ACTIVE)).orElse(null);
 
         return CitizenProfile.builder()
                 .id(id)
@@ -442,6 +431,15 @@ public class UserClientImpl implements UserClient {
         return value != null ? String.valueOf(value) : null;
     }
 
+    private String firstNonBlankString(Object primary, Object fallback) {
+        String first = asString(primary);
+        if (StringUtils.isNotBlank(first)) {
+            return first;
+        }
+        String second = asString(fallback);
+        return StringUtils.isNotBlank(second) ? second : first;
+    }
+
     private String resolveUserSearchUrl() {
         if (configuration == null || StringUtils.isBlank(configuration.getUserHost())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_USER_HOST_NOT_CONFIGURED);
@@ -475,7 +473,7 @@ public class UserClientImpl implements UserClient {
     @SuppressWarnings("unchecked")
     private List<UserDocument> parseProfileDocuments(Object rawDocuments) {
         if (!(rawDocuments instanceof List<?> docList)) {
-            return null;
+            return Collections.emptyList();
         }
         List<UserDocument> parsed = new ArrayList<>(docList.size());
         for (Object item : docList) {
@@ -597,8 +595,7 @@ public class UserClientImpl implements UserClient {
     private UserDocument mapToUserDocument(Map<String, Object> map) {
         return UserDocument.builder()
                 .id(map.get("id") != null ? String.valueOf(map.get("id")) : null)
-                .userUuid(map.get("uuid") != null ? String.valueOf(map.get("uuid"))
-                        : (map.get("userUuid") != null ? String.valueOf(map.get("userUuid")) : null))
+                .userUuid(firstNonNullString(map.get("uuid"), map.get("userUuid")))
                 .tenantId(map.get("tenantId") != null ? String.valueOf(map.get("tenantId")) : null)
                 .documentType(map.get("documentType") != null ? String.valueOf(map.get("documentType")) : null)
                 .filestoreId(map.get("filestoreId") != null ? String.valueOf(map.get("filestoreId")) : null)
@@ -608,6 +605,23 @@ public class UserClientImpl implements UserClient {
                 .referenceId(map.get("referenceId") != null ? String.valueOf(map.get("referenceId")) : null)
                 .isVerified(map.get("isVerified") instanceof Boolean b ? b : null)
                 .build();
+    }
+
+    private Optional<Boolean> parseBoolean(Object value) {
+        if (value instanceof Boolean b) {
+            return Optional.of(b);
+        }
+        if (value == null) {
+            return Optional.empty();
+        }
+        return Optional.of(Boolean.valueOf(String.valueOf(value)));
+    }
+
+    private String firstNonNullString(Object primary, Object fallback) {
+        if (primary != null) {
+            return String.valueOf(primary);
+        }
+        return fallback != null ? String.valueOf(fallback) : null;
     }
 
     private HttpHeaders createInterServiceHeaders() {
@@ -635,22 +649,26 @@ public class UserClientImpl implements UserClient {
         try {
             return Long.parseLong(text);
         } catch (NumberFormatException ignored) {
+            // not epoch millis; try date patterns below
         }
         for (DateTimeFormatter fmt : new DateTimeFormatter[]{DateTimeFormatter.ISO_LOCAL_DATE, DMY_DATE_FORMAT}) {
             try {
                 return LocalDate.parse(text, fmt).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
             } catch (Exception ignored) {
+                // try next supported date pattern
             }
         }
         for (DateTimeFormatter fmt : new DateTimeFormatter[]{DMY_DATETIME_FORMAT, YMD_DATETIME_FORMAT}) {
             try {
                 return LocalDateTime.parse(text, fmt).toInstant(ZoneOffset.UTC).toEpochMilli();
             } catch (Exception ignored) {
+                // try next supported datetime pattern
             }
         }
         try {
             return Instant.parse(text).toEpochMilli();
         } catch (Exception ignored) {
+            // unparseable timestamp representation
             return null;
         }
     }

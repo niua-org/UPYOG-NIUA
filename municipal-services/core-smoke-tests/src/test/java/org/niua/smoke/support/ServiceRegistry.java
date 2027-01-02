@@ -5,8 +5,6 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
-
 public final class ServiceRegistry {
 
     private ServiceRegistry() {
@@ -20,7 +18,7 @@ public final class ServiceRegistry {
             }
             Map<String, Object> root = yaml.load(in);
             List<Map<String, Object>> services = (List<Map<String, Object>>) root.get("services");
-            return services.stream().map(ServiceDefinition::fromMap).collect(Collectors.toList());
+            return services.stream().map(ServiceDefinition::fromMap).toList();
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load services.yaml", e);
         }

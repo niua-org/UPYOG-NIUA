@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Tag("smoke")
 @SmokeService("e2e")
-public class PgrPropertyCrossServiceSmokeTest {
+class PgrPropertyCrossServiceSmokeTest {
 
     private static RequestSpecFactory specFactory;
     private static String authToken;

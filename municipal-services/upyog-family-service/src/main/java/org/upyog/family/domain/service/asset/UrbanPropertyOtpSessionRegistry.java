@@ -34,6 +34,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class UrbanPropertyOtpSessionRegistry {
 
+    private static final String RATE_LIMIT_UNKNOWN_PLACEHOLDER = "UNKNOWN";
+
     private final RedisSessionStore redisStore;
     private final Map<String, OtpChallenge> activeChallenges = new ConcurrentHashMap<>();
     private final Map<String, VerifiedPropertyConsent> verifiedConsents = new ConcurrentHashMap<>();
@@ -241,17 +243,17 @@ public class UrbanPropertyOtpSessionRegistry {
 
     private String getRateLimitCallerKey(String callerUuid, String propertyId) {
         String caller = StringUtils.isNotBlank(callerUuid) ? callerUuid.trim() : "ANONYMOUS";
-        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : "UNKNOWN";
+        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : RATE_LIMIT_UNKNOWN_PLACEHOLDER;
         return AssetConstants.REDIS_PROP_OTP_RATE_PREFIX + "CALLER:" + caller + ":" + prop;
     }
 
     private String getRateLimitMobileKey(String mobileNumber) {
-        String mobile = StringUtils.isNotBlank(mobileNumber) ? mobileNumber.trim() : "UNKNOWN";
+        String mobile = StringUtils.isNotBlank(mobileNumber) ? mobileNumber.trim() : RATE_LIMIT_UNKNOWN_PLACEHOLDER;
         return AssetConstants.REDIS_PROP_OTP_RATE_PREFIX + "MOBILE:" + mobile;
     }
 
     private String getRateLimitPropertyKey(String propertyId) {
-        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : "UNKNOWN";
+        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : RATE_LIMIT_UNKNOWN_PLACEHOLDER;
         return AssetConstants.REDIS_PROP_OTP_RATE_PREFIX + "PROPERTY:" + prop;
     }
 
@@ -273,17 +275,7 @@ public class UrbanPropertyOtpSessionRegistry {
 
         Integer callerCount = redisStore.getInt(callerKey);
         if (callerCount != null) {
-            if (callerCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
-                return false;
-            }
-            if (mobileKey != null) {
-                Integer mobileCount = redisStore.getInt(mobileKey);
-                if (mobileCount != null && mobileCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
-                    return false;
-                }
-            }
-            Integer propCount = redisStore.getInt(propKey);
-            return propCount == null || propCount < AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING;
+            return isRedisDispatchAllowed(callerCount, mobileKey, propKey);
         }
 
         long windowStart = System.currentTimeMillis() - AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS;
@@ -329,28 +321,7 @@ public class UrbanPropertyOtpSessionRegistry {
 
         Long callerCount = redisStore.incrementWithTtl(callerKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
         if (callerCount != null) {
-            if (callerCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
-                redisStore.decrement(callerKey);
-                return false;
-            }
-            if (mobileKey != null) {
-                Long mobileCount = redisStore.incrementWithTtl(mobileKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
-                if (mobileCount != null && mobileCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
-                    redisStore.decrement(mobileKey);
-                    redisStore.decrement(callerKey);
-                    return false;
-                }
-            }
-            Long propCount = redisStore.incrementWithTtl(propKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
-            if (propCount != null && propCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING) {
-                redisStore.decrement(propKey);
-                if (mobileKey != null) {
-                    redisStore.decrement(mobileKey);
-                }
-                redisStore.decrement(callerKey);
-                return false;
-            }
-            return true;
+            return tryReserveRedisSlot(callerKey, mobileKey, propKey, callerCount);
         }
 
         long now = System.currentTimeMillis();
@@ -384,6 +355,45 @@ public class UrbanPropertyOtpSessionRegistry {
             propTs.add(now);
             return true;
         }
+    }
+
+    private boolean isRedisDispatchAllowed(Integer callerCount, String mobileKey, String propKey) {
+        if (callerCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
+            return false;
+        }
+        if (mobileKey != null) {
+            Integer mobileCount = redisStore.getInt(mobileKey);
+            if (mobileCount != null && mobileCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
+                return false;
+            }
+        }
+        Integer propCount = redisStore.getInt(propKey);
+        return propCount == null || propCount < AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING;
+    }
+
+    private boolean tryReserveRedisSlot(String callerKey, String mobileKey, String propKey, Long callerCount) {
+        if (callerCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
+            redisStore.decrement(callerKey);
+            return false;
+        }
+        if (mobileKey != null) {
+            Long mobileCount = redisStore.incrementWithTtl(mobileKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
+            if (mobileCount != null && mobileCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
+                redisStore.decrement(mobileKey);
+                redisStore.decrement(callerKey);
+                return false;
+            }
+        }
+        Long propCount = redisStore.incrementWithTtl(propKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
+        if (propCount != null && propCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING) {
+            redisStore.decrement(propKey);
+            if (mobileKey != null) {
+                redisStore.decrement(mobileKey);
+            }
+            redisStore.decrement(callerKey);
+            return false;
+        }
+        return true;
     }
 
     /**

@@ -30,12 +30,12 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.upyog.family.testsupport.CustomExceptionTestSupport;
 
 @ExtendWith(MockitoExtension.class)
 class WorkflowServiceTest {
@@ -59,11 +59,12 @@ class WorkflowServiceTest {
     @Test
     @DisplayName("updateWorkflowStatus should throw exception when request or family is null")
     void updateWorkflowStatus_NullRequestOrFamily() {
-        CustomException ex1 = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(null));
+        CustomException ex1 = CustomExceptionTestSupport.assertThrows( () -> workflowService.updateWorkflowStatus(null));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex1.getCode());
         assertEquals(FamilyConstants.MSG_FAMILY_WORKFLOW_REQ_NULL, ex1.getMessage());
 
-        CustomException ex2 = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(FamilyRequest.builder().build()));
+        FamilyRequest emptyRequest = FamilyRequest.builder().build();
+        CustomException ex2 = CustomExceptionTestSupport.assertThrows( () -> workflowService.updateWorkflowStatus(emptyRequest));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex2.getCode());
         assertEquals(FamilyConstants.MSG_FAMILY_WORKFLOW_REQ_NULL, ex2.getMessage());
     }
@@ -79,7 +80,7 @@ class WorkflowServiceTest {
                 .family(family)
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> workflowService.updateWorkflowStatus(request));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_WORKFLOW_DATA_EMPTY, ex.getMessage());
     }
@@ -96,7 +97,7 @@ class WorkflowServiceTest {
                 .family(family)
                 .build();
 
-        CustomException ex = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> workflowService.updateWorkflowStatus(request));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_WORKFLOW_DATA_EMPTY, ex.getMessage());
     }
@@ -137,7 +138,7 @@ class WorkflowServiceTest {
                 .build();
 
         State stateResponse = State.builder()
-                .state(FamilyStatus.PENDING_FOR_APPROVAL.name())
+                .workflowState(FamilyStatus.PENDING_FOR_APPROVAL.name())
                 .applicationStatus(FamilyStatus.PENDING_FOR_APPROVAL.name())
                 .build();
 
@@ -157,7 +158,7 @@ class WorkflowServiceTest {
         State result = workflowService.updateWorkflowStatus(request);
 
         assertNotNull(result);
-        assertEquals(FamilyStatus.PENDING_FOR_APPROVAL.name(), result.getState());
+        assertEquals(FamilyStatus.PENDING_FOR_APPROVAL.name(), result.getWorkflowState());
         assertEquals(FamilyStatus.PENDING_FOR_APPROVAL.name(), result.getApplicationStatus());
         verify(serviceRequestRepository).fetchResult(any(StringBuilder.class), any(ProcessInstanceRequest.class));
     }
@@ -188,7 +189,7 @@ class WorkflowServiceTest {
         when(serviceRequestRepository.fetchResult(any(StringBuilder.class), any(ProcessInstanceRequest.class)))
                 .thenReturn(mapper.convertValue(emptyResponse, Map.class));
 
-        CustomException ex = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(request));
+        CustomException ex = CustomExceptionTestSupport.assertThrows( () -> workflowService.updateWorkflowStatus(request));
         assertEquals(FamilyConstants.ERROR_WORKFLOW, ex.getCode());
         assertEquals(FamilyConstants.MSG_WORKFLOW_EMPTY_PROCESS_INSTANCES, ex.getMessage());
     }
@@ -204,7 +205,7 @@ class WorkflowServiceTest {
         ProcessInstance pi = ProcessInstance.builder()
                 .businessId("FAM-2026-0001")
                 .action(FamilyConstants.ACTION_APPLY)
-                .state(State.builder().state(FamilyStatus.PENDING_FOR_APPROVAL.name()).build())
+                .state(State.builder().workflowState(FamilyStatus.PENDING_FOR_APPROVAL.name()).build())
                 .build();
 
         ProcessInstanceResponse response = ProcessInstanceResponse.builder()
