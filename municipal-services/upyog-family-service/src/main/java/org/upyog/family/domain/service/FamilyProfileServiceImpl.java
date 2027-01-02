@@ -394,7 +394,7 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                 ? rawProfile
                 : buildSummaryProfile(rawProfile, member);
 
-        return FamilyMemberDetail.builder()
+        FamilyMemberDetail.FamilyMemberDetailBuilder builder = FamilyMemberDetail.builder()
                 .id(member.getId())
                 .memberId(member.getMemberId())
                 .familyId(member.getFamilyId())
@@ -406,30 +406,36 @@ public class FamilyProfileServiceImpl implements FamilyProfileService {
                 .active(member.getActive())
                 .status(member.getStatus() != null ? member.getStatus().name() : null)
                 .profile(effectiveProfile)
-                .properties(includeFullMemberData ? member.getProperties() : null)
-                .incomes(includeFullMemberData ? member.getIncomes() : null)
-                .vehicles(includeFullMemberData ? member.getVehicles() : null)
-                .residingInIndia(includeFullMemberData ? member.getResidingInIndia() : null)
-                .maritalStatus(includeFullMemberData ? member.getMaritalStatus() : null)
-                .isVoterInState(includeFullMemberData ? member.getIsVoterInState() : null)
-                .voterIdNumber(includeFullMemberData ? member.getVoterIdNumber() : null)
-                .voterIdDocFilestoreId(includeFullMemberData ? member.getVoterIdDocFilestoreId() : null)
-                .voterIdIssueDate(includeFullMemberData ? member.getVoterIdIssueDate() : null)
-                .voterElectoralRegistrationOfficer(includeFullMemberData ? member.getVoterElectoralRegistrationOfficer() : null)
-                .isDivyang(includeFullMemberData ? member.getIsDivyang() : null)
-                .divyangType(includeFullMemberData ? member.getDivyangType() : null)
-                .divyangPercentage(includeFullMemberData ? member.getDivyangPercentage() : null)
-                .divyangDocFilestoreId(includeFullMemberData ? member.getDivyangDocFilestoreId() : null)
-                .divyangCertificateIssuedBy(includeFullMemberData ? member.getDivyangCertificateIssuedBy() : null)
-                .divyangCertificateValidity(includeFullMemberData ? member.getDivyangCertificateValidity() : null)
-                .bankDetails(includeFullMemberData ? member.getBankDetails() : null)
-                .agricultureLandDetails(includeFullMemberData ? member.getAgricultureLandDetails() : null)
-                .educationalDetails(includeFullMemberData ? member.getEducationalDetails() : null)
-                .pobDetails(includeFullMemberData ? member.getPobDetails() : null)
-                .relationDetails(includeFullMemberData ? member.getRelationDetails() : null)
-                .documents(includeFullMemberData ? member.getDocuments() : null)
-                .auditDetails(member.getAuditDetails())
-                .build();
+                .auditDetails(member.getAuditDetails());
+        if (includeFullMemberData) {
+            copyFullMemberView(builder, member);
+        }
+        return builder.build();
+    }
+
+    private void copyFullMemberView(FamilyMemberDetail.FamilyMemberDetailBuilder builder, FamilyMember member) {
+        builder.properties(member.getProperties())
+                .incomes(member.getIncomes())
+                .vehicles(member.getVehicles())
+                .residingInIndia(member.getResidingInIndia())
+                .maritalStatus(member.getMaritalStatus())
+                .isVoterInState(member.getIsVoterInState())
+                .voterIdNumber(member.getVoterIdNumber())
+                .voterIdDocFilestoreId(member.getVoterIdDocFilestoreId())
+                .voterIdIssueDate(member.getVoterIdIssueDate())
+                .voterElectoralRegistrationOfficer(member.getVoterElectoralRegistrationOfficer())
+                .isDivyang(member.getIsDivyang())
+                .divyangType(member.getDivyangType())
+                .divyangPercentage(member.getDivyangPercentage())
+                .divyangDocFilestoreId(member.getDivyangDocFilestoreId())
+                .divyangCertificateIssuedBy(member.getDivyangCertificateIssuedBy())
+                .divyangCertificateValidity(member.getDivyangCertificateValidity())
+                .bankDetails(member.getBankDetails())
+                .agricultureLandDetails(member.getAgricultureLandDetails())
+                .educationalDetails(member.getEducationalDetails())
+                .pobDetails(member.getPobDetails())
+                .relationDetails(member.getRelationDetails())
+                .documents(member.getDocuments());
     }
 
     private CitizenProfile buildSummaryProfile(CitizenProfile fullProfile, FamilyMember member) {

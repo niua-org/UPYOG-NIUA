@@ -142,48 +142,19 @@ public class FamilyOtpServiceImpl implements FamilyOtpService {
         log.info("[UPYOG-FAMILY-OTP-SERVICE] Processing verify OTP request for family: {}, tenant: {}",
                 request.getFamilyId(), request.getTenantId());
 
-        // Ensure caller is identity-verified in user registry database
         userClient.validateCallerIsVerified(request.getRequestInfo());
-
-        String callerUuid = request.getRequestInfo() != null && request.getRequestInfo().getUserInfo() != null
-                ? request.getRequestInfo().getUserInfo().getUuid()
-                : null;
-        if (StringUtils.isBlank(callerUuid)) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    FamilyConstants.MSG_CALLER_INFO_REQUIRED_VERIFY_OTP);
-        }
-
+        String callerUuid = requireCallerUuid(request.getRequestInfo(), FamilyConstants.MSG_CALLER_INFO_REQUIRED_VERIFY_OTP);
         if (StringUtils.isBlank(request.getReferenceId())) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                     FamilyConstants.MSG_OTP_REFERENCE_ID_MANDATORY);
         }
 
-        Family family = familyRepository.findByFamilyIdAndTenantId(request.getFamilyId(), request.getTenantId())
-                .orElseThrow(() -> new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
-                        FamilyConstants.MSG_FAMILY_ID_PREFIX + request.getFamilyId() + FamilyConstants.MSG_NOT_FOUND_SUFFIX));
-        if (family.getStatus() != FamilyStatus.ACTIVE) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    FamilyConstants.MSG_CANNOT_VERIFY_OTP_INACTIVE_FAMILY_PREFIX + family.getStatus());
-        }
-
-        if (family.getMembers() != null) {
-            boolean alreadyMember = family.getMembers().stream()
-                    .anyMatch(m -> m.getUserUuid() != null && m.getUserUuid().equals(callerUuid));
-            if (alreadyMember) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_CALLER_ALREADY_MEMBER_PREFIX + callerUuid + FamilyConstants.MSG_CALLER_ALREADY_MEMBER_SUFFIX + family.getFamilyId());
-            }
-        }
+        Family family = loadActiveFamilyForOtp(request.getFamilyId(), request.getTenantId(),
+                FamilyConstants.MSG_CANNOT_VERIFY_OTP_INACTIVE_FAMILY_PREFIX);
+        rejectIfAlreadyMember(family, callerUuid);
 
         String headUserUuid = family.getHeadUserUuid();
-        Map<String, CitizenProfile> profileMap = userClient.searchUsersByUuids(
-                Collections.singletonList(headUserUuid), request.getRequestInfo());
-        CitizenProfile headProfile = profileMap.get(headUserUuid);
-        if (headProfile == null || StringUtils.isBlank(headProfile.getMobileNumber())) {
-            throw new CustomException(FamilyConstants.ERROR_USER_NOT_FOUND,
-                    FamilyConstants.MSG_HOF_MOBILE_NOT_FOUND);
-        }
-
+        CitizenProfile headProfile = loadHeadProfile(headUserUuid, request.getRequestInfo());
         boolean isValid = otpClient.validateOtp(
                 headProfile.getMobileNumber(),
                 request.getOtp(),
@@ -195,10 +166,66 @@ public class FamilyOtpServiceImpl implements FamilyOtpService {
                     FamilyConstants.MSG_INVALID_EXPIRED_OTP);
         }
 
-        // Enrich family with citizen demographics
         enrichCitizenDemographics(Collections.singletonList(family), request.getRequestInfo());
+        ensureHeadPresentInRoster(family, headUserUuid, headProfile);
 
-        // Ensure Head of Family is present in members roster and has demographics
+        String consentToken = FamilyConstants.CONSENT_TOKEN_PREFIX + UUID.randomUUID().toString().replace("-", "");
+        requesterDxClient.registerConsentToken(consentToken, family.getFamilyId(), callerUuid);
+        ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true);
+
+        return FamilyOtpVerifyResponse.builder()
+                .responseInfo(responseInfo)
+                .family(sanitizeFamilyForJoin(family))
+                .consentToken(consentToken)
+                .isVerified(true)
+                .build();
+    }
+
+    private String requireCallerUuid(RequestInfo requestInfo, String missingCallerMessage) {
+        String callerUuid = requestInfo != null && requestInfo.getUserInfo() != null
+                ? requestInfo.getUserInfo().getUuid()
+                : null;
+        if (StringUtils.isBlank(callerUuid)) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, missingCallerMessage);
+        }
+        return callerUuid;
+    }
+
+    private Family loadActiveFamilyForOtp(String familyId, String tenantId, String inactivePrefix) {
+        Family family = familyRepository.findByFamilyIdAndTenantId(familyId, tenantId)
+                .orElseThrow(() -> new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
+                        FamilyConstants.MSG_FAMILY_ID_PREFIX + familyId + FamilyConstants.MSG_NOT_FOUND_SUFFIX));
+        if (family.getStatus() != FamilyStatus.ACTIVE) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, inactivePrefix + family.getStatus());
+        }
+        return family;
+    }
+
+    private void rejectIfAlreadyMember(Family family, String callerUuid) {
+        if (family.getMembers() == null) {
+            return;
+        }
+        boolean alreadyMember = family.getMembers().stream()
+                .anyMatch(m -> m.getUserUuid() != null && m.getUserUuid().equals(callerUuid));
+        if (alreadyMember) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_CALLER_ALREADY_MEMBER_PREFIX + callerUuid
+                            + FamilyConstants.MSG_CALLER_ALREADY_MEMBER_SUFFIX + family.getFamilyId());
+        }
+    }
+
+    private CitizenProfile loadHeadProfile(String headUserUuid, RequestInfo requestInfo) {
+        Map<String, CitizenProfile> profileMap = userClient.searchUsersByUuids(
+                Collections.singletonList(headUserUuid), requestInfo);
+        CitizenProfile headProfile = profileMap.get(headUserUuid);
+        if (headProfile == null || StringUtils.isBlank(headProfile.getMobileNumber())) {
+            throw new CustomException(FamilyConstants.ERROR_USER_NOT_FOUND,
+                    FamilyConstants.MSG_HOF_MOBILE_NOT_FOUND);
+        }
+        return headProfile;
+    }
+
+    private void ensureHeadPresentInRoster(Family family, String headUserUuid, CitizenProfile headProfile) {
         if (family.getMembers() != null && StringUtils.isNotBlank(headUserUuid)) {
             boolean headPresent = family.getMembers().stream()
                     .anyMatch(m -> headUserUuid.equals(m.getUserUuid()));
@@ -228,22 +255,6 @@ public class FamilyOtpServiceImpl implements FamilyOtpService {
         if (headProfile != null && StringUtils.isNotBlank(headProfile.getName()) && StringUtils.isBlank(family.getHeadName())) {
             family.setHeadName(headProfile.getName());
         }
-
-        // Generate verified 128-bit HoF consent token bound to target family and applicant
-        String consentToken = FamilyConstants.CONSENT_TOKEN_PREFIX + UUID.randomUUID().toString().replace("-", "");
-        requesterDxClient.registerConsentToken(consentToken, family.getFamilyId(), callerUuid);
-
-        ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true);
-
-        // Sanitize family demographics to minimize sensitive PII returned to join applicant
-        Family sanitizedFamily = sanitizeFamilyForJoin(family);
-
-        return FamilyOtpVerifyResponse.builder()
-                .responseInfo(responseInfo)
-                .family(sanitizedFamily)
-                .consentToken(consentToken)
-                .isVerified(true)
-                .build();
     }
 
     /**

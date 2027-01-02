@@ -198,69 +198,16 @@ public class FamilyHeadServiceImpl implements FamilyHeadService {
      */
     @Override
     public FamilyHofCheckResponse isHeadOfFamily(FamilyHofCheckRequest request) {
-        if (request == null) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Request body cannot be null.");
-        }
-
-        RequestInfo requestInfo = request.getRequestInfo();
-        if (requestInfo == null || requestInfo.getUserInfo() == null
-                || StringUtils.isBlank(requestInfo.getUserInfo().getUuid())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Authenticated caller information (RequestInfo.userInfo.uuid) is required.");
-        }
-
-        if (StringUtils.isBlank(request.getFamilyId())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "familyId is mandatory.");
-        }
-
+        RequestInfo requestInfo = requireHofCheckRequest(request);
         String callerUuid = requestInfo.getUserInfo().getUuid().trim();
         String familyId = request.getFamilyId().trim();
-        String tenantId = StringUtils.isNotBlank(request.getTenantId())
-                ? request.getTenantId().trim()
-                : (requestInfo.getUserInfo().getTenantId() != null ? requestInfo.getUserInfo().getTenantId().trim() : null);
+        String tenantId = resolveHofCheckTenantId(request, requestInfo);
 
         log.info("[UPYOG-HEAD-SERVICE] Checking if caller userUuid: {} is HoF for familyId: {}", callerUuid, familyId);
 
-        Family family = null;
-        if (StringUtils.isNotBlank(tenantId)) {
-            family = familyRepository.findByFamilyIdAndTenantId(familyId, tenantId).orElse(null);
-        }
-
-        if (family == null) {
-            FamilySearchCriteria criteria = FamilySearchCriteria.builder()
-                    .familyId(familyId)
-                    .tenantId(tenantId)
-                    .limit(1)
-                    .offset(0)
-                    .build();
-            List<Family> families = familyRepository.search(criteria);
-            if (families != null && !families.isEmpty()) {
-                family = families.get(0);
-            } else if (StringUtils.isNotBlank(tenantId)) {
-                // If not matched under given sub-tenant, query by unique familyId alone
-                families = familyRepository.search(FamilySearchCriteria.builder().familyId(familyId).limit(1).offset(0).build());
-                if (families != null && !families.isEmpty()) {
-                    family = families.get(0);
-                }
-            }
-        }
-
-        if (family == null) {
-            log.error("[UPYOG-HEAD-SERVICE] Family with ID {} not found for HoF check", familyId);
-            throw new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
-                    "Family with ID " + familyId + " not found.");
-        }
-
+        Family family = findFamilyForHofCheck(familyId, tenantId);
         String headUserUuid = family.getHeadUserUuid();
-        boolean isHof = StringUtils.isNotBlank(headUserUuid) && headUserUuid.equals(callerUuid);
-
-        // Fallback: Check if designated active member has isHead=true
-        if (!isHof && family.getMembers() != null) {
-            isHof = family.getMembers().stream()
-                    .anyMatch(m -> callerUuid.equals(m.getUserUuid())
-                            && Boolean.TRUE.equals(m.getIsHead())
-                            && (m.getActive() == null || Boolean.TRUE.equals(m.getActive())));
-        }
+        boolean isHof = isCallerHeadOfFamily(family, callerUuid, headUserUuid);
 
         log.info("[UPYOG-HEAD-SERVICE] HoF check result: userUuid={}, familyId={}, isHof={}, headUserUuid={}",
                 callerUuid, familyId, isHof, headUserUuid);
@@ -274,5 +221,77 @@ public class FamilyHeadServiceImpl implements FamilyHeadService {
                 .isHof(isHof)
                 .headUserUuid(headUserUuid)
                 .build();
+    }
+
+    private RequestInfo requireHofCheckRequest(FamilyHofCheckRequest request) {
+        if (request == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Request body cannot be null.");
+        }
+        RequestInfo requestInfo = request.getRequestInfo();
+        if (requestInfo == null || requestInfo.getUserInfo() == null
+                || StringUtils.isBlank(requestInfo.getUserInfo().getUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "Authenticated caller information (RequestInfo.userInfo.uuid) is required.");
+        }
+        if (StringUtils.isBlank(request.getFamilyId())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "familyId is mandatory.");
+        }
+        return requestInfo;
+    }
+
+    private String resolveHofCheckTenantId(FamilyHofCheckRequest request, RequestInfo requestInfo) {
+        if (StringUtils.isNotBlank(request.getTenantId())) {
+            return request.getTenantId().trim();
+        }
+        if (requestInfo.getUserInfo().getTenantId() != null) {
+            return requestInfo.getUserInfo().getTenantId().trim();
+        }
+        return null;
+    }
+
+    private Family findFamilyForHofCheck(String familyId, String tenantId) {
+        Family family = null;
+        if (StringUtils.isNotBlank(tenantId)) {
+            family = familyRepository.findByFamilyIdAndTenantId(familyId, tenantId).orElse(null);
+        }
+        if (family == null) {
+            family = searchFamilyById(familyId, tenantId);
+        }
+        if (family == null && StringUtils.isNotBlank(tenantId)) {
+            family = searchFamilyById(familyId, null);
+        }
+        if (family == null) {
+            log.error("[UPYOG-HEAD-SERVICE] Family with ID {} not found for HoF check", familyId);
+            throw new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
+                    "Family with ID " + familyId + " not found.");
+        }
+        return family;
+    }
+
+    private Family searchFamilyById(String familyId, String tenantId) {
+        FamilySearchCriteria criteria = FamilySearchCriteria.builder()
+                .familyId(familyId)
+                .tenantId(tenantId)
+                .limit(1)
+                .offset(0)
+                .build();
+        List<Family> families = familyRepository.search(criteria);
+        if (families != null && !families.isEmpty()) {
+            return families.get(0);
+        }
+        return null;
+    }
+
+    private boolean isCallerHeadOfFamily(Family family, String callerUuid, String headUserUuid) {
+        if (StringUtils.isNotBlank(headUserUuid) && headUserUuid.equals(callerUuid)) {
+            return true;
+        }
+        if (family.getMembers() == null) {
+            return false;
+        }
+        return family.getMembers().stream()
+                .anyMatch(m -> callerUuid.equals(m.getUserUuid())
+                        && Boolean.TRUE.equals(m.getIsHead())
+                        && (m.getActive() == null || Boolean.TRUE.equals(m.getActive())));
     }
 }
