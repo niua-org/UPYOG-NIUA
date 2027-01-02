@@ -4,10 +4,18 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 
 public enum AddressType {
     // This order should not be interrupted
-    PERMANENT("PERMANENT"), CORRESPONDENCE("CORRESPONDENCE"), USUALADDRESS("CORRESPONDENCE"), EVENTADDRESS("CORRESPONDENCE"), PRESENTADDRESS("CORRESPONDENCE"), PROPERTYADDRESS("CORRESPONDENCE");
+    PERMANENT("PERMANENT"), CORRESPONDENCE("CORRESPONDENCE"), OTHER("OTHER");
 
     @JsonCreator
     public static AddressType fromValue(String text) {
+        if (text == null) {
+            return null;
+        }
+        for (AddressType b : AddressType.values()) {
+            if (b.name().equalsIgnoreCase(text)) {
+                return b;
+            }
+        }
         for (AddressType b : AddressType.values()) {
             if (String.valueOf(b.value).equals(text)) {
                 return b;

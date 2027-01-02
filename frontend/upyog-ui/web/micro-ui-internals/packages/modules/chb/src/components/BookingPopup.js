@@ -1,7 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Close, Modal } from "@nudmcdgnpm/digit-ui-react-components";
+import { Close, Modal, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import { ExistingBookingDetails } from "./ExistingBookingDetails";
 
+/**
+ * Lets the citizen reuse an existing booking's details or start a new booking.
+ * @param {Object} props Dialog props.
+ * @param {function(string): string} props.t Translates dialog labels.
+ * @param {string} props.tenantId Tenant used for slot lookup.
+ * @param {Function} props.closeModal Closes the dialog.
+ * @param {Function} props.onSubmit Advances the booking flow.
+ * @param {Function} props.setExistingDataSet Stores the selected booking data or new draft details.
+ * @param {Object} props.searchData Selected venue, booking dates, and time slot.
+ * @returns {React.ReactElement} The booking options dialog.
+ */
 const BookingPopup = ({ t, tenantId, closeModal, onSubmit, setExistingDataSet, searchData }) => {
   const [showExistingBookingDetails, setShowExistingBookingDetails] = useState(false);
   const [isDataSet, setIsDataSet] = useState(false);
@@ -60,13 +71,13 @@ const BookingPopup = ({ t, tenantId, closeModal, onSubmit, setExistingDataSet, s
           {showExistingBookingDetails ? (
             <>
               <ExistingBookingDetails onSubmit={onSubmit} setExistingDataSet={setExistingDataSet} Searchdata={searchData} />
-              <button type="button" className="chb-flow-button chb-booking-picker-back"
-                onClick={() => setShowExistingBookingDetails(false)}>{t("CS_COMMON_BACK")}</button>
+              <SubmitBar className="chb-flow-button chb-booking-picker-back"
+                onSubmit={() => setShowExistingBookingDetails(false)} label={t("CS_COMMON_BACK")} />
             </>
           ) : (
             <div className="chb-booking-picker-actions">
-              <button type="button" className="chb-flow-button" onClick={() => setShowExistingBookingDetails(true)}>{t("USE_EXISTING_DETAILS")}</button>
-              <button type="button" className="chb-flow-button chb-flow-primary" onClick={startNewBooking}>{t("FILL_NEW_DETAILS")}</button>
+              <SubmitBar className="chb-flow-button" onSubmit={() => setShowExistingBookingDetails(true)} label={t("USE_EXISTING_DETAILS")} />
+              <SubmitBar className="chb-flow-button chb-flow-primary" onSubmit={startNewBooking} label={t("FILL_NEW_DETAILS")} />
             </div>
           )}
         </div>

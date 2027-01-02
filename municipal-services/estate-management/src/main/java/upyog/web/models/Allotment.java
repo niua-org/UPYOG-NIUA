@@ -10,9 +10,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Represents an estate asset allotment agreement, billing schedule, and citizen profile reference.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@ToString(of = {"allotmentId", "allotmentNo", "assetNo", "tenantId", "userUuid", "status"})
 public class Allotment {
     private String allotmentId;
     @NotBlank
@@ -21,16 +25,12 @@ public class Allotment {
     @Size(max = 100, message = "Tenant ID must be less than or equal to 100 characters")
     private String tenantId;
     private String userUuid;
-    @NotBlank
     @Size(max = 100, message = "Allottee name must be less than or equal to 100 characters")
     private String alloteeName;
-    @NotBlank
     @Size(min = 10, max = 10, message = "Mobile no must be exactly 10 digits")
     private String mobileNo;
-    @NotBlank
     @Size(min = 10, max = 10, message = "Alternate Mobile no must be exactly 10 digits")
     private String alternateMobileNo;
-    @NotBlank
     @Size(max = 100, message = "Email ID must be less than or equal to 100 characters")
     private String emailId;
     @NotBlank

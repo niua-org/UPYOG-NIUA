@@ -12,7 +12,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import org.upyog.tp.web.models.*;
+import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.ApplicantDetail;
+import org.upyog.tp.web.models.AuditDetails;
+import org.upyog.tp.web.models.DocumentDetail;
+import org.upyog.tp.web.models.Workflow;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -29,7 +33,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@ToString
+@ToString(of = {"bookingId", "bookingNo", "tenantId", "applicantUuid", "addressDetailId", "bookingStatus"})
 public class TreePruningBookingDetail {
 
 	@JsonProperty("bookingId")
@@ -70,12 +74,10 @@ public class TreePruningBookingDetail {
 	private String localityCode;
 
 	@Valid
-	@NotNull
 	private ApplicantDetail applicantDetail;
 
 	@Valid
-	@NotNull
-	private Address address;
+	private AddressV2 address;
 
 	@Valid
 	@NotNull

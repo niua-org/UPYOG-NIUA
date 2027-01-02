@@ -20,14 +20,12 @@ except Exception:
     IST = timezone(timedelta(hours=5, minutes=30))
 
 
-_DOC_SPECS = {
-    ".pdf": (b"%PDF-", {"application/pdf"}),
-    ".png": (b"\x89PNG", {"image/png"}),
-    ".jpg": (b"\xff\xd8\xff", {"image/jpeg", "image/jpg"}),
-    ".jpeg": (b"\xff\xd8\xff", {"image/jpeg", "image/jpg"}),
-}
-ALLOWED_DOC_EXTENSIONS = set(_DOC_SPECS)
-MAX_DOC_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
+from services.constants import (
+    DOC_SPECS as _DOC_SPECS,
+    ALLOWED_DOC_EXTENSIONS,
+    MAX_DOC_SIZE_BYTES,
+)
+
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _PINCODE_RE = re.compile(r"\b[1-9][0-9]{5}\b")
 _WORD_RE = re.compile(r"[a-zA-Z0-9]+")

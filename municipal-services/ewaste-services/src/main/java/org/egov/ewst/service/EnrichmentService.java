@@ -13,7 +13,7 @@ import org.egov.ewst.models.EwasteRegistrationRequest;
 import org.egov.ewst.models.enums.Status;
 import org.egov.ewst.models.user.User;
 import org.egov.ewst.user.mapper.UserAddressMapper;
-import org.egov.ewst.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.user.service.UserIdentityResolutionService;
 import org.egov.ewst.util.EwasteUtil;
 import org.springframework.stereotype.Service;
@@ -81,9 +81,12 @@ public class EnrichmentService {
 		eApplication.setUserUuid(resolvedUserUuid);
 
 		Long existingAddressId = eApplication.getAddressId();
-		if (existingAddressId == null && eApplication.getAddress() != null
-				&& StringUtils.isNumeric(eApplication.getAddress().getAddressId())) {
-			existingAddressId = Long.parseLong(eApplication.getAddress().getAddressId());
+		if (existingAddressId == null && eApplication.getAddress() != null) {
+			if (eApplication.getAddress().getId() != null) {
+				existingAddressId = eApplication.getAddress().getId();
+			} else if (StringUtils.isNumeric(eApplication.getAddress().getUuid())) {
+				existingAddressId = Long.parseLong(eApplication.getAddress().getUuid());
+			}
 		}
 		Long resolvedAddressId = userIdentityResolutionService.resolveOrCreateAddressId(
 				ewasteRegistrationRequest.getRequestInfo(),
@@ -106,11 +109,6 @@ public class EnrichmentService {
 				.createdTime(System.currentTimeMillis()).lastModifiedBy(null).lastModifiedTime(null).build();
 		eApplication.setAuditDetails(auditDetails);
 		eApplication.setId(UUID.randomUUID().toString());
-		if (eApplication.getAddress() != null) {
-			eApplication.getAddress().setRegistrationId(eApplication.getId());
-			eApplication.getAddress().setId(UUID.randomUUID().toString());
-			eApplication.getAddress().setAuditDetails(auditDetails);
-		}
 		if (eApplication.getApplicant() != null) {
 			eApplication.getApplicant().setEwId(eApplication.getId());
 			eApplication.getApplicant().setId(UUID.randomUUID().toString());
