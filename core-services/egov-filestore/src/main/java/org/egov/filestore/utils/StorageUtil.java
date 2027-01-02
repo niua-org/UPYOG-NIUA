@@ -4,7 +4,6 @@ import java.io.IOException;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,7 +16,6 @@ public class StorageUtil {
 
 	private final ObjectMapper objectMapper;
 
-	@Autowired
 	public StorageUtil(ObjectMapper objectMapper) {
 		this.objectMapper = objectMapper;
 	}

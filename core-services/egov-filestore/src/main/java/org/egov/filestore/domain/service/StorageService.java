@@ -28,7 +28,6 @@ import org.egov.filestore.repository.impl.minio.MinioConfig;
 import org.egov.filestore.validator.StorageValidator;
 import org.egov.filestore.web.contract.ExternalMediaUploadResponse;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -67,7 +66,6 @@ public class StorageService {
 	@Value("${app.timezone:Asia/Kolkata}")
 	private String timeZone;
 
-	@Autowired
 	public StorageService(ArtifactRepository artifactRepository, IdGeneratorService idGeneratorService,
 			FileStoreConfig fileStoreConfig, StorageValidator storageValidator, FileStoreConfig configs,
 			MinioConfig minioConfig, CloudFilesManager cloudFilesManager, CloudFileMgrUtils util) {

@@ -20,7 +20,6 @@ import org.egov.filestore.web.contract.StorageResponse;
 import org.egov.tracer.model.CustomException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -43,7 +42,6 @@ public class StorageController {
 	private final StorageUtil storageUtil;
 	private static final Logger logger = LoggerFactory.getLogger(StorageController.class);
 
-	@Autowired
 	public StorageController(StorageService storageService, ResponseFactory responseFactory,
 			StorageUtil storageUtil) {
 		this.storageService = storageService;

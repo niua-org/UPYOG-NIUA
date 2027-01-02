@@ -11,7 +11,6 @@ import org.egov.filestore.config.FileStoreConfig;
 import org.egov.filestore.config.FileStoreConstants;
 import org.egov.filestore.domain.model.Artifact;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -20,7 +19,6 @@ public class StorageValidator {
 
 	private final FileStoreConfig fileStoreConfig;
 
-	@Autowired
 	public StorageValidator(FileStoreConfig fileStoreConfig) {
 		this.fileStoreConfig = fileStoreConfig;
 	}
