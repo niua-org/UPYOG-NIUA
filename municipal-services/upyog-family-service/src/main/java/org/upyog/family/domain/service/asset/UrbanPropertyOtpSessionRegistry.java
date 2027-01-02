@@ -34,6 +34,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class UrbanPropertyOtpSessionRegistry {
 
+    private static final String RATE_LIMIT_UNKNOWN_PLACEHOLDER = "UNKNOWN";
+
     private final RedisSessionStore redisStore;
     private final Map<String, OtpChallenge> activeChallenges = new ConcurrentHashMap<>();
     private final Map<String, VerifiedPropertyConsent> verifiedConsents = new ConcurrentHashMap<>();
@@ -241,17 +243,17 @@ public class UrbanPropertyOtpSessionRegistry {
 
     private String getRateLimitCallerKey(String callerUuid, String propertyId) {
         String caller = StringUtils.isNotBlank(callerUuid) ? callerUuid.trim() : "ANONYMOUS";
-        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : "UNKNOWN";
+        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : RATE_LIMIT_UNKNOWN_PLACEHOLDER;
         return AssetConstants.REDIS_PROP_OTP_RATE_PREFIX + "CALLER:" + caller + ":" + prop;
     }
 
     private String getRateLimitMobileKey(String mobileNumber) {
-        String mobile = StringUtils.isNotBlank(mobileNumber) ? mobileNumber.trim() : "UNKNOWN";
+        String mobile = StringUtils.isNotBlank(mobileNumber) ? mobileNumber.trim() : RATE_LIMIT_UNKNOWN_PLACEHOLDER;
         return AssetConstants.REDIS_PROP_OTP_RATE_PREFIX + "MOBILE:" + mobile;
     }
 
     private String getRateLimitPropertyKey(String propertyId) {
-        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : "UNKNOWN";
+        String prop = StringUtils.isNotBlank(propertyId) ? propertyId.trim().toUpperCase() : RATE_LIMIT_UNKNOWN_PLACEHOLDER;
         return AssetConstants.REDIS_PROP_OTP_RATE_PREFIX + "PROPERTY:" + prop;
     }
 

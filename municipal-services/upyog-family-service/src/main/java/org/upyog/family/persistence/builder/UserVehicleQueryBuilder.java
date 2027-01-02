@@ -28,6 +28,9 @@ public class UserVehicleQueryBuilder {
     public static final String SELECT_ACTIVE_VEHICLE_OWNER_BY_NUMBER_SQL =
             "SELECT user_uuid FROM ug_user_vehicle WHERE UPPER(vehicle_number) = UPPER(:vehicle_number) AND status = 'ACTIVE' LIMIT 1";
 
+    private static final String AND_V_STATUS_ACTIVE = " AND v.status = 'ACTIVE'";
+    private static final String ORDER_BY_V_CREATED_TIME_DESC = " ORDER BY v.created_time DESC";
+
     private final FamilyConfiguration familyConfiguration;
 
     /**
@@ -111,11 +114,11 @@ public class UserVehicleQueryBuilder {
     public String buildVehiclesByUserQuery(Boolean active) {
         StringBuilder query = new StringBuilder(SELECT_VEHICLES_BY_USER_BASE_SQL);
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND v.status = 'ACTIVE'");
+            query.append(AND_V_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND v.status = 'INACTIVE'");
         }
-        query.append(" ORDER BY v.created_time DESC");
+        query.append(ORDER_BY_V_CREATED_TIME_DESC);
         return query.toString();
     }
 
@@ -140,11 +143,11 @@ public class UserVehicleQueryBuilder {
                 "WHERE v.user_uuid IN (:user_uuids)"
         );
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND v.status = 'ACTIVE'");
+            query.append(AND_V_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND v.status = 'INACTIVE'");
         }
-        query.append(" ORDER BY v.created_time DESC");
+        query.append(ORDER_BY_V_CREATED_TIME_DESC);
         return query.toString();
     }
 
@@ -171,7 +174,7 @@ public class UserVehicleQueryBuilder {
         );
 
         if (criteria == null) {
-            query.append(" AND v.status = 'ACTIVE' ORDER BY v.created_time DESC LIMIT :limit OFFSET :offset");
+            query.append(AND_V_STATUS_ACTIVE).append(ORDER_BY_V_CREATED_TIME_DESC).append(" LIMIT :limit OFFSET :offset");
             params.put("limit", getDefaultSearchLimit());
             params.put("offset", getDefaultSearchOffset());
             return query.toString();
@@ -231,10 +234,10 @@ public class UserVehicleQueryBuilder {
             query.append(" AND v.status = :status");
             params.put("status", Boolean.TRUE.equals(criteria.getActive()) ? AssetConstants.STATUS_ACTIVE_UPPERCASE : AssetConstants.STATUS_INACTIVE_UPPERCASE);
         } else {
-            query.append(" AND v.status = 'ACTIVE'");
+            query.append(AND_V_STATUS_ACTIVE);
         }
 
-        query.append(" ORDER BY v.created_time DESC");
+        query.append(ORDER_BY_V_CREATED_TIME_DESC);
 
         int limit = getDefaultSearchLimit();
         if (criteria.getLimit() != null && criteria.getLimit() > 0) {

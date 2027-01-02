@@ -43,12 +43,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Domain service implementation orchestrating member addition, joining, and leaving flows in UPYOG.
- *
- * @author UPYOG Team
- * @since 1.0.0
- */
-/**
  * Domain service implementation managing individual family member lifecycle events in UPYOG.
  *
  * <p>Implements {@link FamilyMemberService} handling member additions with Aadhaar consent, direct member join flows

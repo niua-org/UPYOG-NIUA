@@ -210,7 +210,7 @@ public class FamilyOtpServiceImpl implements FamilyOtpService {
                         .userUuid(headUserUuid)
                         .relationshipWithHead(FamilyConstants.RELATIONSHIP_SELF)
                         .isHead(true)
-                        .isVerified(headProfile.getIsIdentityVerified() != null ? headProfile.getIsIdentityVerified() : true)
+                        .isVerified(!Boolean.FALSE.equals(headProfile.getIsIdentityVerified()))
                         .active(true)
                         .status(MemberStatus.ACTIVE)
                         .name(headProfile.getName())

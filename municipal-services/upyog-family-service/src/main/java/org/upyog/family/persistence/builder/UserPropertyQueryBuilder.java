@@ -22,6 +22,9 @@ import java.util.Map;
 @Component
 public class UserPropertyQueryBuilder {
 
+    private static final String AND_P_STATUS_ACTIVE = " AND p.status = 'ACTIVE'";
+    private static final String ORDER_BY_P_CREATED_TIME_DESC = " ORDER BY p.created_time DESC";
+
     public static final String SELECT_PROPERTY_OWNER_ID_BY_PROPERTY_AND_USER_SQL =
             "SELECT id FROM ug_user_property_owner " +
             "WHERE property_id = :property_id AND user_uuid = :user_uuid AND active = true LIMIT 1";
@@ -215,10 +218,10 @@ public class UserPropertyQueryBuilder {
                 }
             }
         } else {
-            query.append(" AND p.status = 'ACTIVE'");
+            query.append(AND_P_STATUS_ACTIVE);
         }
 
-        query.append(" ORDER BY p.created_time DESC");
+        query.append(ORDER_BY_P_CREATED_TIME_DESC);
 
         int limit = getDefaultSearchLimit();
         if (criteria != null && criteria.getLimit() != null && criteria.getLimit() > 0) {
@@ -264,11 +267,11 @@ public class UserPropertyQueryBuilder {
     public String buildPropertiesByUserQuery(Boolean active, Map<String, Object> params) {
         StringBuilder query = new StringBuilder(SELECT_PROPERTIES_BY_USER_BASE_SQL);
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND p.status = 'ACTIVE'");
+            query.append(AND_P_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND p.status = 'INACTIVE'");
         }
-        query.append(" ORDER BY p.created_time DESC");
+        query.append(ORDER_BY_P_CREATED_TIME_DESC);
         return query.toString();
     }
 
@@ -304,11 +307,11 @@ public class UserPropertyQueryBuilder {
                 "WHERE p.user_uuid IN (:user_uuids)"
         );
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND p.status = 'ACTIVE'");
+            query.append(AND_P_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND p.status = 'INACTIVE'");
         }
-        query.append(" ORDER BY p.created_time DESC");
+        query.append(ORDER_BY_P_CREATED_TIME_DESC);
         return query.toString();
     }
 

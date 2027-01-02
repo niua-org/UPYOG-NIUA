@@ -37,6 +37,7 @@ public class UrbanPropertyOwnershipValidator {
      */
     @Autowired
     public UrbanPropertyOwnershipValidator() {
+        /* default constructor for Spring component scanning */
     }
 
     /**

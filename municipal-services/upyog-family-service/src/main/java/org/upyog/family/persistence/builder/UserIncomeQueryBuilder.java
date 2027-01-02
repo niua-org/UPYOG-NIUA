@@ -86,6 +86,8 @@ public class UserIncomeQueryBuilder {
     public static final String SELECT_INCOME_USER_UUID_BY_ID_SQL =
             "SELECT user_uuid FROM ug_user_income WHERE id = :id";
 
+    private static final String AND_STATUS_ACTIVE = " AND i.status = 'ACTIVE'";
+
     private static final String INCOME_SELECT_COLUMNS =
             "SELECT i.id as i_id, i.user_uuid as i_user_uuid, i.tenant_id as i_tenant_id, " +
             "i.source_of_income as i_source_of_income, i.has_pan_card as i_has_pan_card, i.annual_income as i_annual_income, " +
@@ -115,7 +117,7 @@ public class UserIncomeQueryBuilder {
     public String buildIncomeByUserQuery(Boolean active) {
         StringBuilder query = new StringBuilder(SELECT_INCOME_BY_USER_BASE_SQL);
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND i.status = 'ACTIVE'");
+            query.append(AND_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND i.status = 'INACTIVE'");
         }
@@ -133,7 +135,7 @@ public class UserIncomeQueryBuilder {
         StringBuilder query = new StringBuilder(INCOME_SELECT_COLUMNS)
                 .append("WHERE i.user_uuid IN (:user_uuids)");
         if (Boolean.TRUE.equals(active)) {
-            query.append(" AND i.status = 'ACTIVE'");
+            query.append(AND_STATUS_ACTIVE);
         } else if (Boolean.FALSE.equals(active)) {
             query.append(" AND i.status = 'INACTIVE'");
         }
@@ -195,10 +197,10 @@ public class UserIncomeQueryBuilder {
                     params.put("status", criteria.getStatus().trim().toUpperCase());
                 }
             } else if (!Boolean.TRUE.equals(criteria.getIncludeDeactivated())) {
-                query.append(" AND i.status = 'ACTIVE'");
+                query.append(AND_STATUS_ACTIVE);
             }
         } else {
-            query.append(" AND i.status = 'ACTIVE'");
+            query.append(AND_STATUS_ACTIVE);
         }
 
         query.append(" ORDER BY i.created_time DESC");
