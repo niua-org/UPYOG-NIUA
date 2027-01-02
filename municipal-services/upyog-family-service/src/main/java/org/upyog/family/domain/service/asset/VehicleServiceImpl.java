@@ -278,14 +278,12 @@ public class VehicleServiceImpl implements VehicleService {
                 criteria::setUserUuid
         );
 
-        // Security Guard: Citizen callers must be scoped to an authorized userUuid
-        if (!assetAuthorizationService.isPrivilegedCaller(requestInfo)) {
-            if (StringUtils.isBlank(criteria.getUserUuid())
-                    && (criteria.getUserUuids() == null || criteria.getUserUuids().isEmpty())) {
-                log.warn("[VEHICLE-SERVICE] Unscoped vehicle search attempted by citizen caller {}", callerUuid);
-                throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
-                        "Citizen searches must be scoped to an authorized userUuid");
-            }
+        if (!assetAuthorizationService.isPrivilegedCaller(requestInfo)
+                && StringUtils.isBlank(criteria.getUserUuid())
+                && (criteria.getUserUuids() == null || criteria.getUserUuids().isEmpty())) {
+            log.warn("[VEHICLE-SERVICE] Unscoped vehicle search attempted by citizen caller {}", callerUuid);
+            throw new CustomException(AssetConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Citizen searches must be scoped to an authorized userUuid");
         }
 
         log.debug("[VEHICLE-SERVICE] Searching vehicles with criteria: userUuid={}, vehicleId={}, tenantId={}",

@@ -275,17 +275,7 @@ public class UrbanPropertyOtpSessionRegistry {
 
         Integer callerCount = redisStore.getInt(callerKey);
         if (callerCount != null) {
-            if (callerCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
-                return false;
-            }
-            if (mobileKey != null) {
-                Integer mobileCount = redisStore.getInt(mobileKey);
-                if (mobileCount != null && mobileCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
-                    return false;
-                }
-            }
-            Integer propCount = redisStore.getInt(propKey);
-            return propCount == null || propCount < AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING;
+            return isRedisDispatchAllowed(callerCount, mobileKey, propKey);
         }
 
         long windowStart = System.currentTimeMillis() - AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS;
@@ -331,28 +321,7 @@ public class UrbanPropertyOtpSessionRegistry {
 
         Long callerCount = redisStore.incrementWithTtl(callerKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
         if (callerCount != null) {
-            if (callerCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
-                redisStore.decrement(callerKey);
-                return false;
-            }
-            if (mobileKey != null) {
-                Long mobileCount = redisStore.incrementWithTtl(mobileKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
-                if (mobileCount != null && mobileCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
-                    redisStore.decrement(mobileKey);
-                    redisStore.decrement(callerKey);
-                    return false;
-                }
-            }
-            Long propCount = redisStore.incrementWithTtl(propKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
-            if (propCount != null && propCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING) {
-                redisStore.decrement(propKey);
-                if (mobileKey != null) {
-                    redisStore.decrement(mobileKey);
-                }
-                redisStore.decrement(callerKey);
-                return false;
-            }
-            return true;
+            return tryReserveRedisSlot(callerKey, mobileKey, propKey, callerCount);
         }
 
         long now = System.currentTimeMillis();
@@ -386,6 +355,45 @@ public class UrbanPropertyOtpSessionRegistry {
             propTs.add(now);
             return true;
         }
+    }
+
+    private boolean isRedisDispatchAllowed(Integer callerCount, String mobileKey, String propKey) {
+        if (callerCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
+            return false;
+        }
+        if (mobileKey != null) {
+            Integer mobileCount = redisStore.getInt(mobileKey);
+            if (mobileCount != null && mobileCount >= AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
+                return false;
+            }
+        }
+        Integer propCount = redisStore.getInt(propKey);
+        return propCount == null || propCount < AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING;
+    }
+
+    private boolean tryReserveRedisSlot(String callerKey, String mobileKey, String propKey, Long callerCount) {
+        if (callerCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_CALLER) {
+            redisStore.decrement(callerKey);
+            return false;
+        }
+        if (mobileKey != null) {
+            Long mobileCount = redisStore.incrementWithTtl(mobileKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
+            if (mobileCount != null && mobileCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_MOBILE) {
+                redisStore.decrement(mobileKey);
+                redisStore.decrement(callerKey);
+                return false;
+            }
+        }
+        Long propCount = redisStore.incrementWithTtl(propKey, AssetConstants.PROPERTY_OTP_SEND_WINDOW_MS);
+        if (propCount != null && propCount > AssetConstants.MAX_PROPERTY_OTP_SENDS_PER_PROPERTY_CEILING) {
+            redisStore.decrement(propKey);
+            if (mobileKey != null) {
+                redisStore.decrement(mobileKey);
+            }
+            redisStore.decrement(callerKey);
+            return false;
+        }
+        return true;
     }
 
     /**
