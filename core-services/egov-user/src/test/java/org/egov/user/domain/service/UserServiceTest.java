@@ -108,7 +108,7 @@ class UserServiceTest {
                 .build();
         userService = new UserService(userRepository, otpRepository, fileRepository, passwordEncoder,
                 encryptionDecryptionUtil, addressRepository, userConfiguration, restTemplate, notificationUtil,
-                tokenGenerationService, objectMapper);
+                tokenGenerationService);
         lenient().when(encryptionDecryptionUtil.encryptObject(any(), any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), nullable(RequestInfo.class)))
@@ -130,7 +130,7 @@ class UserServiceTest {
         ArgumentCaptor<UserSearchCriteria> criteria = ArgumentCaptor.forClass(UserSearchCriteria.class);
         verify(userRepository).findAll(criteria.capture());
         assertThat(criteria.getValue().getTenantId()).isEqualTo("pb");
-        verify(encryptionDecryptionUtil).decryptObject(eq(stored), eq("User"), eq(User.class), eq(requestInfo));
+        verify(encryptionDecryptionUtil).decryptObject(stored, "User", User.class, requestInfo);
     }
 
     @Test

@@ -37,7 +37,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void isOtpValidationComplete_validatedOtp_returnsTrue() throws Exception {
+    void isOtpValidationComplete_validatedOtp_returnsTrue() {
         server.expect(once(), requestTo(OTP_HOST + OTP_SEARCH))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpSearchValidatedResponse.json"),
@@ -50,7 +50,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void isOtpValidationComplete_pendingOtp_returnsFalse() throws Exception {
+    void isOtpValidationComplete_pendingOtp_returnsFalse() {
         server.expect(once(), requestTo(OTP_HOST + OTP_SEARCH))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpSearchNonValidatedResponse.json"),
@@ -61,7 +61,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void validateOtp_successfulValidation_returnsTrue() throws Exception {
+    void validateOtp_successfulValidation_returnsTrue() {
         server.expect(once(), requestTo(OTP_HOST + OTP_VALIDATE))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpValidateResponse.json"),
@@ -72,7 +72,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void validateOtp_failedValidation_returnsFalse() throws Exception {
+    void validateOtp_failedValidation_returnsFalse() {
         server.expect(once(), requestTo(OTP_HOST + OTP_VALIDATE))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpNonValidateResponse.json"),

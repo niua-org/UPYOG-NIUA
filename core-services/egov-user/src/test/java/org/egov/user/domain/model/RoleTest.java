@@ -10,7 +10,7 @@ class RoleTest {
         final Role role1 = Role.builder().code("code").description("description1").build();
         final Role role2 = Role.builder().code("code").description("description2").build();
 
-        assertTrue(role1.equals(role2));
+        assertEquals(role2, role1);
     }
 
     @Test
@@ -26,7 +26,7 @@ class RoleTest {
         final Role role1 = Role.builder().code("code1").description("description").build();
         final Role role2 = Role.builder().code("code2").description("description").build();
 
-        assertFalse(role1.equals(role2));
+        assertNotEquals(role2, role1);
     }
 
     @Test

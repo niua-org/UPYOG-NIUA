@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -45,7 +46,7 @@ class UserDocumentRepositoryMockTest {
     }
 
     @Test
-    void create_generatesIdAndResolvesUserIds() throws SQLException {
+    void create_generatesIdAndResolvesUserIds() {
         when(namedParameterJdbcTemplate.query(anyString(), anyMap(), any(RowMapper.class)))
                 .thenReturn(Collections.emptyList())
                 .thenReturn(List.of(77L));
@@ -112,26 +113,27 @@ class UserDocumentRepositoryMockTest {
     }
 
     @Test
+    @SuppressWarnings("java:S1130")
     void search_mapsRowsViaPrivateMapper() throws SQLException {
         ResultSet rs = mock(ResultSet.class);
-        when(rs.getString("id")).thenReturn("doc-1");
-        when(rs.getString("user_uuid")).thenReturn("uuid");
-        when(rs.getLong("user_id")).thenReturn(9L);
-        when(rs.wasNull()).thenReturn(false);
-        when(rs.getString("tenant_id")).thenReturn("pb");
-        when(rs.getString("document_type")).thenReturn("PAN");
-        when(rs.getString("document_uid")).thenReturn("uid");
-        when(rs.getString("filestore_id")).thenReturn("fs");
-        when(rs.getString("file_name")).thenReturn("file.pdf");
-        when(rs.getBoolean("is_verified")).thenReturn(true);
-        when(rs.getBoolean("active")).thenReturn(true);
-        when(rs.getString("reference_type")).thenReturn("PROFILE");
-        when(rs.getString("reference_id")).thenReturn("r");
-        when(rs.getString("createdby")).thenReturn("c");
-        when(rs.getTimestamp("createddate")).thenReturn(new Timestamp(FixedTestTime.EPOCH_MILLIS));
-        when(rs.getString("lastmodifiedby")).thenReturn("m");
-        when(rs.getTimestamp("lastmodifieddate")).thenReturn(new Timestamp(FixedTestTime.EPOCH_MILLIS));
-        when(rs.getString("additional_details")).thenReturn("{\"a\":1}");
+        doReturn("doc-1").when(rs).getString("id");
+        doReturn("uuid").when(rs).getString("user_uuid");
+        doReturn(9L).when(rs).getLong("user_id");
+        doReturn(false).when(rs).wasNull();
+        doReturn("pb").when(rs).getString("tenant_id");
+        doReturn("PAN").when(rs).getString("document_type");
+        doReturn("uid").when(rs).getString("document_uid");
+        doReturn("fs").when(rs).getString("filestore_id");
+        doReturn("file.pdf").when(rs).getString("file_name");
+        doReturn(true).when(rs).getBoolean("is_verified");
+        doReturn(true).when(rs).getBoolean("active");
+        doReturn("PROFILE").when(rs).getString("reference_type");
+        doReturn("r").when(rs).getString("reference_id");
+        doReturn("c").when(rs).getString("createdby");
+        doReturn(new Timestamp(FixedTestTime.EPOCH_MILLIS)).when(rs).getTimestamp("createddate");
+        doReturn("m").when(rs).getString("lastmodifiedby");
+        doReturn(new Timestamp(FixedTestTime.EPOCH_MILLIS)).when(rs).getTimestamp("lastmodifieddate");
+        doReturn("{\"a\":1}").when(rs).getString("additional_details");
 
         ArgumentCaptor<RowMapper<UserDocument>> mapperCaptor = ArgumentCaptor.forClass(RowMapper.class);
         when(namedParameterJdbcTemplate.query(anyString(), anyMap(), mapperCaptor.capture()))

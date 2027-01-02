@@ -138,7 +138,7 @@ class NonLoggedInUserUpdatePasswordRequestTest {
                 .otpReference("otpReference")
                 .build();
 
-        assertTrue(request1.equals(request2));
+        assertEquals(request2, request1);
     }
 
     @Test
@@ -176,7 +176,7 @@ class NonLoggedInUserUpdatePasswordRequestTest {
                 .otpReference("otpReference2")
                 .build();
 
-        assertFalse(request1.equals(request2));
+        assertNotEquals(request2, request1);
     }
 
     @Test

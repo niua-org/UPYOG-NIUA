@@ -59,7 +59,7 @@ class ProfileResyncAndScdSecurityTest {
         }
 
         @BeforeEach
-        void setUp() throws Exception {
+        void setUp() {
             validator = new ProfileValidatorImpl(null);
         }
 
@@ -149,12 +149,13 @@ class ProfileResyncAndScdSecurityTest {
         private AddressServiceImpl addressService;
 
         @BeforeEach
+        @SuppressWarnings("java:S1130")
         void setUp() throws Exception {
             addressService = new AddressServiceImpl(addressRepository, userRepository, encryptionDecryptionUtil, fileStoreRepository);
             lenient().when(encryptionDecryptionUtil.encryptObject(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
             lenient().when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
-            lenient().when(fileStoreRepository.getUrlByFileStoreId(any(), any()))
-                    .thenAnswer(inv -> Collections.singletonMap(String.valueOf(inv.getArgument(1, List.class).get(0)), "http://filestore/url"));
+            lenient().doAnswer(inv -> Collections.singletonMap(String.valueOf(inv.getArgument(1, List.class).get(0)), "http://filestore/url"))
+                    .when(fileStoreRepository).getUrlByFileStoreId(any(), any());
         }
 
         @Test
@@ -324,12 +325,13 @@ class ProfileResyncAndScdSecurityTest {
         private UserDocumentServiceImpl documentService;
 
         @BeforeEach
-        void setUp() throws Exception {
+        void setUp() {
             documentService = new UserDocumentServiceImpl(documentRepository, userRepository, fileStoreRepository);
         }
 
         @Test
         @DisplayName("Updating document performs SCD Type 2: soft-deactivates previous document and inserts new active version")
+        @SuppressWarnings("java:S1130")
         void testUpdateDocument_PerformsScdType2() throws Exception {
             UserDocument existingDoc = UserDocument.builder()
                     .id("doc-uuid-1")
@@ -349,8 +351,8 @@ class ProfileResyncAndScdSecurityTest {
 
             when(documentRepository.search(any(UserDocumentSearchCriteria.class))).thenReturn(Collections.singletonList(existingDoc));
             when(documentRepository.create(any(UserDocument.class))).thenAnswer(invocation -> invocation.getArgument(0));
-            when(fileStoreRepository.getUrlByFileStoreId(anyString(), anyList()))
-                    .thenReturn(Collections.singletonMap("file-store-new", "http://filestore/download/file-store-new"));
+            doReturn(Collections.singletonMap("file-store-new", "http://filestore/download/file-store-new"))
+                    .when(fileStoreRepository).getUrlByFileStoreId(anyString(), anyList());
 
             UserDocumentRequest request = UserDocumentRequest.builder()
                     .document(updateIncoming)
@@ -370,9 +372,10 @@ class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Document creation rejected with FILESTORE_NOT_FOUND when filestoreId is invalid")
+        @SuppressWarnings("java:S1130")
         void testCreateDocument_WhenFilestoreNotFound_ThrowsException() throws Exception {
-            when(fileStoreRepository.getUrlByFileStoreId(anyString(), anyList()))
-                    .thenReturn(Collections.emptyMap());
+            doReturn(Collections.emptyMap())
+                    .when(fileStoreRepository).getUrlByFileStoreId(anyString(), anyList());
             when(userRepository.getTenantIdByUserId(anyLong())).thenReturn("pg.citya");
             when(userRepository.getUuidByUserId(anyLong())).thenReturn("citizen-uuid");
 
@@ -410,7 +413,7 @@ class ProfileResyncAndScdSecurityTest {
         private MobileAuthStrategy mobileAuthStrategy;
 
         @BeforeEach
-        void setUp() throws Exception {
+        void setUp() {
             UserConfiguration userConfig = UserConfiguration.builder()
                     .citizenLoginPasswordOtpFixedEnabled(false)
                     .otpMaxInvalidAttempts(3)

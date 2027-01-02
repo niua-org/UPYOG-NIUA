@@ -40,7 +40,7 @@ class AddressServiceImplTest {
     private AddressServiceImpl service;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         service = new AddressServiceImpl(addressRepository, userRepository, encryptionDecryptionUtil, null);
         lenient().when(encryptionDecryptionUtil.encryptObject(any(), eq(UserConstants.USER_ADDRESS_ENCRYPTION_KEY), eq(Address.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));

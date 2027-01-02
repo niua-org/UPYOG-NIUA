@@ -16,7 +16,7 @@ import static org.mockito.Mockito.when;
 class UserTest {
 
 @Test
-    void testUserWithEmptyNameIsInvalid() throws Exception {
+    void testUserWithEmptyNameIsInvalid() {
         User user = User.builder()
                 .mobileNumber("8899776655")
                 .username("foolan_devi")
@@ -30,7 +30,7 @@ class UserTest {
     }
 
 @Test
-    void testUserWithEmptyUserNameIsInvalid() throws Exception {
+    void testUserWithEmptyUserNameIsInvalid() {
         User user = User.builder()
                 .mobileNumber("8899776655")
                 .name("foolan")
@@ -44,7 +44,7 @@ class UserTest {
     }
 
 @Test
-    void testUserWithEmptyMobileIsInvalid() throws Exception {
+    void testUserWithEmptyMobileIsInvalid() {
         User user = User.builder()
                 .username("foolan_devi")
                 .name("foolan")
@@ -59,7 +59,7 @@ class UserTest {
     }
 
 @Test
-    void testUserWithEmptyTypeIsInvalid() throws Exception {
+    void testUserWithEmptyTypeIsInvalid() {
         User user = User.builder()
                 .username("foolan_devi")
                 .name("foolan")
