@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -17,6 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PTCustomDecorator {
 	
+	private static final String LOG_REQUEST_PREFIX = "Request: ";
+	private static final String LOG_URI_PREFIX = "URI: ";
+
 	@Value("${egov.pt.host}")
 	private String ptHost;
 	
@@ -24,8 +26,11 @@ public class PTCustomDecorator {
 	private String ptSearchEndPoint;
 	
 	
-	@Autowired
-	private RestTemplate restTemplate;
+	private final RestTemplate restTemplate;
+
+	public PTCustomDecorator(RestTemplate restTemplate) {
+		this.restTemplate = restTemplate;
+	}
 	
 	/**
 	 * Transforms data by adding consumer codes at the root level, this is needed for denormalization later on.
@@ -35,7 +40,7 @@ public class PTCustomDecorator {
 	 */
 	public List<Property> transformData(List<Property> properties){
 		for(Property property: properties) {
-			List<String> consumerCodes = new ArrayList<String>();
+			List<String> consumerCodes = new ArrayList<>();
 			for(PropertyDetail detail: property.getPropertyDetails()) {
 				StringBuilder consumerCode = new StringBuilder();
 				consumerCode.append(property.getPropertyId()).append(":").append(detail.getAssessmentNumber());
@@ -67,20 +72,20 @@ public class PTCustomDecorator {
 						property.getAuditDetails().setCreatedBy((response.getProperties().get(0).getAuditDetails().getCreatedBy()));
 					}else {
 						log.info("Zero properties returned from the service!");
-						log.info("Request: "+apiRequest);
-						log.info("URI: "+uri);
+						log.info(LOG_REQUEST_PREFIX + apiRequest);
+						log.info(LOG_URI_PREFIX + uri);
 						return null;
 					}
 				}else {
 					log.info("NULL returned from service!");
-					log.info("Request: "+apiRequest);
-					log.info("URI: "+uri);
+					log.info(LOG_REQUEST_PREFIX + apiRequest);
+					log.info(LOG_URI_PREFIX + uri);
 					return null;
 				}
 			}catch(Exception e) {
 				log.error("Exception while fetching properties: ",e);
-				log.info("Request: "+apiRequest);
-				log.info("URI: "+uri);
+				log.info(LOG_REQUEST_PREFIX + apiRequest);
+				log.info(LOG_URI_PREFIX + uri);
 				return null;
 			}
 			

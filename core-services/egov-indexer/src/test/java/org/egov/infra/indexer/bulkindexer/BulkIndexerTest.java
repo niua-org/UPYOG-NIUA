@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,6 +41,16 @@ class BulkIndexerTest {
     @BeforeEach
     void credentials() {
         lenient().when(indexerUtils.getESEncodedCredentials()).thenReturn("Basic abc");
+    }
+
+    @Test
+    void indexJsonOntoES_nullIndexName_logsUnknownIndex() throws Exception {
+        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(Map.of("result", "created"));
+
+        bulkIndexer.indexJsonOntoES("http://es/index/_doc", "{\"a\":1}", null);
+
+        verify(restTemplate).postForObject(eq("http://es/index/_doc"), any(HttpEntity.class), eq(Map.class));
     }
 
     @Test
@@ -88,6 +99,9 @@ class BulkIndexerTest {
                 .thenThrow(new RuntimeException("mapping error"));
 
         bulkIndexer.indexJsonOntoES("http://es/_bulk", "{}", new Index());
+
+        verify(restTemplate).postForObject(anyString(), any(HttpEntity.class), eq(Map.class));
+        verify(indexerUtils, never()).orchestrateListenerOnESHealth();
     }
 
     @Test
@@ -113,6 +127,12 @@ class BulkIndexerTest {
                 .thenThrow(new RuntimeException("bad response"));
 
         assertThat(bulkIndexer.getIndexMappingfromES("http://es/index/_mapping")).isNull();
+    }
+
+    @Test
+    void getESResponse_bodyWithUnsupportedMethod_returnsNull() {
+        assertThat(bulkIndexer.getESResponse("http://es/_search", Map.of("size", 10), "PATCH")).isNull();
+        verify(restTemplate, never()).postForObject(anyString(), any(), eq(Map.class));
     }
 
     @Test

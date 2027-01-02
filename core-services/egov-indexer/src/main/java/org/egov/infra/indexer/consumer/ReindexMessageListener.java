@@ -5,7 +5,6 @@ import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.service.ReindexService;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.egov.infra.indexer.web.contract.ReindexRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.kafka.listener.MessageListener;
@@ -19,17 +18,21 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class ReindexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	private final IndexerUtils indexerUtils;
 	
-	@Autowired
-	private ReindexService reindexService;
+	private final ReindexService reindexService;
 	
-	@Autowired
-	private IndexerService indexerService;
+	private final IndexerService indexerService;
 	
 	@Value("${egov.core.reindex.topic.name}")
 	private String reindexTopic;
+
+	
+    public ReindexMessageListener(IndexerUtils indexerUtils, ReindexService reindexService, IndexerService indexerService) {
+		this.indexerUtils = indexerUtils;
+		this.reindexService = reindexService;
+		this.indexerService = indexerService;
+    }
 
 	@Override
 	/**

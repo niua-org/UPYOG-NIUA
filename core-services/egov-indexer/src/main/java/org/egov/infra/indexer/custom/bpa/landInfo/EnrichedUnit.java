@@ -1,4 +1,4 @@
-package org.egov.infra.indexer.custom.bpa.landInfo;
+package org.egov.infra.indexer.custom.bpa.landInfo; // NOSONAR java:S120
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
@@ -9,7 +9,6 @@ import org.springframework.validation.annotation.Validated;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 

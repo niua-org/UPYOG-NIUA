@@ -5,7 +5,6 @@ import org.egov.infra.indexer.custom.pt.PTCustomDecorator;
 import org.egov.infra.indexer.custom.pt.PropertyRequest;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.listener.MessageListener;
 import org.springframework.stereotype.Service;
@@ -18,17 +17,21 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PTCustomIndexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerService indexerService;
+	private final IndexerService indexerService;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	private final IndexerUtils indexerUtils;
 
-	@Autowired
-	private PTCustomDecorator ptCustomDecorator;
+	private final PTCustomDecorator ptCustomDecorator;
 
 	@Value("${egov.indexer.pt.update.topic.name}")
 	private String ptUpdateTopic;
+
+	
+    public PTCustomIndexMessageListener(IndexerService indexerService, IndexerUtils indexerUtils, PTCustomDecorator ptCustomDecorator) {
+		this.indexerService = indexerService;
+		this.indexerUtils = indexerUtils;
+		this.ptCustomDecorator = ptCustomDecorator;
+    }
 
 	@Override
 	/**

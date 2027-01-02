@@ -6,12 +6,8 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.custom.bpa.BPACustomDecorator;
 import org.egov.infra.indexer.custom.bpa.BPARequest;
 import org.egov.infra.indexer.custom.bpa.EnrichedBPARequest;
-import org.egov.infra.indexer.custom.pt.PTCustomDecorator;
-import org.egov.infra.indexer.custom.pt.PropertyRequest;
-import org.egov.infra.indexer.producer.IndexerProducer;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.listener.MessageListener;
 import org.springframework.stereotype.Service;
@@ -20,17 +16,18 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class BPACustomIndexMessageListener implements MessageListener<String, String> {
 
-    @Autowired
-    private IndexerService indexerService;
+    private final IndexerService indexerService;
 
-    @Autowired
-    private IndexerUtils indexerUtils;
+    private final IndexerUtils indexerUtils;
 
-    @Autowired
-    private BPACustomDecorator bpaCustomDecorator;
+    private final BPACustomDecorator bpaCustomDecorator;
 
-    @Autowired
-    private IndexerProducer  indexerProducer;
+    public BPACustomIndexMessageListener(IndexerService indexerService, IndexerUtils indexerUtils,
+            BPACustomDecorator bpaCustomDecorator) {
+        this.indexerService = indexerService;
+        this.indexerUtils = indexerUtils;
+        this.bpaCustomDecorator = bpaCustomDecorator;
+    }
 
     @Override
     /**

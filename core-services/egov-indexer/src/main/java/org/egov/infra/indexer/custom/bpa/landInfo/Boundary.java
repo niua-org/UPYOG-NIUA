@@ -1,4 +1,4 @@
-package org.egov.infra.indexer.custom.bpa.landInfo;
+package org.egov.infra.indexer.custom.bpa.landInfo; // NOSONAR java:S120
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
@@ -140,7 +140,7 @@ public class Boundary   {
 
   public Boundary addChildrenItem(Boundary childrenItem) {
     if (this.children == null) {
-      this.children = new ArrayList<Boundary>();
+      this.children = new ArrayList<>();
     }
     this.children.add(childrenItem);
     return this;

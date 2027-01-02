@@ -12,7 +12,6 @@ import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.consumer.LegacyIndexMessageListener;
 import org.egov.infra.indexer.web.contract.Mapping.ConfigKeyEnum;
 import org.egov.tracer.KafkaConsumerErrorHandler;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -39,7 +38,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class LegacyIndexConsumerConfig implements ApplicationRunner {
 
-	public static KafkaMessageListenerContainer<String, String> kafkContainer;
+	private KafkaMessageListenerContainer<String, String> kafkaContainer;
 	
 	@Value("${spring.kafka.bootstrap.servers}")
     private String brokerAddress;
@@ -56,16 +55,19 @@ public class LegacyIndexConsumerConfig implements ApplicationRunner {
 	@Value("${egov.indexer.pgr.legacyindex.topic.name}")
 	private String pgrLegacyTopic;
 
-	@Autowired
-	private KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
+	private final KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
 
-	@Autowired
-    private LegacyIndexMessageListener indexerMessageListener;
+	private final LegacyIndexMessageListener indexerMessageListener;
     
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
+	private final IndexerApplicationRunnerImpl runner;
     
-    public String[] topics = {};
+    String[] topics = {};
+	public LegacyIndexConsumerConfig(KafkaConsumerErrorHandler kafkaConsumerErrorHandler, LegacyIndexMessageListener indexerMessageListener, IndexerApplicationRunnerImpl runner) {
+		this.kafkaConsumerErrorHandler = kafkaConsumerErrorHandler;
+		this.indexerMessageListener = indexerMessageListener;
+		this.runner = runner;
+	}
+
     
      
     @Override
@@ -132,8 +134,6 @@ public class LegacyIndexConsumerConfig implements ApplicationRunner {
     public KafkaMessageListenerContainer<String, String> container() throws Exception { 
     	 setTopics();
     	 ContainerProperties properties = new ContainerProperties(this.topics); // set more properties
-//    	 properties.setPauseEnabled(true);
-//    	 properties.setPauseAfter(0);
     	 properties.setMessageListener(indexerMessageListener);
     	 
          log.info("Custom KafkaListenerContainer built...");
@@ -145,20 +145,23 @@ public class LegacyIndexConsumerConfig implements ApplicationRunner {
     	KafkaMessageListenerContainer<String, String> container = null;
     	try {
 			    container = container();
-			    kafkContainer = container;
+			    kafkaContainer = container;
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;
 		}
-    	kafkContainer.start();
+    	kafkaContainer.start();
     	log.info("Custom KakfaListenerContainer STARTED...");    	
     	return true;
     	
     }
     
     public boolean pauseContainer(){
+    	if (kafkaContainer == null) {
+    		return false;
+    	}
     	try {
-        	kafkContainer.stop();
+        	kafkaContainer.stop();
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;

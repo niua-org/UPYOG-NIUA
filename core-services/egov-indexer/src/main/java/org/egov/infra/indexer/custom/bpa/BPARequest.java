@@ -1,8 +1,6 @@
 package org.egov.infra.indexer.custom.bpa;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-//import io.swagger.annotations.ApiModel;
-//import io.swagger.annotations.ApiModelProperty;
 import jakarta.validation.Valid;
 import lombok.*;
 import org.egov.common.contract.request.RequestInfo;
@@ -25,7 +23,7 @@ public class BPARequest   {
   private RequestInfo requestInfo = null;
 
   @JsonProperty("BPA")
-  private BPA BPA = null;
+  private BPA bpa = null;
 
   public BPARequest requestInfo(RequestInfo requestInfo) {
     this.requestInfo = requestInfo;
@@ -46,8 +44,8 @@ public class BPARequest   {
     this.requestInfo = requestInfo;
   }
 
-  public BPARequest BPA(BPA BPA) {
-    this.BPA = BPA;
+  public BPARequest bpa(BPA bpa) {
+    this.bpa = bpa;
     return this;
   }
 
@@ -57,12 +55,13 @@ public class BPARequest   {
   **/
 
     @Valid
+    @JsonProperty("BPA")
     public BPA getBPA() {
-    return BPA;
+    return bpa;
   }
 
-  public void setBPA(BPA BPA) {
-    this.BPA = BPA;
+  public void setBPA(BPA bpa) {
+    this.bpa = bpa;
   }
 
 
@@ -76,12 +75,12 @@ public class BPARequest   {
     }
     BPARequest bpARequest = (BPARequest) o;
     return Objects.equals(this.requestInfo, bpARequest.requestInfo) &&
-        Objects.equals(this.BPA, bpARequest.BPA);
+        Objects.equals(this.bpa, bpARequest.bpa);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(requestInfo, BPA);
+    return Objects.hash(requestInfo, bpa);
   }
 
   @Override
@@ -90,7 +89,7 @@ public class BPARequest   {
     sb.append("class BPARequest {\n");
     
     sb.append("    requestInfo: ").append(toIndentedString(requestInfo)).append("\n");
-    sb.append("    BPA: ").append(toIndentedString(BPA)).append("\n");
+    sb.append("    BPA: ").append(toIndentedString(bpa)).append("\n");
     sb.append("}");
     return sb.toString();
   }

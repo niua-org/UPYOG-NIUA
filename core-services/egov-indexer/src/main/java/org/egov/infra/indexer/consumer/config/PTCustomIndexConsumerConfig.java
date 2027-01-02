@@ -1,15 +1,14 @@
 package org.egov.infra.indexer.consumer.config;
 
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.consumer.PTCustomIndexMessageListener;
 import org.egov.tracer.KafkaConsumerErrorHandler;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -36,7 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PTCustomIndexConsumerConfig implements ApplicationRunner {
 
-	public static KafkaMessageListenerContainer<String, String> kafkContainer;
+	private KafkaMessageListenerContainer<String, String> kafkaContainer;
 	
 	@Value("${spring.kafka.bootstrap.servers}")
     private String brokerAddress;
@@ -53,19 +52,17 @@ public class PTCustomIndexConsumerConfig implements ApplicationRunner {
 	@Value("${egov.indexer.pt.legacyindex.topic.name}")
 	private String ptLegacyTopic;
         
-//    @Autowired
-//    private StoppingErrorHandler stoppingErrorHandler;
 
-	@Autowired
-	private KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
+	private final KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
     
-    @Autowired
-    private PTCustomIndexMessageListener indexerMessageListener;
+    private final PTCustomIndexMessageListener indexerMessageListener;
     
-	@Autowired
-	private IndexerApplicationRunnerImpl runner;
-    
-    public String[] topics = {};
+    String[] topics = {};
+	public PTCustomIndexConsumerConfig(KafkaConsumerErrorHandler kafkaConsumerErrorHandler, PTCustomIndexMessageListener indexerMessageListener) {
+		this.kafkaConsumerErrorHandler = kafkaConsumerErrorHandler;
+		this.indexerMessageListener = indexerMessageListener;
+	}
+
     
      
     @Override
@@ -79,15 +76,15 @@ public class PTCustomIndexConsumerConfig implements ApplicationRunner {
     }
     
     public String setTopics(){
-    	String[] topics = new String[3];
-    	topics[0] = ptCreateTopic;
-    	topics[1] = ptUpdateTopic;
-    	topics[2] = ptLegacyTopic;
+    	String[] configuredTopics = new String[3];
+    	configuredTopics[0] = ptCreateTopic;
+    	configuredTopics[1] = ptUpdateTopic;
+    	configuredTopics[2] = ptLegacyTopic;
 
-    	this.topics = topics;  
+    	this.topics = configuredTopics;  
     	
     	log.info("PT: Topics intialized..");
-    	return topics.toString();
+    	return Arrays.toString(configuredTopics);
     }
     
     
@@ -124,8 +121,6 @@ public class PTCustomIndexConsumerConfig implements ApplicationRunner {
     public KafkaMessageListenerContainer<String, String> container() throws Exception { 
     	 setTopics();
     	 ContainerProperties properties = new ContainerProperties(this.topics); // set more properties
-//    	 properties.setPauseEnabled(true);
-//    	 properties.setPauseAfter(0);
     	 properties.setMessageListener(indexerMessageListener);
     	 
          log.info("PT KafkaListenerContainer built...");
@@ -137,20 +132,23 @@ public class PTCustomIndexConsumerConfig implements ApplicationRunner {
     	KafkaMessageListenerContainer<String, String> container = null;
     	try {
 			    container = container();
-			    kafkContainer = container;
+			    kafkaContainer = container;
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;
 		}
-    	kafkContainer.start();
+    	kafkaContainer.start();
     	log.info("Custom KakfaListenerContainer STARTED...");    	
     	return true;
     	
     }
     
     public boolean pauseContainer(){
+    	if (kafkaContainer == null) {
+    		return false;
+    	}
     	try {
-        	kafkContainer.stop();
+        	kafkaContainer.stop();
 		} catch (Exception e) {
 			log.error("Container couldn't be started: ",e);
 			return false;

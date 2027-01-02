@@ -3,11 +3,8 @@ package org.egov.infra.indexer.consumer.config;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.consumer.BPACustomIndexMessageListener;
-import org.egov.infra.indexer.consumer.PTCustomIndexMessageListener;
 import org.egov.tracer.KafkaConsumerErrorHandler;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -23,6 +20,7 @@ import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.KafkaMessageListenerContainer;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -33,7 +31,7 @@ import java.util.Map;
 @Slf4j
 public class BPACustomIndexConsumerConfig  implements ApplicationRunner {
 
-    public static KafkaMessageListenerContainer<String, String> kafkContainer;
+    private KafkaMessageListenerContainer<String, String> kafkaContainer;
 
     @Value("${spring.kafka.bootstrap.servers}")
     private String brokerAddress;
@@ -50,19 +48,17 @@ public class BPACustomIndexConsumerConfig  implements ApplicationRunner {
     @Value("${egov.indexer.bpa.update.workflow.topic.name}")
     private String bpaUpdateWorkflowTopic;
 
-    @Autowired
-    private StoppingErrorHandler stoppingErrorHandler;
+    private final KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
 
-    @Autowired
-    private KafkaConsumerErrorHandler kafkaConsumerErrorHandler;
+    private final BPACustomIndexMessageListener indexerMessageListener;
 
-    @Autowired
-    private BPACustomIndexMessageListener indexerMessageListener;
+    String[] topics = {};
 
-    @Autowired
-    private IndexerApplicationRunnerImpl runner;
-
-    public String[] topics = {};
+    public BPACustomIndexConsumerConfig(KafkaConsumerErrorHandler kafkaConsumerErrorHandler,
+            BPACustomIndexMessageListener indexerMessageListener) {
+        this.kafkaConsumerErrorHandler = kafkaConsumerErrorHandler;
+        this.indexerMessageListener = indexerMessageListener;
+    }
 
 
     @Override
@@ -76,15 +72,15 @@ public class BPACustomIndexConsumerConfig  implements ApplicationRunner {
     }
 
     public String setTopics(){
-        String[] topics = new String[3];
-        topics[0] = bpaCreateTopic;
-        topics[1] = bpaUpdateTopic;
-        topics[2] = bpaUpdateWorkflowTopic;
+        String[] topicNames = new String[3];
+        topicNames[0] = bpaCreateTopic;
+        topicNames[1] = bpaUpdateTopic;
+        topicNames[2] = bpaUpdateWorkflowTopic;
 
-        this.topics = topics;
+        this.topics = topicNames;
 
         log.info("BPA: Topics intialized..");
-        return topics.toString();
+        return Arrays.toString(topicNames);
     }
 
 
@@ -121,8 +117,6 @@ public class BPACustomIndexConsumerConfig  implements ApplicationRunner {
     public KafkaMessageListenerContainer<String, String> container() throws Exception {
         setTopics();
         ContainerProperties properties = new ContainerProperties(this.topics); // set more properties
-//    	 properties.setPauseEnabled(true);
-//    	 properties.setPauseAfter(0);
         properties.setMessageListener(indexerMessageListener);
 
         log.info("BPA KafkaListenerContainer built...");
@@ -134,20 +128,23 @@ public class BPACustomIndexConsumerConfig  implements ApplicationRunner {
         KafkaMessageListenerContainer<String, String> container = null;
         try {
             container = container();
-            kafkContainer = container;
+            kafkaContainer = container;
         } catch (Exception e) {
             log.error("Container couldn't be started: ",e);
             return false;
         }
-        kafkContainer.start();
+        kafkaContainer.start();
         log.info("Custom KakfaListenerContainer STARTED...");
         return true;
 
     }
 
     public boolean pauseContainer(){
+        if (kafkaContainer == null) {
+            return false;
+        }
         try {
-            kafkContainer.stop();
+            kafkaContainer.stop();
         } catch (Exception e) {
             log.error("Container couldn't be started: ",e);
             return false;

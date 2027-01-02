@@ -1,27 +1,33 @@
 # egov-indexer tests
 
-Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a Spring context and do not open network connections. Repositories and the Elasticsearch bulk client are mocked. `ArgumentCaptor` checks the URL and document passed to `BulkIndexer`.
+Unit tests live in `src/test/java` and use JUnit 5, Mockito, and AssertJ. They do not start a full Spring Boot application context. External systems (Elasticsearch, Kafka, MDMS, HTTP enrichment) are mocked.
 
-## Run
+## Run unit tests and coverage gate
 
-From `egov-indexer`:
+Use **Java 17** (`JAVA_HOME` pointing at OpenJDK 17). From `core-services/egov-indexer`:
 
 ```bash
-mvn -q test
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+mvn clean verify
 ```
 
-Surefire excludes classes named `*IT`. JaCoCo checks line coverage of `org.egov.infra.indexer.service` with a minimum of 0.10 when the check goal runs.
+This runs the full Surefire suite, generates the JaCoCo report, and enforces **100% line and branch** coverage on the full module (only inner classes `**/*$*.class` are excluded from instrumentation).
 
-## IndexerServiceTest
+## Offline controller contract tests (in-module)
 
-| Test | Behaviour |
-| --- | --- |
-| `esIndexer_matchingTopic_postsBulkJson` | A versioned mapping matches the topic and the bulk document is posted. |
-| `validateAndIndex_nullOrEmptyJson_skipsIndexing` | Null or empty JSON is not sent to Elasticsearch. |
-| `esIndexer_bulkIndexerThrows_swallowsException` | A failure from the bulk client is caught inside `esIndexer`. |
-| `esIndexer_unknownTopic_doesNotIndex` | A mapping for a different topic does not index. |
-| `indexWithESId_nonLegacyHost_postsTypedIndexUrl` | A non-bulk document is posted to the typed `_index` URL. |
-| `indexProccessor_legacyConfigKey_skipsIndexing` | `LEGACYINDEX` does not call the bulk client. |
-| `indexProccessor_legacyElasticsearch_postsTypedBulkUrl` | Legacy Elasticsearch builds `/{index}/{type}/_bulk`. |
+`IndexerControllerTest` uses standalone MockMvc against `IndexerController` (no gateway, no Kafka broker). It covers `/{topic}/_index`, `/_reindex`, and `/_legacyindex` success and Kafka failure paths.
 
-`BulkIndexer`, `IndexerApplicationRunnerImpl`, `DataTransformationService`, and `IndexerUtils` are mocked. `@Value` fields used by these tests are set directly on the service instance.
+## Executable JAR check (packaging)
+
+Spring Boot repackages the main artifact as `target/egov-indexer-<version>.jar` (no classifier). After `mvn package`:
+
+```bash
+unzip -p target/egov-indexer-*.jar META-INF/MANIFEST.MF | grep -E 'Main-Class|Start-Class'
+java -jar target/egov-indexer-*.jar --version 2>&1 || true
+```
+
+A full process start requires indexer YAML paths and Kafka/ES endpoints from `application.properties`; use CI or a deployment stack for end-to-end smoke. Post-deploy HTTP checks remain in standalone `core-services/core-smoke-tests` (`-Psmoke`).
+
+## API contract
+
+REST shapes and error codes are documented in `core-services/docs/indexer-contract.yml` (server prefix `/egov-indexer/index-operations` on the gateway; controller mapping `/index-operations`).

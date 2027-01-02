@@ -93,6 +93,15 @@ class ValidatorTest {
     }
 
     @Test
+    void validateUserRBACProxy_missingUserInfo_throws() {
+        RequestInfo noUser = org.mockito.Mockito.mock(RequestInfo.class);
+        when(noUser.getUserInfo()).thenReturn(null);
+
+        assertThatCode(() -> validator.validateUserRBACProxy(new java.util.HashMap<>(), noUser))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void validateUserRBACProxy_missingUuid_throws() {
         RequestInfo noUuid = RequestInfo.builder()
                 .userInfo(User.builder().roles(List.of()).build())

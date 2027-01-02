@@ -47,6 +47,12 @@ paths:
         404:
           description: Not Found
           content: {}
+        400:
+          description: Validation failure (missing config, invalid mapping, or RBAC proxy).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       x-codegen-request-body-name: legacyIndexRequest
   /index-operations/_reindex:
     post:
@@ -79,6 +85,12 @@ paths:
         404:
           description: Not Found
           content: {}
+        400:
+          description: Validation failure (missing config, empty index on Elasticsearch, or RBAC proxy).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       x-codegen-request-body-name: reindexRequest
   /index-operations/{key}/_index:
     post:
@@ -121,6 +133,12 @@ paths:
         404:
           description: Not Found
           content: {}
+        500:
+          description: Failed to publish the record to the Kafka topic; the request body is echoed in the response.
+          content:
+            application/json:
+              schema:
+                type: object
       x-codegen-request-body-name: indexJson
 components:
   schemas:
@@ -179,6 +197,24 @@ components:
           type: string
         status:
           type: string
+    ErrorResponse:
+      type: object
+      description: eGov tracer error envelope (CustomException).
+      properties:
+        ResponseInfo:
+          $ref: '#/components/schemas/ResponseInfo'
+        Errors:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                example: EG_INDEXER_MISSING_CONFIG
+              message:
+                type: string
+              description:
+                type: string
     ReindexRequest:
       type: object
       properties:

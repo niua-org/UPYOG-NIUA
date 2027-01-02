@@ -34,10 +34,10 @@ public class LegacyIndexRequest {
 	@JsonProperty("tenantId")
 	public String tenantId;
 	
-	public String jobId;
+	private String jobId;
 	
-	public Long startTime;
+	private Long startTime;
 	
-	public Integer totalRecords;
+	private Integer totalRecords;
 
 }

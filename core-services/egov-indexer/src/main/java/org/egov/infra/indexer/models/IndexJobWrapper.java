@@ -17,9 +17,9 @@ import lombok.NoArgsConstructor;
 public class IndexJobWrapper {
 	
 	@JsonProperty("RequestInfo")
-	public RequestInfo requestInfo;
+	private RequestInfo requestInfo;
 	
 	@JsonProperty("job")
-	public IndexJob job;
+	private IndexJob job;
 
 }

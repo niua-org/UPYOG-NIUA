@@ -13,8 +13,8 @@ import lombok.NoArgsConstructor;
 @Builder
 public class ESResponseWrapper {
 	
-	public ResponseInfo responseInfo;
+	private ResponseInfo responseInfo;
 	
-	public Object esResponse;
+	private Object esResponse;
 
 }

@@ -77,7 +77,7 @@ public class Service   {
 
   @JsonProperty("phone")
   @NotEmpty
-  @Pattern(regexp="(^$|[0-9]{10})")
+  @Pattern(regexp="(^$|\\d{10})")
   private String phone;
 
   @JsonProperty("attributes")

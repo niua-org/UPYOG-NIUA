@@ -4,11 +4,9 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.custom.pgr.PGRCustomDecorator;
 import org.egov.infra.indexer.custom.pgr.PGRIndexObject;
 import org.egov.infra.indexer.custom.pgr.ServiceResponse;
-import org.egov.infra.indexer.service.DataTransformationService;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerConstants;
 import org.egov.infra.indexer.util.IndexerUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.listener.MessageListener;
 import org.springframework.stereotype.Service;
 
@@ -20,17 +18,19 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PGRCustomIndexMessageListener implements MessageListener<String, String> {
 
-	@Autowired
-	private IndexerService indexerService;
+	private final IndexerService indexerService;
 
-	@Autowired
-	private DataTransformationService transformationService;
+	private final IndexerUtils indexerUtils;
 
-	@Autowired
-	private IndexerUtils indexerUtils;
+	private final PGRCustomDecorator pgrCustomDecorator;
 
-	@Autowired
-	private PGRCustomDecorator pgrCustomDecorator;
+	
+    public PGRCustomIndexMessageListener(IndexerService indexerService, IndexerUtils indexerUtils,
+            PGRCustomDecorator pgrCustomDecorator) {
+		this.indexerService = indexerService;
+		this.indexerUtils = indexerUtils;
+		this.pgrCustomDecorator = pgrCustomDecorator;
+    }
 
 	@Override
 	/**
