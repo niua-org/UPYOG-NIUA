@@ -533,14 +533,14 @@ public class User {
      */
     @JsonIgnore
     public List<Address> getPermanentAndCorrespondenceAddresses() {
-        final ArrayList<Address> addresses = new ArrayList<>();
+        final ArrayList<Address> combinedAddresses = new ArrayList<>();
         if (correspondenceAddress != null && correspondenceAddress.isNotEmpty()) {
-            addresses.add(correspondenceAddress);
+            combinedAddresses.add(correspondenceAddress);
         }
         if (permanentAddress != null && permanentAddress.isNotEmpty()) {
-            addresses.add(permanentAddress);
+            combinedAddresses.add(permanentAddress);
         }
-        return addresses;
+        return combinedAddresses;
     }
 
     /**
@@ -590,7 +590,7 @@ public class User {
             try {
                 user.setGender(u.gender);
             } catch (IllegalArgumentException e) {
-                throw new RuntimeException("Invalid gender value: " + u.gender);
+                throw new IllegalArgumentException("Invalid gender value: " + u.gender, e);
             }
         }
  
@@ -599,7 +599,7 @@ public class User {
             try {
                 user.setBloodGroup(u.bloodGroup);
             } catch (IllegalArgumentException e) {
-                throw new RuntimeException("Invalid blood group value: " + u.bloodGroup);
+                throw new IllegalArgumentException("Invalid blood group value: " + u.bloodGroup, e);
             }
         }
  

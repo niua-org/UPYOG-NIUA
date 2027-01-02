@@ -161,74 +161,94 @@ public class EncryptionDecryptionUtil {
             return null;
         }
 
-        // PERMANENT FIX: Preserve roles before any processing (encrypted or unencrypted)
         Map<String, Set<org.egov.user.domain.model.Role>> userRolesMap = preserveRolesBeforeDecryption(objectToDecrypt);
-
-        // First check if the object actually contains encrypted data
         if (!isObjectEncrypted(objectToDecrypt)) {
             log.info("Object does not contain encrypted data, returning as-is with role preservation");
-            // PERMANENT FIX: Restore roles even when skipping decryption
             P result = (P) objectToDecrypt;
             restoreRolesAfterDecryption(result, userRolesMap);
             return result;
         }
 
         try {
-            // CRITICAL FIX: Track if we need to unwrap after decryption (mirroring origin/master behavior)
-            boolean objectToDecryptNotList = false;
+            DecryptionContext context = prepareDecryptionPayload(objectToDecrypt);
+            String[] keyPurpose = resolveDecryptionKeyAndPurpose(context.payload(), key, requestInfo);
+            key = keyPurpose[0];
+            String purpose = keyPurpose[1];
+            auditDecryptionAttempt(context.payload(), key, purpose, requestInfo);
+            RequestInfo safeRequestInfo = buildSafeRequestInfo(requestInfo);
+            Object decryptedObject = encryptionService.decryptJson(
+                    safeRequestInfo, context.payload(), key, purpose, classType);
+            decryptedObject = unwrapSingleDecryptedObject(decryptedObject, context.singleObjectWrapped());
+            restoreRolesAfterDecryption(decryptedObject, userRolesMap);
+            return (P) decryptedObject;
+        } catch (Exception e) {
+            log.error("Error occurred during decryption", e);
+            throw new CustomException("DECRYPTION_ERROR", "Error occurred during decryption: " + e.getMessage());
+        }
+    }
 
-            // CRITICAL FIX: Wrap single objects in List before passing to encryption service
-            // This ensures consistent ABAC policy evaluation (same as origin/master branch)
-            // The encryption service handles Lists differently than single objects for ABAC
-            if (!(objectToDecrypt instanceof List)) {
-                objectToDecryptNotList = true;
-                objectToDecrypt = Collections.singletonList(objectToDecrypt);
-                log.debug("Wrapped single object in List for encryption service");
-            }
+    private record DecryptionContext(Object payload, boolean singleObjectWrapped) {
+    }
 
-            // Get the appropriate key and purpose for decryption based on user context
-            String purpose = null;
-            if (requestInfo != null && requestInfo.getUserInfo() != null) {
-                Map<String, String> keyPurposeMap = getKeyToDecrypt(objectToDecrypt, requestInfo.getUserInfo());
-                purpose = keyPurposeMap.get(MAP_KEY_PURPOSE);
+    private DecryptionContext prepareDecryptionPayload(Object objectToDecrypt) {
+        if (objectToDecrypt instanceof List) {
+            return new DecryptionContext(objectToDecrypt, false);
+        }
+        log.debug("Wrapped single object in List for encryption service");
+        return new DecryptionContext(Collections.singletonList(objectToDecrypt), true);
+    }
 
-                if (key == null) {
-                    key = keyPurposeMap.get(MAP_KEY_KEY);
-                }
-
-                // Log decryption attempt for audit - convert object to JsonNode
-                try {
-                    auditService.audit(objectMapper.valueToTree(objectToDecrypt), key, purpose, requestInfo);
-                } catch (Exception auditException) {
-                    log.warn("Failed to audit decryption attempt", auditException);
-                }
-            }
-
-            // If key is still null, use default
+    private String[] resolveDecryptionKeyAndPurpose(Object payload, String key, RequestInfo requestInfo) {
+        String purpose = null;
+        if (requestInfo != null && requestInfo.getUserInfo() != null) {
+            Map<String, String> keyPurposeMap = getKeyToDecrypt(payload, requestInfo.getUserInfo());
+            purpose = keyPurposeMap.get(MAP_KEY_PURPOSE);
             if (key == null) {
-                key = "User";
+                key = keyPurposeMap.get(MAP_KEY_KEY);
             }
+        }
+        if (key == null) {
+            key = "User";
+        }
+        if (purpose == null) {
+            purpose = abacEnabled ? PURPOSE_BULK_SEARCH_RESULT : PURPOSE_ABAC_DISABLED;
+        }
+        return new String[]{key, purpose};
+    }
 
-            // If purpose is still null, use default based on ABAC setting
-            if (purpose == null) {
-                purpose = abacEnabled ? PURPOSE_BULK_SEARCH_RESULT : PURPOSE_ABAC_DISABLED;
-            }
+    private void auditDecryptionAttempt(Object payload, String key, String purpose, RequestInfo requestInfo) {
+        if (requestInfo == null || requestInfo.getUserInfo() == null) {
+            return;
+        }
+        try {
+            auditService.audit(objectMapper.valueToTree(payload), key, purpose, requestInfo);
+        } catch (Exception auditException) {
+            log.warn("Failed to audit decryption attempt", auditException);
+        }
+    }
 
-            // Create a safe RequestInfo for encryption service to avoid null user info issues
-            RequestInfo safeRequestInfo = requestInfo;
-
-            // FIX: Handle both null requestInfo AND null userInfo (matching master branch behavior)
-            // Changed from && to || to handle case when requestInfo itself is null
-            if (requestInfo == null || requestInfo.getUserInfo() == null) {
-                // Create default user info when missing (same as master branch)
-                User userInfo = User.builder()
+    private RequestInfo buildSafeRequestInfo(RequestInfo requestInfo) {
+        RequestInfo safeRequestInfo;
+        if (requestInfo != null && requestInfo.getUserInfo() != null) {
+            safeRequestInfo = RequestInfo.builder()
+                    .apiId(requestInfo.getApiId())
+                    .ver(requestInfo.getVer())
+                    .ts(requestInfo.getTs())
+                    .action(requestInfo.getAction())
+                    .did(requestInfo.getDid())
+                    .key(requestInfo.getKey())
+                    .msgId(requestInfo.getMsgId())
+                    .authToken(requestInfo.getAuthToken())
+                    .correlationId(requestInfo.getCorrelationId())
+                    .userInfo(requestInfo.getUserInfo())
+                    .build();
+        } else {
+            User userInfo = User.builder()
                     .uuid("no uuid")
                     .type("EMPLOYEE")
                     .roles(new ArrayList<>())
                     .build();
-
-                // Create RequestInfo with default user
-                safeRequestInfo = RequestInfo.builder()
+            safeRequestInfo = RequestInfo.builder()
                     .apiId(requestInfo != null ? requestInfo.getApiId() : "user-service")
                     .ver(requestInfo != null ? requestInfo.getVer() : null)
                     .ts(requestInfo != null ? requestInfo.getTs() : null)
@@ -240,34 +260,17 @@ public class EncryptionDecryptionUtil {
                     .correlationId(requestInfo != null ? requestInfo.getCorrelationId() : null)
                     .userInfo(userInfo)
                     .build();
-            }
-
-            // CRITICAL FIX: Enrich userInfo with roles before decryption (same as master branch)
-            // This ensures proper role-based access control during decryption
-            final User enrichedUserInfo = getEncrichedandCopiedUserInfo(safeRequestInfo.getUserInfo());
-            safeRequestInfo.setUserInfo(enrichedUserInfo);
-
-            // CRITICAL FIX: Pass List to encryption service for consistent ABAC evaluation
-            // The encryptionService.decryptJson signature is: (RequestInfo, Object, String model, String purpose, Class)
-            Object decryptedObject = encryptionService.decryptJson(safeRequestInfo, objectToDecrypt, key, purpose, classType);
-
-            // CRITICAL FIX: Unwrap if we wrapped it earlier (restore original object type)
-            if (objectToDecryptNotList && decryptedObject instanceof List) {
-                List<?> decryptedList = (List<?>) decryptedObject;
-                if (!decryptedList.isEmpty()) {
-                    decryptedObject = decryptedList.get(0);
-                    log.debug("Unwrapped single object from List after decryption");
-                }
-            }
-
-            // PERMANENT FIX: Restore roles after decryption
-            restoreRolesAfterDecryption(decryptedObject, userRolesMap);
-            return (P) decryptedObject;
-
-        } catch (Exception e) {
-            log.error("Error occurred during decryption", e);
-            throw new CustomException("DECRYPTION_ERROR", "Error occurred during decryption: " + e.getMessage());
         }
+        safeRequestInfo.setUserInfo(getEncrichedandCopiedUserInfo(safeRequestInfo.getUserInfo()));
+        return safeRequestInfo;
+    }
+
+    private Object unwrapSingleDecryptedObject(Object decryptedObject, boolean singleObjectWrapped) {
+        if (!singleObjectWrapped || !(decryptedObject instanceof List<?> decryptedList) || decryptedList.isEmpty()) {
+            return decryptedObject;
+        }
+        log.debug("Unwrapped single object from List after decryption");
+        return decryptedList.get(0);
     }
 
     /**
@@ -392,41 +395,32 @@ public class EncryptionDecryptionUtil {
      */
     private Map<String, Set<org.egov.user.domain.model.Role>> preserveRolesBeforeDecryption(Object objectToDecrypt) {
         Map<String, Set<org.egov.user.domain.model.Role>> userRolesMap = new HashMap<>();
-
         if (objectToDecrypt == null) {
             return userRolesMap;
         }
-
         try {
-            if (objectToDecrypt instanceof List) {
-                List<?> list = (List<?>) objectToDecrypt;
+            if (objectToDecrypt instanceof List<?> list) {
                 for (Object item : list) {
-                    if (item instanceof org.egov.user.domain.model.User user) {
-                        if (user.getUuid() != null) {
-                            // CRITICAL FIX: Always preserve roles, even if empty - prevents null roles
-                            Set<org.egov.user.domain.model.Role> roles = user.getRoles() != null ?
-                                new HashSet<>(user.getRoles()) : new HashSet<>();
-                            userRolesMap.put(user.getUuid(), roles);
-                            log.debug("ROLE PRESERVATION - Stored {} roles for user {} before decryption",
-                                     roles.size(), user.getUuid());
-                        }
-                    }
+                    storePreservedRoles(userRolesMap, item);
                 }
-            } else if (objectToDecrypt instanceof org.egov.user.domain.model.User user) {
-                if (user.getUuid() != null) {
-                    // CRITICAL FIX: Always preserve roles, even if empty - prevents null roles
-                    Set<org.egov.user.domain.model.Role> roles = user.getRoles() != null ?
-                        new HashSet<>(user.getRoles()) : new HashSet<>();
-                    userRolesMap.put(user.getUuid(), roles);
-                    log.debug("ROLE PRESERVATION - Stored {} roles for user {} before decryption",
-                             roles.size(), user.getUuid());
-                }
+            } else {
+                storePreservedRoles(userRolesMap, objectToDecrypt);
             }
         } catch (Exception e) {
             log.warn("Error preserving roles before decryption", e);
         }
-
         return userRolesMap;
+    }
+
+    private void storePreservedRoles(Map<String, Set<org.egov.user.domain.model.Role>> userRolesMap, Object item) {
+        if (!(item instanceof org.egov.user.domain.model.User user) || user.getUuid() == null) {
+            return;
+        }
+        Set<org.egov.user.domain.model.Role> roles = user.getRoles() != null
+                ? new HashSet<>(user.getRoles())
+                : new HashSet<>();
+        userRolesMap.put(user.getUuid(), roles);
+        log.debug("ROLE PRESERVATION - Stored {} roles for user {} before decryption", roles.size(), user.getUuid());
     }
 
     /**
@@ -436,50 +430,33 @@ public class EncryptionDecryptionUtil {
         if (decryptedObject == null) {
             return;
         }
-
-        // CRITICAL FIX: Don't exit early if userRolesMap is empty - we still need to ensure roles are not null
-
         try {
-            if (decryptedObject instanceof List) {
-                List<?> list = (List<?>) decryptedObject;
+            if (decryptedObject instanceof List<?> list) {
                 for (Object item : list) {
-                    if (item instanceof org.egov.user.domain.model.User user) {
-                        if (user.getUuid() != null) {
-                            if (userRolesMap.containsKey(user.getUuid())) {
-                                Set<org.egov.user.domain.model.Role> preservedRoles = userRolesMap.get(user.getUuid());
-                                user.setRoles(preservedRoles);
-                                log.info("ROLE RESTORATION - Restored {} roles for user {} after decryption",
-                                       preservedRoles.size(), user.getUuid());
-                            } else {
-                                // CRITICAL FIX: Ensure roles is never null, even when not preserved
-                                if (user.getRoles() == null) {
-                                    user.setRoles(new HashSet<>());
-                                    log.debug("ROLE INITIALIZATION - Set empty roles for user {} (no roles to preserve)",
-                                            user.getUuid());
-                                }
-                            }
-                        }
-                    }
+                    restoreRolesOnUser(item, userRolesMap);
                 }
-            } else if (decryptedObject instanceof org.egov.user.domain.model.User user) {
-                if (user.getUuid() != null) {
-                    if (userRolesMap.containsKey(user.getUuid())) {
-                        Set<org.egov.user.domain.model.Role> preservedRoles = userRolesMap.get(user.getUuid());
-                        user.setRoles(preservedRoles);
-                        log.info("ROLE RESTORATION - Restored {} roles for user {} after decryption",
-                               preservedRoles.size(), user.getUuid());
-                    } else {
-                        // CRITICAL FIX: Ensure roles is never null, even when not preserved
-                        if (user.getRoles() == null) {
-                            user.setRoles(new HashSet<>());
-                            log.debug("ROLE INITIALIZATION - Set empty roles for user {} (no roles to preserve)",
-                                    user.getUuid());
-                        }
-                    }
-                }
+            } else {
+                restoreRolesOnUser(decryptedObject, userRolesMap);
             }
         } catch (Exception e) {
             log.warn("Error restoring roles after decryption", e);
+        }
+    }
+
+    private void restoreRolesOnUser(Object item, Map<String, Set<org.egov.user.domain.model.Role>> userRolesMap) {
+        if (!(item instanceof org.egov.user.domain.model.User user) || user.getUuid() == null) {
+            return;
+        }
+        if (userRolesMap.containsKey(user.getUuid())) {
+            Set<org.egov.user.domain.model.Role> preservedRoles = userRolesMap.get(user.getUuid());
+            user.setRoles(preservedRoles);
+            log.info("ROLE RESTORATION - Restored {} roles for user {} after decryption",
+                    preservedRoles.size(), user.getUuid());
+            return;
+        }
+        if (user.getRoles() == null) {
+            user.setRoles(new HashSet<>());
+            log.debug("ROLE INITIALIZATION - Set empty roles for user {} (no roles to preserve)", user.getUuid());
         }
     }
 

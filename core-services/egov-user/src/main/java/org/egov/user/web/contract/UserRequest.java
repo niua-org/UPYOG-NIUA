@@ -306,32 +306,6 @@ public class UserRequest {
     }
 
     /**
-     * Maps correspondence address details from the domain {@link User} into this DTO.
-     *
-     * @param user domain user entity
-     */
-    private void mapCorrespondenceAddress(User user) {
-        if (user.getCorrespondenceAddress() != null) {
-            this.correspondenceAddress = user.getCorrespondenceAddress().getAddress();
-            this.correspondenceCity = user.getCorrespondenceAddress().getCity();
-            this.correspondencePinCode = user.getCorrespondenceAddress().getPinCode();
-        }
-    }
-
-    /**
-     * Maps permanent address details from the domain {@link User} into this DTO.
-     *
-     * @param user domain user entity
-     */
-    private void mapPermanentAddress(User user) {
-        if (user.getPermanentAddress() != null) {
-            this.permanentAddress = user.getPermanentAddress().getAddress();
-            this.permanentCity = user.getPermanentAddress().getCity();
-            this.permanentPinCode = user.getPermanentAddress().getPinCode();
-        }
-    }
-
-    /**
      * Converts a set of domain {@link Role} objects into contract {@link RoleRequest} objects.
      *
      * @param roleEntities set of domain role entities
@@ -352,12 +326,12 @@ public class UserRequest {
      */
     @JsonIgnore
     public User toDomain(Long loggedInUserId, String loggedInUserUuid, boolean isCreate) {
-        BloodGroup bloodGroup = null;
+        BloodGroup resolvedBloodGroup = null;
         try {
             if (this.bloodGroup != null)
-                bloodGroup = BloodGroup.valueOf(this.bloodGroup.toUpperCase());
+                resolvedBloodGroup = BloodGroup.valueOf(this.bloodGroup.toUpperCase());
         } catch (Exception e) {
-            bloodGroup = BloodGroup.fromValue(this.bloodGroup);
+            resolvedBloodGroup = BloodGroup.fromValue(this.bloodGroup);
         }
         return User.builder()
                 .uuid(this.uuid)
@@ -383,7 +357,7 @@ public class UserRequest {
                 .photo(this.photo)
                 .identificationMark(this.identificationMark)
                 .gender(this.gender != null ? Gender.valueOf(this.gender.toUpperCase()) : null)
-                .bloodGroup(bloodGroup)
+                .bloodGroup(resolvedBloodGroup)
                 .lastModifiedDate(new Date())
                 .createdDate(new Date())
                 .otpReference(this.otpReference)

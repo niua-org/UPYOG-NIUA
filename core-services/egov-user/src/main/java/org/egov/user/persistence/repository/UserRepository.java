@@ -379,26 +379,12 @@ public class UserRepository {
      * @throws CustomException if any assigned role code is missing from MDMS
      */
     private void validateAndEnrichRoles(List<User> users) {
-
-        if (users.isEmpty())
+        if (users.isEmpty()) {
             return;
-
+        }
         Map<String, Role> roleCodeMap = fetchRolesFromMdms(users);
-
         for (User user : users) {
-            if (!isNull(user.getRoles())) {
-                for (Role role : user.getRoles()) {
-                    if (roleCodeMap.containsKey(role.getCode())) {
-                        role.setDescription(roleCodeMap.get(role.getCode()).getDescription());
-                        role.setName(roleCodeMap.get(role.getCode()).getName());
-                        if (isNull(role.getTenantId()))
-                            role.setTenantId(user.getTenantId());
-                    } else {
-                        log.error("Role : {} is invalid", role);
-                        throw new CustomException("INVALID_ROLE", "Unable to validate role from MDMS");
-                    }
-                }
-            }
+            validateAndEnrichUserRoles(user, roleCodeMap, true);
         }
     }
 
@@ -409,38 +395,62 @@ public class UserRepository {
      */
     private void enrichRoles(List<User> users) {
         log.info("enrichRoles called with {} users", users.size());
-
-        if (users.isEmpty())
+        if (users.isEmpty()) {
             return;
+        }
+        logUserRolesBeforeEnrichment(users);
+        Map<String, Role> roleCodeMap = fetchRolesFromMdms(users);
+        log.info("enrichRoles - fetched {} role definitions from MDMS", roleCodeMap.size());
+        for (User user : users) {
+            enrichUserRolesFromMdms(user, roleCodeMap, false);
+        }
+    }
 
+    private void logUserRolesBeforeEnrichment(List<User> users) {
         for (User user : users) {
             log.info("enrichRoles - User {} (UUID: {}) has {} roles before enrichment",
                     user.getId(), user.getUuid(), user.getRoles() != null ? user.getRoles().size() : 0);
-            if (user.getRoles() != null) {
-                for (Role role : user.getRoles()) {
-                    log.info("  - Role: code={}, tenantId={}, name={}", role.getCode(), role.getTenantId(), role.getName());
-                }
+            if (user.getRoles() == null) {
+                continue;
+            }
+            for (Role role : user.getRoles()) {
+                log.info("  - Role: code={}, tenantId={}, name={}", role.getCode(), role.getTenantId(), role.getName());
             }
         }
+    }
 
-        Map<String, Role> roleCodeMap = fetchRolesFromMdms(users);
-        log.info("enrichRoles - fetched {} role definitions from MDMS", roleCodeMap.size());
-
-        for (User user : users) {
-            if (!isNull(user.getRoles())) {
-                for (Role role : user.getRoles()) {
-                    if (roleCodeMap.containsKey(role.getCode())) {
-                        log.debug("Enriching role {} with name and description", role.getCode());
-                        role.setDescription(roleCodeMap.get(role.getCode()).getDescription());
-                        role.setName(roleCodeMap.get(role.getCode()).getName());
-                    } else {
-                        log.warn("Role code {} not found in MDMS", role.getCode());
-                    }
-                }
-            } else {
+    private void validateAndEnrichUserRoles(User user, Map<String, Role> roleCodeMap, boolean strictValidation) {
+        if (isNull(user.getRoles())) {
+            if (!strictValidation) {
                 log.warn("User {} (UUID: {}) has null roles", user.getId(), user.getUuid());
             }
+            return;
         }
+        for (Role role : user.getRoles()) {
+            Role mdmsRole = roleCodeMap.get(role.getCode());
+            if (mdmsRole == null) {
+                if (strictValidation) {
+                    log.error("Role : {} is invalid", role);
+                    throw new CustomException("INVALID_ROLE", "Unable to validate role from MDMS");
+                }
+                log.warn("Role code {} not found in MDMS", role.getCode());
+                continue;
+            }
+            applyMdmsRoleMetadata(role, mdmsRole);
+            if (isNull(role.getTenantId())) {
+                role.setTenantId(user.getTenantId());
+            }
+        }
+    }
+
+    private void enrichUserRolesFromMdms(User user, Map<String, Role> roleCodeMap, boolean strictValidation) {
+        validateAndEnrichUserRoles(user, roleCodeMap, strictValidation);
+    }
+
+    private void applyMdmsRoleMetadata(Role role, Role mdmsRole) {
+        log.debug("Enriching role {} with name and description", role.getCode());
+        role.setDescription(mdmsRole.getDescription());
+        role.setName(mdmsRole.getName());
     }
 
     /**
@@ -502,9 +512,29 @@ public class UserRepository {
      * @return
      */
     private User save(User entityUser) {
+        Map<String, Object> userInputs = buildUserInsertInputs(entityUser);
+        namedParameterJdbcTemplate.update(INSERT_USER_SQL, userInputs);
+        return entityUser;
+    }
 
+    private Map<String, Object> buildUserInsertInputs(User entityUser) {
         Map<String, Object> userInputs = new HashMap<>();
+        putBasicUserInsertFields(userInputs, entityUser);
+        userInputs.put(COL_GENDER, resolveGenderInsertCode(entityUser.getGender()));
+        userInputs.put("pan", entityUser.getPan());
+        userInputs.put("aadhaarnumber", entityUser.getAadhaarNumber());
+        userInputs.put("type", resolveEnumInsertValue(entityUser.getType(), Arrays.asList(UserType.values())));
+        userInputs.put("guardian", entityUser.getGuardian());
+        userInputs.put(COL_GUARDIAN_RELATION,
+                resolveEnumInsertValue(entityUser.getGuardianRelation(), Arrays.asList(GuardianRelation.values())));
+        userInputs.put("signature", entityUser.getSignature());
+        userInputs.put("accountlocked", entityUser.getAccountLocked());
+        userInputs.put(COL_BLOODGROUP, resolveEnumInsertValue(entityUser.getBloodGroup(), Arrays.asList(BloodGroup.values())));
+        putExtendedUserInsertFields(userInputs, entityUser);
+        return userInputs;
+    }
 
+    private void putBasicUserInsertFields(Map<String, Object> userInputs, User entityUser) {
         userInputs.put("id", entityUser.getId());
         userInputs.put("uuid", entityUser.getUuid());
         userInputs.put("digilockerid", entityUser.getDigilockerid());
@@ -520,62 +550,9 @@ public class UserRepository {
         userInputs.put("emailid", entityUser.getEmailId());
         userInputs.put("active", entityUser.getActive());
         userInputs.put("name", entityUser.getName());
+    }
 
-        if (Gender.FEMALE.equals(entityUser.getGender())) {
-            userInputs.put(COL_GENDER, 1);
-        } else if (Gender.MALE.equals(entityUser.getGender())) {
-            userInputs.put(COL_GENDER, 2);
-        } else if (Gender.OTHERS.equals(entityUser.getGender())) {
-            userInputs.put(COL_GENDER, 3);
-        } else if (Gender.TRANSGENDER.equals(entityUser.getGender())) {
-            userInputs.put(COL_GENDER, 4);
-        } else {
-            userInputs.put(COL_GENDER, 0);
-        }
-
-        userInputs.put("pan", entityUser.getPan());
-        userInputs.put("aadhaarnumber", entityUser.getAadhaarNumber());
-
-        List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
-        if (entityUser.getType() != null) {
-            if (userTypeEnumValues.contains(entityUser.getType()))
-                userInputs.put("type", entityUser.getType().toString());
-            else {
-                userInputs.put("type", "");
-            }
-        }
-        else {
-            userInputs.put("type", "");
-        }
-
-        List<Enum> enumValues = Arrays.asList(GuardianRelation.values());
-        userInputs.put("guardian", entityUser.getGuardian());
-        if (entityUser.getGuardianRelation() != null) {
-            if (enumValues.contains(entityUser.getGuardianRelation()))
-                userInputs.put(COL_GUARDIAN_RELATION, entityUser.getGuardianRelation().toString());
-            else {
-                userInputs.put(COL_GUARDIAN_RELATION, "");
-            }
-        }
-        else {
-            userInputs.put(COL_GUARDIAN_RELATION, "");
-        }
-        userInputs.put("signature", entityUser.getSignature());
-        userInputs.put("accountlocked", entityUser.getAccountLocked());
-
-
-        List<Enum> bloodGroupEnumValues = Arrays.asList(BloodGroup.values());
-        if(entityUser.getBloodGroup() != null){
-            if (bloodGroupEnumValues.contains(entityUser.getBloodGroup()))
-                userInputs.put(COL_BLOODGROUP, entityUser.getBloodGroup().toString());
-            else {
-                userInputs.put(COL_BLOODGROUP, "");
-            }
-        }
-        else {
-            userInputs.put(COL_BLOODGROUP, "");
-        }
-
+    private void putExtendedUserInsertFields(Map<String, Object> userInputs, User entityUser) {
         userInputs.put("photo", entityUser.getPhoto());
         userInputs.put("identificationmark", entityUser.getIdentificationMark());
         userInputs.put("createddate", entityUser.getCreatedDate());
@@ -583,7 +560,6 @@ public class UserRepository {
         userInputs.put("createdby", entityUser.getLoggedInUserId());
         userInputs.put("lastmodifiedby", entityUser.getLoggedInUserId());
         userInputs.put("alternatemobilenumber", entityUser.getAlternateMobileNumber());
-
         userInputs.put("father_name", entityUser.getFatherName());
         userInputs.put("mother_name", entityUser.getMotherName());
         userInputs.put("spouse_name", entityUser.getSpouseName());
@@ -595,9 +571,29 @@ public class UserRepository {
         userInputs.put("last_resync_date", entityUser.getLastResyncDate());
         userInputs.put("editted_count", entityUser.getEdittedCount() != null ? entityUser.getEdittedCount() : 0);
         userInputs.put("last_login_method", entityUser.getLastLoginMethod());
+    }
 
-        namedParameterJdbcTemplate.update(INSERT_USER_SQL, userInputs);
-        return entityUser;
+    private int resolveGenderInsertCode(Gender gender) {
+        if (Gender.FEMALE.equals(gender)) {
+            return 1;
+        }
+        if (Gender.MALE.equals(gender)) {
+            return 2;
+        }
+        if (Gender.OTHERS.equals(gender)) {
+            return 3;
+        }
+        if (Gender.TRANSGENDER.equals(gender)) {
+            return 4;
+        }
+        return 0;
+    }
+
+    private String resolveEnumInsertValue(Enum<?> value, List<Enum> allowedValues) {
+        if (value == null) {
+            return "";
+        }
+        return allowedValues.contains(value) ? value.toString() : "";
     }
 
     /**
@@ -929,28 +925,6 @@ public class UserRepository {
             return userConfiguration.getAddressMandatoryFieldsEnabled();
         }
         return true;
-    }
-
-    /**
-     * Helper method to save address if it has valid required fields.
-     *
-     * @param address     the address object to persist
-     * @param savedUser   the parent user entity
-     * @param addressType address classification (e.g. correspondence or permanent)
-     */
-    private void saveAddressIfValid(Address address, User savedUser, String addressType) {
-        if (address != null && (!isAddressMandatoryFieldsEnabled() || address.isNotEmpty())) {
-            log.info("Saving {} address for user: {}", addressType, MaskUtils.maskIdentifier(savedUser.getUsername()));
-            Address savedAddress = saveAddress(address, savedUser.getId(), savedUser.getTenantId());
-            if ("correspondence".equals(addressType)) {
-                savedUser.setCorrespondenceAddress(savedAddress);
-            } else if ("permanent".equals(addressType)) {
-                savedUser.setPermanentAddress(savedAddress);
-            }
-        } else {
-            log.info("Skipping {} address persistence - missing required fields (city, pincode, or address) for user: {}", 
-                    addressType, MaskUtils.maskIdentifier(savedUser.getUsername()));
-        }
     }
 
     /**

@@ -1,6 +1,7 @@
 package org.egov.user.security;
 
-import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+
 import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -82,11 +83,7 @@ public class CustomAuthenticationKeyGenerator {
             throw new IllegalStateException(hashAlgorithm + " algorithm not available. Fatal (should be in the JDK).");
         }
 
-        try {
-            byte[] bytes = digest.digest(values.toString().getBytes("UTF-8"));
-            return String.format("%032x", new BigInteger(1, bytes));
-        } catch (UnsupportedEncodingException e) {
-            throw new IllegalStateException("UTF-8 encoding not available. Fatal (should be in the JDK).");
-        }
+        byte[] bytes = digest.digest(values.toString().getBytes(StandardCharsets.UTF_8));
+        return String.format("%032x", new BigInteger(1, bytes));
     }
 }

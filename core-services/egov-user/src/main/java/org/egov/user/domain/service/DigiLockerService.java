@@ -72,10 +72,6 @@ public class DigiLockerService {
         return userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getDigilockerRegister());
     }
 
-    private boolean isDigiLockerSearch() {
-        return userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getDigilockerSearch());
-    }
-
     private String getRequesterServiceHost() {
         if (userConfiguration == null || StringUtils.isBlank(userConfiguration.getRequesterServiceHost())) {
             throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "requester.service.host is not configured");
@@ -124,7 +120,8 @@ public class DigiLockerService {
         try {
             validationApiResponse = restTemplate.exchange(getRequesterServiceHost() + getRequesterServiceEndpoint(), HttpMethod.POST, entity, String.class);
         } catch (HttpClientErrorException e) {
-            throw new RuntimeException("Validation failed: " + e.getResponseBodyAsString(), e);
+            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST,
+                    "Validation failed: " + e.getResponseBodyAsString());
         }
 
         String validationApiResponseBody = validationApiResponse.getBody();
@@ -185,10 +182,10 @@ public class DigiLockerService {
         log.info("searchCriteria in controller for tenant: {}, mobile: {}", searchCriteria.getTenantId(), MaskUtils.maskMobile(searchCriteria.getMobileNumber()));
         log.info("headers" + headers);
 
-        if (!isInterServiceCall(headers)) {
-            if ((isEmpty(searchCriteria.getId()) && isEmpty(searchCriteria.getUuid())) && (searchCriteria.getLimit() > getDefaultSearchSize()
-                    || searchCriteria.getLimit() == 0))
-                searchCriteria.setLimit(getDefaultSearchSize());
+        if (!isInterServiceCall(headers)
+                && (isEmpty(searchCriteria.getId()) && isEmpty(searchCriteria.getUuid()))
+                && (searchCriteria.getLimit() > getDefaultSearchSize() || searchCriteria.getLimit() == 0)) {
+            searchCriteria.setLimit(getDefaultSearchSize());
         }
 
         List<User> userModels = userService.searchUsers(searchCriteria, isInterServiceCall(headers), request.getRequestInfo());

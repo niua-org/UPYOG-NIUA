@@ -91,49 +91,49 @@ public class LoginV2RequestResolver {
      * @param request the HttpServletRequest containing query/form parameters
      */
     private void enrichFromParameters(LoginV2Request target, HttpServletRequest request) {
-        if (StringUtils.isBlank(target.getTenantId()) && request.getParameter("tenantId") != null) {
-            target.setTenantId(request.getParameter("tenantId").trim());
+        bindStringParameter(request, "tenantId", target.getTenantId(), target::setTenantId);
+        bindStringParameter(request, "mobileNumber", target.getMobileNumber(), target::setMobileNumber);
+        bindStringParameter(request, "otp", target.getOtp(), target::setOtp);
+        bindStringParameter(request, "aadhaarNumber", target.getAadhaarNumber(), target::setAadhaarNumber);
+        bindStringParameter(request, "txnId", target.getTxnId(), target::setTxnId);
+        bindStringParameter(request, "referenceId", target.getReferenceId(), target::setReferenceId);
+        bindStringParameter(request, "familyId", target.getFamilyId(), target::setFamilyId);
+        bindStringParameter(request, "name", target.getName(), target::setName);
+        bindStringParameter(request, "scope", target.getScope(), target::setScope);
+        bindStringParameter(request, "userType", target.getUserType(), target::setUserType);
+        bindAuthTypeParameter(target, request);
+        bindSelectedUserUuidParameter(target, request);
+    }
+
+    private void bindStringParameter(HttpServletRequest request, String parameterName, String currentValue,
+                                     java.util.function.Consumer<String> setter) {
+        if (StringUtils.isNotBlank(currentValue) || request.getParameter(parameterName) == null) {
+            return;
         }
-        if (StringUtils.isBlank(target.getMobileNumber()) && request.getParameter("mobileNumber") != null) {
-            target.setMobileNumber(request.getParameter("mobileNumber").trim());
+        setter.accept(request.getParameter(parameterName).trim());
+    }
+
+    private void bindAuthTypeParameter(LoginV2Request target, HttpServletRequest request) {
+        if (target.getAuthType() != null || request.getParameter("authType") == null) {
+            return;
         }
-        if (StringUtils.isBlank(target.getOtp()) && request.getParameter("otp") != null) {
-            target.setOtp(request.getParameter("otp").trim());
+        try {
+            target.setAuthType(AuthType.fromValue(request.getParameter("authType")));
+        } catch (Exception e) {
+            log.warn("[LOGIN-V2-RESOLVER] Could not parse authType query parameter '{}': {}",
+                    request.getParameter("authType"), e.getMessage());
         }
-        if (StringUtils.isBlank(target.getAadhaarNumber()) && request.getParameter("aadhaarNumber") != null) {
-            target.setAadhaarNumber(request.getParameter("aadhaarNumber").trim());
+    }
+
+    private void bindSelectedUserUuidParameter(LoginV2Request target, HttpServletRequest request) {
+        if (StringUtils.isNotBlank(target.getSelectedUserUuid())) {
+            return;
         }
-        if (StringUtils.isBlank(target.getTxnId()) && request.getParameter("txnId") != null) {
-            target.setTxnId(request.getParameter("txnId").trim());
-        }
-        if (StringUtils.isBlank(target.getReferenceId()) && request.getParameter("referenceId") != null) {
-            target.setReferenceId(request.getParameter("referenceId").trim());
-        }
-        if (StringUtils.isBlank(target.getFamilyId()) && request.getParameter("familyId") != null) {
-            target.setFamilyId(request.getParameter("familyId").trim());
-        }
-        if (StringUtils.isBlank(target.getName()) && request.getParameter("name") != null) {
-            target.setName(request.getParameter("name").trim());
-        }
-        if (StringUtils.isBlank(target.getScope()) && request.getParameter("scope") != null) {
-            target.setScope(request.getParameter("scope").trim());
-        }
-        if (StringUtils.isBlank(target.getUserType()) && request.getParameter("userType") != null) {
-            target.setUserType(request.getParameter("userType").trim());
-        }
-        if (target.getAuthType() == null && request.getParameter("authType") != null) {
-            try {
-                target.setAuthType(AuthType.fromValue(request.getParameter("authType")));
-            } catch (Exception e) {
-                log.warn("[LOGIN-V2-RESOLVER] Could not parse authType query parameter '{}': {}",
-                        request.getParameter("authType"), e.getMessage());
-            }
-        }
-        if (StringUtils.isBlank(target.getSelectedUserUuid()) && request.getParameter("selectedUserUuid") != null) {
+        if (request.getParameter("selectedUserUuid") != null) {
             target.setSelectedUserUuid(request.getParameter("selectedUserUuid").trim());
-        } else if (StringUtils.isBlank(target.getSelectedUserUuid()) && request.getParameter("userUuid") != null) {
+        } else if (request.getParameter("userUuid") != null) {
             target.setSelectedUserUuid(request.getParameter("userUuid").trim());
-        } else if (StringUtils.isBlank(target.getSelectedUserUuid()) && request.getParameter("uuid") != null) {
+        } else if (request.getParameter("uuid") != null) {
             target.setSelectedUserUuid(request.getParameter("uuid").trim());
         }
     }

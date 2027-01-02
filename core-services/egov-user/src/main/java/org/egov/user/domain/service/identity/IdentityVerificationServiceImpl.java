@@ -320,12 +320,12 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
         // Fix for PR Comment #16 (MockAadhaarRecordService.java:144):
         // Deterministically select mock citizen persona based on Aadhaar number hash.
         String aadhaarKey = StringUtils.isNotBlank(rawAadhaar) ? rawAadhaar : refId;
-        MockCitizenRecord record = MockAadhaarRecordService.getRecordForAadhaar(aadhaarKey);
-        Gender gender = UserConstants.GENDER_FEMALE_CODE.equalsIgnoreCase(record.getGender()) ? Gender.FEMALE : Gender.MALE;
-        Date dob = parseDob(record.getDob() != null ? record.getDob() : UserConstants.DEFAULT_MOCK_DOB);
+        MockCitizenRecord mockCitizen = MockAadhaarRecordService.getRecordForAadhaar(aadhaarKey);
+        Gender gender = UserConstants.GENDER_FEMALE_CODE.equalsIgnoreCase(mockCitizen.getGender()) ? Gender.FEMALE : Gender.MALE;
+        Date dob = parseDob(mockCitizen.getDob() != null ? mockCitizen.getDob() : UserConstants.DEFAULT_MOCK_DOB);
         return VerifiedAadhaarDemographics.builder()
                 .maskedAadhaar(masked)
-                .name(record.getName())
+                .name(mockCitizen.getName())
                 .gender(gender)
                 .dob(dob)
                 .mobileNumber(mockMobile)

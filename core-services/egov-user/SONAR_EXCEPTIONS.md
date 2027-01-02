@@ -94,3 +94,13 @@ Migrating to `java.time` would change JSON/schema contracts and DB column mappin
 | java:S2143 | `src/main/java/org/egov/user/web/controller/CustomAuthenticationController.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
 | java:S2143 | `src/main/java/org/egov/user/web/controller/LogoutController.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
 | java:S2143 | `src/main/java/org/egov/user/web/controller/UserController.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+
+## Field naming (java:S116 / java:S1700)
+
+| Rule | Location | Reason |
+|------|----------|--------|
+| java:S116 | `src/main/java/org/egov/user/domain/model/Address.java` | JSON `filestoreId` field name matches persisted/API casing. |
+| java:S116 | `src/main/java/org/egov/user/domain/model/User.java` | Legacy bean field names align with egov JSON payloads. |
+| java:S116 | `src/main/java/org/egov/user/web/contract/UserRequest.java` | Request contract field naming matches clients. |
+| java:S1700 | `src/main/java/org/egov/user/domain/model/Address.java` | Getter/setter naming for dual filestore JSON aliases. |
+| java:S1700 | `src/main/java/org/egov/user/web/contract/Otp.java` | OTP contract accessor naming frozen. |

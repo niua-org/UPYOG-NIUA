@@ -114,16 +114,10 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
         String username = authentication.getName();
         String password = (String) authentication.getCredentials();
-        
-        log.info("=== Authentication Debug Info ===");
-        log.info("Username: {}", MaskUtils.maskIdentifier(username));
-        log.info("Password length: {}", password != null ? password.length() : "null");
-        log.info("Authentication details: {}", authentication.getDetails());
-        
-        // Extract tenantId and userType from authentication details
-        String tenantId = null;
-        String userType = null;
-        
+        logAuthenticationAttempt(authentication, username, password);
+
+        String tenantId;
+        String userType;
         try {
             tenantId = getTenantId(authentication);
             userType = getUserType(authentication);
@@ -132,265 +126,284 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
             log.error("Failed to extract tenantId/userType: {}", e.getMessage());
             throw new BadCredentialsException("Failed to extract authentication details: " + e.getMessage());
         }
-        
-        log.debug("Authenticating user: {} with tenantId: {} and userType: {}", MaskUtils.maskIdentifier(username), tenantId, userType);
-        
+
         try {
-            // Get user from database
-            log.info("Looking up user in database...");
             RequestInfo requestInfo = RequestInfo.builder()
-                .action("authenticate")
-                .ts(System.currentTimeMillis())
-                .build();
-
-            UserType userTypeEnum = UserType.fromValue(userType);
-            final Map<String, Object> details = (Map<String, Object>) authentication.getDetails();
-            String selectedUserUuid = details != null ? (String) details.get("selectedUserUuid") : null;
-
-            User user = null;
-
-            if (selectedUserUuid != null) {
-                log.info("Resolving user by selectedUserUuid: {}", selectedUserUuid);
-                user = userService.getUserByUuid(selectedUserUuid);
-                if (user == null) {
-                    log.error("Selected user account not found for uuid: {}", selectedUserUuid);
-                    throw new BadCredentialsException("Selected user account not found");
-                }
-            } else if (userTypeEnum == UserType.CITIZEN && isCitizenLoginPasswordOtpEnabled()) {
-                String stateTenant = tenantId != null && tenantId.contains(".") ? tenantId.split("\\.")[0] : tenantId;
-                List<User> matchedUsers = findCitizenUsersByMobile(username, stateTenant);
-
-                if (!CollectionUtils.isEmpty(matchedUsers)) {
-                    if (matchedUsers.size() > 1) {
-                        boolean allInactive = matchedUsers.stream().allMatch(u -> !Boolean.TRUE.equals(u.getActive()));
-                        if (allInactive) {
-                            log.error("All citizen accounts for mobile {} are inactive", MaskUtils.maskMobile(username));
-                            throw new BadCredentialsException("Account inactive");
-                        }
-                        if (isMultiAccountSelectionEnabled()) {
-                            log.info("Multiple ({}) citizen accounts found for mobile: {}. Validating OTP before returning selector.",
-                                    matchedUsers.size(), MaskUtils.maskMobile(username));
-
-                            boolean isOtpValid = false;
-                            if (isFixedOTPEnabled() && getFixedOTPPassword() != null && getFixedOTPPassword().equals(password)) {
-                                isOtpValid = true;
-                            } else {
-                                User tempUser = User.builder()
-                                        .username(username)
-                                        .mobileNumber(username)
-                                        .tenantId(tenantId)
-                                        .otpReference(password)
-                                        .build();
-                                try {
-                                    isOtpValid = userService.validateOtp(tempUser);
-                                } catch (Exception e) {
-                                    log.error("OTP validation error during multi-user check for mobile {}: {}", MaskUtils.maskMobile(username), e.getMessage());
-                                    isOtpValid = false;
-                                }
-                            }
-
-                            if (!isOtpValid) {
-                                log.error("Invalid OTP entered for multi-user mobile: {}", MaskUtils.maskMobile(username));
-                                throw new BadCredentialsException("Invalid password");
-                            }
-
-                            List<User> decryptedUsers = decryptUserList(matchedUsers, requestInfo);
-                            List<UserAccountSummary> summaries = (decryptedUsers != null ? decryptedUsers : matchedUsers)
-                                    .stream()
-                                    .map(UserAccountSummary::fromUser)
-                                    .toList();
-
-                            log.info("Prompting user to select from {} accounts linked to mobile: {}", summaries.size(), MaskUtils.maskMobile(username));
-                            throw new MultipleUsersFoundException(username, summaries);
-                        } else {
-                            log.info("Multiple ({}) citizen accounts found for mobile: {}. Multi-account selection disabled, selecting single user.",
-                                    matchedUsers.size(), MaskUtils.maskMobile(username));
-                            user = selectPrimaryCitizenUser(matchedUsers, username);
-                        }
-                    } else {
-                        user = matchedUsers.get(0);
-                    }
-                } else {
-                    user = userService.getUniqueUser(username, tenantId, userTypeEnum, requestInfo);
-                }
-            } else {
-                user = userService.getUniqueUser(username, tenantId, userTypeEnum, requestInfo);
-            }
-            
-            if (user == null) {
-                log.error("User not found in database for username: {}, tenantId: {}, userType: {}", MaskUtils.maskIdentifier(username), tenantId, userType);
-                throw new BadCredentialsException("User not found");
-            }
-            
-            log.info("User found - ID: {}, UUID: {}, Active: {}", user.getId(), user.getUuid(), user.getActive());
-
-            // Check account status
-            if (!Boolean.TRUE.equals(user.getActive())) {
-                log.warn("Account is inactive for user: {}", MaskUtils.maskIdentifier(username));
-                throw new BadCredentialsException("Account inactive");
-            }
-
-            if (user.getAccountLocked() != null && user.getAccountLocked()) {
-                log.warn("Account is locked for user: {}", MaskUtils.maskIdentifier(username));
-                if (!userService.isAccountUnlockAble(user)) {
-                    throw new BadCredentialsException("Account locked");
-                }
-                // If account is unlockable, unlock it
-                log.info("Account is unlockable, attempting to unlock...");
-                RequestInfo unlockRequestInfo = RequestInfo.builder()
-                    .action("unlock")
-                    .ts(System.currentTimeMillis())
-                    .build();
-                user = unlockAccount(user, unlockRequestInfo);
-            }
-
-            // Validate password
-            boolean isOtpBased = (userTypeEnum == UserType.CITIZEN && isCitizenLoginPasswordOtpEnabled()) ||
-                               (userTypeEnum == UserType.EMPLOYEE && isEmployeeLoginPasswordOtpEnabled());
-
-            log.info("Password validation - OTP based: {}, UserType: {}", isOtpBased, userTypeEnum);
-
-            // CRITICAL FIX: Restore fixed OTP validation logic from Dev-3.0 (lost during upgrade)
-            // This allows citizen login with fixed OTP for testing/automation without calling external OTP service
-            boolean isPasswordMatched;
-            if (userTypeEnum == UserType.CITIZEN && isOtpBased) {
-                if (isFixedOTPEnabled() && getFixedOTPPassword() != null && !getFixedOTPPassword().isEmpty() && getFixedOTPPassword().equals(password)) {
-                    log.info("Fixed OTP validation successful for citizen user: {}", MaskUtils.maskIdentifier(username));
-                    isPasswordMatched = true;  // Skip external OTP service call
-                } else {
-                    log.info("Fixed OTP not enabled or not matching, validating via OTP service");
-                    isPasswordMatched = isPasswordMatch(isOtpBased, password, user, authentication);
-                }
-            } else {
-                isPasswordMatched = isPasswordMatch(isOtpBased, password, user, authentication);
-            }
-
-            if (!isPasswordMatched) {
-                log.error("Password validation failed for user: {}", MaskUtils.maskIdentifier(username));
-                throw new BadCredentialsException("Invalid password");
-            }
-            
-            log.info("Password validation successful");
-
-            // CRITICAL FIX: Decrypt user data during authentication (like Dev-3.0)
-            // This ensures both CITIZEN and EMPLOYEE data is decrypted before storing in token
-            log.info("Decrypting user data after authentication with UserSelf key");
-            try {
-                Set<org.egov.user.domain.model.Role> domainRoles = user.getRoles();
-                List<org.egov.common.contract.request.Role> contractRoles = new ArrayList<>();
-                if (domainRoles != null) {
-                    for (org.egov.user.domain.model.Role role : domainRoles) {
-                        contractRoles.add(org.egov.common.contract.request.Role.builder()
-                            .code(role.getCode())
-                            .name(role.getName())
-                            .tenantId(role.getTenantId())
-                            .build());
-                    }
-                }
-
-                org.egov.common.contract.request.User userInfo =
-                    org.egov.common.contract.request.User.builder()
-                        .uuid(user.getUuid())
-                        .id(user.getId())
-                        .type(user.getType() != null ? user.getType().name() : null)
-                        .tenantId(user.getTenantId())
-                        .roles(contractRoles)
-                        .build();
-
-                RequestInfo decryptRequestInfo = RequestInfo.builder()
-                    .userInfo(userInfo)
                     .action("authenticate")
                     .ts(System.currentTimeMillis())
                     .build();
-
-                // IMPORTANT: decryptObject expects a List, not a single object
-                // Wrap user in a list, decrypt, then extract back
-                List<User> userList = new ArrayList<>();
-                userList.add(user);
-
-                List<User> decryptedUserList = encryptionDecryptionUtil.decryptObject(
-                    userList,
-                    "UserSelf",
-                    User.class,
-                    decryptRequestInfo
-                );
-
-                if (decryptedUserList != null && !decryptedUserList.isEmpty()) {
-                    user = decryptedUserList.get(0);
-                    log.info("User data decrypted successfully after authentication");
-                }
-            } catch (Exception e) {
-                log.warn("Failed to decrypt user data after authentication: {}. Continuing with encrypted data.", e.getMessage());
-                // Continue with encrypted data - will be attempted again during token generation
-            }
-
-            // Create SecureUser
-            log.info("Creating SecureUser...");
-            org.egov.user.web.contract.auth.User authUser = getUser(user);
-            log.info("Contract user created with roles: {}", authUser.getRoles());
-            
-            SecureUser secureUser = new SecureUser(authUser);
-            log.info("SecureUser created successfully with authorities: {}", secureUser.getAuthorities());
-            
-            log.info("Authentication successful for user: {}", MaskUtils.maskIdentifier(username));
-            return new UsernamePasswordAuthenticationToken(secureUser, password, secureUser.getAuthorities());
-            
+            UserType userTypeEnum = UserType.fromValue(userType);
+            User user = resolveUserForAuthentication(authentication, username, password, tenantId, userTypeEnum, requestInfo);
+            ensureUserCanAuthenticate(username, user);
+            user = unlockUserIfRequired(username, user);
+            validateCredentials(username, password, user, userTypeEnum, authentication);
+            user = decryptAuthenticatedUser(user);
+            return buildAuthenticatedToken(username, password, user);
         } catch (MultipleUsersFoundException e) {
-            log.info("MultipleUsersFoundException for username: {} - propagating for account selection", MaskUtils.maskIdentifier(username));
+            log.info("MultipleUsersFoundException for username: {} - propagating for account selection",
+                    MaskUtils.maskIdentifier(username));
             throw e;
         } catch (UserNotFoundException e) {
-            log.error("UserNotFoundException for username: {}, tenantId: {}, userType: {} - {}", MaskUtils.maskIdentifier(username), tenantId, userType, e.getMessage());
+            log.error("UserNotFoundException for username: {}, tenantId: {}, userType: {} - {}",
+                    MaskUtils.maskIdentifier(username), tenantId, userType, e.getMessage());
             throw new BadCredentialsException("User not found: " + e.getMessage());
         } catch (DuplicateUserNameException e) {
-            log.error("DuplicateUserNameException for username: {}, tenantId: {}, userType: {} - {}", MaskUtils.maskIdentifier(username), tenantId, userType, e.getMessage());
+            log.error("DuplicateUserNameException for username: {}, tenantId: {}, userType: {} - {}",
+                    MaskUtils.maskIdentifier(username), tenantId, userType, e.getMessage());
             throw new BadCredentialsException("Duplicate user found: " + e.getMessage());
         } catch (BadCredentialsException e) {
             log.error("BadCredentialsException: {}", e.getMessage());
-            throw e; // Re-throw as-is
+            throw e;
         } catch (Exception e) {
             log.error("Unexpected authentication error for user: {} - {}", MaskUtils.maskIdentifier(username), e.getMessage(), e);
             throw new BadCredentialsException("Authentication failed: " + e.getMessage());
         }
     }
+
+    private void logAuthenticationAttempt(Authentication authentication, String username, String password) {
+        log.info("=== Authentication Debug Info ===");
+        log.info("Username: {}", MaskUtils.maskIdentifier(username));
+        log.info("Password length: {}", password != null ? password.length() : "null");
+        log.info("Authentication details: {}", authentication.getDetails());
+    }
+
+    private User resolveUserForAuthentication(Authentication authentication, String username, String password,
+                                              String tenantId, UserType userTypeEnum, RequestInfo requestInfo) {
+        log.info("Looking up user in database...");
+        final Map<String, Object> details = (Map<String, Object>) authentication.getDetails();
+        String selectedUserUuid = details != null ? (String) details.get("selectedUserUuid") : null;
+        if (selectedUserUuid != null) {
+            return resolveUserBySelectedUuid(selectedUserUuid);
+        }
+        if (userTypeEnum == UserType.CITIZEN && isCitizenLoginPasswordOtpEnabled()) {
+            return resolveCitizenUserForOtpLogin(username, password, tenantId, requestInfo);
+        }
+        return userService.getUniqueUser(username, tenantId, userTypeEnum, requestInfo);
+    }
+
+    private User resolveUserBySelectedUuid(String selectedUserUuid) {
+        log.info("Resolving user by selectedUserUuid: {}", selectedUserUuid);
+        User user = userService.getUserByUuid(selectedUserUuid);
+        if (user == null) {
+            log.error("Selected user account not found for uuid: {}", selectedUserUuid);
+            throw new BadCredentialsException("Selected user account not found");
+        }
+        return user;
+    }
+
+    private User resolveCitizenUserForOtpLogin(String username, String password, String tenantId, RequestInfo requestInfo) {
+        String stateTenant = tenantId != null && tenantId.contains(".") ? tenantId.split("\\.")[0] : tenantId;
+        List<User> matchedUsers = findCitizenUsersByMobile(username, stateTenant);
+        if (CollectionUtils.isEmpty(matchedUsers)) {
+            return userService.getUniqueUser(username, tenantId, UserType.CITIZEN, requestInfo);
+        }
+        if (matchedUsers.size() == 1) {
+            return matchedUsers.get(0);
+        }
+        return resolveMultiCitizenAccount(username, password, tenantId, requestInfo, matchedUsers);
+    }
+
+    private User resolveMultiCitizenAccount(String username, String password, String tenantId, RequestInfo requestInfo,
+                                            List<User> matchedUsers) {
+        boolean allInactive = matchedUsers.stream().allMatch(u -> !Boolean.TRUE.equals(u.getActive()));
+        if (allInactive) {
+            log.error("All citizen accounts for mobile {} are inactive", MaskUtils.maskMobile(username));
+            throw new BadCredentialsException("Account inactive");
+        }
+        if (isMultiAccountSelectionEnabled()) {
+            validateOtpBeforeMultiAccountSelection(username, password, tenantId, matchedUsers, requestInfo);
+        }
+        log.info("Multiple ({}) citizen accounts found for mobile: {}. Multi-account selection {}.",
+                matchedUsers.size(), MaskUtils.maskMobile(username),
+                isMultiAccountSelectionEnabled() ? "enabled, prompting selection" : "disabled, selecting single user");
+        if (isMultiAccountSelectionEnabled()) {
+            throwMultipleUsersFound(username, matchedUsers, requestInfo);
+        }
+        return selectPrimaryCitizenUser(matchedUsers, username);
+    }
+
+    private void validateOtpBeforeMultiAccountSelection(String username, String password, String tenantId,
+                                                          List<User> matchedUsers, RequestInfo requestInfo) {
+        boolean isOtpValid = isMultiAccountOtpValid(username, password, tenantId);
+        if (!isOtpValid) {
+            log.error("Invalid OTP entered for multi-user mobile: {}", MaskUtils.maskMobile(username));
+            throw new BadCredentialsException("Invalid password");
+        }
+    }
+
+    private boolean isMultiAccountOtpValid(String username, String password, String tenantId) {
+        if (isFixedOTPEnabled() && getFixedOTPPassword() != null && getFixedOTPPassword().equals(password)) {
+            return true;
+        }
+        User tempUser = User.builder()
+                .username(username)
+                .mobileNumber(username)
+                .tenantId(tenantId)
+                .otpReference(password)
+                .build();
+        try {
+            return userService.validateOtp(tempUser);
+        } catch (Exception e) {
+            log.error("OTP validation error during multi-user check for mobile {}: {}",
+                    MaskUtils.maskMobile(username), e.getMessage());
+            return false;
+        }
+    }
+
+    private void throwMultipleUsersFound(String username, List<User> matchedUsers, RequestInfo requestInfo) {
+        List<User> decryptedUsers = decryptUserList(matchedUsers, requestInfo);
+        List<UserAccountSummary> summaries = (decryptedUsers != null ? decryptedUsers : matchedUsers)
+                .stream()
+                .map(UserAccountSummary::fromUser)
+                .toList();
+        log.info("Prompting user to select from {} accounts linked to mobile: {}", summaries.size(),
+                MaskUtils.maskMobile(username));
+        throw new MultipleUsersFoundException(username, summaries);
+    }
+
+    private void ensureUserCanAuthenticate(String username, User user) {
+        if (user == null) {
+            log.error("User not found in database for username: {}", MaskUtils.maskIdentifier(username));
+            throw new BadCredentialsException("User not found");
+        }
+        log.info("User found - ID: {}, UUID: {}, Active: {}", user.getId(), user.getUuid(), user.getActive());
+        if (!Boolean.TRUE.equals(user.getActive())) {
+            log.warn("Account is inactive for user: {}", MaskUtils.maskIdentifier(username));
+            throw new BadCredentialsException("Account inactive");
+        }
+    }
+
+    private User unlockUserIfRequired(String username, User user) {
+        if (user.getAccountLocked() == null || !user.getAccountLocked()) {
+            return user;
+        }
+        log.warn("Account is locked for user: {}", MaskUtils.maskIdentifier(username));
+        if (!userService.isAccountUnlockAble(user)) {
+            throw new BadCredentialsException("Account locked");
+        }
+        log.info("Account is unlockable, attempting to unlock...");
+        RequestInfo unlockRequestInfo = RequestInfo.builder()
+                .action("unlock")
+                .ts(System.currentTimeMillis())
+                .build();
+        return unlockAccount(user, unlockRequestInfo);
+    }
+
+    private void validateCredentials(String username, String password, User user, UserType userTypeEnum,
+                                     Authentication authentication) {
+        boolean isOtpBased = (userTypeEnum == UserType.CITIZEN && isCitizenLoginPasswordOtpEnabled())
+                || (userTypeEnum == UserType.EMPLOYEE && isEmployeeLoginPasswordOtpEnabled());
+        log.info("Password validation - OTP based: {}, UserType: {}", isOtpBased, userTypeEnum);
+        boolean isPasswordMatched = isCitizenFixedOtpMatch(userTypeEnum, isOtpBased, password)
+                || isPasswordMatch(isOtpBased, password, user, authentication);
+        if (!isPasswordMatched) {
+            log.error("Password validation failed for user: {}", MaskUtils.maskIdentifier(username));
+            throw new BadCredentialsException("Invalid password");
+        }
+        log.info("Password validation successful");
+    }
+
+    private boolean isCitizenFixedOtpMatch(UserType userTypeEnum, boolean isOtpBased, String password) {
+        if (userTypeEnum != UserType.CITIZEN || !isOtpBased) {
+            return false;
+        }
+        if (isFixedOTPEnabled() && getFixedOTPPassword() != null && !getFixedOTPPassword().isEmpty()
+                && getFixedOTPPassword().equals(password)) {
+            log.info("Fixed OTP validation successful for citizen user");
+            return true;
+        }
+        return false;
+    }
+
+    private User decryptAuthenticatedUser(User user) {
+        log.info("Decrypting user data after authentication with UserSelf key");
+        try {
+            RequestInfo decryptRequestInfo = buildDecryptRequestInfo(user);
+            List<User> decryptedUserList = encryptionDecryptionUtil.decryptObject(
+                    Collections.singletonList(user), "UserSelf", User.class, decryptRequestInfo);
+            if (decryptedUserList != null && !decryptedUserList.isEmpty()) {
+                log.info("User data decrypted successfully after authentication");
+                return decryptedUserList.get(0);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to decrypt user data after authentication: {}. Continuing with encrypted data.", e.getMessage());
+        }
+        return user;
+    }
+
+    private RequestInfo buildDecryptRequestInfo(User user) {
+        List<org.egov.common.contract.request.Role> contractRoles = new ArrayList<>();
+        Set<org.egov.user.domain.model.Role> domainRoles = user.getRoles();
+        if (domainRoles != null) {
+            for (org.egov.user.domain.model.Role role : domainRoles) {
+                contractRoles.add(org.egov.common.contract.request.Role.builder()
+                        .code(role.getCode())
+                        .name(role.getName())
+                        .tenantId(role.getTenantId())
+                        .build());
+            }
+        }
+        org.egov.common.contract.request.User userInfo = org.egov.common.contract.request.User.builder()
+                .uuid(user.getUuid())
+                .id(user.getId())
+                .type(user.getType() != null ? user.getType().name() : null)
+                .tenantId(user.getTenantId())
+                .roles(contractRoles)
+                .build();
+        return RequestInfo.builder()
+                .userInfo(userInfo)
+                .action("authenticate")
+                .ts(System.currentTimeMillis())
+                .build();
+    }
+
+    private Authentication buildAuthenticatedToken(String username, String password, User user) {
+        log.info("Creating SecureUser...");
+        org.egov.user.web.contract.auth.User authUser = getUser(user);
+        SecureUser secureUser = new SecureUser(authUser);
+        log.info("Authentication successful for user: {}", MaskUtils.maskIdentifier(username));
+        return new UsernamePasswordAuthenticationToken(secureUser, password, secureUser.getAuthorities());
+    }
     
     private boolean isPasswordMatch(Boolean isOtpBased, String password, User user, Authentication authentication) {
-        BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder();
         final Map<String, String> details = (Map<String, String>) authentication.getDetails();
         String isCallInternal = details != null ? details.get("isInternal") : null;
-        
-        // Log the validation attempt
-        log.info("Password validation - OTP based: {}, Internal call: {}, User: {}", 
+        log.info("Password validation - OTP based: {}, Internal call: {}, User: {}",
                 isOtpBased, isCallInternal, user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null");
-        
-        if (isOtpBased) {
-            // For OTP-based authentication, only skip validation for legitimate internal system calls
-            // This should be used very carefully and only for system-to-system communication
-            if (null != isCallInternal && isCallInternal.equals("true")) {
-                log.warn("Skipping OTP validation for internal system call - User: {}", user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null");
-                return true;
-            }
-            user.setOtpReference(password);
-            try {
-                boolean otpValid = userService.validateOtp(user);
-                log.info("OTP validation result for user {}: {}", user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null", otpValid);
-                return otpValid;
-            } catch (ServiceCallException e) {
-                log.error("OTP validation failed for user {}: {}", user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null", e.getMessage());
-                return false;
-            }
-        } else {
-            // For password-based authentication, never skip validation for user login
-            // The isCallInternal flag should only be used for very specific system operations
-            // and should never bypass regular user authentication
-            if (null != isCallInternal && isCallInternal.equals("true")) {
-                log.warn("Internal call detected but still validating password for security - User: {}", user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null");
-                // Continue with normal password validation instead of bypassing
-            }
-            
-            boolean passwordValid = passwordEncoder.matches(password, user.getPassword());
-            log.info("Password validation result for user {}: {}", user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null", passwordValid);
-            return passwordValid;
+        if (Boolean.TRUE.equals(isOtpBased)) {
+            return validateOtpCredential(password, user, isCallInternal);
         }
+        return validatePasswordCredential(password, user, isCallInternal);
+    }
+
+    private boolean validateOtpCredential(String password, User user, String isCallInternal) {
+        if ("true".equals(isCallInternal)) {
+            log.warn("Skipping OTP validation for internal system call - User: {}",
+                    user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null");
+            return true;
+        }
+        user.setOtpReference(password);
+        try {
+            boolean otpValid = userService.validateOtp(user);
+            log.info("OTP validation result for user {}: {}",
+                    user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null", otpValid);
+            return otpValid;
+        } catch (ServiceCallException e) {
+            log.error("OTP validation failed for user {}: {}",
+                    user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null", e.getMessage());
+            return false;
+        }
+    }
+
+    private boolean validatePasswordCredential(String password, User user, String isCallInternal) {
+        if ("true".equals(isCallInternal)) {
+            log.warn("Internal call detected but still validating password for security - User: {}",
+                    user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null");
+        }
+        boolean passwordValid = passwordEncoder.matches(password, user.getPassword());
+        log.info("Password validation result for user {}: {}",
+                user != null ? MaskUtils.maskIdentifier(user.getUsername()) : "null", passwordValid);
+        return passwordValid;
     }
 
     @SuppressWarnings("unchecked")
@@ -532,48 +545,34 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
      */
     private List<User> findCitizenUsersByMobile(String mobileNumber, String stateTenant) {
         Map<String, User> userMap = new LinkedHashMap<>();
-
-        // 1. Search by encrypted mobileNumber
-        UserSearchCriteria mobileCriteria = UserSearchCriteria.builder()
+        mergeCitizenUsersByCriteria(userMap, UserSearchCriteria.builder()
                 .mobileNumber(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
-        try {
-            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(mobileCriteria, "User", UserSearchCriteria.class);
-            List<User> usersByMobile = userRepository.findAll(encCriteria != null ? encCriteria : mobileCriteria);
-            if (!CollectionUtils.isEmpty(usersByMobile)) {
-                for (User u : usersByMobile) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("Error querying citizen users by mobile: {}", e.getMessage());
-        }
-
-        // 2. Search by encrypted userName
-        UserSearchCriteria userCriteria = UserSearchCriteria.builder()
+                .build(), "mobile");
+        mergeCitizenUsersByCriteria(userMap, UserSearchCriteria.builder()
                 .userName(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
+                .build(), "userName");
+        return new ArrayList<>(userMap.values());
+    }
+
+    private void mergeCitizenUsersByCriteria(Map<String, User> userMap, UserSearchCriteria criteria, String queryLabel) {
         try {
-            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(userCriteria, "User", UserSearchCriteria.class);
-            List<User> usersByUserName = userRepository.findAll(encCriteria != null ? encCriteria : userCriteria);
-            if (!CollectionUtils.isEmpty(usersByUserName)) {
-                for (User u : usersByUserName) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
+            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(criteria, "User", UserSearchCriteria.class);
+            List<User> users = userRepository.findAll(encCriteria != null ? encCriteria : criteria);
+            if (CollectionUtils.isEmpty(users)) {
+                return;
+            }
+            for (User u : users) {
+                if (u.getUuid() != null) {
+                    userMap.put(u.getUuid(), u);
                 }
             }
         } catch (Exception e) {
-            log.warn("Error querying citizen users by userName: {}", e.getMessage());
+            log.warn("Error querying citizen users by {}: {}", queryLabel, e.getMessage());
         }
-
-        return new ArrayList<>(userMap.values());
     }
 
     /**

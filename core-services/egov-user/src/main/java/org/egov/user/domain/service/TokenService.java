@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.egov.user.web.contract.auth.Role;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -240,7 +241,7 @@ public class TokenService {
             .tenantId(domainUser.getTenantId())
             .roles(domainUser.getRoles() != null ?
                 domainUser.getRoles().stream()
-                    .map(role -> new org.egov.user.web.contract.auth.Role(role))
+                    .map(org.egov.user.web.contract.auth.Role::new)
                     .collect(Collectors.toSet()) : new HashSet<>()) // Ensure empty set instead of null
             .build();
     }
@@ -291,7 +292,7 @@ public class TokenService {
                             return null;
                         }
                     })
-                    .filter(role -> role != null)
+                    .filter(Objects::nonNull)
                     .collect(Collectors.toCollection(HashSet::new));
 
                 log.info("ROLE EXTRACTION: Successfully extracted {} roles", roles.size());

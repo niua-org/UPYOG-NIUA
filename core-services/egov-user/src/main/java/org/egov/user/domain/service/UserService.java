@@ -2,7 +2,6 @@ package org.egov.user.domain.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.egov.user.config.UserConfiguration;
@@ -101,7 +100,6 @@ public class UserService {
     private RestTemplate restTemplate;
     private NotificationUtil notificationUtil;
     private TokenGenerationService tokenGenerationService;
-    private ObjectMapper objectMapper;
 
     /**
      * Primary constructor injecting repositories and centralized configuration.
@@ -123,8 +121,7 @@ public class UserService {
                        UserConfiguration userConfiguration,
                        RestTemplate restTemplate,
                        NotificationUtil notificationUtil,
-                       @Lazy TokenGenerationService tokenGenerationService,
-                       @Autowired(required = false) ObjectMapper objectMapper) {
+                       @Lazy TokenGenerationService tokenGenerationService) {
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.passwordEncoder = passwordEncoder;
@@ -135,7 +132,6 @@ public class UserService {
         this.restTemplate = restTemplate;
         this.notificationUtil = notificationUtil;
         this.tokenGenerationService = tokenGenerationService;
-        this.objectMapper = objectMapper;
     }
 
 	/**
@@ -824,9 +820,8 @@ public class UserService {
      * @param user
      */
     private void conditionallyValidateOtp(User user) {
-        if (user.isOtpValidationMandatory()) {
-            if (!validateOtp(user))
-                throw new OtpValidationPendingException();
+        if (user.isOtpValidationMandatory() && !Boolean.TRUE.equals(validateOtp(user))) {
+            throw new OtpValidationPendingException();
         }
     }
 
@@ -877,7 +872,6 @@ public class UserService {
      * @return the updated domain {@link User} with decrypted fields
      * @throws CustomException if payload is null, ID mismatches, or roles are missing
      */
-    // TODO Fix date formats
     public User updateWithoutOtpValidation(User user, RequestInfo requestInfo) {
         if (user == null) {
             throw new CustomException(UserConstants.ERROR_INVALID_UPDATE_REQUEST, "User payload cannot be null");
@@ -904,14 +898,12 @@ public class UserService {
 
 
         // If user is being unlocked via update, reset failed login attempts
-        if (user.getAccountLocked() != null && !user.getAccountLocked() && existingUser.getAccountLocked())
+        if (Boolean.FALSE.equals(user.getAccountLocked()) && Boolean.TRUE.equals(existingUser.getAccountLocked())) {
             resetFailedLoginAttempts(user);
+        }
 
-        User encryptedUpdatedUserfromDB, decryptedupdatedUserfromDB;
-
-            encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
-            decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
-            return decryptedupdatedUserfromDB;
+        User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
+        return encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
     }
     
     
@@ -1088,7 +1080,7 @@ public class UserService {
      *         {@code false} otherwise
      */
     public boolean isAccountUnlockAble(User user) {
-        if (user.getAccountLocked()) {
+        if (Boolean.TRUE.equals(user.getAccountLocked())) {
             boolean unlockAble =
                     System.currentTimeMillis() - user.getAccountLockedDate() > TimeUnit.MINUTES.toMillis(getAccountUnlockCoolDownPeriod());
 
@@ -1213,8 +1205,6 @@ public class UserService {
             try {
                 fileStoreUrlList = fileRepository.getUrlByFileStoreId(userList.get(0).getTenantId(), fileStoreIds);
             } catch (Exception e) {
-                // TODO Auto-generated catch block
-
                 log.error("Error while fetching fileStore url list: " + e.getMessage());
             }
 
@@ -1573,13 +1563,12 @@ public class UserService {
         userRepository.updateV2(user, existingUser, requestInfo.getUserInfo().getId(), requestInfo.getUserInfo().getUuid());
 
         // If user is being unlocked via update, reset failed login attempts
-        if (user.getAccountLocked() != null && !user.getAccountLocked() && existingUser.getAccountLocked())
+        if (Boolean.FALSE.equals(user.getAccountLocked()) && Boolean.TRUE.equals(existingUser.getAccountLocked())) {
             resetFailedLoginAttempts(user);
+        }
 
         User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
-
-        User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
-        return decryptedupdatedUserfromDB;
+        return encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
     }
 
     /**
@@ -1602,16 +1591,16 @@ public class UserService {
         validateCitizenSearch(searchCriteria, isInterServiceCall, requestInfo);
 
         searchCriteria.setTenantId(getStateLevelTenantForCitizen(searchCriteria.getTenantId(), searchCriteria.getType()));
-        String altmobnumber = null;
+        String alternateMobileNumber = null;
 
         if (searchCriteria.getMobileNumber() != null) {
-            altmobnumber = searchCriteria.getMobileNumber();
+            alternateMobileNumber = searchCriteria.getMobileNumber();
         }
         /* encrypt here / encrypted searchcriteria will be used for search*/
         searchCriteria = encryptionDecryptionUtil.encryptObject(searchCriteria, "User", UserSearchCriteria.class);
 
-        if (altmobnumber != null) {
-            searchCriteria.setAlternatemobilenumber(altmobnumber);
+        if (alternateMobileNumber != null) {
+            searchCriteria.setAlternatemobilenumber(alternateMobileNumber);
         }
 
         List<User> list = userRepository.findAllV2(searchCriteria);
@@ -1907,23 +1896,31 @@ public class UserService {
         var caller = requestInfo.getUserInfo();
         User dbCaller = getCallerDbUser(requestInfo);
 
-        String callerUuid = (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUuid()))
-                ? dbCaller.getUuid().trim()
-                : (caller.getUuid() != null ? caller.getUuid().trim() : null);
+        String callerUuid = null;
+        if (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUuid())) {
+            callerUuid = dbCaller.getUuid().trim();
+        } else if (caller.getUuid() != null) {
+            callerUuid = caller.getUuid().trim();
+        }
 
-        String callerMobile = (dbCaller != null && StringUtils.isNotBlank(dbCaller.getMobileNumber()))
-                ? dbCaller.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getMobileNumber())
-                ? caller.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getUserName()) && StringUtils.isNumeric(caller.getUserName().trim())
-                ? caller.getUserName().trim() : null));
+        String callerMobile = null;
+        if (dbCaller != null && StringUtils.isNotBlank(dbCaller.getMobileNumber())) {
+            callerMobile = dbCaller.getMobileNumber().trim();
+        } else if (StringUtils.isNotBlank(caller.getMobileNumber())) {
+            callerMobile = caller.getMobileNumber().trim();
+        } else if (StringUtils.isNotBlank(caller.getUserName()) && StringUtils.isNumeric(caller.getUserName().trim())) {
+            callerMobile = caller.getUserName().trim();
+        }
 
         Long callerId = (dbCaller != null && dbCaller.getId() != null)
                 ? dbCaller.getId() : caller.getId();
 
-        String callerUserName = (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUsername()))
-                ? dbCaller.getUsername().trim()
-                : (caller.getUserName() != null ? caller.getUserName().trim() : null);
+        String callerUserName = null;
+        if (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUsername())) {
+            callerUserName = dbCaller.getUsername().trim();
+        } else if (caller.getUserName() != null) {
+            callerUserName = caller.getUserName().trim();
+        }
 
         boolean hasUuid = !CollectionUtils.isEmpty(searchCriteria.getUuid());
         boolean hasMobile = StringUtils.isNotBlank(searchCriteria.getMobileNumber());
@@ -1942,9 +1939,10 @@ public class UserService {
                 log.error("[USER-SERVICE] Unauthorized search: Calling citizen has no UUID in request context.");
                 throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
             }
+            final String callerUuidForMatch = callerUuid;
             boolean anyMismatch = searchCriteria.getUuid().stream()
                     .filter(StringUtils::isNotBlank)
-                    .anyMatch(u -> !u.trim().equalsIgnoreCase(callerUuid));
+                    .anyMatch(u -> !u.trim().equalsIgnoreCase(callerUuidForMatch));
             if (anyMismatch) {
                 log.error("[USER-SERVICE] Unauthorized search: Citizen caller {} attempted to search for uuid(s): {}", callerUuid, searchCriteria.getUuid());
                 throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
