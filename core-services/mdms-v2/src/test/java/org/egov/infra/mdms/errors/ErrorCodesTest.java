@@ -3,8 +3,6 @@ package org.egov.infra.mdms.errors;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ErrorCodesTest {
@@ -19,10 +17,7 @@ class ErrorCodesTest {
   void privateConstructor_canBeInvokedReflectively() throws Exception {
     Constructor<ErrorCodes> constructor = ErrorCodes.class.getDeclaredConstructor();
     constructor.setAccessible(true);
-    try {
-      constructor.newInstance();
-    } catch (InvocationTargetException ignored) {
-      // coverage for private ctor
-    }
+    Object instance = constructor.newInstance();
+    assertThat(instance).isInstanceOf(ErrorCodes.class);
   }
 }

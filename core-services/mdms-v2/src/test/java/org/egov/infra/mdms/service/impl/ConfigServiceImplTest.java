@@ -35,16 +35,9 @@ class ConfigServiceImplTest {
 
     private static final String THEME_ID = "11111111-1111-4111-8111-111111111111";
     private static final String DRAFT_ID = "22222222-2222-4222-8222-222222222222";
-    private static final String TENANT_ID = "pg";
     private static final String TENANT_ID_CITY = "pg.citya";
     private static final String ALLOWED_ORIGIN_STAGING = "https://niuatt.niua.in";
     private static final String ALLOWED_ORIGIN_LOCAL = "http://localhost";
-    private static final String ALLOWED_ORIGINS_BOTH = ALLOWED_ORIGIN_LOCAL + "," + ALLOWED_ORIGIN_STAGING;
-    private static final String REQUEST_ORIGIN_LOCAL = "http://localhost:3001";
-    private static final String REQUEST_ORIGIN_STAGING = "https://niuatt.niua.in";
-    private static final String REQUEST_ORIGIN_STAGING_PATH = "https://niuatt.niua.in/upyog-ui/employee";
-    private static final String REQUEST_ORIGIN_PRODUCTION = "https://production.niua.in";
-    private static final String REQUEST_ORIGIN_EMPLOYEE = "https://niuatt.niua.in/upyog-ui/employee";
 
     @Mock
     private ConfigRepository configRepository;
@@ -110,7 +103,8 @@ class ConfigServiceImplTest {
         when(configRepository.existsConfigName(TENANT_ID_CITY, "THEME", "PROD", "LOGIN", "City Theme"))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(input, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.create(input, requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("Theme name already exists");
     }
@@ -135,7 +129,8 @@ class ConfigServiceImplTest {
                         .status("PENDING")
                         .build());
 
-        assertThatThrownBy(() -> service.update(request, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.update(request, requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("Only a DRAFT or APPROVED configuration can be updated");
         verify(workflowService, never()).createWorkflow(any(), any());
@@ -220,10 +215,9 @@ class ConfigServiceImplTest {
                         .status("APPROVED")
                         .build());
 
-        assertThatThrownBy(() -> service.updateWorkflowStatus(
-                Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build(),
-                "REJECT",
-                RequestInfo.builder().build()))
+        Config workflowConfig = Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build();
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.updateWorkflowStatus(workflowConfig, "REJECT", requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("Only a PENDING configuration");
         verify(workflowService, never()).transitionWorkflow(any(), any(), any());
@@ -240,10 +234,9 @@ class ConfigServiceImplTest {
                         .status("APPROVED")
                         .build());
 
-        assertThatThrownBy(() -> service.updateWorkflowStatus(
-                Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build(),
-                "DEPLOY",
-                RequestInfo.builder().build()))
+        Config workflowConfig = Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build();
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.updateWorkflowStatus(workflowConfig, "DEPLOY", requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("CONFIG_ADMIN");
         verify(configRepository, never()).deployConfig(any());
@@ -275,7 +268,9 @@ class ConfigServiceImplTest {
 
     @Test
     void search_approvedRequiresAdminRole() {
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("approved").isActive(null).offset(0).limit(25).build(), userRequestInfo("caller"), null))
+        ConfigCriteria criteria = ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("approved").isActive(null).offset(0).limit(25).build();
+        RequestInfo caller = userRequestInfo("caller");
+        assertThatThrownBy(() -> service.search(criteria, caller, null))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
     }
 
@@ -405,9 +400,12 @@ class ConfigServiceImplTest {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in");
 
         // No id — status=PENDING without id still requires auth.
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "https://production.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
+        RequestInfo anonymous = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.search(pendingList, creator, "https://production.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), "https://niuatt.niua.in"))
+        assertThatThrownBy(() -> service.search(pendingList, anonymous, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
     }
 
@@ -418,9 +416,10 @@ class ConfigServiceImplTest {
         RequestInfo invalid = RequestInfo.builder().authToken("invalid").userInfo(adminRequestInfo().getUserInfo()).build();
 
         // No id — status=PENDING without id still requires valid token.
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), forged, "https://niuatt.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        assertThatThrownBy(() -> service.search(pendingList, forged, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), invalid, "https://niuatt.niua.in"))
+        assertThatThrownBy(() -> service.search(pendingList, invalid, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
     }
 
@@ -444,17 +443,20 @@ class ConfigServiceImplTest {
                 .userInfo(adminRequestInfo().getUserInfo()).build();
 
         // No id — status=PENDING without id still checks token role.
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), forged, "https://production.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        assertThatThrownBy(() -> service.search(pendingList, forged, "https://production.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
     }
 
     /** Verifies invalid IDs are rejected and explicit published IDs need no origin. */
     @Test
     void search_rejectsInvalidIdAndAllowsPublishedIdWithoutOrigin() {
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id("invalid").tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build()))
+        ConfigCriteria invalidId = ConfigCriteria.builder().id("invalid").tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build();
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.search(invalidId, requestInfo))
                 .isInstanceOf(CustomException.class).hasMessageContaining("must be a UUID");
 
-        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build(), RequestInfo.builder().build());
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build(), requestInfo);
 
         verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build());
     }
@@ -512,7 +514,9 @@ class ConfigServiceImplTest {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in/employee,https://niuatt.niua.in:8443");
 
         // No id — origin rules apply.
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "https://niuatt.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
+        assertThatThrownBy(() -> service.search(pendingList, creator, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
         service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "https://niuatt.niua.in:8443/upyog-ui/employee");
         verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
@@ -545,10 +549,12 @@ class ConfigServiceImplTest {
     void search_previewRejectsLookalikeHostsAndNonDefaultExternalPorts() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost,https://niuatt.niua.in");
 
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
         for (String origin : List.of("http://localhost.example.com:3001", "https://niuatt.niua.in.evil.example",
                 "https://niuatt.niua.in:8443", "http://niuatt.niua.in", "http://localhost:99999",
                 "http://localhost:not-a-port")) {
-            assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), origin))
+            assertThatThrownBy(() -> service.search(pendingList, creator, origin))
                     .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
         }
     }
@@ -558,8 +564,26 @@ class ConfigServiceImplTest {
     void search_previewRejectsNonHttpConfiguredOrigins() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("ftp://localhost");
 
-        assertThatThrownBy(() -> service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "http://localhost:3001"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
+        assertThatThrownBy(() -> service.search(pendingList, creator, "http://localhost:3001"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
+    }
+
+    private static ConfigCriteria pendingEmployeeThemeCriteria(String status) {
+        return ConfigCriteria.builder()
+                .id(null)
+                .tenantId("pg")
+                .configType("THEME")
+                .environment(null)
+                .themeType("EMPLOYEE")
+                .businessService(null)
+                .module(null)
+                .status(status)
+                .isActive(null)
+                .offset(0)
+                .limit(25)
+                .build();
     }
 
     private static RequestInfo userRequestInfo(String id) {

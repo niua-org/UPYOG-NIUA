@@ -19,7 +19,8 @@ class ErrorUtilTest {
 
     @Test
     void throwCustomExceptions_nonEmptyMap_throws() {
-        assertThatThrownBy(() -> ErrorUtil.throwCustomExceptions(Map.of("CODE", "message")))
+        Map<String, String> errors = Map.of("CODE", "message");
+        assertThatThrownBy(() -> ErrorUtil.throwCustomExceptions(errors))
                 .isInstanceOf(CustomException.class);
     }
 }

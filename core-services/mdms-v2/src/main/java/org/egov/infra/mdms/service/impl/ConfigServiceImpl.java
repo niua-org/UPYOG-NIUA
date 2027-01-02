@@ -150,52 +150,75 @@ public class ConfigServiceImpl implements ConfigService {
             Config requestConfig,
             String action,
             RequestInfo requestInfo) {
+        validateWorkflowStatusRequest(requestConfig);
+        String operation = normalizeWorkflowAction(action);
+        Config config = findStoredConfig(requestConfig.getId(), requestConfig.getTenantId());
+        if (isPrivilegedAction(operation)) {
+            return applyPrivilegedWorkflowAction(config, operation, requestInfo);
+        }
+        return applyApproveRejectWorkflowAction(config, operation, requestInfo);
+    }
+
+    private void validateWorkflowStatusRequest(Config requestConfig) {
         if (requestConfig == null || isBlank(requestConfig.getId()) || isBlank(requestConfig.getTenantId())) {
             throw configError(
                     ConfigConstants.CONFIG_ID_AND_TENANT_REQUIRED,
                     ConfigConstants.CONFIG_ID_AND_TENANT_REQUIRED_MESSAGE);
         }
+    }
 
-        String operation = action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
-        Config config = findStoredConfig(requestConfig.getId(), requestConfig.getTenantId());
+    private static String normalizeWorkflowAction(String action) {
+        return action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+    }
 
-        if (isPrivilegedAction(operation)) {
-            requireConfigAdmin(requestInfo);
-            applyActor(config, requestInfo);
-            if (DEACTIVATE.equals(operation)) {
-                if (!isFormConfig(config)) {
-                    throw configError(
-                            ConfigConstants.CONFIG_ACTION_INVALID,
-                            ConfigConstants.CONFIG_ACTION_UNSUPPORTED_MESSAGE);
-                }
-                configRepository.setFormActive(config, false);
-                config.setIsActive(false);
-                return config;
-            }
-
-            if (ACTIVATE.equals(operation) || DEPLOY.equals(operation)) {
-                if (isFormConfig(config)) {
-                    configRepository.setFormActive(config, true);
-                    config.setIsActive(true);
-                } else {
-                    configRepository.deployConfig(config);
-                    config.setStatus(DEPLOYED);
-                    config.setIsActive(true);
-                }
-                return config;
-            }
-
-            if (!APPROVED.equalsIgnoreCase(config.getStatus())) {
-                throw configError(
-                        ConfigConstants.CONFIG_STATE_INVALID,
-                        ConfigConstants.CONFIG_APPROVED_REQUIRED_DEFAULT);
-            }
-            configRepository.setDefaultConfig(config);
-            config.setIsActive(true);
-            config.setStatus(DEPLOYED);
-            return config;
+    private Config applyPrivilegedWorkflowAction(Config config, String operation, RequestInfo requestInfo) {
+        requireConfigAdmin(requestInfo);
+        applyActor(config, requestInfo);
+        if (DEACTIVATE.equals(operation)) {
+            return deactivateFormConfig(config);
         }
+        if (ACTIVATE.equals(operation) || DEPLOY.equals(operation)) {
+            return activateOrDeployConfig(config);
+        }
+        return markDefaultConfig(config);
+    }
 
+    private Config deactivateFormConfig(Config config) {
+        if (!isFormConfig(config)) {
+            throw configError(
+                    ConfigConstants.CONFIG_ACTION_INVALID,
+                    ConfigConstants.CONFIG_ACTION_UNSUPPORTED_MESSAGE);
+        }
+        configRepository.setFormActive(config, false);
+        config.setIsActive(false);
+        return config;
+    }
+
+    private Config activateOrDeployConfig(Config config) {
+        if (isFormConfig(config)) {
+            configRepository.setFormActive(config, true);
+            config.setIsActive(true);
+        } else {
+            configRepository.deployConfig(config);
+            config.setStatus(DEPLOYED);
+            config.setIsActive(true);
+        }
+        return config;
+    }
+
+    private Config markDefaultConfig(Config config) {
+        if (!APPROVED.equalsIgnoreCase(config.getStatus())) {
+            throw configError(
+                    ConfigConstants.CONFIG_STATE_INVALID,
+                    ConfigConstants.CONFIG_APPROVED_REQUIRED_DEFAULT);
+        }
+        configRepository.setDefaultConfig(config);
+        config.setIsActive(true);
+        config.setStatus(DEPLOYED);
+        return config;
+    }
+
+    private Config applyApproveRejectWorkflowAction(Config config, String operation, RequestInfo requestInfo) {
         if (!APPROVE.equals(operation) && !REJECT.equals(operation)) {
             throw configError(
                     ConfigConstants.CONFIG_ACTION_INVALID,
@@ -206,24 +229,26 @@ public class ConfigServiceImpl implements ConfigService {
                     ConfigConstants.CONFIG_STATE_INVALID,
                     ConfigConstants.CONFIG_PENDING_REQUIRED_ACTION);
         }
-
-        if (APPROVE.equals(operation)) {
-            if (isFormConfig(config) || (isThemeConfig(config) && configRepository.isFirstConfig(config.getId()))) {
-                config.setStatus(DEPLOYED);
-                config.setIsActive(true);
-            } else {
-                config.setStatus(APPROVED);
-                config.setIsActive(false);
-            }
-        } else {
-            config.setStatus(REJECTED);
-            config.setIsActive(false);
-        }
-
+        applyApprovalOutcome(config, operation);
         applyActor(config, requestInfo);
         config.setWorkflowId(workflowService.transitionWorkflow(config, requestInfo, operation));
         configRepository.update(config, operation);
         return config;
+    }
+
+    private void applyApprovalOutcome(Config config, String operation) {
+        if (REJECT.equals(operation)) {
+            config.setStatus(REJECTED);
+            config.setIsActive(false);
+            return;
+        }
+        if (isFormConfig(config) || (isThemeConfig(config) && configRepository.isFirstConfig(config.getId()))) {
+            config.setStatus(DEPLOYED);
+            config.setIsActive(true);
+        } else {
+            config.setStatus(APPROVED);
+            config.setIsActive(false);
+        }
     }
 
     /** {@inheritDoc} */
@@ -237,20 +262,41 @@ public class ConfigServiceImpl implements ConfigService {
      */
     @Override
     public List<Config> search(ConfigCriteria criteria, RequestInfo requestInfo, String origin) {
+        validateSearchScope(criteria);
+        SearchPaging paging = resolveSearchPaging(criteria);
+        String safeStatus = normalizeStatus(criteria.getStatus());
+        String searchId = isBlank(criteria.getId()) ? null : validateSearchId(criteria.getId());
+        boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(criteria.getConfigType());
+
+        List<Config> themeIdResults = directThemeIdSearch(criteria, paging, theme, searchId, safeStatus);
+        if (themeIdResults != null) {
+            return themeIdResults;
+        }
+
+        SearchAccess access = resolveSearchAccess(criteria, requestInfo, origin, theme, searchId, safeStatus);
+        safeStatus = applyNonAdminStatusPolicy(access, safeStatus);
+
+        boolean listableWorkflowStatus = isListableWorkflowStatus(safeStatus);
+        if (access.authenticatedPreview() && searchId == null
+                && (!listableWorkflowStatus || DRAFT.equals(safeStatus))) {
+            String creatorEnvironment = resolveCreatorEnvironment(criteria.getEnvironment(), safeStatus);
+            return configRepository.search(repositoryCriteria(
+                    criteria, paging, null, creatorEnvironment, safeStatus, access.actorId()));
+        }
+        String searchEnvironment = resolveSearchEnvironment(criteria.getEnvironment(), searchId, listableWorkflowStatus);
+        return configRepository.search(repositoryCriteria(
+                criteria, paging, searchId, searchEnvironment, safeStatus, null));
+    }
+
+    private void validateSearchScope(ConfigCriteria criteria) {
         if (criteria == null || isBlank(criteria.getTenantId()) || isBlank(criteria.getConfigType())) {
             throw configError(
                     ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED,
                     ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED_MESSAGE);
         }
-        String id = criteria.getId();
-        String tenantId = criteria.getTenantId();
-        String configType = criteria.getConfigType();
-        String environment = criteria.getEnvironment();
-        String themeType = criteria.getThemeType();
-        String businessService = criteria.getBusinessService();
-        String module = criteria.getModule();
-        String status = criteria.getStatus();
-        Boolean isActive = criteria.getIsActive();
+    }
+
+    private SearchPaging resolveSearchPaging(ConfigCriteria criteria) {
         int offset = criteria.getOffset() == null ? 0 : criteria.getOffset();
         int limit = criteria.getLimit() == null ? MAX_SEARCH_LIMIT : criteria.getLimit();
         if (offset < 0 || limit < 1 || limit > MAX_SEARCH_LIMIT) {
@@ -258,126 +304,140 @@ public class ConfigServiceImpl implements ConfigService {
                     ConfigConstants.CONFIG_SEARCH_PAGING_INVALID,
                     "offset must be non-negative and limit must be between 1 and " + MAX_SEARCH_LIMIT);
         }
+        return new SearchPaging(offset, limit);
+    }
 
-        String searchId = isBlank(id) ? null : validateSearchId(id);
-        String safeStatus = isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
-        boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(configType);
+    private static String normalizeStatus(String status) {
+        return blank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
+    }
 
-        // When an exact id is supplied (with or without status), return directly — no auth needed.
-        // If status is not given, resolve it from DB so the correct record is returned.
-        // The API is whitelisted at gateway level; service-level auth is skipped for all id-based lookups.
-        if (theme && searchId != null) {
-            if (safeStatus == null) {
-                Config existing = configRepository.findByIdAndTenantId(searchId, tenantId);
-                if (existing != null && existing.getStatus() != null) {
-                    safeStatus = existing.getStatus().trim().toUpperCase(Locale.ROOT);
-                }
-            }
-            String searchEnvironment = isBlank(environment) ? null : environment.trim().toUpperCase(Locale.ROOT);
-            return configRepository.search(repositoryCriteria(
-                    searchId, tenantId, configType, searchEnvironment, themeType, businessService, module,
-                    safeStatus, isActive, offset, limit, null));
+    private List<Config> directThemeIdSearch(
+            ConfigCriteria criteria,
+            SearchPaging paging,
+            boolean theme,
+            String searchId,
+            String safeStatus) {
+        if (!theme || searchId == null) {
+            return null;
         }
+        String resolvedStatus = safeStatus;
+        if (resolvedStatus == null) {
+            Config existing = configRepository.findByIdAndTenantId(searchId, criteria.getTenantId());
+            if (existing != null && existing.getStatus() != null) {
+                resolvedStatus = existing.getStatus().trim().toUpperCase(Locale.ROOT);
+            }
+        }
+        String searchEnvironment = isBlank(criteria.getEnvironment())
+                ? null
+                : criteria.getEnvironment().trim().toUpperCase(Locale.ROOT);
+        return configRepository.search(repositoryCriteria(
+                criteria, paging, searchId, searchEnvironment, resolvedStatus, null));
+    }
 
-        // preview=true only when the resolved or explicit status is DRAFT or PENDING on a THEME config.
+    private SearchAccess resolveSearchAccess(
+            ConfigCriteria criteria,
+            RequestInfo requestInfo,
+            String origin,
+            boolean theme,
+            String searchId,
+            String safeStatus) {
         boolean previewStatus = DRAFT.equals(safeStatus) || PENDING.equals(safeStatus);
-        boolean preview = theme && previewStatus && !Boolean.TRUE.equals(isActive);
-
-        // themeSelection: unauthenticated listing of all themes (no status filter, no id) — resolved to APPROVED below
-        // unless the caller holds THEME_ADMIN, in which case APPROVED themes are shown for selection.
-        boolean themeSelection = theme && searchId == null && safeStatus == null && !Boolean.TRUE.equals(isActive);
-
-        // unpublished covers any case where non-DEPLOYED records may be returned.
+        boolean preview = theme && previewStatus && !Boolean.TRUE.equals(criteria.getIsActive());
+        boolean themeSelection = theme && searchId == null && safeStatus == null && !Boolean.TRUE.equals(criteria.getIsActive());
         boolean unpublished = preview || APPROVED.equals(safeStatus) || themeSelection;
-
-        // Attempt token verification only for THEME configs that may return non-DEPLOYED records,
-        // or for open listings where role-based filtering (THEME_ADMIN / CONFIG_ADMIN) may apply.
         boolean verifyLogin = theme && (unpublished || (searchId == null && safeStatus == null
-                && !Boolean.TRUE.equals(isActive)));
+                && !Boolean.TRUE.equals(criteria.getIsActive())));
         User verifiedUser = verifyLogin && requestInfo != null && !isBlank(requestInfo.getAuthToken())
-                ? configAuthService.authenticate(requestInfo.getAuthToken()) : null;
-
-        boolean admin = theme ? verifiedUser != null && hasConfigAdminRole(verifiedUser)
+                ? configAuthService.authenticate(requestInfo.getAuthToken())
+                : null;
+        boolean admin = theme
+                ? verifiedUser != null && hasConfigAdminRole(verifiedUser)
                 : hasConfigAdminRole(requestInfo);
         boolean themeAdmin = theme && verifiedUser != null && hasThemeAdminRole(verifiedUser);
-
-        // allowedOrigin: browser origin matches the configured preview whitelist.
         boolean allowedOrigin = preview && isPreviewOriginAllowed(origin);
         String actorId = verifiedUser == null ? null : verifiedUser.getUuid();
-
-        // authenticatedPreview: logged-in non-admin creator previewing their own DRAFT/PENDING.
-        // Allowed when the request comes from a whitelisted origin OR directly (no Origin header — e.g. Postman / internal call).
         boolean authenticatedPreview = preview && !admin && !isBlank(actorId)
                 && (allowedOrigin || isBlank(origin));
+        return new SearchAccess(admin, themeAdmin, themeSelection, verifiedUser, authenticatedPreview, actorId);
+    }
 
-        if (!admin) {
-            if (themeSelection && themeAdmin) {
-                // THEME_ADMIN browsing available themes — show APPROVED ones for selection.
-                safeStatus = APPROVED;
-            } else if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !authenticatedPreview) {
-                // Caller requested a non-DEPLOYED status but is neither CONFIG_ADMIN nor an authenticated creator.
-                if (verifiedUser == null) {
-                    // No valid token supplied — require login before exposing unpublished configs.
-                    throw configError(ConfigConstants.CONFIG_AUTH_REQUIRED, ConfigConstants.CONFIG_AUTH_REQUIRED_MESSAGE);
-                }
-                // Token is valid but the role is insufficient.
-                throw configError(
-                        ConfigConstants.CONFIG_ADMIN_REQUIRED,
-                        "CONFIG_ADMIN role is required to search unpublished configs");
-            } else if (!authenticatedPreview) {
-                // Default public access — restrict results to DEPLOYED configs only.
-                safeStatus = DEPLOYED;
+    private String applyNonAdminStatusPolicy(SearchAccess access, String safeStatus) {
+        if (access.admin()) {
+            return safeStatus;
+        }
+        if (access.themeSelection() && access.themeAdmin()) {
+            return APPROVED;
+        }
+        if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !access.authenticatedPreview()) {
+            if (access.verifiedUser() == null) {
+                throw configError(ConfigConstants.CONFIG_AUTH_REQUIRED, ConfigConstants.CONFIG_AUTH_REQUIRED_MESSAGE);
             }
+            throw configError(
+                    ConfigConstants.CONFIG_ADMIN_REQUIRED,
+                    "CONFIG_ADMIN role is required to search unpublished configs");
         }
-        boolean listableWorkflowStatus = DRAFT.equals(safeStatus) || PENDING.equals(safeStatus)
-                || APPROVED.equals(safeStatus);
-        if (authenticatedPreview && searchId == null && (!listableWorkflowStatus || DRAFT.equals(safeStatus))) {
-            String creatorEnvironment = isBlank(environment) ? (DRAFT.equals(safeStatus) ? null : DEFAULT_ENVIRONMENT)
-                    : environment.trim().toUpperCase(Locale.ROOT);
-            return configRepository.search(repositoryCriteria(
-                    null, tenantId, configType, creatorEnvironment, themeType, businessService, module,
-                    safeStatus, isActive, offset, limit, actorId));
+        if (!access.authenticatedPreview()) {
+            return DEPLOYED;
         }
-        // An explicit environment always applies; exact IDs and workflow listings can span environments when omitted.
-        String searchEnvironment = null;
-        if (!isBlank(environment)) {
-            searchEnvironment = environment.trim().toUpperCase(Locale.ROOT);
-        } else if (searchId == null && !listableWorkflowStatus) {
-            searchEnvironment = DEFAULT_ENVIRONMENT;
+        return safeStatus;
+    }
+
+    private static boolean isListableWorkflowStatus(String safeStatus) {
+        return DRAFT.equals(safeStatus) || PENDING.equals(safeStatus) || APPROVED.equals(safeStatus);
+    }
+
+    private static String resolveCreatorEnvironment(String environment, String safeStatus) {
+        if (!blank(environment)) {
+            return environment.trim().toUpperCase(Locale.ROOT);
         }
-        return configRepository.search(repositoryCriteria(
-                searchId, tenantId, configType, searchEnvironment, themeType, businessService, module,
-                safeStatus, isActive, offset, limit, null));
+        if (DRAFT.equals(safeStatus)) {
+            return null;
+        }
+        return DEFAULT_ENVIRONMENT;
+    }
+
+    private static String resolveSearchEnvironment(String environment, String searchId, boolean listableWorkflowStatus) {
+        if (!blank(environment)) {
+            return environment.trim().toUpperCase(Locale.ROOT);
+        }
+        if (searchId == null && !listableWorkflowStatus) {
+            return DEFAULT_ENVIRONMENT;
+        }
+        return null;
     }
 
     private static ConfigCriteria repositoryCriteria(
+            ConfigCriteria scope,
+            SearchPaging paging,
             String id,
-            String tenantId,
-            String configType,
             String environment,
-            String themeType,
-            String businessService,
-            String module,
             String status,
-            Boolean isActive,
-            int offset,
-            int limit,
             String creator) {
         return ConfigCriteria.builder()
                 .id(id)
-                .tenantId(tenantId)
-                .configType(configType)
+                .tenantId(scope.getTenantId())
+                .configType(scope.getConfigType())
                 .environment(environment)
-                .themeType(themeType)
-                .businessService(businessService)
-                .module(module)
+                .themeType(scope.getThemeType())
+                .businessService(scope.getBusinessService())
+                .module(scope.getModule())
                 .status(status)
-                .isActive(isActive)
-                .offset(offset)
-                .limit(limit)
+                .isActive(scope.getIsActive())
+                .offset(paging.offset())
+                .limit(paging.limit())
                 .creator(creator)
                 .build();
     }
+
+    private record SearchPaging(int offset, int limit) {}
+
+    private record SearchAccess(
+            boolean admin,
+            boolean themeAdmin,
+            boolean themeSelection,
+            User verifiedUser,
+            boolean authenticatedPreview,
+            String actorId) {}
 
     /**
      * Validates an optional search ID without accepting shortened or non-UUID forms.
@@ -782,6 +842,10 @@ public class ConfigServiceImpl implements ConfigService {
      * @return true when the value is null or blank
      */
     private boolean isBlank(String value) {
+        return blank(value);
+    }
+
+    private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
 

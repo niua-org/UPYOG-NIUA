@@ -21,6 +21,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
+        <!-- CI often passes -DskipTests; bind Surefire to this property so tests still run for Sonar/JaCoCo unless opted out (e.g. Docker image-only: -Dmdms.v2.skipTests=true). -->
+        <mdms.v2.skipTests>false</mdms.v2.skipTests>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
     <dependencies>
         <dependency>
@@ -154,6 +157,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <skipTests>${mdms.v2.skipTests}</skipTests>
                     <failIfNoTests>true</failIfNoTests>
                     <includes>
                         <include>**/*Test.java</include>
@@ -175,6 +179,7 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <skipTests>${mdms.v2.skipTests}</skipTests>
                     <includes>
                         <include>**/*IT.java</include>
                     </includes>
@@ -205,6 +210,13 @@
                     <execution>
                         <id>report</id>
                         <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report-package</id>
+                        <phase>package</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>
