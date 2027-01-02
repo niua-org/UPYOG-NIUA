@@ -174,7 +174,8 @@ class IngestValidatorTest {
     void rejectsIngestWhenJdbcRecordAlreadyExists() {
         Data data = NationalDashboardTestFixtures.sampleMetricData();
         when(dataRepository.findIfRecordExists(anyList())).thenReturn(true);
-        assertThrows(CustomException.class, () -> validator.verifyIfDataAlreadyIngested(List.of(data)));
+        List<Data> ingestBatch = List.of(data);
+        assertThrows(CustomException.class, () -> validator.verifyIfDataAlreadyIngested(ingestBatch));
     }
 
     @Test
