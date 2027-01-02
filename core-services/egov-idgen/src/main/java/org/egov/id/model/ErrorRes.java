@@ -26,5 +26,5 @@ public class ErrorRes {
 	private ResponseInfo responseInfo = null;
 
 	@JsonProperty("Errors")
-	private List<Error> errors = new ArrayList<Error>();
+	private List<Error> errors = new ArrayList<>();
 }

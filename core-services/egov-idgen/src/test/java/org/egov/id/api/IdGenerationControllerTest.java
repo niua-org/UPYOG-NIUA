@@ -6,56 +6,61 @@ import org.egov.id.model.IdGenerationResponse;
 import org.egov.id.model.IdResponse;
 import org.egov.id.model.RequestInfo;
 import org.egov.id.service.IdGenerationService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ContextConfiguration(classes = {IdGenerationController.class})
-@ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
 class IdGenerationControllerTest {
 
-    @Autowired
-    private IdGenerationController idGenerationController;
+	@Mock
+	private IdGenerationService idGenerationService;
 
-    @MockBean
-    private IdGenerationService idGenerationService;
+	@InjectMocks
+	private IdGenerationController idGenerationController;
 
-    @Test
-    void generateIdResponse_delegatesToServiceAndReturnsBody() throws Exception {
-        IdGenerationResponse serviceResponse = new IdGenerationResponse();
-        IdResponse idResponse = new IdResponse();
-        idResponse.setId("0001");
-        serviceResponse.setIdResponses(List.of(idResponse));
-        when(idGenerationService.generateIdResponse(any(IdGenerationRequest.class))).thenReturn(serviceResponse);
+	private MockMvc mockMvc;
 
-        IdGenerationRequest idGenerationRequest = new IdGenerationRequest();
-        idGenerationRequest.setIdRequests(List.of());
-        idGenerationRequest.setRequestInfo(new RequestInfo());
-        String content = new ObjectMapper().writeValueAsString(idGenerationRequest);
+	@BeforeEach
+	void setUp() {
+		mockMvc = MockMvcBuilders.standaloneSetup(idGenerationController).build();
+	}
 
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(idGenerationController).build();
+	@Test
+	void generateIdResponse_returnsServicePayload() throws Exception {
+		IdGenerationResponse serviceResponse = new IdGenerationResponse();
+		IdResponse idResponse = new IdResponse();
+		idResponse.setId("ID-001");
+		serviceResponse.setIdResponses(List.of(idResponse));
+		when(idGenerationService.generateIdResponse(any())).thenReturn(serviceResponse);
 
-        mockMvc.perform(post("/id/_generate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(content))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.idResponses[0].id").value("0001"));
+		IdGenerationRequest body = new IdGenerationRequest();
+		RequestInfo requestInfo = new RequestInfo();
+		requestInfo.setApiId("api");
+		requestInfo.setVer("1.0");
+		requestInfo.setTs(1L);
+		requestInfo.setAction("create");
+		requestInfo.setMsgId("msg");
+		body.setRequestInfo(requestInfo);
+		body.setIdRequests(List.of());
 
-        verify(idGenerationService).generateIdResponse(any(IdGenerationRequest.class));
-    }
+		mockMvc.perform(post("/id/_generate").contentType(MediaType.APPLICATION_JSON)
+				.content(new ObjectMapper().writeValueAsString(body)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.idResponses[0].id").value("ID-001"));
+	}
 }

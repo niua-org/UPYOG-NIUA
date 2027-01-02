@@ -1,15 +1,18 @@
 package org.egov.id.model;
 
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.Setter;
 
 @Getter
-@Setter
-@AllArgsConstructor
 public class CityCodeNotFoundException extends RuntimeException {
 
-	private String customMsg;
+	private static final long serialVersionUID = 1L;
 
-	private RequestInfo requestInfo;
+	private final String customMsg;
+
+	private final transient RequestInfo requestInfo;
+
+	public CityCodeNotFoundException(String customMsg, RequestInfo requestInfo) {
+		this.customMsg = customMsg;
+		this.requestInfo = requestInfo;
+	}
 }

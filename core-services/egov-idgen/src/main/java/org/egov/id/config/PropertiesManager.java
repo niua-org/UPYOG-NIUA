@@ -1,49 +1,24 @@
 package org.egov.id.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
-import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 /**
- * 
+ *
  * @author Yosadhara
  *
  */
 @Configuration
 @ToString
-@NoArgsConstructor
-@SuppressWarnings("unused")
 public class PropertiesManager {
 
-	@Autowired
-	Environment environment;
+	private final Environment environment;
 
-	private String invalidInput;
-
-	private String dbUrl;
-
-	private String dbUserName;
-
-	private String dbPassword;
-
-	private String idGenerationTable;
-
-	private String idSequenceOverflow;
-
-	private String idSequenceNotFound;
-
-	private String invalidIdFormat;
-
-	private String success;
-
-	private String failed;
-
-	private String serverContextpath;
-
-	private String timeZone;
+	public PropertiesManager(Environment environment) {
+		this.environment = environment;
+	}
 
 	public String getInvalidInput() {
 		return environment.getProperty("invalid.input");
@@ -89,11 +64,11 @@ public class PropertiesManager {
 		return environment.getProperty("server.context-path");
 	}
 
-    public String getCityCodeNotFound() {
-        return environment.getProperty("city.code.notfound");
-    }
+	public String getCityCodeNotFound() {
+		return environment.getProperty("city.code.notfound");
+	}
 
-    public String getTimeZone(){
+	public String getTimeZone() {
 		return environment.getProperty("id.timezone");
 	}
 }
