@@ -6,6 +6,11 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Date;
 
+/**
+ * @deprecated Legacy address model retained for backward compatibility with {@link User}.
+ * Use {@link AddressV2} for new implementations.
+ */
+@Deprecated
 @Getter
 @Setter
 @Builder

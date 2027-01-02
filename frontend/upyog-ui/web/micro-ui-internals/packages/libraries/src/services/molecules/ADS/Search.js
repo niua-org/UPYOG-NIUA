@@ -1,4 +1,5 @@
 import { ADSServices } from "../../elements/ADS";
+import { getAddressDisplayRows } from "../../../utils/address";
 
 export const ADSSearch = {
   
@@ -14,8 +15,15 @@ export const ADSSearch = {
     const response = await ADSServices.detailSearch({ tenantId, filters });
     return response.bookingApplication[0];
   },
+  /**
+   * Formats an advertisement booking record into display sections for application details.
+   *
+   * @param {Object} params Formatter inputs.
+   * @param {Object} params.bookingApplication Advertisement booking record.
+   * @param {Function} params.t Translation function.
+   * @returns {Array<Object>} Formatted detail sections (booking, applicant, address, cart, documents).
+   */
   BookingDetails: ({ bookingApplication: response, t }) => {
-    console.log("response :: ", response)
     const adslistRows =
     response?.cartDetails?.map((slot) => (
       [`${t(slot.addType)}`,
@@ -46,16 +54,7 @@ export const ADSSearch = {
       {
         title: "ADS_ADDRESS_DETAILS",
         asSectionHeader: true,
-        values: [
-          { title: "ADS_HOUSE_NAME", value: response?.address?.houseName || t("CS_NA")},
-          { title: "ADS_ADDRESS_LINE1", value: response?.address?.addressLine1 || t("CS_NA")},
-          { title: "ADS_ADDRESS_LINE2", value: response?.address?.addressLine2 || t("CS_NA")},
-          { title: "ADS_CITY",value: response?.address?.cityCode || t("CS_NA")},
-          { title: "ADS_LOCALITY",value: response?.address?.localityCode || t("CS_NA")},
-          { title: "ADS_WARD",value: response?.address?.ward || t("CS_NA")},
-          { title: "ADS_ADDRESS_PINCODE",value: response?.address?.pincode || t("CS_NA")},
-          { title: "ADS_LANDMARK",value: response?.address?.landmark || t("CS_NA")},  
-        ],
+        values: getAddressDisplayRows(response?.address, t).map(({ title, value }) => ({ title, value })),
       },
 
       {

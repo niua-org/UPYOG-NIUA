@@ -1,5 +1,6 @@
 package org.upyog.tp.web.models.user;
 
+import digit.models.coremodels.user.AddressV2;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -10,7 +11,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.egov.common.contract.request.Role;
-import org.upyog.tp.validation.*;
+import org.upyog.tp.validation.SanitizeHtml;
 import org.springframework.validation.annotation.Validated;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -30,7 +31,7 @@ import lombok.ToString;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
-@ToString
+@ToString(of = {"id", "uuid", "tenantId", "type"})
 
 public class User   {
 
@@ -127,10 +128,10 @@ public class User   {
         private Boolean active;
 
         @JsonProperty("dob")
-        private Long dob;
+        private String dob;
 
         @JsonProperty("pwdExpiryDate")
-        private Long pwdExpiryDate;
+        private String pwdExpiryDate;
 
         @Size(max=16)
         @SanitizeHtml
@@ -180,7 +181,7 @@ public class User   {
         private String createdBy;
 
         @JsonProperty("createdDate")
-        private Long createdDate;
+        private String createdDate;
         @Size(max=64)
 
         @SanitizeHtml
@@ -188,7 +189,7 @@ public class User   {
         private String lastModifiedBy;
 
         @JsonProperty("lastModifiedDate")
-        private Long lastModifiedDate;
+        private String lastModifiedDate;
 
         @Size(max=256)
         @SanitizeHtml

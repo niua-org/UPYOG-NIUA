@@ -45,14 +45,7 @@ const cndAcknowledgementData = async (application, tenantInfo, t) => {
       {
         title: t("CND_WASTE_PICKUP_ADDRESS"),
         asSectionHeader: true,
-        values: filterEmptyValues([
-          { title: t("ADDRESS_LINE1"), value: application?.addressDetail?.addressLine1 },
-          { title: t("ADDRESS_LINE2"),value: application?.addressDetail?.addressLine2 },
-          { title: t("CITY"),value: application?.addressDetail?.city},
-          { title: t("LOCALITY"),value: application?.addressDetail?.locality},  
-          { title: t("LANDMARK"),value: application?.addressDetail?.landmark},
-          { title: t("PINCODE"),value: application?.addressDetail?.pinCode},  
-        ]),
+        values: Digit.Utils.getAddressDisplayRows(application?.addressDetail, t),
       },
       {
         tableData: {

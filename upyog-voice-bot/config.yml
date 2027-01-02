@@ -15,6 +15,47 @@ barge_in_v2:
   enabled: true
 
 # ============================================================
+# Bhashini Single Multilingual ASR (Speech-to-Text)
+# ============================================================
+# Uses one multilingual Bhashini ASR model for Hindi, English, and Hinglish mix.
+# Outputs Hinglish/English text so existing detect_language(), RAG, and TTS work unchanged.
+bhashini_asr:
+  enabled: true
+  service_id: "bhashini/bodhan/asr-transcribe-flex"
+  source_language: "hi"
+  sampling_rate: 16000
+  timeout_sec: 15
+  hinglish_output: true
+  post_processors: ["itn", "transliteration"]
+  rate_limit_per_min: 30
+  max_wav_bytes: 655360
+  debug_log_transcript: false
+
+# ============================================================
+# Voice Capture & VAD Configuration (served via GET /voice/config)
+# ============================================================
+voice:
+  audio:
+    sample_rate: 16000
+    channels: 1
+    frame_size: 512
+  vad:
+    silence_timeout_ms: 1400
+    max_utterance_ms: 12000
+    min_speech_ms: 250
+    speech_rms_threshold: 0.015
+    max_pre_frames: 12
+    initial_noise_floor: 0.006
+
+# ============================================================
+# TTS Limits, Rate Limiting & Worker Pool Configuration
+# ============================================================
+tts:
+  max_chars: 8000
+  rate_limit_per_min: 60
+  max_concurrent_workers: 6
+
+# ============================================================
 # System Messages & Intent Responses Configuration
 # ============================================================
 system_messages:
@@ -105,8 +146,15 @@ system_messages:
       stages_hi: "• **शिकायत का विवरण**: शिकायत की श्रेणी, प्रकार तथा समस्या का विवरण।\n• **स्थान की जानकारी**: प्रभावित इलाका अथवा संबंधित क्षेत्र का चयन।\n• **समीक्षा एवं सबमिशन**: शिकायत टिकट दर्ज करने से पूर्व सभी विवरणों की समीक्षा।"
     adv_booking:
       stages_en: "• **Advertisement & Slot Details**: Selection of advertisement category, location, dimensions, and booking schedule.\n• **Applicant Information**: Collection of applicant name, contact information, and address.\n• **Review & Confirmation**: Verification of all booking details prior to final submission."
-      stages_hi: "• **विज्ञापन एवं स्लॉट विवरण**: विज्ञापन श्रेणी, स्थान, माप तथा बुकिंग समय-सारणी का चयन।\n• **आवेदक का विवरण**: आवेदक का नाम, मोबाइल नंबर एवं पते की जानकारी।\n• **समीक्षा एवं पुष्टि**: आवेदन अंतिम रूप से जमा करने से पूर्व सभी विवरणों की समीक्षा।"
+      stages_hi: "• **विज्ञापन एवं स्लॉट विवरण**: विज्ञापन श्रेणी, स्थान, माप तथा बुकिंग समय-सारणी का चयन।\n• **आवेदक का विवरण**: आवेदक का नाम, मोबाइल नंबर एवं पते की जानकारी।\n• **समीक्षा एवं पुष्टि**: आवेदन अंतिम रूप से जमा करने से पूर्व सभी विवरणों की समीक्षा।" 
 
+# Outside an active workflow, ask for clarification when routing confidence is below threshold.
+intent_confidence:
+  enabled: true
+  threshold: 0.75
+  clarification:
+    en: "Could you please clarify what you would like to do?"
+    hi: "कृपया स्पष्ट करें कि आप क्या करना चाहते हैं?"
 
 # ============================================================
 # Services Registry
@@ -234,6 +282,14 @@ upyog:
   # ── Search / Query Defaults ──────────────────────────────
   search_defaults:
     ads_limit: 4
+    # Page sizes control how many records we fetch. Card limits control how many we display.
+    ads_recent_limit: 10
+    ads_filtered_page_size: 100
+    ads_filtered_max_pages: 2
+    ads_max_cards: 20
+    pgr_recent_limit: 10
+    pgr_filtered_limit: 100
+    pgr_max_cards: 20
     ads_sort_order: "DESC"
     ads_sort_by: "createdTime"
     ads_offset: 0
