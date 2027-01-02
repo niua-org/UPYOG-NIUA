@@ -7,7 +7,7 @@ public class DuplicateUserNameException extends RuntimeException {
 
     private static final long serialVersionUID = -6903761146294214595L;
     @Getter
-    private UserSearchCriteria userSearchCriteria;
+    private final transient UserSearchCriteria userSearchCriteria;
 
     public DuplicateUserNameException(UserSearchCriteria userSearchCriteria) {
         this.userSearchCriteria = userSearchCriteria;

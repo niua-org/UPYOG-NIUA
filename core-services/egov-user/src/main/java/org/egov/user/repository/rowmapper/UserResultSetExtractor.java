@@ -1,12 +1,10 @@
 package org.egov.user.repository.rowmapper;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.Role;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.*;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Service;
@@ -28,18 +26,6 @@ import static org.egov.user.domain.model.enums.AddressType.PERMANENT;
 @Service
 @Slf4j
 public class UserResultSetExtractor implements ResultSetExtractor<List<User>> {
-
-    private ObjectMapper objectMapper;
-
-    /**
-     * Constructs a {@code UserResultSetExtractor} with the specified Jackson JSON mapper.
-     *
-     * @param objectMapper Jackson JSON mapper for parsing complex JSON types
-     */
-    @Autowired
-    UserResultSetExtractor(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-    }
 
     /**
      * Extracts SQL {@link ResultSet} rows into a grouped list of {@link User} instances.

@@ -12,20 +12,19 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 
-public class InvalidLoggedInUserUpdatePasswordRequestErrorHandlerTest {
+class InvalidLoggedInUserUpdatePasswordRequestErrorHandlerTest {
 
     private InvalidLoggedInUserUpdatePasswordRequestErrorHandler errorHandler;
 
     @BeforeEach
-    public void before() {
+    void before() {
         errorHandler = new InvalidLoggedInUserUpdatePasswordRequestErrorHandler();
     }
 
     @Test
-    public void test_should_return_error_when_user_id_is_not_present() {
+    void test_should_return_error_when_user_id_is_not_present() {
         final LoggedInUserUpdatePasswordRequest updatePassword = mock(LoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isUsernameAbsent()).thenReturn(true);
 
@@ -40,7 +39,7 @@ public class InvalidLoggedInUserUpdatePasswordRequestErrorHandlerTest {
     }
 
     @Test
-    public void test_should_return_error_when_existing_password_is_not_present() {
+    void test_should_return_error_when_existing_password_is_not_present() {
         final LoggedInUserUpdatePasswordRequest updatePassword = mock(LoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isExistingPasswordAbsent()).thenReturn(true);
 
@@ -55,7 +54,7 @@ public class InvalidLoggedInUserUpdatePasswordRequestErrorHandlerTest {
     }
 
     @Test
-    public void test_should_return_error_when_new_password_is_not_present() {
+    void test_should_return_error_when_new_password_is_not_present() {
         final LoggedInUserUpdatePasswordRequest updatePassword = mock(LoggedInUserUpdatePasswordRequest.class);
         when(updatePassword.isNewPasswordAbsent()).thenReturn(true);
 

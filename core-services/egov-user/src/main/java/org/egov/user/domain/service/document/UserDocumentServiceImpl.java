@@ -124,9 +124,7 @@ public class UserDocumentServiceImpl implements UserDocumentService {
         if (StringUtils.isBlank(userTenant) && resolvedUserId != null) {
             userTenant = userRepository.getTenantIdByUserId(resolvedUserId);
         }
-        String defaultTenant = StringUtils.isNotBlank(userTenant)
-                ? userTenant
-                : (StringUtils.isNotBlank(request.getTenantId()) ? request.getTenantId() : UserConstants.DEFAULT_TENANT_ID);
+        String defaultTenant = resolveDefaultTenant(userTenant, request);
         String operatorUuid = resolveOperatorUuid(request.getRequestInfo(), resolvedUuid);
 
         log.info("[USER-DOC-SERVICE] Creating {} document(s) for userUuid: {}, tenant: {}",
@@ -251,11 +249,11 @@ public class UserDocumentServiceImpl implements UserDocumentService {
         if (Boolean.TRUE.equals(criteria.getActive())) {
             documents = documents.stream()
                     .filter(d -> d.getActive() == null || Boolean.TRUE.equals(d.getActive()))
-                    .collect(Collectors.toList());
+                    .toList();
         } else if (Boolean.FALSE.equals(criteria.getActive())) {
             documents = documents.stream()
                     .filter(d -> Boolean.FALSE.equals(d.getActive()))
-                    .collect(Collectors.toList());
+                    .toList();
         }
 
         for (UserDocument d : documents) {
@@ -286,9 +284,7 @@ public class UserDocumentServiceImpl implements UserDocumentService {
             throw new CustomException(UserConstants.ERROR_INVALID_DOCUMENT_REQUEST, UserConstants.MSG_DOCUMENT_DELETE_REQUEST_NULL);
         }
 
-        String documentId = StringUtils.isNotBlank(request.getDocumentId())
-                ? request.getDocumentId()
-                : (request.getDocument() != null ? request.getDocument().getId() : null);
+        String documentId = resolveDocumentId(request);
 
         if (StringUtils.isBlank(documentId)) {
             log.error("[USER-DOC-SERVICE] Delete document failed: documentId is missing");
@@ -395,7 +391,7 @@ public class UserDocumentServiceImpl implements UserDocumentService {
                     .map(UserDocument::getFilestoreId)
                     .filter(StringUtils::isNotBlank)
                     .distinct()
-                    .collect(Collectors.toList());
+                    .toList();
 
             if (!CollectionUtils.isEmpty(fileStoreIds)) {
                 Map<String, String> urlMap = fileStoreRepository.getUrlByFileStoreId(tenantId, fileStoreIds);
@@ -510,5 +506,25 @@ public class UserDocumentServiceImpl implements UserDocumentService {
             return "XXXXXXXX" + (clean.length() >= 4 ? clean.substring(clean.length() - 4) : "****");
         }
         return uid;
+    }
+
+    private static String resolveDefaultTenant(String userTenant, UserDocumentRequest request) {
+        if (StringUtils.isNotBlank(userTenant)) {
+            return userTenant;
+        }
+        if (StringUtils.isNotBlank(request.getTenantId())) {
+            return request.getTenantId();
+        }
+        return UserConstants.DEFAULT_TENANT_ID;
+    }
+
+    private static String resolveDocumentId(UserDocumentRequest request) {
+        if (StringUtils.isNotBlank(request.getDocumentId())) {
+            return request.getDocumentId();
+        }
+        if (request.getDocument() != null) {
+            return request.getDocument().getId();
+        }
+        return null;
     }
 }

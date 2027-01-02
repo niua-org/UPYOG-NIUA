@@ -7,7 +7,7 @@ import org.egov.tracer.model.CustomException;
 import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.UserType;
-import org.egov.user.domain.service.UserService;
+import org.egov.user.config.OAuthTokenConstants;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.web.contract.auth.Role;
 import org.egov.user.web.contract.multiauth.AuthType;
@@ -39,7 +39,6 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final JwtEncoder jwtEncoder;
-    private final UserService userService;
     private final org.egov.user.config.UserConfiguration userConfiguration;
 
     /**
@@ -47,17 +46,14 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
      *
      * @param redisTemplate     Redis template for caching OAuth tokens
      * @param jwtEncoder        JWT encoder for signed token generation (if configured)
-     * @param userService       core user service for user details
      * @param userConfiguration application properties including token validity TTL
      */
     @Autowired
     public TokenGenerationServiceImpl(RedisTemplate<String, Object> redisTemplate,
                                      @Autowired(required = false) JwtEncoder jwtEncoder,
-                                     UserService userService,
                                      @Autowired(required = false) org.egov.user.config.UserConfiguration userConfiguration) {
         this.redisTemplate = redisTemplate;
         this.jwtEncoder = jwtEncoder;
-        this.userService = userService;
         this.userConfiguration = userConfiguration;
     }
 
@@ -66,12 +62,10 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
      *
      * @param redisTemplate Redis template for token storage
      * @param jwtEncoder    JWT encoder for token signing
-     * @param userService   core user service
      */
     public TokenGenerationServiceImpl(RedisTemplate<String, Object> redisTemplate,
-                                     JwtEncoder jwtEncoder,
-                                     UserService userService) {
-        this(redisTemplate, jwtEncoder, userService, null);
+                                     JwtEncoder jwtEncoder) {
+        this(redisTemplate, jwtEncoder, null);
     }
 
     private int getAccessTokenValidityInMinutes() {
@@ -187,13 +181,13 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
             Map<String, Object> userInfo = new HashMap<>();
             userInfo.put("id", user.getId());
             userInfo.put("uuid", user.getUuid());
-            userInfo.put("userName", user.getUserName());
+            userInfo.put(UserConstants.PARAM_USER_NAME, user.getUserName());
             userInfo.put("name", user.getName());
             userInfo.put("mobileNumber", user.getMobileNumber());
             userInfo.put("emailId", user.getEmailId());
             userInfo.put("locale", user.getLocale());
             userInfo.put("type", user.getType());
-            userInfo.put("tenantId", user.getTenantId());
+            userInfo.put(UserConstants.PARAM_TENANT_ID, user.getTenantId());
             userInfo.put("active", user.isActive());
             userInfo.put("fatherName", user.getFatherName());
             userInfo.put("motherName", user.getMotherName());
@@ -211,20 +205,20 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
                             Map<String, String> roleMap = new HashMap<>();
                             roleMap.put("code", role.getCode());
                             roleMap.put("name", role.getName());
-                            roleMap.put("tenantId", role.getTenantId());
+                            roleMap.put(UserConstants.PARAM_TENANT_ID, role.getTenantId());
                             return roleMap;
                         })
-                        .collect(Collectors.toList());
+                        .toList();
                 userInfo.put("roles", rolesList);
             } else {
                 userInfo.put("roles", Collections.emptyList());
             }
 
             tokenMetadata.put("UserRequest", userInfo);
-            tokenMetadata.put("userId", user.getId());
-            tokenMetadata.put("userName", user.getUserName());
-            tokenMetadata.put("userType", user.getType());
-            tokenMetadata.put("tenantId", user.getTenantId());
+            tokenMetadata.put(UserConstants.PARAM_USER_ID, user.getId());
+            tokenMetadata.put(UserConstants.PARAM_USER_NAME, user.getUserName());
+            tokenMetadata.put(OAuthTokenConstants.PARAM_USER_TYPE, user.getType());
+            tokenMetadata.put(UserConstants.PARAM_TENANT_ID, user.getTenantId());
         }
 
         Map<String, Object> resInfoMap = new LinkedHashMap<>();
@@ -238,7 +232,7 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
         tokenMetadata.put("token_type", "access_token");
 
         // Save in Redis with expiration
-        String key = "access_token:" + tokenValue;
+        String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + tokenValue;
         if (redisTemplate != null) {
             try {
                 redisTemplate.opsForValue().set(key, tokenMetadata, getAccessTokenValidityInMinutes(), TimeUnit.MINUTES);
@@ -275,10 +269,10 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
 
         if (user != null) {
             claimsBuilder
-                    .claim("userId", user.getId())
-                    .claim("userName", user.getUserName())
-                    .claim("userType", user.getType())
-                    .claim("tenantId", user.getTenantId())
+                    .claim(UserConstants.PARAM_USER_ID, user.getId())
+                    .claim(UserConstants.PARAM_USER_NAME, user.getUserName())
+                    .claim(OAuthTokenConstants.PARAM_USER_TYPE, user.getType())
+                    .claim(UserConstants.PARAM_TENANT_ID, user.getTenantId())
                     .claim("lastLoginMethod", user.getLastLoginMethod())
                     .claim("UserRequest", user);
         }
@@ -302,11 +296,11 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
 
         if (user != null) {
             tokenMetadata.put("subject", user.getUserName());
-            tokenMetadata.put("userId", user.getId());
-            tokenMetadata.put("tenantId", user.getTenantId());
+            tokenMetadata.put(UserConstants.PARAM_USER_ID, user.getId());
+            tokenMetadata.put(UserConstants.PARAM_TENANT_ID, user.getTenantId());
         }
 
-        String key = "refresh_token:" + tokenValue;
+        String key = OAuthTokenConstants.REFRESH_TOKEN_KEY_PREFIX + tokenValue;
         if (redisTemplate != null) {
             try {
                 redisTemplate.opsForValue().set(key, tokenMetadata, getRefreshTokenValidityInMinutes(), TimeUnit.MINUTES);
@@ -352,7 +346,7 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
                 .mobileNumber(domainUser.getMobileNumber())
                 .emailId(domainUser.getEmailId())
                 .locale(domainUser.getLocale())
-                .active(domainUser.getActive() != null ? domainUser.getActive() : true)
+                .active(!Boolean.FALSE.equals(domainUser.getActive()))
                 .type(domainUser.getType() != null ? domainUser.getType().name() : UserType.CITIZEN.name())
                 .tenantId(domainUser.getTenantId())
                 .fatherName(domainUser.getFatherName())

@@ -35,7 +35,7 @@ public class LoginV2Request implements Serializable {
 
     @Schema(description = "Standard UPYOG RequestInfo contract")
     @JsonProperty("RequestInfo")
-    private RequestInfo requestInfo;
+    private transient RequestInfo requestInfo;
 
     @Schema(description = "Authentication channel: MOBILE_OTP, AADHAAR_OTP, or FAMILY_ID", example = "MOBILE_OTP")
     @JsonProperty("authType")

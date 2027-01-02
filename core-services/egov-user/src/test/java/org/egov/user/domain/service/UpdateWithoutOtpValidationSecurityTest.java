@@ -9,9 +9,6 @@ import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.UserRepository;
-import org.egov.user.web.contract.CreateUserRequest;
-import org.egov.user.web.contract.UserRequest;
-import org.egov.user.web.controller.UserController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.http.HttpHeaders;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Collections;
@@ -31,7 +27,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class UpdateWithoutOtpValidationSecurityTest {
+class UpdateWithoutOtpValidationSecurityTest {
 
     @Mock
     private UserRepository userRepository;
@@ -43,10 +39,9 @@ public class UpdateWithoutOtpValidationSecurityTest {
     private PasswordEncoder passwordEncoder;
 
     private UserService userService;
-    private UserController userController;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userService = new UserService(
                 userRepository,
                 null,
@@ -61,12 +56,11 @@ public class UpdateWithoutOtpValidationSecurityTest {
                 10,
                 null
         );
-        userController = new UserController(userService, null);
     }
 
     @Test
     @DisplayName("Should allow updateWithoutOtpValidation when target user is CITIZEN, matching createnovalidate behavior")
-    public void testUpdateWithoutOtpValidation_AllowsCitizenTargetUser() {
+    void testUpdateWithoutOtpValidation_AllowsCitizenTargetUser() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(501L)
@@ -106,7 +100,7 @@ public class UpdateWithoutOtpValidationSecurityTest {
 
     @Test
     @DisplayName("Should allow updateWithoutOtpValidation when caller is CITIZEN")
-    public void testUpdateWithoutOtpValidation_AllowsCitizenCaller() {
+    void testUpdateWithoutOtpValidation_AllowsCitizenCaller() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(101L)
@@ -146,7 +140,7 @@ public class UpdateWithoutOtpValidationSecurityTest {
 
     @Test
     @DisplayName("Should reject updateWithoutOtpValidation when provided ID mismatches DB ID")
-    public void testUpdateWithoutOtpValidation_WhenIdMismatch_ThrowsDataMismatch() {
+    void testUpdateWithoutOtpValidation_WhenIdMismatch_ThrowsDataMismatch() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(501L)

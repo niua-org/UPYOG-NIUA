@@ -10,6 +10,7 @@ import org.egov.user.domain.exception.MultipleUsersFoundException;
 import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.UserType;
+import org.egov.user.config.OAuthTokenConstants;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.persistence.repository.UserRepository;
 import org.egov.user.util.MaskUtils;
@@ -93,7 +94,7 @@ public class CustomAuthenticationController {
      * OAuth2 token endpoint handling password and client_credentials grants.
      * Authenticates credentials, validates account active status, and issues access/refresh tokens.
      *
-     * @param grantType  OAuth2 grant type ("password" or "client_credentials")
+     * @param grantType  OAuth2 grant type ("password" or OAuthTokenConstants.GRANT_TYPE_CLIENT_CREDENTIALS)
      * @param username   username or mobile number for login
      * @param password   password or OTP string
      * @param tenantId   tenant identifier
@@ -126,13 +127,13 @@ public class CustomAuthenticationController {
         log.info("Custom token endpoint called with grant_type: {}", grantType);
 
         try {
-            if ("password".equals(grantType)) {
+            if (OAuthTokenConstants.GRANT_TYPE_PASSWORD.equals(grantType)) {
                 return handlePasswordGrant(username, password, tenantId, userType, scope, request);
-            } else if ("client_credentials".equals(grantType)) {
+            } else if (OAuthTokenConstants.GRANT_TYPE_CLIENT_CREDENTIALS.equals(grantType)) {
                 return handleClientCredentialsGrant(scope);
             } else {
                 return ResponseEntity.badRequest()
-                    .body(createErrorResponse("unsupported_grant_type", "Grant type not supported: " + grantType));
+                    .body(createErrorResponse(OAuthTokenConstants.UNSUPPORTED_GRANT_TYPE, "Grant type not supported: " + grantType));
             }
         } catch (BadCredentialsException e) {
             log.error("Authentication failed for user: {}", MaskUtils.maskIdentifier(username), e);
@@ -140,11 +141,11 @@ public class CustomAuthenticationController {
                     ? "Citizen account is inactive. Please contact support."
                     : "Invalid username or password";
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(createErrorResponse("invalid_grant", message));
+                .body(createErrorResponse(OAuthTokenConstants.INVALID_GRANT, message));
         } catch (Exception e) {
             log.error("Token generation failed", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(createErrorResponse("server_error", "Token generation failed: " + e.getMessage()));
+                .body(createErrorResponse(OAuthTokenConstants.SERVER_ERROR, "Token generation failed: " + e.getMessage()));
         }
     }
 
@@ -169,7 +170,7 @@ public class CustomAuthenticationController {
             password = request.getParameter("password");
         }
         if (tenantId == null) {
-            tenantId = request.getParameter("tenantId");
+            tenantId = request.getParameter(OAuthTokenConstants.PARAM_TENANT_ID);
         }
         if (userType == null) {
             userType = request.getParameter("userType");
@@ -184,7 +185,7 @@ public class CustomAuthenticationController {
             log.error("Missing required parameters after fallback - username: {}, password: {}, tenantId: {}, userType: {}",
                      username != null, password != null, tenantId, userType);
             return ResponseEntity.badRequest()
-                .body(createErrorResponse("invalid_request", "Missing required parameters"));
+                .body(createErrorResponse(OAuthTokenConstants.INVALID_REQUEST, "Missing required parameters"));
         }
 
         try {
@@ -194,8 +195,8 @@ public class CustomAuthenticationController {
             
             // Set additional details for custom authentication provider
             Map<String, Object> details = new HashMap<>();
-            details.put("tenantId", tenantId);
-            details.put("userType", userType);
+            details.put(OAuthTokenConstants.PARAM_TENANT_ID, tenantId);
+            details.put(OAuthTokenConstants.PARAM_USER_TYPE, userType);
 
             String selectedUserUuid = request.getParameter("selectedUserUuid");
             if (selectedUserUuid == null) {
@@ -211,15 +212,14 @@ public class CustomAuthenticationController {
             // Only set isInternal if it was explicitly passed as a parameter
             // Never hardcode it to "true" for regular user login
             if (request.getParameter("isInternal") != null) {
-                details.put("isInternal", request.getParameter("isInternal"));
+                details.put(OAuthTokenConstants.PARAM_IS_INTERNAL, request.getParameter("isInternal"));
             }
             authToken.setDetails(details);
             
             // Authenticate using existing providers
             Authentication authentication = authenticationManager.authenticate(authToken);
             
-            if (authentication.isAuthenticated() && authentication.getPrincipal() instanceof SecureUser) {
-                SecureUser secureUser = (SecureUser) authentication.getPrincipal();
+            if (authentication.isAuthenticated() && authentication.getPrincipal() instanceof SecureUser secureUser) {
                 
                 // Reset failed login attempts - SecureUser.getUser() returns contract User
                 if (secureUser.getUser() != null && secureUser.getUser().getUuid() != null) {
@@ -264,7 +264,7 @@ public class CustomAuthenticationController {
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("multipleUsersFound", true);
             response.put("userAccounts", e.getUserAccounts());
-            response.put("ResponseInfo", createResponseInfo("Multiple user accounts found. Please select an account to proceed."));
+            response.put(OAuthTokenConstants.RESPONSE_INFO, createResponseInfo("Multiple user accounts found. Please select an account to proceed."));
             return ResponseEntity.ok(response);
         } catch (AuthenticationException e) {
             log.warn("Authentication failed for user: {} - {}", MaskUtils.maskIdentifier(username), e.getMessage());
@@ -301,20 +301,20 @@ public class CustomAuthenticationController {
             String accessToken = generateClientCredentialsToken(scope);
             
             Map<String, Object> response = new HashMap<>();
-            response.put("access_token", accessToken);
-            response.put("token_type", "Bearer");
+            response.put(OAuthTokenConstants.ACCESS_TOKEN, accessToken);
+            response.put(OAuthTokenConstants.TOKEN_TYPE, OAuthTokenConstants.TOKEN_TYPE_BEARER);
             response.put("expires_in", accessTokenValidityInMinutes * 60);
-            response.put("scope", scope != null ? scope : "read write");
+            response.put(OAuthTokenConstants.PARAM_SCOPE, scope != null ? scope : OAuthTokenConstants.DEFAULT_SCOPE);
             
-            Map<String, Object> responseInfo = createResponseInfo("Client Access Token generated successfully");
-            response.put("ResponseInfo", responseInfo);
-            response.put("grant_type", "client_credentials");
+            Map<String, Object> responseInfo = createResponseInfo(OAuthTokenConstants.CLIENT_ACCESS_TOKEN_MSG);
+            response.put(OAuthTokenConstants.RESPONSE_INFO, responseInfo);
+            response.put(OAuthTokenConstants.GRANT_TYPE, OAuthTokenConstants.GRANT_TYPE_CLIENT_CREDENTIALS);
             
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             log.error("Error generating client credentials token", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(createErrorResponse("server_error", "Failed to generate client credentials token"));
+                .body(createErrorResponse(OAuthTokenConstants.SERVER_ERROR, "Failed to generate client credentials token"));
         }
     }
 
@@ -323,7 +323,7 @@ public class CustomAuthenticationController {
      */
 
     private String generateAccessToken(SecureUser secureUser, String scope) {
-        if ("opaque".equals(tokenFormat)) {
+        if (OAuthTokenConstants.FORMAT_OPAQUE.equals(tokenFormat)) {
             return generateOpaqueAccessToken(secureUser, scope);
         } else {
             return generateJwtAccessToken(secureUser, scope);
@@ -372,14 +372,14 @@ public class CustomAuthenticationController {
             Map<String, Object> userInfo = new HashMap<>();
             userInfo.put("id", userToStore.getId());
             userInfo.put("uuid", userToStore.getUuid());
-            userInfo.put("userName", userToStore.getUserName());
+            userInfo.put(OAuthTokenConstants.USER_NAME, userToStore.getUserName());
             userInfo.put("name", userToStore.getName());
             userInfo.put("mobileNumber", userToStore.getMobileNumber());
             userInfo.put("emailId", userToStore.getEmailId());
             userInfo.put("locale", userToStore.getLocale());
             userInfo.put("type", userToStore.getType());
-            userInfo.put("tenantId", userToStore.getTenantId());
-            userInfo.put("active", userToStore.isActive());
+            userInfo.put(OAuthTokenConstants.PARAM_TENANT_ID, userToStore.getTenantId());
+            userInfo.put(OAuthTokenConstants.ACTIVE, userToStore.isActive());
             userInfo.put("lastLoginMethod", userToStore.getLastLoginMethod());
 
             // CRITICAL FIX: Convert roles to serializable format for Redis
@@ -391,37 +391,37 @@ public class CustomAuthenticationController {
                         Map<String, String> roleMap = new HashMap<>();
                         roleMap.put("code", role.getCode());
                         roleMap.put("name", role.getName());
-                        roleMap.put("tenantId", role.getTenantId());
+                        roleMap.put(OAuthTokenConstants.PARAM_TENANT_ID, role.getTenantId());
                         return roleMap;
                     })
-                    .collect(Collectors.toList());
+                    .toList();
                 userInfo.put("roles", rolesList);
                 log.info("REDIS STORE: Converted {} roles to Map format for Redis storage", rolesList.size());
                 rolesList.forEach(roleMap ->
                     log.info("  REDIS STORE: Storing role - code: {}, name: {}, tenantId: {}",
-                        roleMap.get("code"), roleMap.get("name"), roleMap.get("tenantId"))
+                        roleMap.get("code"), roleMap.get("name"), roleMap.get(OAuthTokenConstants.PARAM_TENANT_ID))
                 );
             } else {
                 userInfo.put("roles", new ArrayList<>());
                 log.warn("REDIS STORE: User has null/empty roles, storing empty list");
             }
 
-            tokenMetadata.put("UserRequest", userInfo);
+            tokenMetadata.put(OAuthTokenConstants.USER_REQUEST, userInfo);
             tokenMetadata.put("uuid", userToStore.getUuid());
-            tokenMetadata.put("userId", userToStore.getId());
-            tokenMetadata.put("userName", userToStore.getUserName());
-            tokenMetadata.put("userType", userToStore.getType());
-            tokenMetadata.put("tenantId", userToStore.getTenantId());
+            tokenMetadata.put(OAuthTokenConstants.USER_ID, userToStore.getId());
+            tokenMetadata.put(OAuthTokenConstants.USER_NAME, userToStore.getUserName());
+            tokenMetadata.put(OAuthTokenConstants.PARAM_USER_TYPE, userToStore.getType());
+            tokenMetadata.put(OAuthTokenConstants.PARAM_TENANT_ID, userToStore.getTenantId());
         }
         
         // Add ResponseInfo
-        Map<String, Object> responseInfo = createResponseInfo("Access Token generated successfully");
-        tokenMetadata.put("ResponseInfo", responseInfo);
-        tokenMetadata.put("scope", scope != null ? scope : "read write");
-        tokenMetadata.put("token_type", "access_token");
+        Map<String, Object> responseInfo = createResponseInfo(OAuthTokenConstants.ACCESS_TOKEN_GENERATED_MSG);
+        tokenMetadata.put(OAuthTokenConstants.RESPONSE_INFO, responseInfo);
+        tokenMetadata.put(OAuthTokenConstants.PARAM_SCOPE, scope != null ? scope : OAuthTokenConstants.DEFAULT_SCOPE);
+        tokenMetadata.put(OAuthTokenConstants.TOKEN_TYPE, OAuthTokenConstants.ACCESS_TOKEN);
 
         // Store in Redis with expiration
-        String key = "access_token:" + tokenValue;
+        String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, accessTokenValidityInMinutes, TimeUnit.MINUTES);
         
         return tokenValue;
@@ -432,28 +432,28 @@ public class CustomAuthenticationController {
         Instant expiry = now.plus(accessTokenValidityInMinutes, ChronoUnit.MINUTES);
         
         JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
-            .issuer("http://localhost:8080")
+            .issuer(OAuthTokenConstants.ISSUER)
             .subject(secureUser.getUsername())
-            .audience(List.of("egov-user-client"))
+            .audience(List.of(OAuthTokenConstants.CLIENT_ID))
             .issuedAt(now)
             .expiresAt(expiry)
-            .claim("scope", scope != null ? scope : "read write")
-            .claim("token_type", "access_token");
+            .claim(OAuthTokenConstants.PARAM_SCOPE, scope != null ? scope : OAuthTokenConstants.DEFAULT_SCOPE)
+            .claim(OAuthTokenConstants.TOKEN_TYPE, OAuthTokenConstants.ACCESS_TOKEN);
 
         // Add user-specific claims - SecureUser.getUser() returns contract User
         org.egov.user.web.contract.auth.User user = secureUser.getUser();
         if (user != null) {
             claimsBuilder
-                .claim("userId", user.getId())
-                .claim("userName", user.getUserName())
-                .claim("userType", user.getType())
-                .claim("tenantId", user.getTenantId())
+                .claim(OAuthTokenConstants.USER_ID, user.getId())
+                .claim(OAuthTokenConstants.USER_NAME, user.getUserName())
+                .claim(OAuthTokenConstants.PARAM_USER_TYPE, user.getType())
+                .claim(OAuthTokenConstants.PARAM_TENANT_ID, user.getTenantId())
                 .claim("lastLoginMethod", user.getLastLoginMethod())
                 .claim("UserRequest", user);
         }
 
         // Add ResponseInfo
-        Map<String, Object> responseInfo = createResponseInfo("Access Token generated successfully");
+        Map<String, Object> responseInfo = createResponseInfo(OAuthTokenConstants.ACCESS_TOKEN_GENERATED_MSG);
         claimsBuilder.claim("ResponseInfo", responseInfo);
 
         JwtClaimsSet claims = claimsBuilder.build();
@@ -461,7 +461,7 @@ public class CustomAuthenticationController {
     }
 
     private String generateRefreshToken(SecureUser secureUser) {
-        if ("opaque".equals(tokenFormat)) {
+        if (OAuthTokenConstants.FORMAT_OPAQUE.equals(tokenFormat)) {
             return generateOpaqueRefreshToken(secureUser);
         } else {
             return generateJwtRefreshToken(secureUser);
@@ -474,7 +474,7 @@ public class CustomAuthenticationController {
         
         // Store refresh token metadata in Redis
         Map<String, Object> tokenMetadata = new HashMap<>();
-        tokenMetadata.put("tokenType", "refresh_token");
+        tokenMetadata.put("tokenType", OAuthTokenConstants.REFRESH_TOKEN);
         tokenMetadata.put("issuedAt", Instant.now().toEpochMilli());
         
         // Store minimal data for refresh tokens
@@ -482,13 +482,13 @@ public class CustomAuthenticationController {
             tokenMetadata.put("subject", secureUser.getUsername());
             org.egov.user.web.contract.auth.User user = secureUser.getUser();
             if (user != null) {
-                tokenMetadata.put("userId", user.getId());
-                tokenMetadata.put("tenantId", user.getTenantId());
+                tokenMetadata.put(OAuthTokenConstants.USER_ID, user.getId());
+                tokenMetadata.put(OAuthTokenConstants.PARAM_TENANT_ID, user.getTenantId());
             }
         }
         
         // Store in Redis with expiration
-        String key = "refresh_token:" + tokenValue;
+        String key = OAuthTokenConstants.REFRESH_TOKEN_KEY_PREFIX + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, refreshTokenValidityInMinutes, TimeUnit.MINUTES);
         
         return tokenValue;
@@ -500,17 +500,17 @@ public class CustomAuthenticationController {
         
         org.egov.user.web.contract.auth.User user = secureUser.getUser();
         JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
-            .issuer("http://localhost:8080")
+            .issuer(OAuthTokenConstants.ISSUER)
             .subject(secureUser.getUsername())
-            .audience(List.of("egov-user-client"))
+            .audience(List.of(OAuthTokenConstants.CLIENT_ID))
             .issuedAt(now)
             .expiresAt(expiry)
-            .claim("token_type", "refresh_token");
+            .claim(OAuthTokenConstants.TOKEN_TYPE, OAuthTokenConstants.REFRESH_TOKEN);
         
         if (user != null) {
             claimsBuilder
-                .claim("userId", user.getId())
-                .claim("tenantId", user.getTenantId());
+                .claim(OAuthTokenConstants.USER_ID, user.getId())
+                .claim(OAuthTokenConstants.PARAM_TENANT_ID, user.getTenantId());
         }
         
         JwtClaimsSet claims = claimsBuilder.build();
@@ -518,7 +518,7 @@ public class CustomAuthenticationController {
     }
 
     private String generateClientCredentialsToken(String scope) {
-        if ("opaque".equals(tokenFormat)) {
+        if (OAuthTokenConstants.FORMAT_OPAQUE.equals(tokenFormat)) {
             return generateOpaqueClientCredentialsToken(scope);
         } else {
             return generateJwtClientCredentialsToken(scope);
@@ -531,17 +531,17 @@ public class CustomAuthenticationController {
         
         // Store token metadata in Redis
         Map<String, Object> tokenMetadata = new HashMap<>();
-        tokenMetadata.put("scope", scope != null ? scope : "read write");
-        tokenMetadata.put("grant_type", "client_credentials");
-        tokenMetadata.put("token_type", "access_token");
-        tokenMetadata.put("subject", "egov-user-client");
+        tokenMetadata.put(OAuthTokenConstants.PARAM_SCOPE, scope != null ? scope : OAuthTokenConstants.DEFAULT_SCOPE);
+        tokenMetadata.put(OAuthTokenConstants.GRANT_TYPE, OAuthTokenConstants.GRANT_TYPE_CLIENT_CREDENTIALS);
+        tokenMetadata.put(OAuthTokenConstants.TOKEN_TYPE, OAuthTokenConstants.ACCESS_TOKEN);
+        tokenMetadata.put("subject", OAuthTokenConstants.CLIENT_ID);
         
         // Add ResponseInfo
-        Map<String, Object> responseInfo = createResponseInfo("Client Access Token generated successfully");
-        tokenMetadata.put("ResponseInfo", responseInfo);
+        Map<String, Object> responseInfo = createResponseInfo(OAuthTokenConstants.CLIENT_ACCESS_TOKEN_MSG);
+        tokenMetadata.put(OAuthTokenConstants.RESPONSE_INFO, responseInfo);
 
         // Store in Redis with expiration
-        String key = "access_token:" + tokenValue;
+        String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, accessTokenValidityInMinutes, TimeUnit.MINUTES);
         
         return tokenValue;
@@ -552,14 +552,14 @@ public class CustomAuthenticationController {
         Instant expiry = now.plus(accessTokenValidityInMinutes, ChronoUnit.MINUTES);
         
         JwtClaimsSet claims = JwtClaimsSet.builder()
-            .issuer("http://localhost:8080")
-            .subject("egov-user-client")
-            .audience(List.of("egov-user-client"))
+            .issuer(OAuthTokenConstants.ISSUER)
+            .subject(OAuthTokenConstants.CLIENT_ID)
+            .audience(List.of(OAuthTokenConstants.CLIENT_ID))
             .issuedAt(now)
             .expiresAt(expiry)
-            .claim("scope", scope != null ? scope : "read write")
-            .claim("grant_type", "client_credentials")
-            .claim("token_type", "access_token")
+            .claim(OAuthTokenConstants.PARAM_SCOPE, scope != null ? scope : OAuthTokenConstants.DEFAULT_SCOPE)
+            .claim(OAuthTokenConstants.GRANT_TYPE, OAuthTokenConstants.GRANT_TYPE_CLIENT_CREDENTIALS)
+            .claim(OAuthTokenConstants.TOKEN_TYPE, OAuthTokenConstants.ACCESS_TOKEN)
             .build();
 
         return this.jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
@@ -568,14 +568,14 @@ public class CustomAuthenticationController {
     private Map<String, Object> createSuccessResponse(String accessToken, String refreshToken,
                                                     String scope, SecureUser secureUser) {
         Map<String, Object> response = new HashMap<>();
-        response.put("access_token", accessToken);
-        response.put("refresh_token", refreshToken);
-        response.put("token_type", "Bearer");
+        response.put(OAuthTokenConstants.ACCESS_TOKEN, accessToken);
+        response.put(OAuthTokenConstants.REFRESH_TOKEN, refreshToken);
+        response.put(OAuthTokenConstants.TOKEN_TYPE, OAuthTokenConstants.TOKEN_TYPE_BEARER);
         response.put("expires_in", accessTokenValidityInMinutes * 60);
-        response.put("scope", scope != null ? scope : "read write");
+        response.put(OAuthTokenConstants.PARAM_SCOPE, scope != null ? scope : OAuthTokenConstants.DEFAULT_SCOPE);
 
-        Map<String, Object> responseInfo = createResponseInfo("Access Token generated successfully");
-        response.put("ResponseInfo", responseInfo);
+        Map<String, Object> responseInfo = createResponseInfo(OAuthTokenConstants.ACCESS_TOKEN_GENERATED_MSG);
+        response.put(OAuthTokenConstants.RESPONSE_INFO, responseInfo);
 
         // UPDATED: User data is already decrypted in generateOpaqueAccessToken before storing in Redis
         // So we can use it directly without additional decryption
@@ -597,16 +597,16 @@ public class CustomAuthenticationController {
                     // Convert back to contract user for response
                     org.egov.user.web.contract.auth.User decryptedUser = convertToContractUser(decryptedDomainUser);
                     log.info("Token response: User data decrypted successfully");
-                    response.put("UserRequest", decryptedUser);
+                    response.put(OAuthTokenConstants.USER_REQUEST, decryptedUser);
                 } catch (Exception e) {
                     log.error("Token response: Failed to decrypt user data: {}", e.getMessage(), e);
                     log.info("Token response: Falling back to as-is user data");
-                    response.put("UserRequest", contractUser);
+                    response.put(OAuthTokenConstants.USER_REQUEST, contractUser);
                 }
             } else {
                 // Data is already decrypted (new flow after this fix)
                 log.info("Token response: User data already decrypted, using as-is. User: {}", contractUser.getId());
-                response.put("UserRequest", contractUser);
+                response.put(OAuthTokenConstants.USER_REQUEST, contractUser);
             }
         }
 
@@ -710,7 +710,7 @@ public class CustomAuthenticationController {
 
     private Map<String, Object> createErrorResponse(String error, String description) {
         Map<String, Object> errorResponse = new HashMap<>();
-        errorResponse.put("error", error);
+        errorResponse.put(OAuthTokenConstants.ERROR, error);
         errorResponse.put("error_description", description);
         return errorResponse;
     }
@@ -743,41 +743,41 @@ public class CustomAuthenticationController {
     public ResponseEntity<?> introspectToken(@RequestParam("token") String token,
                                            @RequestParam(value = "token_type_hint", required = false) String tokenTypeHint) {
         try {
-            if ("opaque".equals(tokenFormat)) {
+            if (OAuthTokenConstants.FORMAT_OPAQUE.equals(tokenFormat)) {
                 // Handle opaque token introspection
                 Map<String, Object> tokenMetadata;
                 
-                if ("refresh_token".equals(tokenTypeHint)) {
-                    String key = "refresh_token:" + token;
+                if (OAuthTokenConstants.REFRESH_TOKEN.equals(tokenTypeHint)) {
+                    String key = OAuthTokenConstants.REFRESH_TOKEN_KEY_PREFIX + token;
                     tokenMetadata = (Map<String, Object>) redisTemplate.opsForValue().get(key);
                 } else {
                     // Default to access token
-                    String key = "access_token:" + token;
+                    String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + token;
                     tokenMetadata = (Map<String, Object>) redisTemplate.opsForValue().get(key);
                 }
                 
                 if (tokenMetadata != null) {
                     Map<String, Object> response = new HashMap<>();
-                    response.put("active", true);
+                    response.put(OAuthTokenConstants.ACTIVE, true);
                     response.putAll(tokenMetadata);
                     return ResponseEntity.ok(response);
                 } else {
                     Map<String, Object> response = new HashMap<>();
-                    response.put("active", false);
+                    response.put(OAuthTokenConstants.ACTIVE, false);
                     return ResponseEntity.ok(response);
                 }
             } else {
                 // For JWT tokens, return active=false as they are self-contained
                 Map<String, Object> response = new HashMap<>();
-                response.put("active", false);
-                response.put("error", "JWT tokens do not require introspection");
+                response.put(OAuthTokenConstants.ACTIVE, false);
+                response.put(OAuthTokenConstants.ERROR, "JWT tokens do not require introspection");
                 return ResponseEntity.ok(response);
             }
         } catch (Exception e) {
             log.error("Error during token introspection", e);
             Map<String, Object> response = new HashMap<>();
-            response.put("active", false);
-            response.put("error", "introspection_failed");
+            response.put(OAuthTokenConstants.ACTIVE, false);
+            response.put(OAuthTokenConstants.ERROR, "introspection_failed");
             return ResponseEntity.ok(response);
         }
     }
@@ -797,13 +797,13 @@ public class CustomAuthenticationController {
     public ResponseEntity<?> revokeToken(@RequestParam("token") String token,
                                        @RequestParam(value = "token_type_hint", required = false) String tokenTypeHint) {
         try {
-            if ("opaque".equals(tokenFormat)) {
-                if ("refresh_token".equals(tokenTypeHint)) {
-                    String key = "refresh_token:" + token;
+            if (OAuthTokenConstants.FORMAT_OPAQUE.equals(tokenFormat)) {
+                if (OAuthTokenConstants.REFRESH_TOKEN.equals(tokenTypeHint)) {
+                    String key = OAuthTokenConstants.REFRESH_TOKEN_KEY_PREFIX + token;
                     redisTemplate.delete(key);
                 } else {
                     // Default to access token
-                    String key = "access_token:" + token;
+                    String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + token;
                     redisTemplate.delete(key);
                 }
             }
@@ -812,7 +812,7 @@ public class CustomAuthenticationController {
         } catch (Exception e) {
             log.error("Error during token revocation", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(createErrorResponse("server_error", "Failed to revoke token"));
+                .body(createErrorResponse(OAuthTokenConstants.SERVER_ERROR, "Failed to revoke token"));
         }
     }
 }

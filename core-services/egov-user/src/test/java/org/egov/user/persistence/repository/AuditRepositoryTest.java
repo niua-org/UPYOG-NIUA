@@ -28,7 +28,7 @@ class AuditRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        auditRepository = new AuditRepository(namedParameterJdbcTemplate, jdbcTemplate);
+        auditRepository = new AuditRepository(namedParameterJdbcTemplate);
     }
 
     @Test

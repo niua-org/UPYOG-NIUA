@@ -9,7 +9,6 @@ import org.egov.user.domain.model.Email;
 import org.egov.user.domain.model.EmailRequest;
 import org.egov.user.domain.model.SMSRequest;
 import org.egov.user.domain.model.User;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -20,16 +19,21 @@ import static org.egov.user.config.UserServiceConstants.EMAIL_UPDATION_CODE;
 @Component
 public class NotificationUtil {
 
-    @Autowired
-    private CustomKafkaTemplate<String, Object> kafkaTemplate;
-    @Autowired
-    private LocalizationUtil localizationUtil;
+    private final CustomKafkaTemplate<String, Object> kafkaTemplate;
+    private final LocalizationUtil localizationUtil;
+    private final String emailNotificationTopic;
+    private final String smsNotificationTopic;
 
-    @Value("${kafka.topics.notification.mail.name}")
-    public String emailNotificationTopic;
-
-    @Value("${kafka.topics.notification.sms.topic.name}")
-    public String smsNotificationTopic;
+    public NotificationUtil(
+            CustomKafkaTemplate<String, Object> kafkaTemplate,
+            LocalizationUtil localizationUtil,
+            @Value("${kafka.topics.notification.mail.name}") String emailNotificationTopic,
+            @Value("${kafka.topics.notification.sms.topic.name}") String smsNotificationTopic) {
+        this.kafkaTemplate = kafkaTemplate;
+        this.localizationUtil = localizationUtil;
+        this.emailNotificationTopic = emailNotificationTopic;
+        this.smsNotificationTopic = smsNotificationTopic;
+    }
 
     public void sendEmail(RequestInfo requestInfo, User existingUser, User updatedUser) {
         String oldEmail = existingUser.getEmailId();

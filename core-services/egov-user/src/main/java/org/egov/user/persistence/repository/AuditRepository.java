@@ -1,21 +1,16 @@
 package org.egov.user.persistence.repository;
 
-import static java.util.Objects.isNull;
-import static org.springframework.util.StringUtils.isEmpty;
+import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.BloodGroup;
 import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.GuardianRelation;
 import org.egov.user.domain.model.enums.UserType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.egov.user.repository.builder.AuditQueryBuilder;
 import org.springframework.stereotype.Repository;
@@ -25,21 +20,22 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class AuditRepository {
-	
+
+    private static final String COL_BLOODGROUP = "bloodgroup";
+    private static final String COL_GENDER = "gender";
+    private static final String COL_GUARDIAN_RELATION = "guardianrelation";
+
 	public static final String INSERT_AUDIT_DETAILS = AuditQueryBuilder.INSERT_AUDIT_DETAILS;
 
 	private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
-    private JdbcTemplate jdbcTemplate;
 
     /**
      * Constructs a new {@link AuditRepository} with JDBC templates.
      *
      * @param namedParameterJdbcTemplate named parameter JDBC template for parameterized queries
-     * @param jdbcTemplate               standard Spring JDBC template
      */
-    public AuditRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate, JdbcTemplate jdbcTemplate) {
+    public AuditRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
         this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
-        this.jdbcTemplate = jdbcTemplate;
     }    
 
     /**
@@ -51,7 +47,7 @@ public class AuditRepository {
      */
 	public void auditUser(User oldUser, long userId, String uuid) {
 			
-		Map<String, Object> auditInputs = new HashMap<String, Object>();
+		Map<String, Object> auditInputs = new HashMap<>();
 
     	
     	auditInputs.put("auditcreatedby", uuid);
@@ -75,12 +71,12 @@ public class AuditRepository {
         List<Enum> bloodGroupEnumValues = Arrays.asList(BloodGroup.values());
         if (oldUser.getBloodGroup() != null) {
             if (bloodGroupEnumValues.contains(oldUser.getBloodGroup()))
-                auditInputs.put("bloodgroup", oldUser.getBloodGroup().toString());
+                auditInputs.put(COL_BLOODGROUP, oldUser.getBloodGroup().toString());
             else
-                auditInputs.put("bloodgroup", "");
+                auditInputs.put(COL_BLOODGROUP, "");
         }
         else {
-            auditInputs.put("bloodgroup", "");
+            auditInputs.put(COL_BLOODGROUP, "");
         }
 
         
@@ -90,31 +86,31 @@ public class AuditRepository {
 
         if (oldUser.getGender() != null) {
             if (Gender.FEMALE.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 1);
+                auditInputs.put(COL_GENDER, 1);
             } else if (Gender.MALE.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 2);
+                auditInputs.put(COL_GENDER, 2);
             } else if (Gender.OTHERS.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 3);
+                auditInputs.put(COL_GENDER, 3);
             } else if (Gender.TRANSGENDER.toString().equals(oldUser.getGender().toString())) {
-                auditInputs.put("gender", 4); 
+                auditInputs.put(COL_GENDER, 4); 
             } else {
-                auditInputs.put("gender", 0);
+                auditInputs.put(COL_GENDER, 0);
             }
         } else {
-            auditInputs.put("gender", 0);
+            auditInputs.put(COL_GENDER, 0);
         }
         auditInputs.put("guardian", oldUser.getGuardian());
 
         List<Enum> enumValues = Arrays.asList(GuardianRelation.values());
         if (oldUser.getGuardianRelation() != null) {
             if(enumValues.contains(oldUser.getGuardianRelation()))
-                auditInputs.put("guardianrelation", oldUser.getGuardianRelation().toString());
+                auditInputs.put(COL_GUARDIAN_RELATION, oldUser.getGuardianRelation().toString());
             else {
-                auditInputs.put("guardianrelation", "");
+                auditInputs.put(COL_GUARDIAN_RELATION, "");
             }
             
         } else {
-            auditInputs.put("guardianrelation", "");
+            auditInputs.put(COL_GUARDIAN_RELATION, "");
         }
         auditInputs.put("identificationmark", oldUser.getIdentificationMark());
         auditInputs.put("locale", oldUser.getLocale());
@@ -123,7 +119,7 @@ public class AuditRepository {
         auditInputs.put("name", oldUser.getName());
         auditInputs.put("pan", oldUser.getPan());
 
-        if (!isEmpty(oldUser.getPassword()))
+        if (StringUtils.hasText(oldUser.getPassword()))
             auditInputs.put("password", oldUser.getPassword());
         else {
         	auditInputs.put("password", "");
@@ -164,8 +160,8 @@ public class AuditRepository {
         auditInputs.put("mother_name", oldUser.getMotherName());
         auditInputs.put("spouse_name", oldUser.getSpouseName());
         auditInputs.put("caste", oldUser.getCaste());
-        auditInputs.put("is_specially_abled", oldUser.getIsSpeciallyAbled() != null ? oldUser.getIsSpeciallyAbled() : false);
-        auditInputs.put("is_identity_verified", oldUser.getIsIdentityVerified() != null ? oldUser.getIsIdentityVerified() : false);
+        auditInputs.put("is_specially_abled", Boolean.TRUE.equals(oldUser.getIsSpeciallyAbled()));
+        auditInputs.put("is_identity_verified", Boolean.TRUE.equals(oldUser.getIsIdentityVerified()));
         auditInputs.put("identity_verified_date", oldUser.getIdentityVerifiedDate());
         auditInputs.put("identity_verified_source", oldUser.getIdentityVerifiedSource());
         auditInputs.put("last_resync_date", oldUser.getLastResyncDate());

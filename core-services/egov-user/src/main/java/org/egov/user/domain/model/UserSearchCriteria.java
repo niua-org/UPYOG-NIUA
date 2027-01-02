@@ -39,7 +39,6 @@ public class UserSearchCriteria {
     private String tenantId;
     private List<String> roleCodes;
     private String alternatemobilenumber;
-    //private boolean digilockersearch;
 
     @Builder.Default
     private Boolean excludeAddressDetails = false; // This fields is added to exclude address details from user search response V2

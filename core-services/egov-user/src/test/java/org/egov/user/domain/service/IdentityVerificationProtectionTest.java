@@ -8,6 +8,7 @@ import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.UserRepository;
+import org.egov.user.testsupport.FixedTestTime;
 import org.egov.user.web.contract.UserRequest;
 import org.egov.user.web.contract.UserRequestV2;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class IdentityVerificationProtectionTest {
+class IdentityVerificationProtectionTest {
 
     @Mock
     private UserRepository userRepository;
@@ -45,7 +46,7 @@ public class IdentityVerificationProtectionTest {
     private UserService userService;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         userService = new UserService(
                 userRepository,
                 null,
@@ -69,7 +70,7 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("updateWithoutOtpValidation should preserve existing isIdentityVerified=false even if caller sends true")
-    public void testUpdateWithoutOtpValidation_PreservesUnverifiedStatus() {
+    void testUpdateWithoutOtpValidation_PreservesUnverifiedStatus() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(1L)
@@ -101,7 +102,7 @@ public class IdentityVerificationProtectionTest {
                 .type(UserType.EMPLOYEE)
                 .roles(Collections.singleton(Role.builder().name("EMPLOYEE").code("EMPLOYEE").build()))
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource("MALICIOUS_SOURCE")
                 .build();
 
@@ -118,7 +119,7 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("updateWithoutOtpValidation should preserve existing isIdentityVerified=true even if caller sends false")
-    public void testUpdateWithoutOtpValidation_PreservesVerifiedStatus() {
+    void testUpdateWithoutOtpValidation_PreservesVerifiedStatus() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(1L)
@@ -168,7 +169,7 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("updateUserV2 should preserve existing isIdentityVerified fields from existing database record")
-    public void testUpdateUserV2_PreservesIdentityVerificationFields() {
+    void testUpdateUserV2_PreservesIdentityVerificationFields() {
         RequestInfo requestInfo = RequestInfo.builder()
                 .userInfo(org.egov.common.contract.request.User.builder()
                         .id(300L)
@@ -202,7 +203,7 @@ public class IdentityVerificationProtectionTest {
                 .type(UserType.CITIZEN)
                 .roles(Collections.singleton(Role.getCitizenRole()))
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .build();
 
@@ -219,10 +220,10 @@ public class IdentityVerificationProtectionTest {
 
     @Test
     @DisplayName("UserRequest.toDomain and UserRequestV2.toDomain should not accept isIdentityVerified from payload")
-    public void testContractToDomain_DoesNotPassUntrustedIdentityVerification() {
+    void testContractToDomain_DoesNotPassUntrustedIdentityVerification() {
         UserRequest requestV1 = UserRequest.builder()
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .build();
 
@@ -238,7 +239,7 @@ public class IdentityVerificationProtectionTest {
 
         UserRequestV2 requestV2 = UserRequestV2.builder()
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .build();
 

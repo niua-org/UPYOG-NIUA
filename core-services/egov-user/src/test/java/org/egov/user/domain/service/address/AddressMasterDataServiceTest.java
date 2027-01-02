@@ -15,7 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-public class AddressMasterDataServiceTest {
+class AddressMasterDataServiceTest {
 
     private RestTemplate restTemplate;
     private ObjectMapper objectMapper;
@@ -23,7 +23,7 @@ public class AddressMasterDataServiceTest {
     private AddressMasterDataServiceImpl addressMasterDataService;
 
     @BeforeEach
-    public void setup() {
+    void setup() {
         restTemplate = mock(RestTemplate.class);
         objectMapper = new ObjectMapper();
         userConfiguration = UserConfiguration.builder()
@@ -39,7 +39,7 @@ public class AddressMasterDataServiceTest {
 
     @Test
     @DisplayName("Should load allowed address types from UserConfiguration when MDMS is disabled")
-    public void testGetAllowedAddressTypes_Fallback() {
+    void testGetAllowedAddressTypes_Fallback() {
         Set<String> types = addressMasterDataService.getAllowedAddressTypes(new RequestInfo(), "pg.citya");
         assertNotNull(types);
         assertTrue(types.contains("PERMANENT"));
@@ -50,7 +50,7 @@ public class AddressMasterDataServiceTest {
 
     @Test
     @DisplayName("Should cache allowed address types and return cached instance on subsequent calls")
-    public void testAddressTypeCaching() {
+    void testAddressTypeCaching() {
         // Initial fetch populates cache
         Set<String> initialTypes = addressMasterDataService.getAllowedAddressTypes(new RequestInfo(), "pg.citya");
         assertNotNull(initialTypes);
@@ -67,7 +67,7 @@ public class AddressMasterDataServiceTest {
 
     @Test
     @DisplayName("Should manually clear and refresh cache on demand")
-    public void testClearAndRefreshCache() {
+    void testClearAndRefreshCache() {
         // Populate cache
         addressMasterDataService.getAllowedAddressTypes(new RequestInfo(), "pg.citya");
         assertFalse(addressMasterDataService.getCachedAddressTypes().isEmpty());
@@ -88,7 +88,7 @@ public class AddressMasterDataServiceTest {
 
     @Test
     @DisplayName("Should successfully validate valid configured address types")
-    public void testValidateAddressType_Valid() {
+    void testValidateAddressType_Valid() {
         assertDoesNotThrow(() ->
                 addressMasterDataService.validateAddressType(new RequestInfo(), "pg.citya", "PERMANENT")
         );
@@ -105,25 +105,27 @@ public class AddressMasterDataServiceTest {
 
     @Test
     @DisplayName("Should throw CustomException when address type is invalid")
-    public void testValidateAddressType_Invalid() {
+    void testValidateAddressType_Invalid() {
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                addressMasterDataService.validateAddressType(new RequestInfo(), "pg.citya", "INVALID_TYPE")
+                addressMasterDataService.validateAddressType(requestInfo, "pg.citya", "INVALID_TYPE")
         );
         assertEquals("INVALID_ADDRESS_TYPE", ex.getCode());
     }
 
     @Test
     @DisplayName("Should throw CustomException when address type is null or blank")
-    public void testValidateAddressType_NullOrBlank() {
+    void testValidateAddressType_NullOrBlank() {
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                addressMasterDataService.validateAddressType(new RequestInfo(), "pg.citya", "")
+                addressMasterDataService.validateAddressType(requestInfo, "pg.citya", "")
         );
         assertEquals("MANDATORY_FIELD_MISSING", ex.getCode());
     }
 
     @Test
     @DisplayName("Should throw CustomException when tenantId is blank and stateLevelTenantId is null")
-    public void testGetAllowedAddressTypes_NullTenantAndNullConfig_ThrowsException() {
+    void testGetAllowedAddressTypes_NullTenantAndNullConfig_ThrowsException() {
         UserConfiguration emptyConfig = UserConfiguration.builder()
                 .mdmsAddressTypeEnabled(false)
                 .allowedAddressTypes("PERMANENT,CORRESPONDENCE")
@@ -131,8 +133,9 @@ public class AddressMasterDataServiceTest {
                 .build();
         AddressMasterDataServiceImpl serviceWithNullConfig = new AddressMasterDataServiceImpl(restTemplate, objectMapper, emptyConfig);
 
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                serviceWithNullConfig.getAllowedAddressTypes(new RequestInfo(), null)
+                serviceWithNullConfig.getAllowedAddressTypes(requestInfo, null)
         );
         assertEquals("TENANT_ID_REQUIRED", ex.getCode());
         assertTrue(ex.getMessage().contains("state-level tenant ID is not configured"));

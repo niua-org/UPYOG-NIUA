@@ -1,6 +1,5 @@
 package org.egov.user.domain.service.profile;
 
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -105,9 +104,7 @@ public class ProfileServiceImpl implements ProfileService {
     private final AddressMasterDataService addressMasterDataService;
     private final AddressService addressService;
     private final UserDocumentService userDocumentService;
-    @Autowired(required = false)
-    @Setter
-    private UserConfiguration userConfiguration;
+    private final UserConfiguration userConfiguration;
 
     /**
      * Primary Spring-managed constructor injecting core repositories, validators, and modular address/document services.
@@ -131,25 +128,8 @@ public class ProfileServiceImpl implements ProfileService {
                               UserDocumentRepository userDocumentRepository,
                               @Autowired(required = false) AddressMasterDataService addressMasterDataService,
                               @Autowired(required = false) AddressService addressService,
-                              @Autowired(required = false) UserDocumentService userDocumentService) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, null);
-    }
-
-    /**
-     * Full constructor including optional userConfiguration for configurable state tenant resolution.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService,
-                              UserConfiguration userConfiguration) {
+                              @Autowired(required = false) UserDocumentService userDocumentService,
+                              @Autowired(required = false) UserConfiguration userConfiguration) {
         this.userRepository = userRepository;
         this.profileValidator = profileValidator;
         this.identityVerificationService = identityVerificationService;
@@ -180,7 +160,7 @@ public class ProfileServiceImpl implements ProfileService {
                               AddressRepository addressRepository,
                               UserDocumentRepository userDocumentRepository,
                               AddressMasterDataService addressMasterDataService) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, addressMasterDataService, null, null);
+        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, addressMasterDataService, null, null, null);
     }
 
     /**
@@ -199,7 +179,7 @@ public class ProfileServiceImpl implements ProfileService {
                               EncryptionDecryptionUtil encryptionDecryptionUtil,
                               AddressRepository addressRepository,
                               UserDocumentRepository userDocumentRepository) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, null, null, null);
+        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, null, null, null, null);
     }
 
     /**
@@ -233,9 +213,7 @@ public class ProfileServiceImpl implements ProfileService {
             }
         }
 
-        Boolean incomingIsVerified = request.getIsIdentityVerified() != null
-                ? request.getIsIdentityVerified()
-                : false;
+        Boolean incomingIsVerified = Boolean.TRUE.equals(request.getIsIdentityVerified());
 
         if (userType == UserType.CITIZEN) {
             // 1. Check if user already exists or if Aadhaar is linked to another citizen
@@ -333,9 +311,7 @@ public class ProfileServiceImpl implements ProfileService {
             addr.setUserId(savedUser.getId());
             addr.setUserUuid(savedUser.getUuid());
             addr.setLastModifiedBy(savedUser.getId());
-            String typeToValidate = StringUtils.isNotBlank(addr.getAddressType())
-                    ? addr.getAddressType()
-                    : (addr.getType() != null ? addr.getType().name() : null);
+            String typeToValidate = resolveAddressTypeForValidation(addr);
             if (addressMasterDataService != null && StringUtils.isNotBlank(typeToValidate)) {
                 addressMasterDataService.validateAddressType(request.getRequestInfo(), request.getTenantId(), typeToValidate);
             }
@@ -362,6 +338,8 @@ public class ProfileServiceImpl implements ProfileService {
                         if (addr.getAdditionalInfo() == null && p.getAdditionalInfo() != null) {
                             addr.setAdditionalInfo(p.getAdditionalInfo());
                         }
+                        // Fail before inactivating permanent address rows when additionalInfo is invalid
+                        addr.validateAdditionalInfo();
                         addressRepository.updateAddressV2(p.getId(), savedUser.getId(), UserConstants.ADDRESS_INACTIVE_STATUS);
                     }
                 }
@@ -509,7 +487,7 @@ public class ProfileServiceImpl implements ProfileService {
         }
 
         // 2. Provision lightweight citizen profile
-        String defaultName = StringUtils.isNotBlank(request.getName()) ? request.getName().trim() : "Citizen";
+        String defaultName = StringUtils.isNotBlank(request.getName()) ? request.getName().trim() : UserConstants.DEFAULT_CITIZEN_NAME;
         String username = !userRepository.isUserPresent(mobile, stateTenant, UserType.CITIZEN)
                 ? mobile
                 : mobile + "_" + UUID.randomUUID().toString().substring(0, 8);
@@ -554,7 +532,7 @@ public class ProfileServiceImpl implements ProfileService {
     @Override
     public User updateProfile(ProfileUpdateRequest request, boolean isInterServiceCall) {
         log.info("[PROFILE-SERVICE] Processing profile update. isResync: {}, interService: {}",
-                request != null ? request.getIsResync() : false, isInterServiceCall);
+                request != null && Boolean.TRUE.equals(request.getIsResync()), isInterServiceCall);
 
         if (request == null || request.getEffectiveProfile() == null) {
             throw new CustomException(UserConstants.ERROR_INVALID_UPDATE_REQUEST, UserConstants.MSG_UPDATE_BODY_NULL);
@@ -574,7 +552,7 @@ public class ProfileServiceImpl implements ProfileService {
         userToUpdate.setTenantId(rawExistingUser.getTenantId());
 
         String aadhaarToCheck = isResync
-                ? (StringUtils.isNotBlank(request.getAadhaarNumber()) ? request.getAadhaarNumber() : existingUser.getAadhaarNumber())
+                ? StringUtils.firstNonBlank(request.getAadhaarNumber(), existingUser.getAadhaarNumber())
                 : incoming.getAadhaarNumber();
         if (StringUtils.isNotBlank(aadhaarToCheck)) {
             validateAadhaarUniqueness(aadhaarToCheck, existingUser.getUuid(), existingUser.getTenantId());
@@ -607,11 +585,7 @@ public class ProfileServiceImpl implements ProfileService {
                 userToUpdate.setGender(eKyc.getGender());
             }
             String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(aadhaar);
-            String effectiveAadhaar = fullAadhaar != null
-                    ? fullAadhaar
-                    : (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null
-                        ? existingUser.getAadhaarNumber()
-                        : eKyc.getMaskedAadhaar());
+            String effectiveAadhaar = resolveEffectiveAadhaarForUpdate(fullAadhaar, existingUser, eKyc);
             if (StringUtils.isNotBlank(effectiveAadhaar)) {
                 userToUpdate.setAadhaarNumber(effectiveAadhaar);
             }
@@ -751,7 +725,7 @@ public class ProfileServiceImpl implements ProfileService {
                 .uuid(!CollectionUtils.isEmpty(targetUuids) ? targetUuids : null)
                 .mobileNumber(request.getMobileNumber())
                 .name(request.getName())
-                .active(request.getActive() != null ? request.getActive() : true)
+                .active(!Boolean.FALSE.equals(request.getActive()))
                 .type(UserType.CITIZEN)
                 .excludeAddressDetails(true)
                 .build();
@@ -812,7 +786,7 @@ public class ProfileServiceImpl implements ProfileService {
             try {
                 AddressSearchCriteria addrCriteria = AddressSearchCriteria.builder()
                         .uuid(user.getUuid())
-                        .status(Boolean.TRUE.equals(active) ? UserConstants.ADDRESS_ACTIVE_STATUS : (Boolean.FALSE.equals(active) ? UserConstants.ADDRESS_INACTIVE_STATUS : null))
+                        .status(resolveAddressStatusFilter(active))
                         .build();
 
                 List<Address> addresses = null;
@@ -826,11 +800,11 @@ public class ProfileServiceImpl implements ProfileService {
                     if (Boolean.TRUE.equals(active)) {
                         addresses = addresses.stream()
                                 .filter(a -> a.getStatus() == null || UserConstants.ADDRESS_ACTIVE_STATUS.equalsIgnoreCase(a.getStatus()))
-                                .collect(Collectors.toList());
+                                .toList();
                     } else if (Boolean.FALSE.equals(active)) {
                         addresses = addresses.stream()
                                 .filter(a -> UserConstants.ADDRESS_INACTIVE_STATUS.equalsIgnoreCase(a.getStatus()))
-                                .collect(Collectors.toList());
+                                .toList();
                     }
 
                     for (Address addr : addresses) {
@@ -850,8 +824,8 @@ public class ProfileServiceImpl implements ProfileService {
                     err.setDescription(e.getMessage());
                     errors.add(err);
                 } else {
-                    if (e instanceof CustomException) {
-                        throw (CustomException) e;
+                    if (e instanceof CustomException customException) {
+                        throw customException;
                     }
                     throw new CustomException("ADDRESS_ENRICHMENT_FAILED", "Failed to enrich address details for citizen profile search: " + e.getMessage());
                 }
@@ -877,11 +851,11 @@ public class ProfileServiceImpl implements ProfileService {
                     if (Boolean.TRUE.equals(active)) {
                         documents = documents.stream()
                                 .filter(d -> d.getActive() == null || Boolean.TRUE.equals(d.getActive()))
-                                .collect(Collectors.toList());
+                                .toList();
                     } else if (Boolean.FALSE.equals(active)) {
                         documents = documents.stream()
                                 .filter(d -> Boolean.FALSE.equals(d.getActive()))
-                                .collect(Collectors.toList());
+                                .toList();
                     }
 
                     for (UserDocument doc : documents) {
@@ -901,8 +875,8 @@ public class ProfileServiceImpl implements ProfileService {
                     err.setDescription(e.getMessage());
                     errors.add(err);
                 } else {
-                    if (e instanceof CustomException) {
-                        throw (CustomException) e;
+                    if (e instanceof CustomException customException) {
+                        throw customException;
                     }
                     throw new CustomException("DOCUMENT_ENRICHMENT_FAILED", "Failed to enrich document proofs for citizen profile search: " + e.getMessage());
                 }
@@ -964,11 +938,7 @@ public class ProfileServiceImpl implements ProfileService {
             userToUpdate.setGender(eKyc.getGender());
         }
         String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(request.getAadhaarNumber());
-        String effectiveAadhaar = fullAadhaar != null
-                ? fullAadhaar
-                : (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null
-                    ? existingUser.getAadhaarNumber()
-                    : eKyc.getMaskedAadhaar());
+        String effectiveAadhaar = resolveEffectiveAadhaarForUpdate(fullAadhaar, existingUser, eKyc);
         if (StringUtils.isNotBlank(effectiveAadhaar)) {
             userToUpdate.setAadhaarNumber(effectiveAadhaar);
         }
@@ -1608,16 +1578,12 @@ public class ProfileServiceImpl implements ProfileService {
             existingUser.setLastResyncDate(new Date());
             existingUser.setLastLoginMethod(AuthType.AADHAAR_NUMBER.name());
 
-            String effectiveAadhaar = fullAadhaar != null
-                    ? fullAadhaar
-                    : (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null
-                        ? existingUser.getAadhaarNumber()
-                        : eKyc.getMaskedAadhaar());
+            String effectiveAadhaar = resolveEffectiveAadhaarForUpdate(fullAadhaar, existingUser, eKyc);
             if (StringUtils.isNotBlank(effectiveAadhaar)) {
-                // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
+                // Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
                 existingUser.setAadhaarNumber(effectiveAadhaar);
             }
-            if (StringUtils.isNotBlank(eKyc.getName()) && ("Citizen".equalsIgnoreCase(existingUser.getName()) || StringUtils.isBlank(existingUser.getName()))) {
+            if (StringUtils.isNotBlank(eKyc.getName()) && (UserConstants.DEFAULT_CITIZEN_NAME.equalsIgnoreCase(existingUser.getName()) || StringUtils.isBlank(existingUser.getName()))) {
                 existingUser.setName(eKyc.getName());
             }
             if (existingUser.getDob() == null && eKyc.getDob() != null) {
@@ -1862,7 +1828,7 @@ public class ProfileServiceImpl implements ProfileService {
         existingUser.setLastLoginMethod(AuthType.AADHAAR_NUMBER.name());
 
         if (StringUtils.isNotBlank(fullAadhaarTwelve)) {
-            // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
+            // Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
             existingUser.setAadhaarNumber(fullAadhaarTwelve);
         }
         if (StringUtils.isNotBlank(eKyc.getName())) {
@@ -1886,7 +1852,7 @@ public class ProfileServiceImpl implements ProfileService {
         if (StringUtils.isNotBlank(requestName)) {
             return requestName;
         }
-        return "Citizen";
+        return UserConstants.DEFAULT_CITIZEN_NAME;
     }
 
     /**
@@ -2025,7 +1991,7 @@ public class ProfileServiceImpl implements ProfileService {
             throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
 
-        // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
+        // Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
         existingUser.setAadhaarNumber(normalized);
         existingUser.setIsIdentityVerified(true);
         existingUser.setIdentityVerifiedDate(new Date());
@@ -2073,5 +2039,36 @@ public class ProfileServiceImpl implements ProfileService {
                 .msgId(requestInfo != null ? requestInfo.getMsgId() : null)
                 .status(status)
                 .build();
+    }
+
+    private static String resolveAddressTypeForValidation(Address addr) {
+        if (StringUtils.isNotBlank(addr.getAddressType())) {
+            return addr.getAddressType();
+        }
+        if (addr.getType() != null) {
+            return addr.getType().name();
+        }
+        return null;
+    }
+
+    private static String resolveAddressStatusFilter(Boolean active) {
+        if (Boolean.TRUE.equals(active)) {
+            return UserConstants.ADDRESS_ACTIVE_STATUS;
+        }
+        if (Boolean.FALSE.equals(active)) {
+            return UserConstants.ADDRESS_INACTIVE_STATUS;
+        }
+        return null;
+    }
+
+    private String resolveEffectiveAadhaarForUpdate(String normalizedFullAadhaar, User existingUser,
+                                                      VerifiedAadhaarDemographics eKyc) {
+        if (normalizedFullAadhaar != null) {
+            return normalizedFullAadhaar;
+        }
+        if (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null) {
+            return existingUser.getAadhaarNumber();
+        }
+        return eKyc.getMaskedAadhaar();
     }
 }

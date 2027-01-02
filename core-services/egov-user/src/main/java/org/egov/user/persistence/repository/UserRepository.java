@@ -35,7 +35,6 @@ import java.util.stream.Collectors;
 
 import static java.util.Objects.isNull;
 import static org.egov.user.repository.builder.UserTypeQueryBuilder.*;
-import static org.springframework.util.StringUtils.isEmpty;
 
 /**
  * Repository layer managing persistence operations for {@link User} entities in the {@code eg_user} database table.
@@ -58,6 +57,11 @@ import static org.springframework.util.StringUtils.isEmpty;
 @Repository
 @Slf4j
 public class UserRepository {
+
+    private static final String COL_USER_UUID = "user_uuid";
+    private static final String COL_GENDER = "gender";
+    private static final String COL_BLOODGROUP = "bloodgroup";
+    private static final String COL_GUARDIAN_RELATION = "guardianrelation";
 
     private AddressRepository addressRepository;
     private AuditRepository auditRepository;
@@ -156,7 +160,7 @@ public class UserRepository {
         final List<Object> preparedStatementValues = new ArrayList<>();
         boolean RoleSearchHappend = false;
         List<Long> userIds = new ArrayList<>();
-        if (!isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
+        if (!CollectionUtils.isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
         	log.info("User with role if condition");
             userIds = findUsersWithRole(userSearch);
             RoleSearchHappend = true;
@@ -167,7 +171,7 @@ public class UserRepository {
                 if (CollectionUtils.isEmpty(userSearch.getId()))
                     userSearch.setId(userIds);
                 else {
-                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).collect(Collectors.toList()));
+                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).toList());
                     if (CollectionUtils.isEmpty(userSearch.getId()))
                         return users;
                 }
@@ -183,7 +187,7 @@ public class UserRepository {
         log.info("User search Criteria - UUID: {}, tenantId: {}, active: {}",
                  userSearch.getUuid(), userSearch.getTenantId(), userSearch.getActive());
 
-        users = jdbcTemplate.query(queryStr, preparedStatementValues.toArray(), userResultSetExtractor);
+        users = jdbcTemplate.query(queryStr, userResultSetExtractor, preparedStatementValues.toArray());
         enrichRoles(users);
 
         return users;
@@ -202,7 +206,7 @@ public class UserRepository {
         String queryStr = userTypeQueryBuilder.getQueryUserRoleSearch(userSearch, preparedStatementValues);
         log.debug(queryStr);
 
-        usersIds = jdbcTemplate.queryForList(queryStr, preparedStatementValues.toArray(), Long.class);
+        usersIds = jdbcTemplate.queryForList(queryStr, Long.class, preparedStatementValues.toArray());
 
         return usersIds;
     }
@@ -220,14 +224,14 @@ public class UserRepository {
 
         String query = USER_PRESENT_BY_USERNAME_AND_TENANT_SQL;
 
-        final Map<String, Object> parametersMap = new HashMap<String, Object>();
+        final Map<String, Object> parametersMap = new HashMap<>();
         parametersMap.put("userName", userName);
         parametersMap.put("tenantId", tenantId);
         parametersMap.put("userType", userType.toString());
 
-        int count = namedParameterJdbcTemplate.queryForObject(query, parametersMap, Integer.class);
+        Integer count = namedParameterJdbcTemplate.queryForObject(query, parametersMap, Integer.class);
 
-        return count > 0;
+        return count != null && count > 0;
     }
 
     /**
@@ -276,160 +280,9 @@ public class UserRepository {
      */
     public void update(final User user, User oldUser, long userId, String uuid) {
 
-
-        Map<String, Object> updateuserInputs = new HashMap<>();
-
-        Long targetId = (oldUser != null && oldUser.getId() != null) ? oldUser.getId() : (user != null ? user.getId() : null);
-        String targetUuid = (oldUser != null && oldUser.getUuid() != null) ? oldUser.getUuid() : (user != null ? user.getUuid() : null);
-
-        updateuserInputs.put("id", targetId != null ? targetId : -1L);
-        updateuserInputs.put("uuid", targetUuid != null ? targetUuid : "");
-        updateuserInputs.put("username", oldUser.getUsername());
-        updateuserInputs.put("type", oldUser.getType().toString());
-        updateuserInputs.put("tenantid", oldUser.getTenantId());
-        updateuserInputs.put("AadhaarNumber", user.getAadhaarNumber());
-
-        if (isNull(user.getAccountLocked()))
-            updateuserInputs.put("AccountLocked", oldUser.getAccountLocked());
-        else
-            updateuserInputs.put("AccountLocked", user.getAccountLocked());
-
-        if (isNull(user.getAccountLockedDate()))
-            updateuserInputs.put("AccountLockedDate", oldUser.getAccountLockedDate());
-        else
-            updateuserInputs.put("AccountLockedDate", user.getAccountLockedDate());
-
-        updateuserInputs.put("Active", user.getActive());
-        updateuserInputs.put("AltContactNumber", user.getAltContactNumber());
-
-        List<Enum> bloodGroupEnumValues = Arrays.asList(BloodGroup.values());
-        if (user.getBloodGroup() != null) {
-            if (bloodGroupEnumValues.contains(user.getBloodGroup()))
-                updateuserInputs.put("BloodGroup", user.getBloodGroup().toString());
-            else
-                updateuserInputs.put("BloodGroup", "");
-        }
-        else if (oldUser != null && oldUser.getBloodGroup() != null) {
-            if (bloodGroupEnumValues.contains(oldUser.getBloodGroup()))
-                updateuserInputs.put("BloodGroup", oldUser.getBloodGroup().toString());
-            else
-                updateuserInputs.put("BloodGroup", "");
-        }
-        else {
-            updateuserInputs.put("BloodGroup", "");
-        }
-
-        if (user.getDob() != null) {
-            updateuserInputs.put("Dob", user.getDob());
-        } else {
-            updateuserInputs.put("Dob", oldUser.getDob());
-        }
-        updateuserInputs.put("EmailId", user.getEmailId());
-
-        if (user.getGender() != null) {
-            if (Gender.FEMALE.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 1);
-            } else if (Gender.MALE.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 2);
-            } else if (Gender.OTHERS.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 3);
-            } else if (Gender.TRANSGENDER.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 4); 
-            } else {
-                updateuserInputs.put("Gender", 0);
-            }
-        } else {
-            updateuserInputs.put("Gender", 0);
-        }
-        updateuserInputs.put("Guardian", user.getGuardian());
-
-        List<Enum> enumValues = Arrays.asList(GuardianRelation.values());
-        if (user.getGuardianRelation() != null) {
-            if(enumValues.contains(user.getGuardianRelation()))
-                updateuserInputs.put("GuardianRelation", user.getGuardianRelation().toString());
-            else {
-                updateuserInputs.put("GuardianRelation", "");
-            }
-            
-        } else {
-            updateuserInputs.put("GuardianRelation", "");
-        }
-        updateuserInputs.put("IdentificationMark", user.getIdentificationMark());
-        updateuserInputs.put("Locale", user.getLocale());
-        if (null != user.getMobileNumber())
-            updateuserInputs.put("MobileNumber", user.getMobileNumber());
-        else
-            updateuserInputs.put("MobileNumber", oldUser.getMobileNumber());
-        updateuserInputs.put("Name", user.getName());
-        updateuserInputs.put("Pan", user.getPan());
-
-        if (!isEmpty(user.getPassword()))
-            updateuserInputs.put("Password", user.getPassword());
-        else
-            updateuserInputs.put("Password", oldUser.getPassword());
-
-        if (oldUser != null && user.getPhoto() != null && user.getPhoto().contains("http"))
-            updateuserInputs.put("Photo", oldUser.getPhoto());
-        else
-            updateuserInputs.put("Photo", user.getPhoto());
-
-        if (null != user.getPasswordExpiryDate())
-            updateuserInputs.put("PasswordExpiryDate", user.getPasswordExpiryDate());
-        else
-            updateuserInputs.put("PasswordExpiryDate", oldUser.getPasswordExpiryDate());
-        updateuserInputs.put("Salutation", user.getSalutation());
-        updateuserInputs.put("Signature", user.getSignature());
-        updateuserInputs.put("Title", user.getTitle());
-        updateuserInputs.put("DigilockerID",user.getDigilockerid());
-
-            List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
-            if (user.getType() != null) {
-                if (userTypeEnumValues.contains(user.getType()))
-                    updateuserInputs.put("Type", user.getType().toString());
-                else {
-                    updateuserInputs.put("Type", "");
-                }
-            } else {
-                updateuserInputs.put("Type", oldUser.getType().toString());
-            }
-
-
-        updateuserInputs.put("alternatemobilenumber", user.getAlternateMobileNumber());
-
-        updateuserInputs.put("FatherName", user.getFatherName() != null ? user.getFatherName() : (oldUser != null ? oldUser.getFatherName() : null));
-        updateuserInputs.put("MotherName", user.getMotherName() != null ? user.getMotherName() : (oldUser != null ? oldUser.getMotherName() : null));
-        updateuserInputs.put("SpouseName", user.getSpouseName() != null ? user.getSpouseName() : (oldUser != null ? oldUser.getSpouseName() : null));
-        updateuserInputs.put("Caste", user.getCaste() != null ? user.getCaste() : (oldUser != null ? oldUser.getCaste() : null));
-        updateuserInputs.put("IsSpeciallyAbled", user.getIsSpeciallyAbled() != null ? user.getIsSpeciallyAbled() : (oldUser != null ? oldUser.getIsSpeciallyAbled() : false));
-        boolean isIdentityAuthSource = user.getIdentityVerifiedSource() != null &&
-                (UserConstants.IDENTITY_SOURCE_AADHAAR.equalsIgnoreCase(user.getIdentityVerifiedSource())
-                        || UserConstants.IDENTITY_SOURCE_DIGILOCKER.equalsIgnoreCase(user.getIdentityVerifiedSource())
-                        || UserConstants.IDENTITY_SOURCE_FAMILY_ID.equalsIgnoreCase(user.getIdentityVerifiedSource()));
-
-        Boolean effectiveVerified = (oldUser != null && oldUser.getIsIdentityVerified() != null)
-                ? (isIdentityAuthSource && user.getIsIdentityVerified() != null ? user.getIsIdentityVerified() : oldUser.getIsIdentityVerified())
-                : (isIdentityAuthSource && user.getIsIdentityVerified() != null ? user.getIsIdentityVerified() : false);
-
-        Date effectiveVerifiedDate = (oldUser != null && oldUser.getIdentityVerifiedDate() != null)
-                ? (isIdentityAuthSource && user.getIdentityVerifiedDate() != null ? user.getIdentityVerifiedDate() : oldUser.getIdentityVerifiedDate())
-                : (isIdentityAuthSource && user.getIdentityVerifiedDate() != null ? user.getIdentityVerifiedDate() : null);
-
-        String effectiveVerifiedSource = (oldUser != null && oldUser.getIdentityVerifiedSource() != null)
-                ? (isIdentityAuthSource && user.getIdentityVerifiedSource() != null ? user.getIdentityVerifiedSource() : oldUser.getIdentityVerifiedSource())
-                : (isIdentityAuthSource && user.getIdentityVerifiedSource() != null ? user.getIdentityVerifiedSource() : null);
-
-        updateuserInputs.put("IsIdentityVerified", effectiveVerified);
-        updateuserInputs.put("IdentityVerifiedDate", effectiveVerifiedDate);
-        updateuserInputs.put("IdentityVerifiedSource", effectiveVerifiedSource);
-        updateuserInputs.put("LastResyncDate", user.getLastResyncDate() != null ? user.getLastResyncDate() : (oldUser != null ? oldUser.getLastResyncDate() : null));
-
-        int currentEditCount = (oldUser != null && oldUser.getEdittedCount() != null) ? oldUser.getEdittedCount() : 0;
-        int nextEditCount = user.getEdittedCount() != null ? user.getEdittedCount() : (currentEditCount + 1);
-        updateuserInputs.put("EdittedCount", nextEditCount);
-        updateuserInputs.put("LastLoginMethod", user.getLastLoginMethod() != null ? user.getLastLoginMethod() : (oldUser != null ? oldUser.getLastLoginMethod() : null));
-
-        updateuserInputs.put("LastModifiedDate", new Date());
-        updateuserInputs.put("LastModifiedBy", userId );
+        Map<String, Object> updateuserInputs = UserUpdateInputsBuilder.build(user, oldUser, userId, true);
+        Long targetId = UserUpdateInputsBuilder.resolveTargetId(user, oldUser);
+        String targetUuid = UserUpdateInputsBuilder.resolveTargetUuid(user, oldUser);
         if(user.isDigilockerRegistration()) {
             namedParameterJdbcTemplate.update(UPDATE_DIGILOCKER_ID_SQL, updateuserInputs);
         }else {
@@ -464,17 +317,9 @@ public class UserRepository {
      * @return list of matching {@link FailedLoginAttempt} records
      */
     public List<FailedLoginAttempt> fetchFailedAttemptsByUserAndTime(String uuid, long attemptStartDate) {
-        Map<String, Object> params = new HashMap<String, Object>();
-        params.put("user_uuid", uuid);
+        Map<String, Object> params = new HashMap<>();
+        params.put(COL_USER_UUID, uuid);
         params.put("attempt_date", attemptStartDate);
-
-//		RowMapper<FailedLoginAttempt> rowMapper = (rs, rowNum) -> {
-//			FailedLoginAttempt failedLoginAttempt = new FailedLoginAttempt();
-//			failedLoginAttempt.setUserUuid(rs.getString("user_uuid"));
-//			failedLoginAttempt.setIp(rs.getString("ip"));
-//			failedLoginAttempt.setAttemptDate(rs.getLong("attempt_date"));
-//			return failedLoginAttempt;
-//		};
 
         return namedParameterJdbcTemplate.query(SELECT_FAILED_ATTEMPTS_BY_USER_SQL, params,
                 new BeanPropertyRowMapper<>(FailedLoginAttempt.class));
@@ -489,7 +334,7 @@ public class UserRepository {
      */
     public FailedLoginAttempt insertFailedLoginAttempt(FailedLoginAttempt failedLoginAttempt) {
         Map<String, Object> inputs = new HashMap<>();
-        inputs.put("user_uuid", failedLoginAttempt.getUserUuid());
+        inputs.put(COL_USER_UUID, failedLoginAttempt.getUserUuid());
         inputs.put("ip", failedLoginAttempt.getIp());
         inputs.put("attempt_date", failedLoginAttempt.getAttemptDate());
         inputs.put("active", failedLoginAttempt.isActive());
@@ -507,7 +352,7 @@ public class UserRepository {
     public void resetFailedLoginAttemptsForUser(String uuid) {
 
         namedParameterJdbcTemplate.update(UserTypeQueryBuilder.UPDATE_FAILED_ATTEMPTS_SQL,
-                Collections.singletonMap("user_uuid", uuid));
+                Collections.singletonMap(COL_USER_UUID, uuid));
     }
 
 
@@ -533,26 +378,12 @@ public class UserRepository {
      * @throws CustomException if any assigned role code is missing from MDMS
      */
     private void validateAndEnrichRoles(List<User> users) {
-
-        if (users.isEmpty())
+        if (users.isEmpty()) {
             return;
-
+        }
         Map<String, Role> roleCodeMap = fetchRolesFromMdms(users);
-
         for (User user : users) {
-            if (!isNull(user.getRoles())) {
-                for (Role role : user.getRoles()) {
-                    if (roleCodeMap.containsKey(role.getCode())) {
-                        role.setDescription(roleCodeMap.get(role.getCode()).getDescription());
-                        role.setName(roleCodeMap.get(role.getCode()).getName());
-                        if (isNull(role.getTenantId()))
-                            role.setTenantId(user.getTenantId());
-                    } else {
-                        log.error("Role : {} is invalid", role);
-                        throw new CustomException("INVALID_ROLE", "Unable to validate role from MDMS");
-                    }
-                }
-            }
+            validateAndEnrichUserRoles(user, roleCodeMap, true);
         }
     }
 
@@ -563,38 +394,62 @@ public class UserRepository {
      */
     private void enrichRoles(List<User> users) {
         log.info("enrichRoles called with {} users", users.size());
-
-        if (users.isEmpty())
+        if (users.isEmpty()) {
             return;
+        }
+        logUserRolesBeforeEnrichment(users);
+        Map<String, Role> roleCodeMap = fetchRolesFromMdms(users);
+        log.info("enrichRoles - fetched {} role definitions from MDMS", roleCodeMap.size());
+        for (User user : users) {
+            enrichUserRolesFromMdms(user, roleCodeMap, false);
+        }
+    }
 
+    private void logUserRolesBeforeEnrichment(List<User> users) {
         for (User user : users) {
             log.info("enrichRoles - User {} (UUID: {}) has {} roles before enrichment",
                     user.getId(), user.getUuid(), user.getRoles() != null ? user.getRoles().size() : 0);
-            if (user.getRoles() != null) {
-                for (Role role : user.getRoles()) {
-                    log.info("  - Role: code={}, tenantId={}, name={}", role.getCode(), role.getTenantId(), role.getName());
-                }
+            if (user.getRoles() == null) {
+                continue;
+            }
+            for (Role role : user.getRoles()) {
+                log.info("  - Role: code={}, tenantId={}, name={}", role.getCode(), role.getTenantId(), role.getName());
             }
         }
+    }
 
-        Map<String, Role> roleCodeMap = fetchRolesFromMdms(users);
-        log.info("enrichRoles - fetched {} role definitions from MDMS", roleCodeMap.size());
-
-        for (User user : users) {
-            if (!isNull(user.getRoles())) {
-                for (Role role : user.getRoles()) {
-                    if (roleCodeMap.containsKey(role.getCode())) {
-                        log.debug("Enriching role {} with name and description", role.getCode());
-                        role.setDescription(roleCodeMap.get(role.getCode()).getDescription());
-                        role.setName(roleCodeMap.get(role.getCode()).getName());
-                    } else {
-                        log.warn("Role code {} not found in MDMS", role.getCode());
-                    }
-                }
-            } else {
+    private void validateAndEnrichUserRoles(User user, Map<String, Role> roleCodeMap, boolean strictValidation) {
+        if (isNull(user.getRoles())) {
+            if (!strictValidation) {
                 log.warn("User {} (UUID: {}) has null roles", user.getId(), user.getUuid());
             }
+            return;
         }
+        for (Role role : user.getRoles()) {
+            Role mdmsRole = roleCodeMap.get(role.getCode());
+            if (mdmsRole == null) {
+                if (strictValidation) {
+                    log.error("Role : {} is invalid", role);
+                    throw new CustomException("INVALID_ROLE", "Unable to validate role from MDMS");
+                }
+                log.warn("Role code {} not found in MDMS", role.getCode());
+                continue;
+            }
+            applyMdmsRoleMetadata(role, mdmsRole);
+            if (isNull(role.getTenantId())) {
+                role.setTenantId(user.getTenantId());
+            }
+        }
+    }
+
+    private void enrichUserRolesFromMdms(User user, Map<String, Role> roleCodeMap, boolean strictValidation) {
+        validateAndEnrichUserRoles(user, roleCodeMap, strictValidation);
+    }
+
+    private void applyMdmsRoleMetadata(Role role, Role mdmsRole) {
+        log.debug("Enriching role {} with name and description", role.getCode());
+        role.setDescription(mdmsRole.getDescription());
+        role.setName(mdmsRole.getName());
     }
 
     /**
@@ -656,9 +511,29 @@ public class UserRepository {
      * @return
      */
     private User save(User entityUser) {
+        Map<String, Object> userInputs = buildUserInsertInputs(entityUser);
+        namedParameterJdbcTemplate.update(INSERT_USER_SQL, userInputs);
+        return entityUser;
+    }
 
-        Map<String, Object> userInputs = new HashMap<String, Object>();
+    private Map<String, Object> buildUserInsertInputs(User entityUser) {
+        Map<String, Object> userInputs = new HashMap<>();
+        putBasicUserInsertFields(userInputs, entityUser);
+        userInputs.put(COL_GENDER, resolveGenderInsertCode(entityUser.getGender()));
+        userInputs.put("pan", entityUser.getPan());
+        userInputs.put("aadhaarnumber", entityUser.getAadhaarNumber());
+        userInputs.put("type", resolveEnumInsertValue(entityUser.getType(), Arrays.asList(UserType.values())));
+        userInputs.put("guardian", entityUser.getGuardian());
+        userInputs.put(COL_GUARDIAN_RELATION,
+                resolveEnumInsertValue(entityUser.getGuardianRelation(), Arrays.asList(GuardianRelation.values())));
+        userInputs.put("signature", entityUser.getSignature());
+        userInputs.put("accountlocked", entityUser.getAccountLocked());
+        userInputs.put(COL_BLOODGROUP, resolveEnumInsertValue(entityUser.getBloodGroup(), Arrays.asList(BloodGroup.values())));
+        putExtendedUserInsertFields(userInputs, entityUser);
+        return userInputs;
+    }
 
+    private void putBasicUserInsertFields(Map<String, Object> userInputs, User entityUser) {
         userInputs.put("id", entityUser.getId());
         userInputs.put("uuid", entityUser.getUuid());
         userInputs.put("digilockerid", entityUser.getDigilockerid());
@@ -674,62 +549,9 @@ public class UserRepository {
         userInputs.put("emailid", entityUser.getEmailId());
         userInputs.put("active", entityUser.getActive());
         userInputs.put("name", entityUser.getName());
+    }
 
-        if (Gender.FEMALE.equals(entityUser.getGender())) {
-            userInputs.put("gender", 1);
-        } else if (Gender.MALE.equals(entityUser.getGender())) {
-            userInputs.put("gender", 2);
-        } else if (Gender.OTHERS.equals(entityUser.getGender())) {
-            userInputs.put("gender", 3);
-        } else if (Gender.TRANSGENDER.equals(entityUser.getGender())) {
-            userInputs.put("gender", 4);
-        } else {
-            userInputs.put("gender", 0);
-        }
-
-        userInputs.put("pan", entityUser.getPan());
-        userInputs.put("aadhaarnumber", entityUser.getAadhaarNumber());
-
-        List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
-        if (entityUser.getType() != null) {
-            if (userTypeEnumValues.contains(entityUser.getType()))
-                userInputs.put("type", entityUser.getType().toString());
-            else {
-                userInputs.put("type", "");
-            }
-        }
-        else {
-            userInputs.put("type", "");
-        }
-
-        List<Enum> enumValues = Arrays.asList(GuardianRelation.values());
-        userInputs.put("guardian", entityUser.getGuardian());
-        if (entityUser.getGuardianRelation() != null) {
-            if (enumValues.contains(entityUser.getGuardianRelation()))
-                userInputs.put("guardianrelation", entityUser.getGuardianRelation().toString());
-            else {
-                userInputs.put("guardianrelation", "");
-            }
-        }
-        else {
-            userInputs.put("guardianrelation", "");
-        }
-        userInputs.put("signature", entityUser.getSignature());
-        userInputs.put("accountlocked", entityUser.getAccountLocked());
-
-
-        List<Enum> bloodGroupEnumValues = Arrays.asList(BloodGroup.values());
-        if(entityUser.getBloodGroup() != null){
-            if (bloodGroupEnumValues.contains(entityUser.getBloodGroup()))
-                userInputs.put("bloodgroup", entityUser.getBloodGroup().toString());
-            else {
-                userInputs.put("bloodgroup", "");
-            }
-        }
-        else {
-            userInputs.put("bloodgroup", "");
-        }
-
+    private void putExtendedUserInsertFields(Map<String, Object> userInputs, User entityUser) {
         userInputs.put("photo", entityUser.getPhoto());
         userInputs.put("identificationmark", entityUser.getIdentificationMark());
         userInputs.put("createddate", entityUser.getCreatedDate());
@@ -737,21 +559,40 @@ public class UserRepository {
         userInputs.put("createdby", entityUser.getLoggedInUserId());
         userInputs.put("lastmodifiedby", entityUser.getLoggedInUserId());
         userInputs.put("alternatemobilenumber", entityUser.getAlternateMobileNumber());
-
         userInputs.put("father_name", entityUser.getFatherName());
         userInputs.put("mother_name", entityUser.getMotherName());
         userInputs.put("spouse_name", entityUser.getSpouseName());
         userInputs.put("caste", entityUser.getCaste());
-        userInputs.put("is_specially_abled", entityUser.getIsSpeciallyAbled() != null ? entityUser.getIsSpeciallyAbled() : false);
-        userInputs.put("is_identity_verified", entityUser.getIsIdentityVerified() != null ? entityUser.getIsIdentityVerified() : false);
+        userInputs.put("is_specially_abled", Boolean.TRUE.equals(entityUser.getIsSpeciallyAbled()));
+        userInputs.put("is_identity_verified", Boolean.TRUE.equals(entityUser.getIsIdentityVerified()));
         userInputs.put("identity_verified_date", entityUser.getIdentityVerifiedDate());
         userInputs.put("identity_verified_source", entityUser.getIdentityVerifiedSource());
         userInputs.put("last_resync_date", entityUser.getLastResyncDate());
         userInputs.put("editted_count", entityUser.getEdittedCount() != null ? entityUser.getEdittedCount() : 0);
         userInputs.put("last_login_method", entityUser.getLastLoginMethod());
+    }
 
-        namedParameterJdbcTemplate.update(INSERT_USER_SQL, userInputs);
-        return entityUser;
+    private int resolveGenderInsertCode(Gender gender) {
+        if (Gender.FEMALE.equals(gender)) {
+            return 1;
+        }
+        if (Gender.MALE.equals(gender)) {
+            return 2;
+        }
+        if (Gender.OTHERS.equals(gender)) {
+            return 3;
+        }
+        if (Gender.TRANSGENDER.equals(gender)) {
+            return 4;
+        }
+        return 0;
+    }
+
+    private String resolveEnumInsertValue(Enum<?> value, List<Enum> allowedValues) {
+        if (value == null) {
+            return "";
+        }
+        return allowedValues.contains(value) ? value.toString() : "";
     }
 
     /**
@@ -786,7 +627,7 @@ public class UserRepository {
      * @param user
      */
     private void updateRoles(User user) {
-        Map<String, Object> roleInputs = new HashMap<String, Object>();
+        Map<String, Object> roleInputs = new HashMap<>();
         roleInputs.put("user_id", user.getId());
         roleInputs.put("user_tenantid", user.getTenantId());
         namedParameterJdbcTemplate.update(RoleQueryBuilder.DELETE_USER_ROLES, roleInputs);
@@ -885,159 +726,9 @@ public class UserRepository {
      */
     public void updateV2(final User user, User oldUser, long userId, String uuid) {
 
-
-        Map<String, Object> updateuserInputs = new HashMap<>();
-
-        Long targetId = (oldUser != null && oldUser.getId() != null) ? oldUser.getId() : (user != null ? user.getId() : null);
-        String targetUuid = (oldUser != null && oldUser.getUuid() != null) ? oldUser.getUuid() : (user != null ? user.getUuid() : null);
-
-        updateuserInputs.put("id", targetId != null ? targetId : -1L);
-        updateuserInputs.put("uuid", targetUuid != null ? targetUuid : "");
-        updateuserInputs.put("username", oldUser.getUsername());
-        updateuserInputs.put("type", oldUser.getType().toString());
-        updateuserInputs.put("tenantid", oldUser.getTenantId());
-        updateuserInputs.put("AadhaarNumber", user.getAadhaarNumber());
-
-        if (isNull(user.getAccountLocked()))
-            updateuserInputs.put("AccountLocked", oldUser.getAccountLocked());
-        else
-            updateuserInputs.put("AccountLocked", user.getAccountLocked());
-
-        if (isNull(user.getAccountLockedDate()))
-            updateuserInputs.put("AccountLockedDate", oldUser.getAccountLockedDate());
-        else
-            updateuserInputs.put("AccountLockedDate", user.getAccountLockedDate());
-
-        updateuserInputs.put("Active", user.getActive());
-        updateuserInputs.put("AltContactNumber", user.getAltContactNumber());
-
-        List<Enum> bloodGroupEnumValues = Arrays.asList(BloodGroup.values());
-        if (user.getBloodGroup() != null) {
-            if (bloodGroupEnumValues.contains(user.getBloodGroup()))
-                updateuserInputs.put("BloodGroup", user.getBloodGroup().toString());
-            else
-                updateuserInputs.put("BloodGroup", "");
-        }
-        else if (oldUser != null && oldUser.getBloodGroup() != null) {
-            if (bloodGroupEnumValues.contains(oldUser.getBloodGroup()))
-                updateuserInputs.put("BloodGroup", oldUser.getBloodGroup().toString());
-            else
-                updateuserInputs.put("BloodGroup", "");
-        }
-        else {
-            updateuserInputs.put("BloodGroup", "");
-        }
-
-        if (user.getDob() != null) {
-            updateuserInputs.put("Dob", user.getDob());
-        } else {
-            updateuserInputs.put("Dob", oldUser.getDob());
-        }
-        updateuserInputs.put("EmailId", user.getEmailId());
-
-        if (user.getGender() != null) {
-            if (Gender.FEMALE.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 1);
-            } else if (Gender.MALE.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 2);
-            } else if (Gender.OTHERS.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 3);
-            } else if (Gender.TRANSGENDER.toString().equals(user.getGender().toString())) {
-                updateuserInputs.put("Gender", 4);
-            } else {
-                updateuserInputs.put("Gender", 0);
-            }
-        } else {
-            updateuserInputs.put("Gender", 0);
-        }
-        updateuserInputs.put("Guardian", user.getGuardian());
-
-        List<Enum> enumValues = Arrays.asList(GuardianRelation.values());
-        if (user.getGuardianRelation() != null) {
-            if(enumValues.contains(user.getGuardianRelation()))
-                updateuserInputs.put("GuardianRelation", user.getGuardianRelation().toString());
-            else {
-                updateuserInputs.put("GuardianRelation", "");
-            }
-
-        } else {
-            updateuserInputs.put("GuardianRelation", "");
-        }
-        updateuserInputs.put("IdentificationMark", user.getIdentificationMark());
-        updateuserInputs.put("Locale", user.getLocale());
-        if (null != user.getMobileNumber())
-            updateuserInputs.put("MobileNumber", user.getMobileNumber());
-        else
-            updateuserInputs.put("MobileNumber", oldUser.getMobileNumber());
-        updateuserInputs.put("Name", user.getName());
-        updateuserInputs.put("Pan", user.getPan());
-
-        if (!isEmpty(user.getPassword()))
-            updateuserInputs.put("Password", user.getPassword());
-        else
-            updateuserInputs.put("Password", oldUser.getPassword());
-
-        if (oldUser != null && user.getPhoto() != null && user.getPhoto().contains("http"))
-            updateuserInputs.put("Photo", oldUser.getPhoto());
-        else
-            updateuserInputs.put("Photo", user.getPhoto());
-
-        if (null != user.getPasswordExpiryDate())
-            updateuserInputs.put("PasswordExpiryDate", user.getPasswordExpiryDate());
-        else
-            updateuserInputs.put("PasswordExpiryDate", oldUser.getPasswordExpiryDate());
-        updateuserInputs.put("Salutation", user.getSalutation());
-        updateuserInputs.put("Signature", user.getSignature());
-        updateuserInputs.put("Title", user.getTitle());
-        updateuserInputs.put("DigilockerID", user.getDigilockerid());
-
-        List<Enum> userTypeEnumValues = Arrays.asList(UserType.values());
-        if (user.getType() != null) {
-            if (userTypeEnumValues.contains(user.getType()))
-                updateuserInputs.put("Type", user.getType().toString());
-            else {
-                updateuserInputs.put("Type", "");
-            }
-        }
-        else {
-            updateuserInputs.put("Type", oldUser.getType().toString());
-        }
-
-        updateuserInputs.put("alternatemobilenumber", user.getAlternateMobileNumber());
-        updateuserInputs.put("FatherName", user.getFatherName() != null ? user.getFatherName() : (oldUser != null ? oldUser.getFatherName() : null));
-        updateuserInputs.put("MotherName", user.getMotherName() != null ? user.getMotherName() : (oldUser != null ? oldUser.getMotherName() : null));
-        updateuserInputs.put("SpouseName", user.getSpouseName() != null ? user.getSpouseName() : (oldUser != null ? oldUser.getSpouseName() : null));
-        updateuserInputs.put("Caste", user.getCaste() != null ? user.getCaste() : (oldUser != null ? oldUser.getCaste() : null));
-        updateuserInputs.put("IsSpeciallyAbled", user.getIsSpeciallyAbled() != null ? user.getIsSpeciallyAbled() : (oldUser != null ? oldUser.getIsSpeciallyAbled() : false));
-        boolean isIdentityAuthSource = user.getIdentityVerifiedSource() != null &&
-                (UserConstants.IDENTITY_SOURCE_AADHAAR.equalsIgnoreCase(user.getIdentityVerifiedSource())
-                        || UserConstants.IDENTITY_SOURCE_DIGILOCKER.equalsIgnoreCase(user.getIdentityVerifiedSource())
-                        || UserConstants.IDENTITY_SOURCE_FAMILY_ID.equalsIgnoreCase(user.getIdentityVerifiedSource()));
-
-        Boolean effectiveVerified = (oldUser != null && oldUser.getIsIdentityVerified() != null)
-                ? (isIdentityAuthSource && user.getIsIdentityVerified() != null ? user.getIsIdentityVerified() : oldUser.getIsIdentityVerified())
-                : (isIdentityAuthSource && user.getIsIdentityVerified() != null ? user.getIsIdentityVerified() : false);
-
-        Date effectiveVerifiedDate = (oldUser != null && oldUser.getIdentityVerifiedDate() != null)
-                ? (isIdentityAuthSource && user.getIdentityVerifiedDate() != null ? user.getIdentityVerifiedDate() : oldUser.getIdentityVerifiedDate())
-                : (isIdentityAuthSource && user.getIdentityVerifiedDate() != null ? user.getIdentityVerifiedDate() : null);
-
-        String effectiveVerifiedSource = (oldUser != null && oldUser.getIdentityVerifiedSource() != null)
-                ? (isIdentityAuthSource && user.getIdentityVerifiedSource() != null ? user.getIdentityVerifiedSource() : oldUser.getIdentityVerifiedSource())
-                : (isIdentityAuthSource && user.getIdentityVerifiedSource() != null ? user.getIdentityVerifiedSource() : null);
-
-        updateuserInputs.put("IsIdentityVerified", effectiveVerified);
-        updateuserInputs.put("IdentityVerifiedDate", effectiveVerifiedDate);
-        updateuserInputs.put("IdentityVerifiedSource", effectiveVerifiedSource);
-        updateuserInputs.put("LastResyncDate", user.getLastResyncDate() != null ? user.getLastResyncDate() : (oldUser != null ? oldUser.getLastResyncDate() : null));
-
-        int currentEditCountV2 = (oldUser != null && oldUser.getEdittedCount() != null) ? oldUser.getEdittedCount() : 0;
-        int nextEditCountV2 = user.getEdittedCount() != null ? user.getEdittedCount() : (currentEditCountV2 + 1);
-        updateuserInputs.put("EdittedCount", nextEditCountV2);
-        updateuserInputs.put("LastLoginMethod", user.getLastLoginMethod() != null ? user.getLastLoginMethod() : (oldUser != null ? oldUser.getLastLoginMethod() : null));
-
-        updateuserInputs.put("LastModifiedDate", new Date());
-        updateuserInputs.put("LastModifiedBy", userId );
+        Map<String, Object> updateuserInputs = UserUpdateInputsBuilder.build(user, oldUser, userId, true);
+        Long targetId = UserUpdateInputsBuilder.resolveTargetId(user, oldUser);
+        String targetUuid = UserUpdateInputsBuilder.resolveTargetUuid(user, oldUser);
 
         updateAuditDetails(oldUser, userId, uuid);
 
@@ -1072,7 +763,7 @@ public class UserRepository {
         final List<Object> preparedStatementValues = new ArrayList<>();
         boolean RoleSearchHappend = false;
         List<Long> userIds = new ArrayList<>();
-        if (!isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
+        if (!CollectionUtils.isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
             userIds = findUsersWithRole(userSearch);
             RoleSearchHappend = true;
         }
@@ -1082,7 +773,7 @@ public class UserRepository {
                 if (CollectionUtils.isEmpty(userSearch.getId()))
                     userSearch.setId(userIds);
                 else {
-                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).collect(Collectors.toList()));
+                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).toList());
                     if (CollectionUtils.isEmpty(userSearch.getId()))
                         return users;
                 }
@@ -1096,7 +787,7 @@ public class UserRepository {
         String queryStr = userTypeQueryBuilder.getQueryV2(userSearch, preparedStatementValues);
         log.debug(queryStr);
         // using new row mapper to get all new fields of address object in user object
-        users = jdbcTemplate.query(queryStr, preparedStatementValues.toArray(), userResultSetExtractorV2);
+        users = jdbcTemplate.query(queryStr, userResultSetExtractorV2, preparedStatementValues.toArray());
         enrichRoles(users);
 
         return users;
@@ -1113,7 +804,7 @@ public class UserRepository {
         if (CollectionUtils.isEmpty(userIds)) {
             return Collections.emptyMap();
         }
-        List<Long> distinctIds = userIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        List<Long> distinctIds = userIds.stream().filter(Objects::nonNull).distinct().toList();
         if (distinctIds.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -1236,35 +927,13 @@ public class UserRepository {
     }
 
     /**
-     * Helper method to save address if it has valid required fields.
-     *
-     * @param address     the address object to persist
-     * @param savedUser   the parent user entity
-     * @param addressType address classification (e.g. correspondence or permanent)
-     */
-    private void saveAddressIfValid(Address address, User savedUser, String addressType) {
-        if (address != null && (isAddressMandatoryFieldsEnabled() ? address.isNotEmpty() : true)) {
-            log.info("Saving {} address for user: {}", addressType, MaskUtils.maskIdentifier(savedUser.getUsername()));
-            Address savedAddress = saveAddress(address, savedUser.getId(), savedUser.getTenantId());
-            if ("correspondence".equals(addressType)) {
-                savedUser.setCorrespondenceAddress(savedAddress);
-            } else if ("permanent".equals(addressType)) {
-                savedUser.setPermanentAddress(savedAddress);
-            }
-        } else {
-            log.info("Skipping {} address persistence - missing required fields (city, pincode, or address) for user: {}", 
-                    addressType, MaskUtils.maskIdentifier(savedUser.getUsername()));
-        }
-    }
-
-    /**
      * Helper method to save V2 address if it has valid required fields.
      *
      * @param address   the address object to persist
      * @param savedUser the parent user entity
      */
     private void saveAddressV2IfValid(Address address, User savedUser) {
-        if (address != null && (isAddressMandatoryFieldsEnabled() ? address.isNotEmpty() : true)) {
+        if (address != null && (!isAddressMandatoryFieldsEnabled() || address.isNotEmpty())) {
             log.info("Saving address with type: {} for user: {}", address.getType(), MaskUtils.maskIdentifier(savedUser.getUsername()));
             Address responseAddress = saveAddressV2(address, savedUser.getId(), savedUser.getTenantId());
             savedUser.addAddressItem(responseAddress);

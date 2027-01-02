@@ -8,10 +8,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class UserIdMandatoryErrorHandlerTest {
+class UserIdMandatoryErrorHandlerTest {
 
     @Test
-    public void test_should_return_error_response() {
+    void test_should_return_error_response() {
         final UserIdMandatoryErrorHandler errorHandler = new UserIdMandatoryErrorHandler();
 
         final ErrorResponse errorResponse = errorHandler.adapt(null);

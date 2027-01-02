@@ -10,7 +10,6 @@ import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.UserService;
-import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.util.MaskUtils;
 import org.egov.user.web.contract.auth.Role;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,32 +23,27 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-// REMOVED: import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
-
 import java.io.IOException;
 import java.util.*;
 import java.util.stream.Collectors;
 
 import static java.util.Objects.isNull;
-import static org.springframework.util.StringUtils.isEmpty;
+import org.springframework.util.StringUtils;
 
 @Component("preAuthProvider")
 @Slf4j
 public class CustomPreAuthenticatedProvider implements AuthenticationProvider {
 
     private final UserService userService;
-    private final EncryptionDecryptionUtil encryptionDecryptionUtil;
 
     /**
-     * Primary constructor injecting user service and decryption utility.
+     * Primary constructor injecting user service.
      *
-     * @param userService              user domain service
-     * @param encryptionDecryptionUtil utility for decrypting user PII
+     * @param userService user domain service
      */
     @Autowired
-    public CustomPreAuthenticatedProvider(UserService userService, EncryptionDecryptionUtil encryptionDecryptionUtil) {
+    public CustomPreAuthenticatedProvider(UserService userService) {
         this.userService = userService;
-        this.encryptionDecryptionUtil = encryptionDecryptionUtil;
     }
 
     /**
@@ -73,11 +67,11 @@ public class CustomPreAuthenticatedProvider implements AuthenticationProvider {
         String tenantId = details.get("tenantId");
         String userType = details.get("userType");
 
-        if (isEmpty(tenantId)) {
+        if (!StringUtils.hasText(tenantId)) {
             // CHANGED: OAuth2Exception -> BadCredentialsException
             throw new BadCredentialsException("TenantId is mandatory");
         }
-        if (isEmpty(userType) || isNull(UserType.fromValue(userType))) {
+        if (!StringUtils.hasText(userType) || isNull(UserType.fromValue(userType))) {
             // CHANGED: OAuth2Exception -> BadCredentialsException
             throw new BadCredentialsException("User Type is mandatory and has to be a valid type");
         }

@@ -105,90 +105,98 @@ public class AddressServiceImpl implements AddressService {
 
         Address address = request.getAddress();
         Long userId = resolveUserId(request);
+        String resolvedUuid = resolveAddressUserUuid(request, userId);
+        String tenantId = prepareAddressForPersistence(request, address, userId);
+        validateFileStoreId(tenantId, address.getFilestoreId());
+
+        List<Address> existingDbAddresses = fetchActiveAddresses(userId);
+        List<Address> decryptedExistingList = decryptAddressList(existingDbAddresses);
+        carryPermanentAdditionalInfo(address, decryptedExistingList);
+        rejectDuplicateAddress(address, decryptedExistingList, resolvedUuid);
+        deactivateExistingPermanentAddress(address, existingDbAddresses, userId, resolvedUuid);
+
+        return persistNewAddress(address, userId, tenantId, resolvedUuid);
+    }
+
+    private String resolveAddressUserUuid(AddressRequest request, Long userId) {
         String resolvedUuid = resolveUserUuid(request);
         if (StringUtils.isBlank(resolvedUuid)) {
             resolvedUuid = userRepository.getUuidByUserId(userId);
         }
+        return resolvedUuid;
+    }
 
+    private String prepareAddressForPersistence(AddressRequest request, Address address, Long userId) {
         String userTenant = userRepository.getTenantIdByUserId(userId);
         String tenantId = resolveTenantId(address.getTenantId(), userTenant);
         address.setTenantId(tenantId);
-
-        if (StringUtils.isNotBlank(address.getStatus())) {
-            address.setStatus(address.getStatus().trim().toLowerCase());
-        } else {
-            address.setStatus(UserConstants.ADDRESS_ACTIVE_STATUS);
-        }
-
+        address.setStatus(StringUtils.isNotBlank(address.getStatus())
+                ? address.getStatus().trim().toLowerCase()
+                : UserConstants.ADDRESS_ACTIVE_STATUS);
         if (StringUtils.isBlank(address.getAddress())) {
             address.setAddress(buildCombinedAddress(address));
         }
-
-        // Validate Section 8 mandatory address fields
         address.validateMandatoryAddressFields();
         address.validateAdditionalInfo();
+        validateAddressTypeIfConfigured(request, tenantId, address);
+        return tenantId;
+    }
 
-        // Validate Address Type against UPYOG MDMS / application.properties master data
-        if (addressMasterDataService != null) {
-            String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
-                    ? address.getAddressType()
-                    : (address.getType() != null ? address.getType().name() : null);
-            addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
+    private void validateAddressTypeIfConfigured(AddressRequest request, String tenantId, Address address) {
+        if (addressMasterDataService == null) {
+            return;
         }
+        addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, resolveAddressTypeLabel(address));
+    }
 
-        // TODO: Uncomment when address proof document (filestoreId) becomes mandatory for address creation
-        /*
-        if (StringUtils.isBlank(address.getFilestoreId())) {
-            log.error("[ADDRESS-SERVICE] Address proof filestoreId is mandatory for creating address for userUuid: {}", resolvedUuid);
-            throw new CustomException(UserConstants.UG_USER_ADDRESS_FILESTORE_ID_MANDATORY,
-                    UserConstants.MSG_ADDRESS_FILESTORE_ID_MANDATORY);
-        }
-        */
-
-        // Validate attached address proof filestoreId if provided
-        validateFileStoreId(tenantId, address.getFilestoreId());
-
-        // 1. Fetch existing active addresses for this user to check for duplicates
+    private List<Address> fetchActiveAddresses(Long userId) {
         AddressSearchCriteria activeCriteria = AddressSearchCriteria.builder()
                 .userId(userId)
                 .status(UserConstants.ADDRESS_ACTIVE_STATUS)
                 .build();
-        List<Address> existingDbAddresses = addressRepository.getAddressV2(activeCriteria);
-        List<Address> decryptedExistingList = decryptAddressList(existingDbAddresses);
+        return addressRepository.getAddressV2(activeCriteria);
+    }
 
-        // Carry over existing PERMANENT additionalInfo when omitted before duplicate check
-        if (AddressType.PERMANENT == address.getType() && address.getAdditionalInfo() == null
-                && !CollectionUtils.isEmpty(decryptedExistingList)) {
-            for (Address existing : decryptedExistingList) {
-                if (existing.getType() == AddressType.PERMANENT && existing.getAdditionalInfo() != null) {
-                    address.setAdditionalInfo(existing.getAdditionalInfo());
-                    break;
-                }
+    private void carryPermanentAdditionalInfo(Address address, List<Address> decryptedExistingList) {
+        if (AddressType.PERMANENT != address.getType() || address.getAdditionalInfo() != null
+                || CollectionUtils.isEmpty(decryptedExistingList)) {
+            return;
+        }
+        for (Address existing : decryptedExistingList) {
+            if (existing.getType() == AddressType.PERMANENT && existing.getAdditionalInfo() != null) {
+                address.setAdditionalInfo(existing.getAdditionalInfo());
+                break;
             }
         }
+    }
 
-        if (!CollectionUtils.isEmpty(decryptedExistingList)) {
-            for (Address existing : decryptedExistingList) {
-                if (isAddressSame(address, existing)) {
-                    log.warn("[ADDRESS-SERVICE] Duplicate address rejected for userUuid: {}, type: {}", resolvedUuid, address.getType());
-                    throw new CustomException(UserConstants.ERROR_DUPLICATE_ADDRESS, UserConstants.MSG_DUPLICATE_ADDRESS_EXISTS);
-                }
+    private void rejectDuplicateAddress(Address address, List<Address> decryptedExistingList, String resolvedUuid) {
+        if (CollectionUtils.isEmpty(decryptedExistingList)) {
+            return;
+        }
+        for (Address existing : decryptedExistingList) {
+            if (isAddressSame(address, existing)) {
+                log.warn("[ADDRESS-SERVICE] Duplicate address rejected for userUuid: {}, type: {}", resolvedUuid, address.getType());
+                throw new CustomException(UserConstants.ERROR_DUPLICATE_ADDRESS, UserConstants.MSG_DUPLICATE_ADDRESS_EXISTS);
             }
         }
+    }
 
-        // 2. For single-instance types (PERMANENT only as per rule: permanent can only be one, others can be multiple)
-        if (AddressType.PERMANENT == address.getType()) {
-            if (!CollectionUtils.isEmpty(existingDbAddresses)) {
-                for (Address existing : existingDbAddresses) {
-                    if (existing.getType() == address.getType()) {
-                        log.info("[ADDRESS-SERVICE] Active address of type PERMANENT already exists for userUuid: {}. Soft-versioning to new record.",
-                                resolvedUuid);
-                        addressRepository.updateAddressV2(existing.getId(), userId, UserConstants.ADDRESS_INACTIVE_STATUS);
-                    }
-                }
+    private void deactivateExistingPermanentAddress(Address address, List<Address> existingDbAddresses,
+                                                    Long userId, String resolvedUuid) {
+        if (AddressType.PERMANENT != address.getType() || CollectionUtils.isEmpty(existingDbAddresses)) {
+            return;
+        }
+        for (Address existing : existingDbAddresses) {
+            if (existing.getType() == address.getType()) {
+                log.info("[ADDRESS-SERVICE] Active address of type PERMANENT already exists for userUuid: {}. Soft-versioning to new record.",
+                        resolvedUuid);
+                addressRepository.updateAddressV2(existing.getId(), userId, UserConstants.ADDRESS_INACTIVE_STATUS);
             }
         }
+    }
 
+    private Address persistNewAddress(Address address, Long userId, String tenantId, String resolvedUuid) {
         address.setUserUuid(resolvedUuid);
         Address encrypted = encryptAddress(address);
         if (encrypted != null && StringUtils.isBlank(encrypted.getUserUuid())) {
@@ -197,7 +205,6 @@ public class AddressServiceImpl implements AddressService {
         Address saved = addressRepository.createAddressV2(encrypted, userId, tenantId);
         saved.setUserUuid(resolvedUuid);
         log.info("[ADDRESS-SERVICE] Successfully persisted address ID: {} for userUuid: {}", saved.getId(), resolvedUuid);
-
         Address decrypted = decryptAddress(saved);
         if (decrypted != null) {
             decrypted.setUserUuid(resolvedUuid);
@@ -213,32 +220,52 @@ public class AddressServiceImpl implements AddressService {
         }
 
         Address address = request.getAddress();
-        Long addressId = address.getId() != null
-                ? address.getId()
-                : (StringUtils.isNotBlank(request.getAddressId()) ? Long.valueOf(request.getAddressId()) : null);
+        Long addressId = resolveUpdateAddressId(address, request);
+        Address existing = loadActiveAddressForUpdate(addressId);
+        validateAddressOwner(address, existing);
+        Long userId = existing.getUserId();
+        String resolvedUuid = resolveUpdateUserUuid(request, existing, userId);
+        String tenantId = prepareAddressUpdate(request, address, existing, userId);
+        Address existingDecrypted = decryptAddress(existing);
+        mergePreservedUpdateFields(address, existing, existingDecrypted);
+        validateFileStoreId(tenantId, address.getFilestoreId());
+        rejectIdenticalAddressUpdate(address, existingDecrypted, resolvedUuid, addressId);
+        return softVersionAddressUpdate(address, existing, userId, tenantId, resolvedUuid, addressId);
+    }
 
+    private Long resolveUpdateAddressId(Address address, AddressRequest request) {
+        Long addressId = resolveAddressIdFromRequest(address, request);
         if (addressId == null) {
             log.error("[ADDRESS-SERVICE] Address update failed: addressId is missing");
             throw new CustomException(UserConstants.ERROR_ADDRESS_ID_REQUIRED, UserConstants.MSG_ADDRESS_ID_REQUIRED_UPDATE);
         }
+        return addressId;
+    }
 
+    private Address loadActiveAddressForUpdate(Long addressId) {
         AddressSearchCriteria criteria = AddressSearchCriteria.builder()
                 .id(addressId)
                 .status(UserConstants.ADDRESS_ACTIVE_STATUS)
                 .build();
-
         List<Address> existingList = addressRepository.getAddressV2(criteria);
         if (CollectionUtils.isEmpty(existingList)) {
             log.error("[ADDRESS-SERVICE] Active address not found with ID: {}", addressId);
-            throw new CustomException(UserConstants.ERROR_DATA_MISMATCH, "Data mismatch: Active address not found with ID: " + addressId);
+            throw new CustomException(UserConstants.ERROR_DATA_MISMATCH,
+                    "Data mismatch: Active address not found with ID: " + addressId);
         }
+        return existingList.get(0);
+    }
 
-        Address existing = existingList.get(0);
+    private void validateAddressOwner(Address address, Address existing) {
         if (address.getUserId() != null && existing.getUserId() != null && !address.getUserId().equals(existing.getUserId())) {
-            log.error("[ADDRESS-SERVICE] Data mismatch: provided userId {} does not match address owner userId {}", address.getUserId(), existing.getUserId());
-            throw new CustomException(UserConstants.ERROR_DATA_MISMATCH, "Data mismatch: Provided userId " + address.getUserId() + " does not match address record");
+            log.error("[ADDRESS-SERVICE] Data mismatch: provided userId {} does not match address owner userId {}",
+                    address.getUserId(), existing.getUserId());
+            throw new CustomException(UserConstants.ERROR_DATA_MISMATCH,
+                    "Data mismatch: Provided userId " + address.getUserId() + " does not match address record");
         }
-        Long userId = existing.getUserId();
+    }
+
+    private String resolveUpdateUserUuid(AddressRequest request, Address existing, Long userId) {
         String resolvedUuid = resolveUserUuid(request);
         if (StringUtils.isBlank(resolvedUuid)) {
             resolvedUuid = existing.getUserUuid();
@@ -246,64 +273,55 @@ public class AddressServiceImpl implements AddressService {
         if (StringUtils.isBlank(resolvedUuid)) {
             resolvedUuid = userRepository.getUuidByUserId(userId);
         }
+        return resolvedUuid;
+    }
 
+    private String prepareAddressUpdate(AddressRequest request, Address address, Address existing, Long userId) {
         String userTenant = userRepository.getTenantIdByUserId(userId);
         String tenantId = StringUtils.isNotBlank(address.getTenantId())
                 ? address.getTenantId().trim()
                 : resolveTenantId(existing.getTenantId(), userTenant);
         address.setTenantId(tenantId);
-
         if (address.getType() == null) {
             address.setType(existing.getType());
         }
-
-        if (StringUtils.isNotBlank(address.getStatus())) {
-            address.setStatus(address.getStatus().trim().toLowerCase());
-        } else {
-            address.setStatus(UserConstants.ADDRESS_ACTIVE_STATUS);
-        }
-
+        address.setStatus(StringUtils.isNotBlank(address.getStatus())
+                ? address.getStatus().trim().toLowerCase()
+                : UserConstants.ADDRESS_ACTIVE_STATUS);
         if (StringUtils.isBlank(address.getAddress())) {
             address.setAddress(buildCombinedAddress(address));
         }
-
         Address existingDecrypted = decryptAddress(existing);
-        // Enforce Section 8 non-editable address fields (City, Locality, House Number, Pin Code)
         address.validateNonEditableAddressFields(existingDecrypted);
         address.validateAdditionalInfo();
-
-        // Validate Address Type against UPYOG MDMS / application.properties master data if provided
         if (addressMasterDataService != null && (address.getType() != null || StringUtils.isNotBlank(address.getAddressType()))) {
-            String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
-                    ? address.getAddressType()
-                    : (address.getType() != null ? address.getType().name() : null);
-            addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
+            addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, resolveAddressTypeLabel(address));
         }
+        return tenantId;
+    }
 
-        // Preserve existing address proof if not provided in update request
+    private void mergePreservedUpdateFields(Address address, Address existing, Address existingDecrypted) {
         if (StringUtils.isBlank(address.getFilestoreId()) && StringUtils.isNotBlank(existing.getFilestoreId())) {
             address.setFilestoreId(existing.getFilestoreId());
         }
-
-        // Preserve existing additionalInfo when omitted (null); an explicit empty object {} clears it
         if (address.getAdditionalInfo() == null && existingDecrypted != null) {
             address.setAdditionalInfo(existingDecrypted.getAdditionalInfo());
         }
+    }
 
-        // Validate attached address proof filestoreId if provided
-        validateFileStoreId(tenantId, address.getFilestoreId());
-
+    private void rejectIdenticalAddressUpdate(Address address, Address existingDecrypted, String resolvedUuid, Long addressId) {
         if (isAddressSame(address, existingDecrypted)) {
-            log.warn("[ADDRESS-SERVICE] Update address rejected: identical details for userUuid: {}, addressId: {}", resolvedUuid, addressId);
+            log.warn("[ADDRESS-SERVICE] Update address rejected: identical details for userUuid: {}, addressId: {}",
+                    resolvedUuid, addressId);
             throw new CustomException(UserConstants.ERROR_DUPLICATE_ADDRESS, UserConstants.MSG_DUPLICATE_ADDRESS_IDENTICAL);
         }
+    }
 
-        // SCD Type 2 Soft-versioning:
-        // 1. Mark existing address record as inactive
+    private Address softVersionAddressUpdate(Address address, Address existing, Long userId, String tenantId,
+                                             String resolvedUuid, Long addressId) {
         log.info("[ADDRESS-SERVICE] Soft-versioning existing address ID: {} to inactive for userUuid: {}", addressId, resolvedUuid);
         addressRepository.updateAddressV2(existing.getId(), userId, UserConstants.ADDRESS_INACTIVE_STATUS);
 
-        // 2. Prepare and insert new active address record with incremented version
         Long nextVersion = (existing.getVersion() != null ? existing.getVersion() : 0L) + 1L;
         address.setId(null);
         address.setVersion(nextVersion);
@@ -318,7 +336,6 @@ public class AddressServiceImpl implements AddressService {
         saved.setUserUuid(resolvedUuid);
         log.info("[ADDRESS-SERVICE] Successfully persisted new address version ID: {} (v{}) for userUuid: {}",
                 saved.getId(), nextVersion, resolvedUuid);
-
         Address decrypted = decryptAddress(saved);
         if (decrypted != null) {
             decrypted.setUserUuid(resolvedUuid);
@@ -333,19 +350,7 @@ public class AddressServiceImpl implements AddressService {
             throw new CustomException(UserConstants.ERROR_INVALID_SEARCH_CRITERIA, UserConstants.MSG_ADDRESS_SEARCH_CRITERIA_NULL);
         }
 
-        if (StringUtils.isBlank(criteria.getStatus())) {
-            criteria.setStatus(UserConstants.ADDRESS_ACTIVE_STATUS);
-        } else {
-            criteria.setStatus(criteria.getStatus().toLowerCase());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getUserUuid()) && criteria.getUserId() == null && CollectionUtils.isEmpty(criteria.getUserUuids())) {
-            Long userId = userRepository.getUserIdByUuid(criteria.getUserUuid());
-            if (userId != null) {
-                criteria.setUserId(userId);
-            }
-        }
-
+        normalizeSearchCriteria(criteria);
         log.info("[ADDRESS-SERVICE] Searching addresses with criteria: userUuid={}, userId={}, tenantId={}, status={}",
                 criteria.getUserUuid(), criteria.getUserId(), criteria.getTenantId(), criteria.getStatus());
 
@@ -353,30 +358,49 @@ public class AddressServiceImpl implements AddressService {
         if (CollectionUtils.isEmpty(addresses)) {
             return Collections.emptyList();
         }
-
         List<Address> decryptedList = decryptAddressList(addresses);
+        enrichSearchResultsWithUserUuid(decryptedList, criteria);
+        return decryptedList;
+    }
+
+    private void normalizeSearchCriteria(AddressSearchCriteria criteria) {
+        if (StringUtils.isBlank(criteria.getStatus())) {
+            criteria.setStatus(UserConstants.ADDRESS_ACTIVE_STATUS);
+        } else {
+            criteria.setStatus(criteria.getStatus().toLowerCase());
+        }
+        if (StringUtils.isNotBlank(criteria.getUserUuid()) && criteria.getUserId() == null
+                && CollectionUtils.isEmpty(criteria.getUserUuids())) {
+            Long userId = userRepository.getUserIdByUuid(criteria.getUserUuid());
+            if (userId != null) {
+                criteria.setUserId(userId);
+            }
+        }
+    }
+
+    private void enrichSearchResultsWithUserUuid(List<Address> decryptedList, AddressSearchCriteria criteria) {
         if (StringUtils.isNotBlank(criteria.getUserUuid())) {
             for (Address addr : decryptedList) {
                 if (StringUtils.isBlank(addr.getUserUuid())) {
                     addr.setUserUuid(criteria.getUserUuid());
                 }
             }
-        } else {
-            List<Long> missingUserIds = decryptedList.stream()
-                    .filter(a -> StringUtils.isBlank(a.getUserUuid()) && a.getUserId() != null)
-                    .map(Address::getUserId)
-                    .distinct()
-                    .collect(Collectors.toList());
-            if (!missingUserIds.isEmpty()) {
-                Map<Long, String> uuidByUserId = userRepository.getUuidsByUserIds(missingUserIds);
-                for (Address addr : decryptedList) {
-                    if (StringUtils.isBlank(addr.getUserUuid()) && addr.getUserId() != null) {
-                        addr.setUserUuid(uuidByUserId.get(addr.getUserId()));
-                    }
-                }
+            return;
+        }
+        List<Long> missingUserIds = decryptedList.stream()
+                .filter(a -> StringUtils.isBlank(a.getUserUuid()) && a.getUserId() != null)
+                .map(Address::getUserId)
+                .distinct()
+                .toList();
+        if (missingUserIds.isEmpty()) {
+            return;
+        }
+        Map<Long, String> uuidByUserId = userRepository.getUuidsByUserIds(missingUserIds);
+        for (Address addr : decryptedList) {
+            if (StringUtils.isBlank(addr.getUserUuid()) && addr.getUserId() != null) {
+                addr.setUserUuid(uuidByUserId.get(addr.getUserId()));
             }
         }
-        return decryptedList;
     }
 
     @Override
@@ -385,9 +409,7 @@ public class AddressServiceImpl implements AddressService {
             throw new CustomException(UserConstants.ERROR_INVALID_DELETE_REQUEST, UserConstants.MSG_ADDRESS_DELETE_REQUEST_NULL);
         }
 
-        Long addressId = (request.getAddress() != null && request.getAddress().getId() != null)
-                ? request.getAddress().getId()
-                : (StringUtils.isNotBlank(request.getAddressId()) ? Long.valueOf(request.getAddressId()) : null);
+        Long addressId = resolveDeleteAddressId(request);
 
         if (addressId == null) {
             throw new CustomException(UserConstants.ERROR_ADDRESS_ID_REQUIRED, UserConstants.MSG_ADDRESS_ID_REQUIRED_DELETE);
@@ -638,5 +660,35 @@ public class AddressServiceImpl implements AddressService {
         }
         log.error("[ADDRESS-SERVICE] Tenant ID cannot be determined: state-level tenant ID is not configured");
         throw new CustomException(UserConstants.ERROR_TENANT_ID_REQUIRED, "Tenant ID cannot be determined: state-level tenant ID is not configured");
+    }
+
+    private static String resolveAddressTypeLabel(Address address) {
+        if (StringUtils.isNotBlank(address.getAddressType())) {
+            return address.getAddressType();
+        }
+        if (address.getType() != null) {
+            return address.getType().name();
+        }
+        return null;
+    }
+
+    private static Long resolveAddressIdFromRequest(Address address, AddressRequest request) {
+        if (address.getId() != null) {
+            return address.getId();
+        }
+        if (StringUtils.isNotBlank(request.getAddressId())) {
+            return Long.valueOf(request.getAddressId());
+        }
+        return null;
+    }
+
+    private static Long resolveDeleteAddressId(AddressRequest request) {
+        if (request.getAddress() != null && request.getAddress().getId() != null) {
+            return request.getAddress().getId();
+        }
+        if (StringUtils.isNotBlank(request.getAddressId())) {
+            return Long.valueOf(request.getAddressId());
+        }
+        return null;
     }
 }

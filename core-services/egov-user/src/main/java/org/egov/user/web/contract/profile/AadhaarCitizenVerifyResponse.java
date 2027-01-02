@@ -25,11 +25,11 @@ public class AadhaarCitizenVerifyResponse implements Serializable {
 
     @Schema(description = "Standard UPYOG ResponseInfo contract")
     @JsonProperty("ResponseInfo")
-    private ResponseInfo responseInfo;
+    private transient ResponseInfo responseInfo;
 
     @Schema(description = "Aadhaar verified or provisioned citizen profile details")
     @JsonProperty("user")
-    private UserSearchResponseContent user;
+    private transient UserSearchResponseContent user;
 
     @Schema(description = "Flag indicating whether this citizen was newly created (true) or already existed in the system (false)")
     @JsonProperty("isNewUser")

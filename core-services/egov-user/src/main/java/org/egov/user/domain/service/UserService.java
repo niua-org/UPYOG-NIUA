@@ -2,7 +2,6 @@ package org.egov.user.domain.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.egov.user.config.UserConfiguration;
@@ -18,6 +17,7 @@ import org.egov.user.domain.model.enums.AddressType;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.NotificationUtil;
+import org.egov.user.config.OAuthTokenConstants;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.MaskUtils;
 import org.egov.user.persistence.dto.FailedLoginAttempt;
@@ -58,11 +58,6 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 
-// REMOVED DEPRECATED IMPORTS:
-// import org.springframework.security.oauth2.common.OAuth2AccessToken;
-// import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
-// import org.springframework.security.oauth2.provider.token.TokenStore;
-
 /**
  * Core domain service orchestrating the complete lifecycle of User entities in the UPYOG platform.
  * <p>
@@ -99,30 +94,12 @@ public class UserService {
     private PasswordEncoder passwordEncoder;
     private FileStoreRepository fileRepository;
     private EncryptionDecryptionUtil encryptionDecryptionUtil;
-    //private TokenStore tokenStore;
     private AddressRepository addressRepository;
-    
-    // CHANGED: TokenStore -> OAuth2AuthorizationService
-    private OAuth2AuthorizationService authorizationService;
 
-    // Fix for PR Comment #19 (UserService.java:156):
-    // Removed legacy fallback fields (pwdRegex, maxInvalidLoginAttempts, etc.) and made
-    // UserConfiguration mandatory (no required = false) to eliminate degraded config fallbacks.
-    @Autowired
     private UserConfiguration userConfiguration;
-
-    @Autowired
     private RestTemplate restTemplate;
-
-    @Autowired
     private NotificationUtil notificationUtil;
-
-    @Autowired
-    @Lazy
     private TokenGenerationService tokenGenerationService;
-
-    @Autowired(required = false)
-    private ObjectMapper objectMapper;
 
     /**
      * Primary constructor injecting repositories and centralized configuration.
@@ -141,7 +118,10 @@ public class UserService {
     public UserService(UserRepository userRepository, OtpRepository otpRepository, FileStoreRepository fileRepository,
                        PasswordEncoder passwordEncoder, EncryptionDecryptionUtil encryptionDecryptionUtil,
                        AddressRepository addressRepository,
-                       UserConfiguration userConfiguration) {
+                       UserConfiguration userConfiguration,
+                       RestTemplate restTemplate,
+                       NotificationUtil notificationUtil,
+                       @Lazy TokenGenerationService tokenGenerationService) {
         this.userRepository = userRepository;
         this.otpRepository = otpRepository;
         this.passwordEncoder = passwordEncoder;
@@ -149,6 +129,9 @@ public class UserService {
         this.encryptionDecryptionUtil = encryptionDecryptionUtil;
         this.addressRepository = addressRepository;
         this.userConfiguration = userConfiguration;
+        this.restTemplate = restTemplate;
+        this.notificationUtil = notificationUtil;
+        this.tokenGenerationService = tokenGenerationService;
     }
 
 	/**
@@ -250,15 +233,6 @@ public class UserService {
      */
     private Long getMaxInvalidLoginAttempts() {
         return userConfiguration != null ? userConfiguration.getMaxInvalidLoginAttempts() : null;
-    }
-
-    /**
-     * Resolves whether DigiLocker search is enabled from UserConfiguration.
-     *
-     * @return true if DigiLocker search is enabled
-     */
-    private boolean isDigiLockerSearch() {
-        return userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getDigilockerSearch());
     }
 
     /**
@@ -527,7 +501,6 @@ public class UserService {
             log.error("Mobile Number is mandatory");
             throw new UserNotFoundException(userSearchCriteria);
         }
-        //userSearchCriteria.setDigilockersearch(isDigiLockerSearch);
         List<User> users = userRepository.findAll(userSearchCriteria);
 
         if (users.isEmpty())
@@ -625,7 +598,6 @@ public class UserService {
             // allowing the request to succeed even with corrupted ciphertext in database
         }
 
-        //setFileStoreUrlsByFileStoreIds(list);
         return list;
     }
 
@@ -670,7 +642,7 @@ public class UserService {
         user.setTenantId(getStateLevelTenantForCitizen(user.getTenantId(), user.getType()));
 
         User persistedNewUser = persistNewUser(user);
-        return encryptionDecryptionUtil.decryptObject(persistedNewUser, "UserSelf", User.class, requestInfo);
+        return encryptionDecryptionUtil.decryptObject(persistedNewUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
 
         /* decrypt here  because encrypted data coming from DB*/
 
@@ -808,11 +780,11 @@ public class UserService {
             map.add("username", user.getUsername());
             
             if (!isEmpty(password))
-                map.add("password", password);
+                map.add(UserConstants.OAUTH_PARAM_PASSWORD, password);
             else
-                map.add("password", user.getPassword());
+                map.add(UserConstants.OAUTH_PARAM_PASSWORD, user.getPassword());
                 
-            map.add("grant_type", "password");
+            map.add(OAuthTokenConstants.GRANT_TYPE, OAuthTokenConstants.GRANT_TYPE_PASSWORD);
             map.add("scope", effectiveScope);
             map.add("tenantId", user.getTenantId());
             map.add("userType", UserType.CITIZEN.name());
@@ -848,9 +820,8 @@ public class UserService {
      * @param user
      */
     private void conditionallyValidateOtp(User user) {
-        if (user.isOtpValidationMandatory()) {
-            if (!validateOtp(user))
-                throw new OtpValidationPendingException();
+        if (user.isOtpValidationMandatory() && !Boolean.TRUE.equals(validateOtp(user))) {
+            throw new OtpValidationPendingException();
         }
     }
 
@@ -901,7 +872,6 @@ public class UserService {
      * @return the updated domain {@link User} with decrypted fields
      * @throws CustomException if payload is null, ID mismatches, or roles are missing
      */
-    // TODO Fix date formats
     public User updateWithoutOtpValidation(User user, RequestInfo requestInfo) {
         if (user == null) {
             throw new CustomException(UserConstants.ERROR_INVALID_UPDATE_REQUEST, "User payload cannot be null");
@@ -928,14 +898,12 @@ public class UserService {
 
 
         // If user is being unlocked via update, reset failed login attempts
-        if (user.getAccountLocked() != null && !user.getAccountLocked() && existingUser.getAccountLocked())
+        if (Boolean.FALSE.equals(user.getAccountLocked()) && Boolean.TRUE.equals(existingUser.getAccountLocked())) {
             resetFailedLoginAttempts(user);
+        }
 
-        User encryptedUpdatedUserfromDB, decryptedupdatedUserfromDB;
-
-            encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
-            decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
-            return decryptedupdatedUserfromDB;
+        User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
+        return encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
     }
     
     
@@ -1014,10 +982,9 @@ public class UserService {
         User updatedUser = getUserByUuid(user.getUuid());
 
         /* decrypt here */
-        existingUser = encryptionDecryptionUtil.decryptObject(existingUser, "UserSelf", User.class, requestInfo);
-        updatedUser = encryptionDecryptionUtil.decryptObject(updatedUser, "UserSelf", User.class, requestInfo);
+        existingUser = encryptionDecryptionUtil.decryptObject(existingUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
+        updatedUser = encryptionDecryptionUtil.decryptObject(updatedUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
 
-        //setFileStoreUrlsByFileStoreIds(Collections.singletonList(updatedUser));
         String oldEmail = existingUser.getEmailId();
         String newEmail = updatedUser.getEmailId();
         if((oldEmail != null && !oldEmail.isEmpty()) && newEmail != null && !(newEmail.equalsIgnoreCase(oldEmail))) {
@@ -1082,7 +1049,6 @@ public class UserService {
      */
     public void updatePasswordForNonLoggedInUser(NonLoggedInUserUpdatePasswordRequest request, RequestInfo requestInfo) {
         request.validate();
-        // validateOtp(request.getOtpValidationRequest());
         User user = getUniqueUser(request.getUserName(), request.getTenantId(), request.getType(), requestInfo);
         if (user.getType().toString().equals(UserType.CITIZEN.toString()) && isCitizenLoginOtpBased()) {
             log.info("CITIZEN forgot password flow is disabled");
@@ -1114,7 +1080,7 @@ public class UserService {
      *         {@code false} otherwise
      */
     public boolean isAccountUnlockAble(User user) {
-        if (user.getAccountLocked()) {
+        if (Boolean.TRUE.equals(user.getAccountLocked())) {
             boolean unlockAble =
                     System.currentTimeMillis() - user.getAccountLockedDate() > TimeUnit.MINUTES.toMillis(getAccountUnlockCoolDownPeriod());
 
@@ -1161,10 +1127,7 @@ public class UserService {
                         .build();
 
                 user = updateWithoutOtpValidation(userToBeUpdated, requestInfo);
-                
-                // REMOVED: removeTokensByUser(user); 
-                // Token removal will be handled when user tries to use expired/invalid tokens
-                
+
                 log.info("Locked account with uuid {} for {} minutes as exceeded max allowed attempts of {} within {} minutes",
                         user.getUuid(), getAccountUnlockCoolDownPeriod(), getMaxInvalidLoginAttempts(), getMaxInvalidLoginAttemptsPeriod());
                 
@@ -1190,18 +1153,6 @@ public class UserService {
             throw new PasswordMismatchException("Invalid username or password");
         }
     }
-
-//    /**
-//     * this api will check user is exist or not, If not exist it will throw
-//     * exception.
-//     *
-//     * @param user
-//     */
-//    private void validateUserPresent(User user) {
-//        if (user == null) {
-//            throw new UserNotFoundException(null);
-//        }
-//    }
 
     /**
      * this api will validate, updating the profile for same logged-in user or
@@ -1248,14 +1199,12 @@ public class UserService {
      */
     private void setFileStoreUrlsByFileStoreIds(List<User> userList) {
         List<String> fileStoreIds = userList.parallelStream().filter(p -> p.getPhoto() != null).map(User::getPhoto)
-                .collect(Collectors.toList());
+                .toList();
         if (!isEmpty(fileStoreIds)) {
             Map<String, String> fileStoreUrlList = null;
             try {
                 fileStoreUrlList = fileRepository.getUrlByFileStoreId(userList.get(0).getTenantId(), fileStoreIds);
             } catch (Exception e) {
-                // TODO Auto-generated catch block
-
                 log.error("Error while fetching fileStore url list: " + e.getMessage());
             }
 
@@ -1287,8 +1236,8 @@ public class UserService {
     public void validatePassword(String password) {
         Map<String, String> errorMap = new HashMap<>();
         if (!StringUtils.isEmpty(password)) {
-            int minLen = getPwdMinLength();
-            int maxLen = getPwdMaxLength();
+            int minLen = getPwdMinLength() != null ? getPwdMinLength() : 8;
+            int maxLen = getPwdMaxLength() != null ? getPwdMaxLength() : 15;
             if (password.length() < minLen || password.length() > maxLen)
                 errorMap.put("INVALID_PWD_LENGTH", "Password must be of minimum: " + minLen + " and maximum: " + maxLen + " characters.");
             Pattern p = Pattern.compile(getPwdRegex());
@@ -1337,7 +1286,6 @@ public class UserService {
     	user = encryptionDecryptionUtil.encryptObject(user, "User", User.class);        
     	userRepository.update(user, existingUser, existingUser.getId(), existingUser.getUuid()); 
     	user = encryptionDecryptionUtil.decryptObject(user, null, User.class, requestInfo);
-    	//user = decryptionDecryptionUtil.decryptObject(user, "User", User.class);        
     	return getAccess(user, user.getOtpReference());
     	}
     }
@@ -1471,6 +1419,7 @@ public class UserService {
         if (address.getAdditionalInfo() == null) {
             address.setAdditionalInfo(existingAddress.getAdditionalInfo());
         }
+        // Validate before inactivating so a bad payload cannot leave the user without an active address
         address.validateAdditionalInfo();
         // Encrypt address before updating
         address = encryptionDecryptionUtil.encryptObject(address, UserConstants.USER_ADDRESS_ENCRYPTION_KEY, Address.class);
@@ -1542,7 +1491,7 @@ public class UserService {
         User persistedNewUser = persistNewUserWithAddressV2(user);
 
         // Decrypt the persisted user before returning the response
-        return encryptionDecryptionUtil.decryptObject(persistedNewUser, "UserSelf", User.class, requestInfo);
+        return encryptionDecryptionUtil.decryptObject(persistedNewUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
     }
 
     /**
@@ -1614,13 +1563,12 @@ public class UserService {
         userRepository.updateV2(user, existingUser, requestInfo.getUserInfo().getId(), requestInfo.getUserInfo().getUuid());
 
         // If user is being unlocked via update, reset failed login attempts
-        if (user.getAccountLocked() != null && !user.getAccountLocked() && existingUser.getAccountLocked())
+        if (Boolean.FALSE.equals(user.getAccountLocked()) && Boolean.TRUE.equals(existingUser.getAccountLocked())) {
             resetFailedLoginAttempts(user);
+        }
 
         User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
-
-        User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
-        return decryptedupdatedUserfromDB;
+        return encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
     }
 
     /**
@@ -1643,16 +1591,16 @@ public class UserService {
         validateCitizenSearch(searchCriteria, isInterServiceCall, requestInfo);
 
         searchCriteria.setTenantId(getStateLevelTenantForCitizen(searchCriteria.getTenantId(), searchCriteria.getType()));
-        String altmobnumber = null;
+        String alternateMobileNumber = null;
 
         if (searchCriteria.getMobileNumber() != null) {
-            altmobnumber = searchCriteria.getMobileNumber();
+            alternateMobileNumber = searchCriteria.getMobileNumber();
         }
         /* encrypt here / encrypted searchcriteria will be used for search*/
         searchCriteria = encryptionDecryptionUtil.encryptObject(searchCriteria, "User", UserSearchCriteria.class);
 
-        if (altmobnumber != null) {
-            searchCriteria.setAlternatemobilenumber(altmobnumber);
+        if (alternateMobileNumber != null) {
+            searchCriteria.setAlternatemobilenumber(alternateMobileNumber);
         }
 
         List<User> list = userRepository.findAllV2(searchCriteria);
@@ -1948,23 +1896,31 @@ public class UserService {
         var caller = requestInfo.getUserInfo();
         User dbCaller = getCallerDbUser(requestInfo);
 
-        String callerUuid = (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUuid()))
-                ? dbCaller.getUuid().trim()
-                : (caller.getUuid() != null ? caller.getUuid().trim() : null);
+        String callerUuid = null;
+        if (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUuid())) {
+            callerUuid = dbCaller.getUuid().trim();
+        } else if (caller.getUuid() != null) {
+            callerUuid = caller.getUuid().trim();
+        }
 
-        String callerMobile = (dbCaller != null && StringUtils.isNotBlank(dbCaller.getMobileNumber()))
-                ? dbCaller.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getMobileNumber())
-                ? caller.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getUserName()) && StringUtils.isNumeric(caller.getUserName().trim())
-                ? caller.getUserName().trim() : null));
+        String callerMobile = null;
+        if (dbCaller != null && StringUtils.isNotBlank(dbCaller.getMobileNumber())) {
+            callerMobile = dbCaller.getMobileNumber().trim();
+        } else if (StringUtils.isNotBlank(caller.getMobileNumber())) {
+            callerMobile = caller.getMobileNumber().trim();
+        } else if (StringUtils.isNotBlank(caller.getUserName()) && StringUtils.isNumeric(caller.getUserName().trim())) {
+            callerMobile = caller.getUserName().trim();
+        }
 
         Long callerId = (dbCaller != null && dbCaller.getId() != null)
                 ? dbCaller.getId() : caller.getId();
 
-        String callerUserName = (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUsername()))
-                ? dbCaller.getUsername().trim()
-                : (caller.getUserName() != null ? caller.getUserName().trim() : null);
+        String callerUserName = null;
+        if (dbCaller != null && StringUtils.isNotBlank(dbCaller.getUsername())) {
+            callerUserName = dbCaller.getUsername().trim();
+        } else if (caller.getUserName() != null) {
+            callerUserName = caller.getUserName().trim();
+        }
 
         boolean hasUuid = !CollectionUtils.isEmpty(searchCriteria.getUuid());
         boolean hasMobile = StringUtils.isNotBlank(searchCriteria.getMobileNumber());
@@ -1983,9 +1939,10 @@ public class UserService {
                 log.error("[USER-SERVICE] Unauthorized search: Calling citizen has no UUID in request context.");
                 throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
             }
+            final String callerUuidForMatch = callerUuid;
             boolean anyMismatch = searchCriteria.getUuid().stream()
                     .filter(StringUtils::isNotBlank)
-                    .anyMatch(u -> !u.trim().equalsIgnoreCase(callerUuid));
+                    .anyMatch(u -> !u.trim().equalsIgnoreCase(callerUuidForMatch));
             if (anyMismatch) {
                 log.error("[USER-SERVICE] Unauthorized search: Citizen caller {} attempted to search for uuid(s): {}", callerUuid, searchCriteria.getUuid());
                 throw new CustomException(UserConstants.ERROR_UNAUTHORIZED_CITIZEN_SEARCH, UserConstants.MSG_UNAUTHORIZED_CITIZEN_SEARCH);
@@ -2056,13 +2013,13 @@ public class UserService {
                     else u.setMobileNumber(v);
                     return u;
                 })
-                .collect(Collectors.toList());
+                .toList();
 
         List<User> encrypted = (List<User>) encryptionDecryptionUtil
                 .encryptObject(wrappers, "User", User.class);
 
         return encrypted.stream()
                 .map(u -> field == UserField.USERNAME ? u.getUsername() : u.getMobileNumber())
-                .collect(Collectors.toList());
+                .toList();
     }
 }

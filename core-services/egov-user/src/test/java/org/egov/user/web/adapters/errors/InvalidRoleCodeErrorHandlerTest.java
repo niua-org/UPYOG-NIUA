@@ -9,10 +9,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 
-public class InvalidRoleCodeErrorHandlerTest {
+class InvalidRoleCodeErrorHandlerTest {
 
     @Test
-    public void test_should_return_error_for_invalid_role_code() {
+    void test_should_return_error_for_invalid_role_code() {
         final ErrorResponse errorResponse = new InvalidRoleCodeErrorHandler().adapt("roleCode1");
 
         assertNotNull(errorResponse);

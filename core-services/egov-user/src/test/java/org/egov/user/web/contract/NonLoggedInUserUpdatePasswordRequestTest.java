@@ -3,10 +3,10 @@ package org.egov.user.web.contract;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class NonLoggedInUserUpdatePasswordRequestTest {
+class NonLoggedInUserUpdatePasswordRequestTest {
 
     @Test
-    public void test_should_map_from_contract_to_domain() {
+    void test_should_map_from_contract_to_domain() {
         final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
                 .newPassword("newPassword")
                 .userName("userName")

@@ -167,9 +167,10 @@ public class MobileAuthStrategy implements MultiAuthStrategy {
     }
 
     private String getFixedOTPPassword() {
-        return (userConfiguration != null && StringUtils.isNotBlank(userConfiguration.getCitizenLoginPasswordOtpFixedValue()))
-                ? userConfiguration.getCitizenLoginPasswordOtpFixedValue()
-                : "123456";
+        if (userConfiguration == null || StringUtils.isBlank(userConfiguration.getCitizenLoginPasswordOtpFixedValue())) {
+            throw new CustomException(UserConstants.ERROR_FIXED_OTP_NOT_CONFIGURED, UserConstants.MSG_FIXED_OTP_NOT_CONFIGURED);
+        }
+        return userConfiguration.getCitizenLoginPasswordOtpFixedValue();
     }
 
     private boolean isRoleStateLevel() {
@@ -220,9 +221,29 @@ public class MobileAuthStrategy implements MultiAuthStrategy {
     @Override
     public AuthenticatedUserResult authenticateAndResolveUser(LoginV2Request request) {
         String mobileNumber = request.getMobileNumber();
-        String otp = request.getOtp();
-        String tenantId = request.getTenantId();
+        validateMobileLoginRequest(mobileNumber, request.getOtp());
+        log.info("[MOBILE-AUTH-STRATEGY] Processing login for mobile: {}, tenant: {}",
+                MaskUtils.maskMobile(mobileNumber), request.getTenantId());
 
+        validateOtp(mobileNumber, request.getOtp(), request.getTenantId(), request);
+        String stateTenant = resolveStateTenant(request.getTenantId());
+        log.debug("[MOBILE-AUTH-STRATEGY] Querying citizen profiles for mobile: {} in tenant: {}",
+                MaskUtils.maskMobile(mobileNumber), stateTenant);
+        List<User> matchedUsers = findUsersByMobile(mobileNumber, stateTenant, request.getRequestInfo());
+
+        if (StringUtils.isNotBlank(request.getSelectedUserUuid())) {
+            return resolveSelectedMobileUser(request, matchedUsers, mobileNumber);
+        }
+        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() > 1) {
+            return resolveMultipleMobileUsers(matchedUsers, mobileNumber);
+        }
+        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() == 1) {
+            return resolveSingleMobileUser(matchedUsers.get(0), mobileNumber);
+        }
+        return provisionNewMobileCitizen(request, mobileNumber, stateTenant);
+    }
+
+    private void validateMobileLoginRequest(String mobileNumber, String otp) {
         if (StringUtils.isBlank(mobileNumber)) {
             log.error("[MOBILE-AUTH-STRATEGY] Validation failed: mobileNumber is blank");
             throw new CustomException(UserConstants.ERROR_INVALID_MOBILE_NUMBER, UserConstants.MSG_MOBILE_AUTH_MOBILE_REQUIRED);
@@ -231,98 +252,71 @@ public class MobileAuthStrategy implements MultiAuthStrategy {
             log.error("[MOBILE-AUTH-STRATEGY] Validation failed: OTP is blank for mobile: {}", MaskUtils.maskMobile(mobileNumber));
             throw new CustomException(UserConstants.ERROR_INVALID_OTP, UserConstants.MSG_LOGIN_OTP_REQUIRED);
         }
+    }
 
-        log.info("[MOBILE-AUTH-STRATEGY] Processing login for mobile: {}, tenant: {}", MaskUtils.maskMobile(mobileNumber), tenantId);
+    private AuthenticatedUserResult resolveSelectedMobileUser(LoginV2Request request, List<User> matchedUsers, String mobileNumber) {
+        log.info("[MOBILE-AUTH-STRATEGY] Resolving selected user UUID: {} for mobile: {}",
+                request.getSelectedUserUuid(), MaskUtils.maskMobile(mobileNumber));
+        User selectedUser = matchedUsers.stream()
+                .filter(u -> request.getSelectedUserUuid().equals(u.getUuid()))
+                .findFirst()
+                .orElse(null);
+        if (selectedUser == null) {
+            log.error("[MOBILE-AUTH-STRATEGY] Selected citizen profile not found or does not belong to verified mobile: {}",
+                    request.getSelectedUserUuid());
+            throw new CustomException(UserConstants.ERROR_USER_NOT_FOUND, UserConstants.MSG_SELECTED_USER_NOT_FOUND);
+        }
+        ensureMobileUserActive(selectedUser, mobileNumber);
+        selectedUser.setLastLoginMethod(AuthType.MOBILE_NUMBER.name());
+        return mobileUserResult(selectedUser, false);
+    }
 
-        // 1. Validate OTP
-        validateOtp(mobileNumber, otp, tenantId, request);
-
-        // 2. Resolve existing user or auto-create
-        String stateTenant = resolveStateTenant(tenantId);
-
-        // 2a. Query all citizen accounts associated with this verified mobile number
-        log.debug("[MOBILE-AUTH-STRATEGY] Querying citizen profiles for mobile: {} in tenant: {}", MaskUtils.maskMobile(mobileNumber), stateTenant);
-        List<User> matchedUsers = findUsersByMobile(mobileNumber, stateTenant, request.getRequestInfo());
-
-        // 2b. If client specified a selected user UUID, verify that it belongs to the matched accounts for this mobile
-        if (StringUtils.isNotBlank(request.getSelectedUserUuid())) {
-            log.info("[MOBILE-AUTH-STRATEGY] Resolving selected user UUID: {} for mobile: {}",
-                    request.getSelectedUserUuid(), MaskUtils.maskMobile(mobileNumber));
-            User selectedUser = matchedUsers.stream()
-                    .filter(u -> request.getSelectedUserUuid().equals(u.getUuid()))
-                    .findFirst()
-                    .orElse(null);
-
-            if (selectedUser == null) {
-                log.error("[MOBILE-AUTH-STRATEGY] Selected citizen profile not found or does not belong to verified mobile: {}", request.getSelectedUserUuid());
-                throw new CustomException(UserConstants.ERROR_USER_NOT_FOUND, UserConstants.MSG_SELECTED_USER_NOT_FOUND);
-            }
-            if (Boolean.FALSE.equals(selectedUser.getActive())) {
-                log.error("[MOBILE-AUTH-STRATEGY] Selected citizen profile {} is inactive", selectedUser.getUuid());
-                throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-            }
-            selectedUser.setLastLoginMethod(AuthType.MOBILE_NUMBER.name());
+    private AuthenticatedUserResult resolveMultipleMobileUsers(List<User> matchedUsers, String mobileNumber) {
+        boolean allInactive = matchedUsers.stream().allMatch(u -> !Boolean.TRUE.equals(u.getActive()));
+        if (allInactive) {
+            log.error("[MOBILE-AUTH-STRATEGY] All matching citizen accounts for mobile {} are inactive",
+                    MaskUtils.maskMobile(mobileNumber));
+            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
+        }
+        if (isMultiAccountSelectionEnabled()) {
+            log.info("[MOBILE-AUTH-STRATEGY] Found {} citizen profiles linked to mobile: {}. Returning list for selection.",
+                    matchedUsers.size(), MaskUtils.maskMobile(mobileNumber));
             return AuthenticatedUserResult.builder()
-                    .user(selectedUser)
-                    .isNewUser(false)
+                    .multipleUsersFound(true)
+                    .matchedUsers(matchedUsers)
                     .authType(AuthType.MOBILE_NUMBER)
                     .build();
         }
+        log.info("[MOBILE-AUTH-STRATEGY] Found {} citizen profiles linked to mobile: {}. Multi-account selection disabled, returning single user.",
+                matchedUsers.size(), MaskUtils.maskMobile(mobileNumber));
+        User user = selectPrimaryCitizenUser(matchedUsers, mobileNumber);
+        user.setLastLoginMethod(AuthType.MOBILE_NUMBER.name());
+        return mobileUserResult(user, false);
+    }
 
-        // 2c. Edge Case: If 2 or more users are linked to same mobile number
-        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() > 1) {
-            boolean allInactive = matchedUsers.stream().allMatch(u -> !Boolean.TRUE.equals(u.getActive()));
-            if (allInactive) {
-                log.error("[MOBILE-AUTH-STRATEGY] All matching citizen accounts for mobile {} are inactive", MaskUtils.maskMobile(mobileNumber));
-                throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-            }
-            if (isMultiAccountSelectionEnabled()) {
-                log.info("[MOBILE-AUTH-STRATEGY] Found {} citizen profiles linked to mobile: {}. Returning list for selection.",
-                        matchedUsers.size(), MaskUtils.maskMobile(mobileNumber));
-                return AuthenticatedUserResult.builder()
-                        .multipleUsersFound(true)
-                        .matchedUsers(matchedUsers)
-                        .authType(AuthType.MOBILE_NUMBER)
-                        .build();
-            } else {
-                log.info("[MOBILE-AUTH-STRATEGY] Found {} citizen profiles linked to mobile: {}. Multi-account selection disabled, returning single user.",
-                        matchedUsers.size(), MaskUtils.maskMobile(mobileNumber));
-                User user = selectPrimaryCitizenUser(matchedUsers, mobileNumber);
-                user.setLastLoginMethod(AuthType.MOBILE_NUMBER.name());
-                return AuthenticatedUserResult.builder()
-                        .user(user)
-                        .isNewUser(false)
-                        .authType(AuthType.MOBILE_NUMBER)
-                        .build();
-            }
+    private AuthenticatedUserResult resolveSingleMobileUser(User user, String mobileNumber) {
+        ensureMobileUserActive(user, mobileNumber);
+        log.info("[MOBILE-AUTH-STRATEGY] Matched single citizen ID: {}, UUID: {} for mobile: {}",
+                user.getId(), user.getUuid(), MaskUtils.maskMobile(mobileNumber));
+        user.setLastLoginMethod(AuthType.MOBILE_NUMBER.name());
+        return mobileUserResult(user, false);
+    }
+
+    private void ensureMobileUserActive(User user, String mobileNumber) {
+        if (!Boolean.TRUE.equals(user.getActive())) {
+            log.error("[MOBILE-AUTH-STRATEGY] Citizen profile ID {} for mobile {} is inactive",
+                    user.getId(), MaskUtils.maskMobile(mobileNumber));
+            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
+    }
 
-        // 2d. If exactly 1 user found, proceed with login
-        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() == 1) {
-            User user = matchedUsers.get(0);
-            if (!Boolean.TRUE.equals(user.getActive())) {
-                log.error("[MOBILE-AUTH-STRATEGY] Citizen profile ID {} for mobile {} is inactive", user.getId(), MaskUtils.maskMobile(mobileNumber));
-                throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-            }
-            log.info("[MOBILE-AUTH-STRATEGY] Matched single citizen ID: {}, UUID: {} for mobile: {}",
-                    user.getId(), user.getUuid(), MaskUtils.maskMobile(mobileNumber));
-            user.setLastLoginMethod(AuthType.MOBILE_NUMBER.name());
-            return AuthenticatedUserResult.builder()
-                    .user(user)
-                    .isNewUser(false)
-                    .authType(AuthType.MOBILE_NUMBER)
-                    .build();
-        }
-
-        // 2e. Citizen account not found -> Auto-provision lightweight citizen profile
+    private AuthenticatedUserResult provisionNewMobileCitizen(LoginV2Request request, String mobileNumber, String stateTenant) {
         log.info("[MOBILE-AUTH-STRATEGY] Citizen account not found for mobile: {}. Auto-provisioning lightweight profile.",
                 MaskUtils.maskMobile(mobileNumber));
         String name = StringUtils.isNotBlank(request.getName()) ? request.getName().trim() : "Citizen";
-
         String uniqueUsername = !userRepository.isUserPresent(mobileNumber, stateTenant, UserType.CITIZEN)
                 ? mobileNumber
                 : mobileNumber + "_" + UUID.randomUUID().toString().substring(0, 8);
-
         User newUser = User.builder()
                 .username(uniqueUsername)
                 .name(name)
@@ -334,19 +328,17 @@ public class MobileAuthStrategy implements MultiAuthStrategy {
                 .roles(Collections.singleton(Role.getCitizenRole()))
                 .otpValidationMandatory(false)
                 .build();
-
         User createdUser = userService.createUser(newUser, request.getRequestInfo());
         log.info("[MOBILE-AUTH-STRATEGY] Successfully provisioned new citizen ID: {}, UUID: {}",
                 createdUser.getId(), createdUser.getUuid());
+        ensureMobileUserActive(createdUser, mobileNumber);
+        return mobileUserResult(createdUser, true);
+    }
 
-        if (!Boolean.TRUE.equals(createdUser.getActive())) {
-            log.error("[MOBILE-AUTH-STRATEGY] Existing citizen account ID {} is inactive", createdUser.getId());
-            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-        }
-
+    private AuthenticatedUserResult mobileUserResult(User user, boolean isNewUser) {
         return AuthenticatedUserResult.builder()
-                .user(createdUser)
-                .isNewUser(true)
+                .user(user)
+                .isNewUser(isNewUser)
                 .authType(AuthType.MOBILE_NUMBER)
                 .build();
     }
@@ -362,53 +354,68 @@ public class MobileAuthStrategy implements MultiAuthStrategy {
      */
     private void validateOtp(String mobileNumber, String otp, String tenantId, LoginV2Request request) {
         log.debug("[MOBILE-AUTH-STRATEGY] Validating OTP (length: {}) for mobile: {}", otp.length(), MaskUtils.maskMobile(mobileNumber));
-
-        if (StringUtils.isNotBlank(mobileNumber)) {
-            int currentAttempts = invalidOtpAttempts.getOrDefault(mobileNumber, 0);
-            if (currentAttempts >= getMaxOtpAttempts()) {
-                log.error("[MOBILE-AUTH-STRATEGY] Locked: mobile {} has exceeded maximum allowed OTP attempts ({})",
-                        MaskUtils.maskMobile(mobileNumber), getMaxOtpAttempts());
-                throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
-            }
-        }
-
-        if (isFixedOTPEnabled() && StringUtils.isNotBlank(getFixedOTPPassword()) && getFixedOTPPassword().equals(otp)) {
-            log.info("[MOBILE-AUTH-STRATEGY] Fixed OTP matched successfully for mobile: {}", MaskUtils.maskMobile(mobileNumber));
-            if (StringUtils.isNotBlank(mobileNumber)) {
-                invalidOtpAttempts.remove(mobileNumber);
-            }
+        ensureMobileOtpAttemptsNotExceeded(mobileNumber);
+        if (tryFixedMobileOtp(mobileNumber, otp)) {
             return;
         }
+        if (!validateMobileOtpWithRepository(mobileNumber, otp, tenantId, request)) {
+            recordInvalidMobileOtpAttempt(mobileNumber);
+            log.error("[MOBILE-AUTH-STRATEGY] OTP verification rejected by egov-otp for mobile: {}",
+                    MaskUtils.maskMobile(mobileNumber));
+            throw new CustomException(UserConstants.ERROR_INVALID_OTP,
+                    "Invalid or expired OTP entered for mobile: " + MaskUtils.maskMobile(mobileNumber));
+        }
+        clearInvalidMobileOtpAttempts(mobileNumber);
+        log.info("[MOBILE-AUTH-STRATEGY] OTP verified successfully via egov-otp for mobile: {}",
+                MaskUtils.maskMobile(mobileNumber));
+    }
 
-        Otp otpContract = Otp.builder()
-                .otp(otp)
-                .identity(mobileNumber)
-                .tenantId(tenantId)
-                .build();
+    private void ensureMobileOtpAttemptsNotExceeded(String mobileNumber) {
+        if (StringUtils.isBlank(mobileNumber)) {
+            return;
+        }
+        int currentAttempts = invalidOtpAttempts.getOrDefault(mobileNumber, 0);
+        if (currentAttempts >= getMaxOtpAttempts()) {
+            log.error("[MOBILE-AUTH-STRATEGY] Locked: mobile {} has exceeded maximum allowed OTP attempts ({})",
+                    MaskUtils.maskMobile(mobileNumber), getMaxOtpAttempts());
+            throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
+        }
+    }
 
+    private boolean tryFixedMobileOtp(String mobileNumber, String otp) {
+        if (!isFixedOTPEnabled() || StringUtils.isBlank(getFixedOTPPassword()) || !getFixedOTPPassword().equals(otp)) {
+            return false;
+        }
+        log.info("[MOBILE-AUTH-STRATEGY] Fixed OTP matched successfully for mobile: {}", MaskUtils.maskMobile(mobileNumber));
+        clearInvalidMobileOtpAttempts(mobileNumber);
+        return true;
+    }
+
+    private boolean validateMobileOtpWithRepository(String mobileNumber, String otp, String tenantId, LoginV2Request request) {
+        Otp otpContract = Otp.builder().otp(otp).identity(mobileNumber).tenantId(tenantId).build();
         OtpValidateRequest otpValidateRequest = OtpValidateRequest.builder()
                 .requestInfo(request.getRequestInfo())
                 .otp(otpContract)
                 .build();
+        return otpRepository.validateOtp(otpValidateRequest);
+    }
 
-        boolean isOtpValid = otpRepository.validateOtp(otpValidateRequest);
-        if (!isOtpValid) {
-            if (StringUtils.isNotBlank(mobileNumber)) {
-                int attempts = invalidOtpAttempts.compute(mobileNumber, (k, v) -> (v == null ? 1 : v + 1));
-                if (attempts >= getMaxOtpAttempts()) {
-                    log.error("[MOBILE-AUTH-STRATEGY] Mobile {} reached max invalid OTP attempts ({}). Invalidation triggered.",
-                            MaskUtils.maskMobile(mobileNumber), getMaxOtpAttempts());
-                    throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
-                }
-            }
-            log.error("[MOBILE-AUTH-STRATEGY] OTP verification rejected by egov-otp for mobile: {}", MaskUtils.maskMobile(mobileNumber));
-            throw new CustomException(UserConstants.ERROR_INVALID_OTP, "Invalid or expired OTP entered for mobile: " + MaskUtils.maskMobile(mobileNumber));
+    private void recordInvalidMobileOtpAttempt(String mobileNumber) {
+        if (StringUtils.isBlank(mobileNumber)) {
+            return;
         }
+        int attempts = invalidOtpAttempts.compute(mobileNumber, (k, v) -> (v == null ? 1 : v + 1));
+        if (attempts >= getMaxOtpAttempts()) {
+            log.error("[MOBILE-AUTH-STRATEGY] Mobile {} reached max invalid OTP attempts ({}). Invalidation triggered.",
+                    MaskUtils.maskMobile(mobileNumber), getMaxOtpAttempts());
+            throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
+        }
+    }
 
+    private void clearInvalidMobileOtpAttempts(String mobileNumber) {
         if (StringUtils.isNotBlank(mobileNumber)) {
             invalidOtpAttempts.remove(mobileNumber);
         }
-        log.info("[MOBILE-AUTH-STRATEGY] OTP verified successfully via egov-otp for mobile: {}", MaskUtils.maskMobile(mobileNumber));
     }
 
     /**
@@ -421,76 +428,38 @@ public class MobileAuthStrategy implements MultiAuthStrategy {
      */
     private List<User> findUsersByMobile(String mobileNumber, String stateTenant, RequestInfo requestInfo) {
         Map<String, User> userMap = new LinkedHashMap<>();
-
-        // 1. Search by mobileNumber
-        UserSearchCriteria mobileCriteria = UserSearchCriteria.builder()
+        mergeMobileUsersByCriteria(userMap, UserSearchCriteria.builder()
                 .mobileNumber(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
-        try {
-            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(mobileCriteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class);
-            List<User> usersByMobile = userRepository.findAll(encCriteria != null ? encCriteria : mobileCriteria);
-            if (!CollectionUtils.isEmpty(usersByMobile)) {
-                for (User u : usersByMobile) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[MOBILE-AUTH-STRATEGY] Error querying by mobile: {}", e.getMessage());
-        }
-
-        // 2. Search by userName (in case first profile used mobileNumber as username)
-        UserSearchCriteria userCriteria = UserSearchCriteria.builder()
+                .build(), "mobile");
+        mergeMobileUsersByCriteria(userMap, UserSearchCriteria.builder()
                 .userName(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
-        try {
-            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(userCriteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class);
-            List<User> usersByUserName = userRepository.findAll(encCriteria != null ? encCriteria : userCriteria);
-            if (!CollectionUtils.isEmpty(usersByUserName)) {
-                for (User u : usersByUserName) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[MOBILE-AUTH-STRATEGY] Error querying by userName: {}", e.getMessage());
-        }
-
+                .build(), "userName");
         if (userMap.isEmpty()) {
             return Collections.emptyList();
         }
-
         return decryptUserList(new ArrayList<>(userMap.values()), requestInfo);
     }
 
-    /**
-     * Finds a citizen user by UUID in the specified state tenant.
-     *
-     * @param uuid        citizen user UUID
-     * @param stateTenant state tenant identifier
-     * @param requestInfo request info context
-     * @return decrypted {@link User} or null if not found
-     */
-    private User findUserByUuid(String uuid, String stateTenant, RequestInfo requestInfo) {
-        UserSearchCriteria criteria = UserSearchCriteria.builder()
-                .uuid(Collections.singletonList(uuid))
-                .tenantId(stateTenant)
-                .type(UserType.CITIZEN)
-                .build();
-
-        List<User> users = userRepository.findAll(criteria);
-        if (CollectionUtils.isEmpty(users)) {
-            return null;
+    private void mergeMobileUsersByCriteria(Map<String, User> userMap, UserSearchCriteria criteria, String queryLabel) {
+        try {
+            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(
+                    criteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class);
+            List<User> users = userRepository.findAll(encCriteria != null ? encCriteria : criteria);
+            if (CollectionUtils.isEmpty(users)) {
+                return;
+            }
+            for (User u : users) {
+                if (u.getUuid() != null) {
+                    userMap.put(u.getUuid(), u);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[MOBILE-AUTH-STRATEGY] Error querying by {}: {}", queryLabel, e.getMessage());
         }
-
-        List<User> decrypted = decryptUserList(users, requestInfo);
-        return CollectionUtils.isEmpty(decrypted) ? users.get(0) : decrypted.get(0);
     }
 
     /**

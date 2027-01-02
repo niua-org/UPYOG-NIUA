@@ -6,8 +6,6 @@ import org.egov.tracer.model.CustomException;
 import org.egov.user.config.UserConfiguration;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.UserSearchCriteria;
-import org.egov.user.domain.model.enums.Gender;
-import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.UserRepository;
@@ -24,7 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
-import java.util.Date;
+import org.egov.user.testsupport.MultiauthStrategyTestFixtures;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +32,7 @@ import static org.mockito.Mockito.*;
  * Unit tests for {@link AadhaarAuthStrategy} verifying identity verification and inactive account rejection.
  */
 @ExtendWith(MockitoExtension.class)
-public class AadhaarAuthStrategyTest {
+class AadhaarAuthStrategyTest {
 
     @Mock
     private UserService userService;
@@ -50,36 +48,16 @@ public class AadhaarAuthStrategyTest {
     private AadhaarAuthStrategy aadhaarAuthStrategy;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         objectMapper = new ObjectMapper();
-        userConfiguration = new UserConfiguration();
-        userConfiguration.setCitizenLoginPasswordOtpFixedEnabled(true);
-        userConfiguration.setCitizenLoginPasswordOtpFixedValue("123456");
-        userConfiguration.setRolesStateLevelEnabled(true);
-
+        userConfiguration = MultiauthStrategyTestFixtures.fixedOtpConfiguration();
         aadhaarAuthStrategy = new AadhaarAuthStrategy(
-                userService, userRepository, restTemplate, objectMapper, null, userConfiguration
-        );
-    }
-
-    private User buildUser(Long id, String uuid, String username, String mobile, String name, boolean active) {
-        return User.builder()
-                .id(id)
-                .uuid(uuid)
-                .username(username)
-                .mobileNumber(mobile)
-                .name(name)
-                .gender(Gender.MALE)
-                .dob(new Date())
-                .type(UserType.CITIZEN)
-                .tenantId("pg")
-                .active(active)
-                .build();
+                userService, userRepository, restTemplate, objectMapper, null, userConfiguration);
     }
 
     @Test
     @DisplayName("Should throw ACCOUNT_INACTIVE when matched Aadhaar citizen profile is inactive")
-    public void testLogin_WhenMatchedAadhaarUserIsInactive_ThrowsAccountInactive() {
+    void testLogin_WhenMatchedAadhaarUserIsInactive_ThrowsAccountInactive() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.AADHAAR_NUMBER)
                 .aadhaarNumber("123456789012")
@@ -88,7 +66,7 @@ public class AadhaarAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User inactiveCitizen = buildUser(201L, "uuid-inactive", "9999999999", "9999999999", "Aadhaar User", false);
+        User inactiveCitizen = MultiauthStrategyTestFixtures.citizenUser(201L, "uuid-inactive", "9999999999", "9999999999", "Aadhaar User", false);
         inactiveCitizen.setAadhaarNumber("123456789012");
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(inactiveCitizen));
@@ -100,7 +78,7 @@ public class AadhaarAuthStrategyTest {
 
     @Test
     @DisplayName("Should login successfully when matched Aadhaar citizen profile is active")
-    public void testLogin_WhenMatchedAadhaarUserIsActive_Succeeds() {
+    void testLogin_WhenMatchedAadhaarUserIsActive_Succeeds() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.AADHAAR_NUMBER)
                 .aadhaarNumber("123456789012")
@@ -109,7 +87,7 @@ public class AadhaarAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User activeCitizen = buildUser(201L, "uuid-active", "9999999999", "9999999999", "Aadhaar User", true);
+        User activeCitizen = MultiauthStrategyTestFixtures.citizenUser(201L, "uuid-active", "9999999999", "9999999999", "Aadhaar User", true);
         activeCitizen.setAadhaarNumber("123456789012");
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(activeCitizen));
@@ -123,7 +101,7 @@ public class AadhaarAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw FIXED_OTP_NOT_CONFIGURED when fixed OTP is enabled but value is missing")
-    public void testLogin_WhenFixedOtpEnabledButValueMissing_ThrowsException() {
+    void testLogin_WhenFixedOtpEnabledButValueMissing_ThrowsException() {
         userConfiguration.setCitizenLoginPasswordOtpFixedValue(null);
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.AADHAAR_NUMBER)
@@ -139,7 +117,7 @@ public class AadhaarAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw INVALID_REQUEST when requester service host is missing for live OTP")
-    public void testLogin_WhenRequesterHostMissing_ThrowsException() {
+    void testLogin_WhenRequesterHostMissing_ThrowsException() {
         userConfiguration.setCitizenLoginPasswordOtpFixedEnabled(false);
         userConfiguration.setRequesterServiceHost(null);
         LoginV2Request request = LoginV2Request.builder()
@@ -157,7 +135,7 @@ public class AadhaarAuthStrategyTest {
 
     @Test
     @DisplayName("Should throw INVALID_REQUEST when requester verify endpoint is missing for live OTP")
-    public void testLogin_WhenRequesterEndpointMissing_ThrowsException() {
+    void testLogin_WhenRequesterEndpointMissing_ThrowsException() {
         userConfiguration.setCitizenLoginPasswordOtpFixedEnabled(false);
         userConfiguration.setRequesterServiceHost("http://localhost:8280/");
         userConfiguration.setRequesterAadhaarVerifyEndpoint(null);
@@ -176,7 +154,7 @@ public class AadhaarAuthStrategyTest {
 
     @Test
     @DisplayName("Should auto-create citizen with generated random mobile when mobile is missing and no user exists")
-    public void testLogin_WhenUserDoesNotExistAndNoMobile_AutoCreatesWithRandomMobile() {
+    void testLogin_WhenUserDoesNotExistAndNoMobile_AutoCreatesWithRandomMobile() {
         LoginV2Request request = LoginV2Request.builder()
                 .authType(AuthType.AADHAAR_NUMBER)
                 .aadhaarNumber("123456789012")
@@ -221,7 +199,7 @@ public class AadhaarAuthStrategyTest {
      */
     @Test
     @DisplayName("Should fail closed with CustomException when adapter response omits isVerified flag")
-    public void testLogin_WhenAdapterOmitsIsVerified_FailsClosed() {
+    void testLogin_WhenAdapterOmitsIsVerified_FailsClosed() {
         userConfiguration.setCitizenLoginPasswordOtpFixedEnabled(false);
         userConfiguration.setAadhaarMockEnabled(false);
         userConfiguration.setAadhaarOtpMaxAttempts(3);

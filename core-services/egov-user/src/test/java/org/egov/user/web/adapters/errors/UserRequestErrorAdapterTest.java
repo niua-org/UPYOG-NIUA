@@ -3,20 +3,20 @@ package org.egov.user.web.adapters.errors;
 import org.egov.common.contract.response.ErrorField;
 import org.egov.common.contract.response.ErrorResponse;
 import org.egov.user.domain.model.User;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.when;
 
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
-
-@SpringBootTest
-public class UserRequestErrorAdapterTest {
+@ExtendWith(MockitoExtension.class)
+class UserRequestErrorAdapterTest {
 
     @Mock
     private User user;
@@ -24,12 +24,12 @@ public class UserRequestErrorAdapterTest {
     private UserRequestErrorAdapter errorAdapter;
 
     @BeforeEach
-    public void before() {
+    void before() {
         errorAdapter = new UserRequestErrorAdapter();
     }
 
-//    @Test
-    public void test_should_set_error_when_roles_missing() {
+    @Test
+    void adapt_setsErrorWhenRolesMissing() {
         when(user.isRolesAbsent()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -42,8 +42,8 @@ public class UserRequestErrorAdapterTest {
         assertEquals("Role(s) is required", errorFields.get(0).getMessage());
     }
 
-//    @Test
-    public void test_should_set_error_when_tenant_is_missing() {
+    @Test
+    void adapt_setsErrorWhenTenantMissing() {
         when(user.isTenantIdAbsent()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -56,8 +56,8 @@ public class UserRequestErrorAdapterTest {
         assertEquals("Tenant is required", errorFields.get(0).getMessage());
     }
 
-//    @Test
-    public void test_should_set_error_when_otp_reference_is_missing() {
+    @Test
+    void adapt_setsErrorWhenOtpReferenceMissing() {
         when(user.isOtpReferenceAbsent()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -70,8 +70,8 @@ public class UserRequestErrorAdapterTest {
         assertEquals("OTP Reference is required", errorFields.get(0).getMessage());
     }
 
-//    @Test
-    public void test_should_set_error_when_correspondence_address_is_invalid() {
+    @Test
+    void adapt_setsErrorWhenCorrespondenceAddressInvalid() {
         when(user.isCorrespondenceAddressInvalid()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -84,8 +84,8 @@ public class UserRequestErrorAdapterTest {
         assertEquals("City max length (300), Address max length (300), PinCode max length(10)", errorFields.get(0).getMessage());
     }
 
-//    @Test
-    public void test_should_set_error_when_permanent_address_is_invalid() {
+    @Test
+    void adapt_setsErrorWhenPermanentAddressInvalid() {
         when(user.isPermanentAddressInvalid()).thenReturn(true);
 
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
@@ -98,8 +98,48 @@ public class UserRequestErrorAdapterTest {
         assertEquals("City max length (300), Address max length (300), PinCode max length(10)", errorFields.get(0).getMessage());
     }
 
-//    @Test
-    public void test_should_not_set_errors_when_model_is_valid() {
+    @Test
+    void adapt_setsErrorWhenTypeMissing() {
+        when(user.isTypeAbsent()).thenReturn(true);
+
+        final ErrorResponse errorResponse = errorAdapter.adapt(user);
+
+        assertEquals("core-user.002", singleField(errorResponse).getCode());
+        assertEquals("User.type", singleField(errorResponse).getField());
+    }
+
+    @Test
+    void adapt_setsErrorWhenMobileMissing() {
+        when(user.isMobileNumberAbsent()).thenReturn(true);
+
+        final ErrorResponse errorResponse = errorAdapter.adapt(user);
+
+        assertEquals("core-user.004", singleField(errorResponse).getCode());
+        assertEquals("User.mobile", singleField(errorResponse).getField());
+    }
+
+    @Test
+    void adapt_setsErrorWhenNameMissing() {
+        when(user.isNameAbsent()).thenReturn(true);
+
+        final ErrorResponse errorResponse = errorAdapter.adapt(user);
+
+        assertEquals("core-user.005", singleField(errorResponse).getCode());
+        assertEquals("User.name", singleField(errorResponse).getField());
+    }
+
+    @Test
+    void adapt_setsErrorWhenUsernameMissing() {
+        when(user.isUsernameAbsent()).thenReturn(true);
+
+        final ErrorResponse errorResponse = errorAdapter.adapt(user);
+
+        assertEquals("core-user.005", singleField(errorResponse).getCode());
+        assertEquals("User.username", singleField(errorResponse).getField());
+    }
+
+    @Test
+    void adapt_noErrorsWhenModelValid() {
         final ErrorResponse errorResponse = errorAdapter.adapt(user);
 
         assertNotNull(errorResponse);
@@ -107,4 +147,9 @@ public class UserRequestErrorAdapterTest {
         assertEquals(0, errorFields.size());
     }
 
+    private static ErrorField singleField(ErrorResponse errorResponse) {
+        final List<ErrorField> errorFields = errorResponse.getError().getFields();
+        assertEquals(1, errorFields.size());
+        return errorFields.get(0);
+    }
 }

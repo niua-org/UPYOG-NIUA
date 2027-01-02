@@ -72,10 +72,6 @@ public class DigiLockerService {
         return userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getDigilockerRegister());
     }
 
-    private boolean isDigiLockerSearch() {
-        return userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getDigilockerSearch());
-    }
-
     private String getRequesterServiceHost() {
         if (userConfiguration == null || StringUtils.isBlank(userConfiguration.getRequesterServiceHost())) {
             throw new CustomException(UserConstants.ERROR_INVALID_REQUEST, "requester.service.host is not configured");
@@ -106,7 +102,6 @@ public class DigiLockerService {
      */
     public Object authDigiLocker(CreateUserRequest createUserRequest, HttpHeaders headers) {
         RestTemplate restTemplate = new RestTemplate();
-        // String url = "http://localhost:8270/requester-services-dx/user/details";
 
         UserSearchRequest request = new UserSearchRequest();
 
@@ -124,9 +119,9 @@ public class DigiLockerService {
         ResponseEntity<String> validationApiResponse;
         try {
             validationApiResponse = restTemplate.exchange(getRequesterServiceHost() + getRequesterServiceEndpoint(), HttpMethod.POST, entity, String.class);
-            //validationApiResponse = restTemplate.exchange(url, HttpMethod.POST, entity, Strings.class);
         } catch (HttpClientErrorException e) {
-            throw new RuntimeException("Validation failed: " + e.getResponseBodyAsString(), e);
+            throw new CustomException(UserConstants.ERROR_INVALID_REQUEST,
+                    "Validation failed: " + e.getResponseBodyAsString());
         }
 
         String validationApiResponseBody = validationApiResponse.getBody();
@@ -187,15 +182,15 @@ public class DigiLockerService {
         log.info("searchCriteria in controller for tenant: {}, mobile: {}", searchCriteria.getTenantId(), MaskUtils.maskMobile(searchCriteria.getMobileNumber()));
         log.info("headers" + headers);
 
-        if (!isInterServiceCall(headers)) {
-            if ((isEmpty(searchCriteria.getId()) && isEmpty(searchCriteria.getUuid())) && (searchCriteria.getLimit() > getDefaultSearchSize()
-                    || searchCriteria.getLimit() == 0))
-                searchCriteria.setLimit(getDefaultSearchSize());
+        if (!isInterServiceCall(headers)
+                && (isEmpty(searchCriteria.getId()) && isEmpty(searchCriteria.getUuid()))
+                && (searchCriteria.getLimit() > getDefaultSearchSize() || searchCriteria.getLimit() == 0)) {
+            searchCriteria.setLimit(getDefaultSearchSize());
         }
 
         List<User> userModels = userService.searchUsers(searchCriteria, isInterServiceCall(headers), request.getRequestInfo());
         List<UserSearchResponseContent> userContracts = userModels.stream().map(UserSearchResponseContent::new)
-                .collect(Collectors.toList());
+                .toList();
         ResponseInfo responseInfo = ResponseInfo.builder().status(String.valueOf(HttpStatus.OK.value())).build();
         return new UserSearchResponse(responseInfo, userContracts);
     }

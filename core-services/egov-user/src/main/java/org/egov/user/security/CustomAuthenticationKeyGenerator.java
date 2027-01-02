@@ -1,6 +1,7 @@
 package org.egov.user.security;
 
-import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+
 import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -11,13 +12,8 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.egov.user.domain.service.utils.UserConstants;
 import org.springframework.stereotype.Component;
-
-// REMOVE THESE DEPRECATED IMPORTS:
-// import org.springframework.security.oauth2.common.util.OAuth2Utils;
-// import org.springframework.security.oauth2.provider.OAuth2Authentication;
-// import org.springframework.security.oauth2.provider.OAuth2Request;
-// import org.springframework.security.oauth2.provider.token.AuthenticationKeyGenerator;
 
 @Component
 public class CustomAuthenticationKeyGenerator {
@@ -48,10 +44,10 @@ public class CustomAuthenticationKeyGenerator {
         
         // Extract tenantId from attributes if available
         Map<String, Object> attributes = authorization.getAttributes();
-        if (attributes != null && attributes.containsKey("tenantId")) {
-            Object tenantId = attributes.get("tenantId");
+        if (attributes != null && attributes.containsKey(UserConstants.PARAM_TENANT_ID)) {
+            Object tenantId = attributes.get(UserConstants.PARAM_TENANT_ID);
             if (tenantId != null && !tenantId.toString().isEmpty()) {
-                values.put("tenantId", tenantId.toString());
+                values.put(UserConstants.PARAM_TENANT_ID, tenantId.toString());
             }
         }
 
@@ -87,11 +83,7 @@ public class CustomAuthenticationKeyGenerator {
             throw new IllegalStateException(hashAlgorithm + " algorithm not available. Fatal (should be in the JDK).");
         }
 
-        try {
-            byte[] bytes = digest.digest(values.toString().getBytes("UTF-8"));
-            return String.format("%032x", new BigInteger(1, bytes));
-        } catch (UnsupportedEncodingException e) {
-            throw new IllegalStateException("UTF-8 encoding not available. Fatal (should be in the JDK).");
-        }
+        byte[] bytes = digest.digest(values.toString().getBytes(StandardCharsets.UTF_8));
+        return String.format("%032x", new BigInteger(1, bytes));
     }
 }

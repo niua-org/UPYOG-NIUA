@@ -157,10 +157,10 @@ public class MockAadhaarRecordService {
         }
 
         int index = Math.floorMod(aadhaar.trim().hashCode(), RECORDS.size());
-        MockCitizenRecord record = RECORDS.get(index);
+        MockCitizenRecord mockCitizen = RECORDS.get(index);
         log.info("[MOCK-AADHAAR-SERVICE] Deterministically dispensing mock citizen record [{}/{}]: {} ({}) for Aadhaar hash",
-                index + 1, RECORDS.size(), record.getName(), record.getGender());
-        return record;
+                index + 1, RECORDS.size(), mockCitizen.getName(), mockCitizen.getGender());
+        return mockCitizen;
     }
 
     /**
@@ -184,10 +184,10 @@ public class MockAadhaarRecordService {
         }
 
         int index = Math.floorMod(CURRENT_INDEX.getAndIncrement(), RECORDS.size());
-        MockCitizenRecord record = RECORDS.get(index);
+        MockCitizenRecord mockCitizen = RECORDS.get(index);
         log.info("[MOCK-AADHAAR-SERVICE] Dispensing mock citizen record [{}/{}]: {} ({})",
-                index + 1, RECORDS.size(), record.getName(), record.getGender());
-        return record;
+                index + 1, RECORDS.size(), mockCitizen.getName(), mockCitizen.getGender());
+        return mockCitizen;
     }
 
     /**

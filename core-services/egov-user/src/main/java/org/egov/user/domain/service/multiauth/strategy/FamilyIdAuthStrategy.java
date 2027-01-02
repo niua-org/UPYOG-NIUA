@@ -94,9 +94,10 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
     }
 
     private String getFixedOTPPassword() {
-        return (userConfiguration != null && StringUtils.isNotBlank(userConfiguration.getCitizenLoginPasswordOtpFixedValue()))
-                ? userConfiguration.getCitizenLoginPasswordOtpFixedValue()
-                : "123456";
+        if (userConfiguration == null || StringUtils.isBlank(userConfiguration.getCitizenLoginPasswordOtpFixedValue())) {
+            throw new CustomException(UserConstants.ERROR_FIXED_OTP_NOT_CONFIGURED, UserConstants.MSG_FIXED_OTP_NOT_CONFIGURED);
+        }
+        return userConfiguration.getCitizenLoginPasswordOtpFixedValue();
     }
 
     private boolean isRoleStateLevel() {
@@ -142,10 +143,29 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
     @Override
     public AuthenticatedUserResult authenticateAndResolveUser(LoginV2Request request) {
         String familyId = request.getFamilyId();
-        String mobileNumber = request.getMobileNumber();
-        String otp = request.getOtp();
-        String tenantId = request.getTenantId();
+        validateFamilyLoginRequest(familyId, request.getOtp());
+        String effectiveIdentifier = resolveEffectiveIdentifier(request, familyId);
+        log.info("[FAMILY-AUTH-STRATEGY] Initiating family login: familyId={}, mobile={}, aadhaar={}, effectiveIdentifier={}, tenant={}",
+                familyId, MaskUtils.maskMobile(request.getMobileNumber()), MaskUtils.maskAadhaar(request.getAadhaarNumber()),
+                MaskUtils.maskIdentifier(effectiveIdentifier), request.getTenantId());
 
+        validateOtp(effectiveIdentifier, request.getOtp(), request.getTenantId(), request);
+        String stateTenant = resolveStateTenant(request.getTenantId());
+        List<User> matchedUsers = resolveMatchedFamilyUsers(request, familyId, stateTenant);
+
+        if (StringUtils.isNotBlank(request.getSelectedUserUuid())) {
+            return resolveSelectedFamilyUser(request, matchedUsers, effectiveIdentifier);
+        }
+        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() > 1) {
+            return buildMultipleFamilyUsersResult(matchedUsers, familyId, effectiveIdentifier);
+        }
+        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() == 1) {
+            return buildSingleFamilyUserResult(request, matchedUsers.get(0), familyId);
+        }
+        return provisionNewFamilyCitizen(request, effectiveIdentifier, stateTenant, request.getMobileNumber());
+    }
+
+    private void validateFamilyLoginRequest(String familyId, String otp) {
         if (StringUtils.isBlank(familyId)) {
             log.error("[FAMILY-AUTH-STRATEGY] Validation failed: familyId is blank");
             throw new CustomException(UserConstants.ERROR_INVALID_FAMILY_ID, UserConstants.MSG_FAMILY_ID_REQUIRED);
@@ -154,135 +174,94 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
             log.error("[FAMILY-AUTH-STRATEGY] Validation failed: OTP is blank for family: {}", familyId);
             throw new CustomException(UserConstants.ERROR_INVALID_OTP, UserConstants.MSG_LOGIN_OTP_REQUIRED);
         }
+    }
 
-        // Determine effective identifier for OTP and user resolution: mobileNumber OR aadhaarNumber OR familyId
-        String effectiveIdentifier;
-        if (StringUtils.isNotBlank(mobileNumber)) {
-            effectiveIdentifier = mobileNumber;
-        } else if (StringUtils.isNotBlank(request.getAadhaarNumber())) {
-            effectiveIdentifier = request.getAadhaarNumber();
-        } else {
-            effectiveIdentifier = familyId;
+    private String resolveEffectiveIdentifier(LoginV2Request request, String familyId) {
+        if (StringUtils.isNotBlank(request.getMobileNumber())) {
+            return request.getMobileNumber();
         }
-        log.info("[FAMILY-AUTH-STRATEGY] Initiating family login: familyId={}, mobile={}, aadhaar={}, effectiveIdentifier={}, tenant={}",
-                familyId, MaskUtils.maskMobile(mobileNumber), MaskUtils.maskAadhaar(request.getAadhaarNumber()), MaskUtils.maskIdentifier(effectiveIdentifier), tenantId);
+        if (StringUtils.isNotBlank(request.getAadhaarNumber())) {
+            return request.getAadhaarNumber();
+        }
+        return familyId;
+    }
 
-        // 1. Validate OTP for member mobile number or familyId
-        validateOtp(effectiveIdentifier, otp, tenantId, request);
-
-        // 2. Resolve member user or auto-create
-        String stateTenant = resolveStateTenant(tenantId);
-
-        // 2a. Query citizen accounts associated with verified identifier (mobile or familyId)
+    private List<User> resolveMatchedFamilyUsers(LoginV2Request request, String familyId, String stateTenant) {
         List<User> matchedUsers = Collections.emptyList();
-        if (StringUtils.isNotBlank(mobileNumber)) {
-            matchedUsers = findUsersByMobile(mobileNumber, stateTenant, request.getRequestInfo());
+        if (StringUtils.isNotBlank(request.getMobileNumber())) {
+            matchedUsers = findUsersByMobile(request.getMobileNumber(), stateTenant, request.getRequestInfo());
         }
         if (CollectionUtils.isEmpty(matchedUsers) && StringUtils.isNotBlank(familyId)) {
             matchedUsers = findUsersByUserName(familyId, stateTenant, request.getRequestInfo());
         }
+        return matchedUsers;
+    }
 
-        // 2b. If client specified a selected user UUID, verify that it belongs to the matched accounts for this verified identifier
-        if (StringUtils.isNotBlank(request.getSelectedUserUuid())) {
-            log.info("[FAMILY-AUTH-STRATEGY] Resolving selected user UUID: {} for effective identifier: {}",
-                    request.getSelectedUserUuid(), MaskUtils.maskIdentifier(effectiveIdentifier));
-            User selectedUser = matchedUsers.stream()
-                    .filter(u -> request.getSelectedUserUuid().equals(u.getUuid()))
-                    .findFirst()
-                    .orElse(null);
-
-            if (selectedUser == null) {
-                log.error("[FAMILY-AUTH-STRATEGY] Selected citizen profile not found or does not belong to verified identifier: {}", request.getSelectedUserUuid());
-                throw new CustomException(UserConstants.ERROR_USER_NOT_FOUND, UserConstants.MSG_SELECTED_USER_NOT_FOUND);
-            }
-            if (Boolean.FALSE.equals(selectedUser.getActive())) {
-                log.error("[FAMILY-AUTH-STRATEGY] Selected citizen profile {} is inactive", selectedUser.getUuid());
-                throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-            }
-            selectedUser.setLastLoginMethod(AuthType.FAMILY_ID.name());
-            if (StringUtils.isNotBlank(request.getAadhaarNumber()) && !Boolean.TRUE.equals(selectedUser.getIsIdentityVerified())) {
-                selectedUser.setIsIdentityVerified(true);
-                selectedUser.setIdentityVerifiedDate(new Date());
-                selectedUser.setIdentityVerifiedSource(UserConstants.IDENTITY_SOURCE_FAMILY_ID);
-                if (StringUtils.isBlank(selectedUser.getAadhaarNumber())) {
-                    selectedUser.setAadhaarNumber(request.getAadhaarNumber());
-                }
-                try {
-                    userRepository.update(selectedUser, selectedUser, selectedUser.getId(), selectedUser.getUuid());
-                } catch (Exception e) {
-                    log.warn("[FAMILY-AUTH-STRATEGY] Could not persist updated verification fields for user {}: {}",
-                            selectedUser.getId(), e.getMessage());
-                }
-            }
-            return AuthenticatedUserResult.builder()
-                    .user(selectedUser)
-                    .isNewUser(false)
-                    .authType(AuthType.FAMILY_ID)
-                    .build();
+    private AuthenticatedUserResult resolveSelectedFamilyUser(LoginV2Request request, List<User> matchedUsers,
+                                                              String effectiveIdentifier) {
+        log.info("[FAMILY-AUTH-STRATEGY] Resolving selected user UUID: {} for effective identifier: {}",
+                request.getSelectedUserUuid(), MaskUtils.maskIdentifier(effectiveIdentifier));
+        User selectedUser = matchedUsers.stream()
+                .filter(u -> request.getSelectedUserUuid().equals(u.getUuid()))
+                .findFirst()
+                .orElse(null);
+        if (selectedUser == null) {
+            log.error("[FAMILY-AUTH-STRATEGY] Selected citizen profile not found or does not belong to verified identifier: {}",
+                    request.getSelectedUserUuid());
+            throw new CustomException(UserConstants.ERROR_USER_NOT_FOUND, UserConstants.MSG_SELECTED_USER_NOT_FOUND);
         }
+        ensureFamilyUserActive(selectedUser);
+        applyFamilyLoginToUser(selectedUser, request);
+        return familyUserResult(selectedUser, false);
+    }
 
-        // 2c. Edge Case: If 2 or more users are linked to same identifier, return list for user selection
-        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() > 1) {
-            boolean allInactive = matchedUsers.stream().allMatch(u -> Boolean.FALSE.equals(u.getActive()));
-            if (allInactive) {
-                log.error("[FAMILY-AUTH-STRATEGY] All matching citizen accounts for familyId {} are inactive", familyId);
-                throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-            }
-            log.info("[FAMILY-AUTH-STRATEGY] Found {} citizen profiles linked to effective identifier: {}. Returning list for selection.",
-                    matchedUsers.size(), MaskUtils.maskIdentifier(effectiveIdentifier));
-            return AuthenticatedUserResult.builder()
-                    .multipleUsersFound(true)
-                    .matchedUsers(matchedUsers)
-                    .authType(AuthType.FAMILY_ID)
-                    .build();
+    private AuthenticatedUserResult buildMultipleFamilyUsersResult(List<User> matchedUsers, String familyId,
+                                                                   String effectiveIdentifier) {
+        boolean allInactive = matchedUsers.stream().allMatch(u -> Boolean.FALSE.equals(u.getActive()));
+        if (allInactive) {
+            log.error("[FAMILY-AUTH-STRATEGY] All matching citizen accounts for familyId {} are inactive", familyId);
+            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
+        log.info("[FAMILY-AUTH-STRATEGY] Found {} citizen profiles linked to effective identifier: {}. Returning list for selection.",
+                matchedUsers.size(), MaskUtils.maskIdentifier(effectiveIdentifier));
+        return AuthenticatedUserResult.builder()
+                .multipleUsersFound(true)
+                .matchedUsers(matchedUsers)
+                .authType(AuthType.FAMILY_ID)
+                .build();
+    }
 
-        // 2d. If exactly 1 user found, proceed with login
-        if (!CollectionUtils.isEmpty(matchedUsers) && matchedUsers.size() == 1) {
-            User user = matchedUsers.get(0);
-            if (Boolean.FALSE.equals(user.getActive())) {
-                log.error("[FAMILY-AUTH-STRATEGY] Citizen profile ID {} for familyId {} is inactive", user.getId(), familyId);
-                throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-            }
-            log.info("[FAMILY-AUTH-STRATEGY] Matched single citizen ID: {}, UUID: {} for familyId: {}",
-                    user.getId(), user.getUuid(), familyId);
-            user.setLastLoginMethod(AuthType.FAMILY_ID.name());
-            if (StringUtils.isNotBlank(request.getAadhaarNumber()) && !Boolean.TRUE.equals(user.getIsIdentityVerified())) {
-                user.setIsIdentityVerified(true);
-                user.setIdentityVerifiedDate(new Date());
-                user.setIdentityVerifiedSource(UserConstants.IDENTITY_SOURCE_FAMILY_ID);
-                if (StringUtils.isBlank(user.getAadhaarNumber())) {
-                    user.setAadhaarNumber(request.getAadhaarNumber());
-                }
-                try {
-                    userRepository.update(user, user, user.getId(), user.getUuid());
-                } catch (Exception e) {
-                    log.warn("[FAMILY-AUTH-STRATEGY] Could not persist updated verification fields for user {}: {}",
-                            user.getId(), e.getMessage());
-                }
-            }
-            return AuthenticatedUserResult.builder()
-                    .user(user)
-                    .isNewUser(false)
-                    .authType(AuthType.FAMILY_ID)
-                    .build();
-        }
+    private AuthenticatedUserResult buildSingleFamilyUserResult(LoginV2Request request, User user, String familyId) {
+        ensureFamilyUserActive(user);
+        log.info("[FAMILY-AUTH-STRATEGY] Matched single citizen ID: {}, UUID: {} for familyId: {}",
+                user.getId(), user.getUuid(), familyId);
+        applyFamilyLoginToUser(user, request);
+        return familyUserResult(user, false);
+    }
 
-        // 2e. Auto-create citizen profile for family member / head if not found
+    private AuthenticatedUserResult provisionNewFamilyCitizen(LoginV2Request request, String effectiveIdentifier,
+                                                                String stateTenant, String mobileNumber) {
         log.info("[FAMILY-AUTH-STRATEGY] Citizen account not found for identifier: {}. Auto-provisioning citizen profile.",
                 MaskUtils.maskIdentifier(effectiveIdentifier));
-        String defaultName = StringUtils.isNotBlank(mobileNumber) ? "Family Member"
-                : (StringUtils.isNotBlank(request.getAadhaarNumber()) ? "Aadhaar Citizen" : "Family Citizen");
+        String defaultName;
+        if (StringUtils.isNotBlank(mobileNumber)) {
+            defaultName = "Family Member";
+        } else if (StringUtils.isNotBlank(request.getAadhaarNumber())) {
+            defaultName = "Aadhaar Citizen";
+        } else {
+            defaultName = "Family Citizen";
+        }
         String name = StringUtils.isNotBlank(request.getName()) ? request.getName().trim() : defaultName;
+        boolean hasAadhaar = StringUtils.isNotBlank(request.getAadhaarNumber());
 
         User newUser = User.builder()
                 .username(effectiveIdentifier)
                 .name(name)
                 .mobileNumber(StringUtils.isNotBlank(mobileNumber) ? mobileNumber : null)
-                .aadhaarNumber(StringUtils.isNotBlank(request.getAadhaarNumber()) ? request.getAadhaarNumber() : null)
-                .isIdentityVerified(StringUtils.isNotBlank(request.getAadhaarNumber()))
-                .identityVerifiedDate(StringUtils.isNotBlank(request.getAadhaarNumber()) ? new Date() : null)
-                .identityVerifiedSource(StringUtils.isNotBlank(request.getAadhaarNumber()) ? UserConstants.IDENTITY_SOURCE_FAMILY_ID : null)
+                .aadhaarNumber(hasAadhaar ? request.getAadhaarNumber() : null)
+                .isIdentityVerified(hasAadhaar)
+                .identityVerifiedDate(hasAadhaar ? new Date() : null)
+                .identityVerifiedSource(hasAadhaar ? UserConstants.IDENTITY_SOURCE_FAMILY_ID : null)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
                 .active(true)
@@ -294,15 +273,43 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
         User createdUser = userService.createUser(newUser, request.getRequestInfo());
         log.info("[FAMILY-AUTH-STRATEGY] Successfully provisioned new family citizen ID: {}, UUID: {}",
                 createdUser.getId(), createdUser.getUuid());
-
         if (!Boolean.TRUE.equals(createdUser.getActive())) {
             log.error("[FAMILY-AUTH-STRATEGY] Existing family citizen account ID {} is inactive", createdUser.getId());
             throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
+        return familyUserResult(createdUser, true);
+    }
 
+    private void ensureFamilyUserActive(User user) {
+        if (Boolean.FALSE.equals(user.getActive())) {
+            log.error("[FAMILY-AUTH-STRATEGY] Citizen profile {} is inactive", user.getUuid());
+            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
+        }
+    }
+
+    private void applyFamilyLoginToUser(User user, LoginV2Request request) {
+        user.setLastLoginMethod(AuthType.FAMILY_ID.name());
+        if (StringUtils.isBlank(request.getAadhaarNumber()) || Boolean.TRUE.equals(user.getIsIdentityVerified())) {
+            return;
+        }
+        user.setIsIdentityVerified(true);
+        user.setIdentityVerifiedDate(new Date());
+        user.setIdentityVerifiedSource(UserConstants.IDENTITY_SOURCE_FAMILY_ID);
+        if (StringUtils.isBlank(user.getAadhaarNumber())) {
+            user.setAadhaarNumber(request.getAadhaarNumber());
+        }
+        try {
+            userRepository.update(user, user, user.getId(), user.getUuid());
+        } catch (Exception e) {
+            log.warn("[FAMILY-AUTH-STRATEGY] Could not persist updated verification fields for user {}: {}",
+                    user.getId(), e.getMessage());
+        }
+    }
+
+    private AuthenticatedUserResult familyUserResult(User user, boolean isNewUser) {
         return AuthenticatedUserResult.builder()
-                .user(createdUser)
-                .isNewUser(true)
+                .user(user)
+                .isNewUser(isNewUser)
                 .authType(AuthType.FAMILY_ID)
                 .build();
     }
@@ -318,75 +325,67 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
      */
     private void validateOtp(String identity, String otp, String tenantId, LoginV2Request request) {
         log.debug("[FAMILY-AUTH-STRATEGY] Validating OTP for identity: {}", MaskUtils.maskIdentifier(identity));
-
-        if (StringUtils.isNotBlank(identity)) {
-            int currentAttempts = invalidOtpAttempts.getOrDefault(identity, 0);
-            if (currentAttempts >= getMaxOtpAttempts()) {
-                log.error("[FAMILY-AUTH-STRATEGY] Locked: identity {} has exceeded maximum allowed OTP attempts ({})",
-                        MaskUtils.maskIdentifier(identity), getMaxOtpAttempts());
-                throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
-            }
-        }
-
-        if (isFixedOTPEnabled() && StringUtils.isNotBlank(getFixedOTPPassword()) && getFixedOTPPassword().equals(otp)) {
-            log.info("[FAMILY-AUTH-STRATEGY] Fixed OTP matched for family identity: {}", MaskUtils.maskIdentifier(identity));
-            if (StringUtils.isNotBlank(identity)) {
-                invalidOtpAttempts.remove(identity);
-            }
+        ensureIdentityOtpAttemptsNotExceeded(identity);
+        if (tryFixedFamilyOtp(identity, otp)) {
             return;
         }
+        if (!validateOtpWithRepository(identity, otp, tenantId, request)) {
+            recordInvalidFamilyOtpAttempt(identity);
+            log.error("[FAMILY-AUTH-STRATEGY] OTP verification rejected by egov-otp for identity: {}",
+                    MaskUtils.maskIdentifier(identity));
+            throw new CustomException(UserConstants.ERROR_INVALID_OTP,
+                    "Invalid or expired OTP for family identity: " + MaskUtils.maskIdentifier(identity));
+        }
+        clearInvalidFamilyOtpAttempts(identity);
+        log.info("[FAMILY-AUTH-STRATEGY] OTP verified successfully for family identity: {}", MaskUtils.maskIdentifier(identity));
+    }
 
-        Otp otpContract = Otp.builder()
-                .otp(otp)
-                .identity(identity)
-                .tenantId(tenantId)
-                .build();
+    private void ensureIdentityOtpAttemptsNotExceeded(String identity) {
+        if (StringUtils.isBlank(identity)) {
+            return;
+        }
+        int currentAttempts = invalidOtpAttempts.getOrDefault(identity, 0);
+        if (currentAttempts >= getMaxOtpAttempts()) {
+            log.error("[FAMILY-AUTH-STRATEGY] Locked: identity {} has exceeded maximum allowed OTP attempts ({})",
+                    MaskUtils.maskIdentifier(identity), getMaxOtpAttempts());
+            throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
+        }
+    }
 
+    private boolean tryFixedFamilyOtp(String identity, String otp) {
+        if (!isFixedOTPEnabled() || StringUtils.isBlank(getFixedOTPPassword()) || !getFixedOTPPassword().equals(otp)) {
+            return false;
+        }
+        log.info("[FAMILY-AUTH-STRATEGY] Fixed OTP matched for family identity: {}", MaskUtils.maskIdentifier(identity));
+        clearInvalidFamilyOtpAttempts(identity);
+        return true;
+    }
+
+    private boolean validateOtpWithRepository(String identity, String otp, String tenantId, LoginV2Request request) {
+        Otp otpContract = Otp.builder().otp(otp).identity(identity).tenantId(tenantId).build();
         OtpValidateRequest otpValidateRequest = OtpValidateRequest.builder()
                 .requestInfo(request.getRequestInfo())
                 .otp(otpContract)
                 .build();
+        return otpRepository.validateOtp(otpValidateRequest);
+    }
 
-        boolean isOtpValid = otpRepository.validateOtp(otpValidateRequest);
-        if (!isOtpValid) {
-            if (StringUtils.isNotBlank(identity)) {
-                int attempts = invalidOtpAttempts.compute(identity, (k, v) -> (v == null ? 1 : v + 1));
-                if (attempts >= getMaxOtpAttempts()) {
-                    log.error("[FAMILY-AUTH-STRATEGY] Identity {} reached max invalid OTP attempts ({}). Lockout triggered.",
-                            MaskUtils.maskIdentifier(identity), getMaxOtpAttempts());
-                    throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
-                }
-            }
-            log.error("[FAMILY-AUTH-STRATEGY] OTP verification rejected by egov-otp for identity: {}", MaskUtils.maskIdentifier(identity));
-            throw new CustomException(UserConstants.ERROR_INVALID_OTP, "Invalid or expired OTP for family identity: " + MaskUtils.maskIdentifier(identity));
+    private void recordInvalidFamilyOtpAttempt(String identity) {
+        if (StringUtils.isBlank(identity)) {
+            return;
         }
+        int attempts = invalidOtpAttempts.compute(identity, (k, v) -> (v == null ? 1 : v + 1));
+        if (attempts >= getMaxOtpAttempts()) {
+            log.error("[FAMILY-AUTH-STRATEGY] Identity {} reached max invalid OTP attempts ({}). Lockout triggered.",
+                    MaskUtils.maskIdentifier(identity), getMaxOtpAttempts());
+            throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
+        }
+    }
 
+    private void clearInvalidFamilyOtpAttempts(String identity) {
         if (StringUtils.isNotBlank(identity)) {
             invalidOtpAttempts.remove(identity);
         }
-        log.info("[FAMILY-AUTH-STRATEGY] OTP verified successfully for family identity: {}", MaskUtils.maskIdentifier(identity));
-    }
-
-    /**
-     * Resolves an individual citizen profile by UUID in the state tenant, decrypting sensitive attributes.
-     *
-     * @param uuid         the citizen unique identifier
-     * @param stateTenant  the state-level tenant identifier
-     * @param requestInfo  UPYOG request context for decryption
-     * @return decrypted domain {@link User} profile or null if not found
-     */
-    private User findUserByUuid(String uuid, String stateTenant, RequestInfo requestInfo) {
-        UserSearchCriteria criteria = UserSearchCriteria.builder()
-                .uuid(Collections.singletonList(uuid))
-                .tenantId(stateTenant)
-                .type(UserType.CITIZEN)
-                .build();
-        List<User> users = userRepository.findAll(criteria);
-        if (CollectionUtils.isEmpty(users)) {
-            return null;
-        }
-        User user = users.get(0);
-        return encryptionDecryptionUtil.decryptObject(user, UserConstants.USER_ENCRYPTION_KEY, User.class, requestInfo);
     }
 
     /**
@@ -399,59 +398,49 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
      */
     private List<User> findUsersByMobile(String mobileNumber, String stateTenant, RequestInfo requestInfo) {
         Map<String, User> userMap = new LinkedHashMap<>();
-
-        // 1. Search by mobileNumber
-        UserSearchCriteria mobileCriteria = UserSearchCriteria.builder()
+        mergeFamilyUsersByCriteria(userMap, UserSearchCriteria.builder()
                 .mobileNumber(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
-        try {
-            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(mobileCriteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class);
-            List<User> usersByMobile = userRepository.findAll(encCriteria != null ? encCriteria : mobileCriteria);
-            if (!CollectionUtils.isEmpty(usersByMobile)) {
-                for (User u : usersByMobile) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[FAMILY-AUTH-STRATEGY] Error querying member by mobile: {}", e.getMessage());
-        }
-
-        // 2. Search by userName (in case profile used mobileNumber as username)
-        UserSearchCriteria userCriteria = UserSearchCriteria.builder()
+                .build(), "mobile");
+        mergeFamilyUsersByCriteria(userMap, UserSearchCriteria.builder()
                 .userName(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
+                .build(), "userName");
+        List<User> result = new ArrayList<>();
+        for (User u : userMap.values()) {
+            result.add(decryptFamilyUser(u, requestInfo));
+        }
+        return result;
+    }
+
+    private void mergeFamilyUsersByCriteria(Map<String, User> userMap, UserSearchCriteria criteria, String queryLabel) {
         try {
-            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(userCriteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class);
-            List<User> usersByUserName = userRepository.findAll(encCriteria != null ? encCriteria : userCriteria);
-            if (!CollectionUtils.isEmpty(usersByUserName)) {
-                for (User u : usersByUserName) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
+            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(
+                    criteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class);
+            List<User> users = userRepository.findAll(encCriteria != null ? encCriteria : criteria);
+            if (CollectionUtils.isEmpty(users)) {
+                return;
+            }
+            for (User u : users) {
+                if (u.getUuid() != null) {
+                    userMap.put(u.getUuid(), u);
                 }
             }
         } catch (Exception e) {
-            log.warn("[FAMILY-AUTH-STRATEGY] Error querying member by userName: {}", e.getMessage());
+            log.warn("[FAMILY-AUTH-STRATEGY] Error querying member by {}: {}", queryLabel, e.getMessage());
         }
+    }
 
-        // Decrypt all matched domain User models
-        List<User> result = new ArrayList<>();
-        for (User u : userMap.values()) {
-            try {
-                User decrypted = encryptionDecryptionUtil.decryptObject(u, UserConstants.USER_ENCRYPTION_KEY, User.class, requestInfo);
-                result.add(decrypted != null ? decrypted : u);
-            } catch (Exception e) {
-                log.warn("[FAMILY-AUTH-STRATEGY] Failed to decrypt citizen record UUID: {}", u.getUuid());
-                result.add(u);
-            }
+    private User decryptFamilyUser(User u, RequestInfo requestInfo) {
+        try {
+            User decrypted = encryptionDecryptionUtil.decryptObject(u, UserConstants.USER_ENCRYPTION_KEY, User.class, requestInfo);
+            return decrypted != null ? decrypted : u;
+        } catch (Exception e) {
+            log.warn("[FAMILY-AUTH-STRATEGY] Failed to decrypt citizen record UUID: {}", u.getUuid());
+            return u;
         }
-        return result;
     }
 
     /**
@@ -492,44 +481,6 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
             log.warn("[FAMILY-AUTH-STRATEGY] Error querying citizen by userName: {}", e.getMessage());
             return Collections.emptyList();
         }
-    }
-
-    /**
-     * Resolves citizen profiles matching an Aadhaar number.
-     *
-     * @param aadhaarNumber the 12-digit plain or masked Aadhaar number
-     * @param stateTenant   the state-level tenant identifier
-     * @param requestInfo   UPYOG request context for decryption
-     * @return list of decrypted domain User profiles matching the Aadhaar number
-     */
-    private List<User> findUsersByAadhaar(String aadhaarNumber, String stateTenant, RequestInfo requestInfo) {
-        if (StringUtils.isBlank(aadhaarNumber)) {
-            return Collections.emptyList();
-        }
-        UserSearchCriteria criteria = UserSearchCriteria.builder()
-                .aadhaarNumber(aadhaarNumber)
-                .tenantId(stateTenant)
-                .type(UserType.CITIZEN)
-                .build();
-        try {
-            UserSearchCriteria encCriteria = encryptionDecryptionUtil.encryptObject(criteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class);
-            List<User> users = userRepository.findAll(encCriteria != null ? encCriteria : criteria);
-            if (!CollectionUtils.isEmpty(users)) {
-                List<User> decrypted = new ArrayList<>();
-                for (User u : users) {
-                    try {
-                        User dec = encryptionDecryptionUtil.decryptObject(u, UserConstants.USER_ENCRYPTION_KEY, User.class, requestInfo);
-                        decrypted.add(dec != null ? dec : u);
-                    } catch (Exception ex) {
-                        decrypted.add(u);
-                    }
-                }
-                return decrypted;
-            }
-        } catch (Exception e) {
-            log.warn("[FAMILY-AUTH-STRATEGY] Error querying citizen by Aadhaar: {}", e.getMessage());
-        }
-        return Collections.emptyList();
     }
 
     /**

@@ -3,10 +3,10 @@ package org.egov.user.domain.model;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-public class OtpValidationRequestTest {
+class OtpValidationRequestTest {
 
     @Test
-    public void test_should_return_true_when_both_instances_have_same_field_values() {
+    void test_should_return_true_when_both_instances_have_same_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")
@@ -18,11 +18,11 @@ public class OtpValidationRequestTest {
                 .otpReference("otpReference")
                 .build();
 
-        assertTrue(request1.equals(request2));
+        assertEquals(request2, request1);
     }
 
     @Test
-    public void test_hash_code_should_be_same_when_both_instances_have_same_field_values() {
+    void test_hash_code_should_be_same_when_both_instances_have_same_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")
@@ -38,7 +38,7 @@ public class OtpValidationRequestTest {
     }
 
     @Test
-    public void test_should_return_false_when_both_instances_have_different_field_values() {
+    void test_should_return_false_when_both_instances_have_different_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")
@@ -50,11 +50,11 @@ public class OtpValidationRequestTest {
                 .otpReference("otpReference2")
                 .build();
 
-        assertFalse(request1.equals(request2));
+        assertNotEquals(request2, request1);
     }
 
     @Test
-    public void test_hash_code_should_be_different_when_both_instances_have_different_field_values() {
+    void test_hash_code_should_be_different_when_both_instances_have_different_field_values() {
         final OtpValidationRequest request1 = OtpValidationRequest.builder()
                 .tenantId("tenantId")
                 .mobileNumber("mobileNumber")

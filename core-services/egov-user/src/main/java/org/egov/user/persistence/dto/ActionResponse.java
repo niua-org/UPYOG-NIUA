@@ -17,6 +17,6 @@ public class ActionResponse {
     public List<org.egov.user.domain.model.Action> toDomainActions() {
         return actions.stream()
                 .map(Action::toDomain)
-                .collect(Collectors.toList());
+                .toList();
     }
 }

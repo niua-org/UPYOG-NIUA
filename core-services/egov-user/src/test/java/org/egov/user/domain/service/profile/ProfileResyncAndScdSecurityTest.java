@@ -12,7 +12,6 @@ import org.egov.user.domain.model.enums.AddressType;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.domain.service.address.AddressServiceImpl;
 import org.egov.user.domain.service.document.UserDocumentServiceImpl;
-import org.egov.user.domain.service.multiauth.strategy.AadhaarAuthStrategy;
 import org.egov.user.domain.service.multiauth.strategy.MobileAuthStrategy;
 import org.egov.user.domain.service.profile.validator.ProfileValidatorImpl;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
@@ -30,7 +29,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.*;
 
@@ -43,7 +41,7 @@ import static org.mockito.Mockito.*;
  * SCD Type 2 soft-versioning for addresses and documents, and OTP rate-limiting/lockout.
  */
 @ExtendWith(MockitoExtension.class)
-public class ProfileResyncAndScdSecurityTest {
+class ProfileResyncAndScdSecurityTest {
 
     @Nested
     @DisplayName("1. Aadhaar Re-Sync Security Tests")
@@ -61,13 +59,13 @@ public class ProfileResyncAndScdSecurityTest {
         }
 
         @BeforeEach
-        public void setUp() throws Exception {
-            validator = new ProfileValidatorImpl();
+        void setUp() {
+            validator = new ProfileValidatorImpl(null);
         }
 
         @Test
         @DisplayName("Re-sync succeeds when authenticated user UUID matches target citizen record")
-        public void testResync_WhenAuthenticatedUserMatchesTarget_Succeeds() {
+        void testResync_WhenAuthenticatedUserMatchesTarget_Succeeds() {
             RequestInfo requestInfo = createRequestInfo("citizen-uuid-1");
 
             ProfileResyncRequest request = ProfileResyncRequest.builder()
@@ -89,7 +87,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Re-sync rejected with UNAUTHORIZED_RESYNC when logged-in user is Citizen A but targets Citizen B")
-        public void testResync_WhenCitizenATriesToResyncCitizenB_ThrowsUnauthorized() {
+        void testResync_WhenCitizenATriesToResyncCitizenB_ThrowsUnauthorized() {
             RequestInfo requestInfo = createRequestInfo("citizen-A-uuid");
 
             ProfileResyncRequest request = ProfileResyncRequest.builder()
@@ -110,7 +108,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Re-sync rejected when Aadhaar number does not match registered citizen Aadhaar")
-        public void testResync_WhenAadhaarNumberDoesNotMatchRegistered_ThrowsMismatch() {
+        void testResync_WhenAadhaarNumberDoesNotMatchRegistered_ThrowsMismatch() {
             RequestInfo requestInfo = createRequestInfo("citizen-uuid-1");
 
             ProfileResyncRequest request = ProfileResyncRequest.builder()
@@ -151,17 +149,18 @@ public class ProfileResyncAndScdSecurityTest {
         private AddressServiceImpl addressService;
 
         @BeforeEach
-        public void setUp() throws Exception {
+        @SuppressWarnings("java:S1130")
+        void setUp() throws Exception {
             addressService = new AddressServiceImpl(addressRepository, userRepository, encryptionDecryptionUtil, fileStoreRepository);
             lenient().when(encryptionDecryptionUtil.encryptObject(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
             lenient().when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
-            lenient().when(fileStoreRepository.getUrlByFileStoreId(any(), any()))
-                    .thenAnswer(inv -> Collections.singletonMap(String.valueOf(inv.getArgument(1, List.class).get(0)), "http://filestore/url"));
+            lenient().doAnswer(inv -> Collections.singletonMap(String.valueOf(inv.getArgument(1, List.class).get(0)), "http://filestore/url"))
+                    .when(fileStoreRepository).getUrlByFileStoreId(any(), any());
         }
 
         @Test
         @DisplayName("Creating PERMANENT address deactivates existing active PERMANENT address")
-        public void testCreateAddress_PermanentDeactivatesExistingPermanent() {
+        void testCreateAddress_PermanentDeactivatesExistingPermanent() {
             Address existingPermanent = Address.builder()
                     .id(101L)
                     .userId(1L)
@@ -208,7 +207,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Creating CORRESPONDENCE address does NOT deactivate existing active CORRESPONDENCE address")
-        public void testCreateAddress_CorrespondenceAllowsMultipleActive() {
+        void testCreateAddress_CorrespondenceAllowsMultipleActive() {
             Address existingCorr = Address.builder()
                     .id(102L)
                     .userId(1L)
@@ -255,7 +254,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Updating address performs SCD Type 2: soft-deactivates previous record and creates new active entry")
-        public void testUpdateAddress_PerformsScdType2() {
+        void testUpdateAddress_PerformsScdType2() {
             Address existing = Address.builder()
                     .id(205L)
                     .userId(1L)
@@ -326,13 +325,14 @@ public class ProfileResyncAndScdSecurityTest {
         private UserDocumentServiceImpl documentService;
 
         @BeforeEach
-        public void setUp() throws Exception {
+        void setUp() {
             documentService = new UserDocumentServiceImpl(documentRepository, userRepository, fileStoreRepository);
         }
 
         @Test
         @DisplayName("Updating document performs SCD Type 2: soft-deactivates previous document and inserts new active version")
-        public void testUpdateDocument_PerformsScdType2() throws Exception {
+        @SuppressWarnings("java:S1130")
+        void testUpdateDocument_PerformsScdType2() throws Exception {
             UserDocument existingDoc = UserDocument.builder()
                     .id("doc-uuid-1")
                     .userId(101L)
@@ -351,8 +351,8 @@ public class ProfileResyncAndScdSecurityTest {
 
             when(documentRepository.search(any(UserDocumentSearchCriteria.class))).thenReturn(Collections.singletonList(existingDoc));
             when(documentRepository.create(any(UserDocument.class))).thenAnswer(invocation -> invocation.getArgument(0));
-            when(fileStoreRepository.getUrlByFileStoreId(anyString(), anyList()))
-                    .thenReturn(Collections.singletonMap("file-store-new", "http://filestore/download/file-store-new"));
+            doReturn(Collections.singletonMap("file-store-new", "http://filestore/download/file-store-new"))
+                    .when(fileStoreRepository).getUrlByFileStoreId(anyString(), anyList());
 
             UserDocumentRequest request = UserDocumentRequest.builder()
                     .document(updateIncoming)
@@ -372,9 +372,10 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Document creation rejected with FILESTORE_NOT_FOUND when filestoreId is invalid")
-        public void testCreateDocument_WhenFilestoreNotFound_ThrowsException() throws Exception {
-            when(fileStoreRepository.getUrlByFileStoreId(anyString(), anyList()))
-                    .thenReturn(Collections.emptyMap());
+        @SuppressWarnings("java:S1130")
+        void testCreateDocument_WhenFilestoreNotFound_ThrowsException() throws Exception {
+            doReturn(Collections.emptyMap())
+                    .when(fileStoreRepository).getUrlByFileStoreId(anyString(), anyList());
             when(userRepository.getTenantIdByUserId(anyLong())).thenReturn("pg.citya");
             when(userRepository.getUuidByUserId(anyLong())).thenReturn("citizen-uuid");
 
@@ -412,7 +413,7 @@ public class ProfileResyncAndScdSecurityTest {
         private MobileAuthStrategy mobileAuthStrategy;
 
         @BeforeEach
-        public void setUp() throws Exception {
+        void setUp() {
             UserConfiguration userConfig = UserConfiguration.builder()
                     .citizenLoginPasswordOtpFixedEnabled(false)
                     .otpMaxInvalidAttempts(3)
@@ -422,7 +423,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @Test
         @DisplayName("Mobile OTP locks after 3 invalid attempts and throws MAX_OTP_ATTEMPTS_EXCEEDED")
-        public void testMobileOtp_LocksAfter3FailedAttempts() {
+        void testMobileOtp_LocksAfter3FailedAttempts() {
             when(otpRepository.validateOtp(any())).thenReturn(false);
 
             LoginV2Request request = LoginV2Request.builder()

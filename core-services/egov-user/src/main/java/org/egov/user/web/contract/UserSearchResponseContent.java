@@ -232,27 +232,6 @@ public class UserSearchResponseContent {
      *
      * @param user source domain user
      */
-    private void mapCorrespondenceAddress(User user) {
-        if (user.getCorrespondenceAddress() != null) {
-            this.correspondenceAddress = user.getCorrespondenceAddress().getAddress();
-            this.correspondenceCity = user.getCorrespondenceAddress().getCity();
-            this.correspondencePinCode = user.getCorrespondenceAddress().getPinCode();
-        }
-    }
-
-    /**
-     * Extracts and maps permanent address attributes from domain user to response fields.
-     *
-     * @param user source domain user
-     */
-    private void mapPermanentAddress(User user) {
-        if (user.getPermanentAddress() != null) {
-            this.permanentAddress = user.getPermanentAddress().getAddress();
-            this.permanentCity = user.getPermanentAddress().getCity();
-            this.permanentPinCode = user.getPermanentAddress().getPinCode();
-        }
-    }
-
     /**
      * Converts domain roles collection into contract {@link RoleRequest} DTOs.
      *
@@ -292,7 +271,7 @@ public class UserSearchResponseContent {
             try {
                 user.setGender(Gender.valueOf(this.gender.toUpperCase()));
             } catch (IllegalArgumentException e) {
-                throw new RuntimeException("Invalid gender value: " + this.gender);
+                throw new IllegalArgumentException("Invalid gender value: " + this.gender, e);
             }
         }
  
@@ -301,7 +280,7 @@ public class UserSearchResponseContent {
             try {
                 user.setBloodGroup(BloodGroup.valueOf(this.bloodGroup.toUpperCase()));
             } catch (IllegalArgumentException e) {
-                throw new RuntimeException("Invalid blood group value: " + this.bloodGroup);
+                throw new IllegalArgumentException("Invalid blood group value: " + this.bloodGroup, e);
             }
         }
  
@@ -334,19 +313,19 @@ public class UserSearchResponseContent {
  
         // Address mappings
         if (this.permanentAddress != null || this.permanentCity != null || this.permanentPinCode != null) {
-            Address permanentAddress = new Address();
-            permanentAddress.setAddress(this.permanentAddress);
-            permanentAddress.setCity(this.permanentCity);
-            permanentAddress.setPinCode(this.permanentPinCode);
-            user.setPermanentAddress(permanentAddress);
+            Address permanentAddr = new Address();
+            permanentAddr.setAddress(this.permanentAddress);
+            permanentAddr.setCity(this.permanentCity);
+            permanentAddr.setPinCode(this.permanentPinCode);
+            user.setPermanentAddress(permanentAddr);
         }
  
         if (this.correspondenceAddress != null || this.correspondenceCity != null || this.correspondencePinCode != null) {
-            Address correspondenceAddress = new Address();
-            correspondenceAddress.setAddress(this.correspondenceAddress);
-            correspondenceAddress.setCity(this.correspondenceCity);
-            correspondenceAddress.setPinCode(this.correspondencePinCode);
-            user.setCorrespondenceAddress(correspondenceAddress);
+            Address correspondenceAddr = new Address();
+            correspondenceAddr.setAddress(this.correspondenceAddress);
+            correspondenceAddr.setCity(this.correspondenceCity);
+            correspondenceAddr.setPinCode(this.correspondencePinCode);
+            user.setCorrespondenceAddress(correspondenceAddr);
         }
  
         user.setAddresses(this.addresses);

@@ -234,9 +234,36 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
     public AuthenticatedUserResult authenticateAndResolveUser(LoginV2Request request) {
         String otp = request.getOtp();
         String tenantId = request.getTenantId();
-        String refId = StringUtils.isNotBlank(request.getTxnId()) ? request.getTxnId().trim() : (request.getReferenceId() != null ? request.getReferenceId().trim() : null);
+        String refId = resolveRefId(request);
         String aadhaarNumber = request.getAadhaarNumber();
+        validateAadhaarLoginRequest(otp, refId, aadhaarNumber);
 
+        log.info("[AADHAAR-AUTH-STRATEGY] Initiating Aadhaar verification: refId={}, aadhaar={}, tenant={}",
+                MaskUtils.maskIdentifier(refId), MaskUtils.maskAadhaar(aadhaarNumber), tenantId);
+
+        VerifiedAadhaarDemographics eKyc = verifyAadhaarOtp(request, refId, aadhaarNumber, otp);
+        log.info("[AADHAAR-AUTH-STRATEGY] e-KYC demographic resolution complete: name={}, gender={}, maskedAadhaar={}",
+                MaskUtils.maskIdentifier(eKyc.getName()), eKyc.getGender(), eKyc.getMaskedAadhaar());
+
+        String stateTenant = resolveStateTenant(tenantId);
+        String fullAadhaar = resolveFullAadhaar(aadhaarNumber, eKyc);
+        String mobileNumber = resolveMobileNumber(request, eKyc);
+
+        User existingUser = findExistingUser(fullAadhaar, mobileNumber, stateTenant, request.getRequestInfo());
+        if (existingUser != null) {
+            return buildResultForExistingAadhaarUser(existingUser, eKyc, fullAadhaar);
+        }
+        return provisionVerifiedAadhaarCitizen(request, eKyc, fullAadhaar, mobileNumber, stateTenant);
+    }
+
+    private String resolveRefId(LoginV2Request request) {
+        if (StringUtils.isNotBlank(request.getTxnId())) {
+            return request.getTxnId().trim();
+        }
+        return request.getReferenceId() != null ? request.getReferenceId().trim() : null;
+    }
+
+    private void validateAadhaarLoginRequest(String otp, String refId, String aadhaarNumber) {
         if (StringUtils.isBlank(otp)) {
             log.error("[AADHAAR-AUTH-STRATEGY] Validation failed: OTP is missing");
             throw new CustomException(UserConstants.ERROR_INVALID_OTP, UserConstants.MSG_LOGIN_OTP_REQUIRED);
@@ -245,93 +272,88 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
             log.error("[AADHAAR-AUTH-STRATEGY] Validation failed: No Aadhaar identifier provided");
             throw new CustomException(UserConstants.ERROR_INVALID_AADHAAR_IDENTIFIER, UserConstants.MSG_AADHAAR_IDENTIFIER_REQUIRED);
         }
+    }
 
-        log.info("[AADHAAR-AUTH-STRATEGY] Initiating Aadhaar verification: refId={}, aadhaar={}, tenant={}",
-                MaskUtils.maskIdentifier(refId), MaskUtils.maskAadhaar(aadhaarNumber), tenantId);
-
-        // 1. Verify OTP and obtain verified e-KYC demographics
-        VerifiedAadhaarDemographics eKyc = verifyAadhaarOtp(request, refId, aadhaarNumber, otp);
-        log.info("[AADHAAR-AUTH-STRATEGY] e-KYC demographic resolution complete: name={}, gender={}, maskedAadhaar={}",
-                MaskUtils.maskIdentifier(eKyc.getName()), eKyc.getGender(), eKyc.getMaskedAadhaar());
-
-        // 2. Resolve existing user or auto-create
-        String stateTenant = resolveStateTenant(tenantId);
+    private String resolveFullAadhaar(String aadhaarNumber, VerifiedAadhaarDemographics eKyc) {
         String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(
                 StringUtils.firstNonBlank(aadhaarNumber, eKyc.getFullAadhaarNumber()));
         if (fullAadhaar == null) {
             fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(aadhaarNumber);
         }
-        String mobileNumber = StringUtils.isNotBlank(request.getMobileNumber())
+        return fullAadhaar;
+    }
+
+    private String resolveMobileNumber(LoginV2Request request, VerifiedAadhaarDemographics eKyc) {
+        return StringUtils.isNotBlank(request.getMobileNumber())
                 ? request.getMobileNumber().trim()
                 : eKyc.getMobileNumber();
+    }
 
-        User existingUser = findExistingUser(fullAadhaar, mobileNumber, stateTenant, request.getRequestInfo());
+    private AuthenticatedUserResult buildResultForExistingAadhaarUser(User existingUser, VerifiedAadhaarDemographics eKyc,
+                                                                      String fullAadhaar) {
+        log.info("[AADHAAR-AUTH-STRATEGY] Matched existing citizen ID: {}, UUID: {} for verified Aadhaar",
+                existingUser.getId(), existingUser.getUuid());
+        ensureActiveCitizen(existingUser.getUuid(), existingUser.getActive());
+        applyAadhaarVerificationToUser(existingUser, eKyc, fullAadhaar);
+        persistAadhaarVerificationFields(existingUser);
+        return AuthenticatedUserResult.builder()
+                .user(existingUser)
+                .isNewUser(false)
+                .authType(AuthType.AADHAAR_NUMBER)
+                .build();
+    }
 
-        if (existingUser != null) {
-            log.info("[AADHAAR-AUTH-STRATEGY] Matched existing citizen ID: {}, UUID: {} for verified Aadhaar",
-                    existingUser.getId(), existingUser.getUuid());
-
-            if (!Boolean.TRUE.equals(existingUser.getActive())) {
-                log.error("[AADHAAR-AUTH-STRATEGY] Citizen account {} is inactive for verified Aadhaar",
-                        existingUser.getUuid());
-                throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-            }
-
-            // Enrich verification status
-            existingUser.setIsIdentityVerified(true);
-            existingUser.setIdentityVerifiedDate(new Date());
-            existingUser.setIdentityVerifiedSource(IDENTITY_SOURCE_AADHAAR);
-            existingUser.setLastResyncDate(new Date());
-            existingUser.setLastLoginMethod(AuthType.AADHAAR_NUMBER.name());
-            if (StringUtils.isNotBlank(fullAadhaar)) {
-                // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
-                existingUser.setAadhaarNumber(fullAadhaar);
-            }
-            if (StringUtils.isNotBlank(eKyc.getName()) && (UserConstants.DEFAULT_CITIZEN_NAME.equalsIgnoreCase(existingUser.getName()) || StringUtils.isBlank(existingUser.getName()))) {
-                existingUser.setName(eKyc.getName());
-            }
-            if (existingUser.getDob() == null && eKyc.getDob() != null) {
-                existingUser.setDob(eKyc.getDob());
-            }
-            if (existingUser.getGender() == null && eKyc.getGender() != null) {
-                existingUser.setGender(eKyc.getGender());
-            }
-
-            try {
-                userRepository.update(existingUser, existingUser, existingUser.getId(), existingUser.getUuid());
-                log.info("[AADHAAR-AUTH-STRATEGY] Identity verification and timestamps saved for citizen ID: {}", existingUser.getId());
-            } catch (Exception e) {
-                log.warn("[AADHAAR-AUTH-STRATEGY] Could not persist updated verification fields for user {}: {}",
-                        existingUser.getId(), e.getMessage());
-            }
-
-            return AuthenticatedUserResult.builder()
-                    .user(existingUser)
-                    .isNewUser(false)
-                    .authType(AuthType.AADHAAR_NUMBER)
-                    .build();
+    private void ensureActiveCitizen(String userUuid, Boolean active) {
+        if (!Boolean.TRUE.equals(active)) {
+            log.error("[AADHAAR-AUTH-STRATEGY] Citizen account {} is inactive for verified Aadhaar", userUuid);
+            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
+    }
 
-        // Auto-create verified citizen
+    private void applyAadhaarVerificationToUser(User user, VerifiedAadhaarDemographics eKyc, String fullAadhaar) {
+        user.setIsIdentityVerified(true);
+        user.setIdentityVerifiedDate(new Date());
+        user.setIdentityVerifiedSource(IDENTITY_SOURCE_AADHAAR);
+        user.setLastResyncDate(new Date());
+        user.setLastLoginMethod(AuthType.AADHAAR_NUMBER.name());
+        if (StringUtils.isNotBlank(fullAadhaar)) {
+            user.setAadhaarNumber(fullAadhaar);
+        }
+        if (StringUtils.isNotBlank(eKyc.getName())
+                && (UserConstants.DEFAULT_CITIZEN_NAME.equalsIgnoreCase(user.getName()) || StringUtils.isBlank(user.getName()))) {
+            user.setName(eKyc.getName());
+        }
+        if (user.getDob() == null && eKyc.getDob() != null) {
+            user.setDob(eKyc.getDob());
+        }
+        if (user.getGender() == null && eKyc.getGender() != null) {
+            user.setGender(eKyc.getGender());
+        }
+    }
+
+    private void persistAadhaarVerificationFields(User existingUser) {
+        try {
+            userRepository.update(existingUser, existingUser, existingUser.getId(), existingUser.getUuid());
+            log.info("[AADHAAR-AUTH-STRATEGY] Identity verification and timestamps saved for citizen ID: {}", existingUser.getId());
+        } catch (Exception e) {
+            log.warn("[AADHAAR-AUTH-STRATEGY] Could not persist updated verification fields for user {}: {}",
+                    existingUser.getId(), e.getMessage());
+        }
+    }
+
+    private AuthenticatedUserResult provisionVerifiedAadhaarCitizen(LoginV2Request request, VerifiedAadhaarDemographics eKyc,
+                                                                    String fullAadhaar, String mobileNumber, String stateTenant) {
         log.info("[AADHAAR-AUTH-STRATEGY] No profile matched for verified Aadhaar. Auto-provisioning verified citizen account.");
-
-        if (StringUtils.isBlank(mobileNumber)) {
-            mobileNumber = generateUniqueRandomMobile(stateTenant, request.getRequestInfo());
-        }
-
-        String baseUsername = mobileNumber;
-        String username = !userRepository.isUserPresent(baseUsername, stateTenant, UserType.CITIZEN)
-                ? baseUsername
-                : baseUsername + "_" + UUID.randomUUID().toString().substring(0, 8);
-
-        String citizenName = StringUtils.isNotBlank(eKyc.getName())
-                ? eKyc.getName()
-                : (StringUtils.isNotBlank(request.getName()) ? request.getName() : UserConstants.DEFAULT_CITIZEN_NAME);
+        String resolvedMobile = StringUtils.isNotBlank(mobileNumber)
+                ? mobileNumber
+                : generateUniqueRandomMobile(stateTenant, request.getRequestInfo());
+        String username = resolveUniqueCitizenUsername(resolvedMobile, stateTenant);
+        String citizenName = resolveProvisionedCitizenName(eKyc, request);
 
         User newUser = User.builder()
                 .username(username)
                 .name(citizenName)
-                .mobileNumber(mobileNumber)
+                .mobileNumber(resolvedMobile)
                 .gender(eKyc.getGender())
                 .dob(eKyc.getDob())
                 .aadhaarNumber(fullAadhaar)
@@ -352,17 +374,19 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
         User createdUser = userService.createUser(newUser, request.getRequestInfo());
         log.info("[AADHAAR-AUTH-STRATEGY] Successfully provisioned Aadhaar-verified citizen ID: {}, UUID: {}",
                 createdUser.getId(), createdUser.getUuid());
-
-        if (!Boolean.TRUE.equals(createdUser.getActive())) {
-            log.error("[AADHAAR-AUTH-STRATEGY] Existing citizen account ID {} is inactive", createdUser.getId());
-            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-        }
-
+        ensureActiveCitizen(createdUser.getUuid(), createdUser.getActive());
         return AuthenticatedUserResult.builder()
                 .user(createdUser)
                 .isNewUser(true)
                 .authType(AuthType.AADHAAR_NUMBER)
                 .build();
+    }
+
+    private String resolveUniqueCitizenUsername(String baseUsername, String stateTenant) {
+        if (!userRepository.isUserPresent(baseUsername, stateTenant, UserType.CITIZEN)) {
+            return baseUsername;
+        }
+        return baseUsername + "_" + UUID.randomUUID().toString().substring(0, 8);
     }
 
     /**
@@ -377,86 +401,15 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
      * @throws CustomException if verification fails or OTP attempts are exceeded
      */
     private VerifiedAadhaarDemographics verifyAadhaarOtp(LoginV2Request request, String refId, String rawAadhaar, String otp) {
-        if (StringUtils.isNotBlank(refId)) {
-            int currentAttempts = otpAttemptsByRefId.getOrDefault(refId, 0);
-            if (currentAttempts >= getMaxOtpAttempts()) {
-                log.error("[AADHAAR-AUTH-STRATEGY] Locked transaction: refId {} exceeded max invalid OTP attempts ({})",
-                        MaskUtils.maskIdentifier(refId), getMaxOtpAttempts());
-                throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
-            }
+        ensureOtpAttemptsNotExceeded(refId);
+        VerifiedAadhaarDemographics mockResult = tryMockAadhaarVerification(refId, rawAadhaar, otp);
+        if (mockResult != null) {
+            return mockResult;
         }
-
-        if (isFixedOTPEnabled() && StringUtils.isNotBlank(getFixedOTPPassword()) && getFixedOTPPassword().equals(otp)) {
-            log.info("[AADHAAR-AUTH-STRATEGY] Fixed OTP matched. Producing verified dummy demographic payload.");
-            if (StringUtils.isNotBlank(refId)) {
-                otpAttemptsByRefId.remove(refId);
-            }
-            return createMockDemographics(rawAadhaar, refId);
-        }
-
-        if (userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getAadhaarGatewayMockEnabled())) {
-            log.info("[AADHAAR-AUTH-STRATEGY] Aadhaar mock mode enabled. Producing verified dummy demographic payload.");
-            if (StringUtils.isNotBlank(refId)) {
-                otpAttemptsByRefId.remove(refId);
-            }
-            return createMockDemographics(rawAadhaar, refId);
-        }
-
         try {
-            String host = getRequesterServiceHost();
-            String endpoint = getRequesterVerifyEndpoint();
-            String url = host.endsWith("/")
-                    ? host + endpoint
-                    : host + "/" + endpoint;
-
-            Map<String, Object> reqBody = new HashMap<>();
-            reqBody.put(UserConstants.JSON_KEY_REQUEST_INFO, request.getRequestInfo());
-            reqBody.put(UserConstants.JSON_KEY_TXN_ID, refId);
-            reqBody.put(UserConstants.JSON_KEY_REFERENCE_ID, refId);
-            reqBody.put(UserConstants.JSON_KEY_OTP, otp);
-            reqBody.put(UserConstants.PARAM_TENANT_ID, request.getTenantId());
-            reqBody.put(UserConstants.JSON_KEY_IS_RESYNC, false);
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(reqBody, headers);
-
-            log.info("[AADHAAR-AUTH-STRATEGY] Invoking identity verification adapter at URL: {}", url);
-            ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                JsonNode root = objectMapper.readTree(response.getBody());
-                // Fix for PR Comment #18 (AadhaarAuthStrategy.java:463):
-                // Fail-closed security fix: Default missing 'isVerified' flag to false instead of true
-                // to prevent malformed or missing verification payloads from bypassing authentication.
-                boolean isVerified = root.path(UserConstants.JSON_KEY_IS_VERIFIED).asBoolean(false);
-                if (!isVerified) {
-                    recordFailedOtpAttempt(refId);
-                    log.error("[AADHAAR-AUTH-STRATEGY] Identity provider reported verification unsuccessful");
-                    throw new CustomException(UserConstants.ERROR_AADHAAR_VERIFICATION_FAILED, UserConstants.MSG_AADHAAR_VERIFICATION_REJECTED);
-                }
-
-                if (StringUtils.isNotBlank(refId)) {
-                    otpAttemptsByRefId.remove(refId);
-                }
-
-                String maskedAadhaar = root.path(UserConstants.JSON_KEY_MASKED_AADHAAR).asText(MaskUtils.maskAadhaar(rawAadhaar));
-                JsonNode demoNode = root.path(UserConstants.JSON_KEY_DEMOGRAPHICS);
-                String name = demoNode.hasNonNull(UserConstants.JSON_KEY_NAME) ? demoNode.path(UserConstants.JSON_KEY_NAME).asText() : root.path(UserConstants.JSON_KEY_NAME).asText(null);
-                String genderStr = demoNode.hasNonNull(UserConstants.JSON_KEY_GENDER) ? demoNode.path(UserConstants.JSON_KEY_GENDER).asText() : root.path(UserConstants.JSON_KEY_GENDER).asText(null);
-                String dobStr = demoNode.hasNonNull(UserConstants.JSON_KEY_DOB) ? demoNode.path(UserConstants.JSON_KEY_DOB).asText() : root.path(UserConstants.JSON_KEY_DOB).asText(null);
-                String mobileStr = demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE) ? demoNode.path(UserConstants.JSON_KEY_MOBILE).asText()
-                        : (demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE_NUMBER) ? demoNode.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText() : root.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText(null));
-
-                String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rawAadhaar);
-                return VerifiedAadhaarDemographics.builder()
-                        .fullAadhaarNumber(fullAadhaar)
-                        .maskedAadhaar(maskedAadhaar)
-                        .name(name)
-                        .gender(parseGender(genderStr))
-                        .dob(parseDob(dobStr))
-                        .mobileNumber(mobileStr)
-                        .build();
+            VerifiedAadhaarDemographics verified = invokeAadhaarVerificationAdapter(request, refId, rawAadhaar, otp);
+            if (verified != null) {
+                return verified;
             }
         } catch (CustomException ce) {
             throw ce;
@@ -466,9 +419,97 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
                     e.getClass().getSimpleName(), e.getMessage(), e);
             throw new CustomException(UserConstants.ERROR_AADHAAR_VERIFICATION_FAILED, UserConstants.MSG_AADHAAR_VERIFICATION_REJECTED);
         }
-
         recordFailedOtpAttempt(refId);
         throw new CustomException(UserConstants.ERROR_AADHAAR_VERIFY_ERROR, UserConstants.MSG_AADHAAR_VERIFY_PROVIDER_ERROR);
+    }
+
+    private void ensureOtpAttemptsNotExceeded(String refId) {
+        if (StringUtils.isBlank(refId)) {
+            return;
+        }
+        int currentAttempts = otpAttemptsByRefId.getOrDefault(refId, 0);
+        if (currentAttempts >= getMaxOtpAttempts()) {
+            log.error("[AADHAAR-AUTH-STRATEGY] Locked transaction: refId {} exceeded max invalid OTP attempts ({})",
+                    MaskUtils.maskIdentifier(refId), getMaxOtpAttempts());
+            throw new CustomException(UserConstants.ERROR_MAX_OTP_ATTEMPTS_EXCEEDED, UserConstants.MSG_MAX_OTP_ATTEMPTS_EXCEEDED);
+        }
+    }
+
+    private VerifiedAadhaarDemographics tryMockAadhaarVerification(String refId, String rawAadhaar, String otp) {
+        boolean fixedOtpMatch = isFixedOTPEnabled() && StringUtils.isNotBlank(getFixedOTPPassword()) && getFixedOTPPassword().equals(otp);
+        boolean mockGateway = userConfiguration != null && Boolean.TRUE.equals(userConfiguration.getAadhaarGatewayMockEnabled());
+        if (!fixedOtpMatch && !mockGateway) {
+            return null;
+        }
+        log.info(fixedOtpMatch
+                ? "[AADHAAR-AUTH-STRATEGY] Fixed OTP matched. Producing verified dummy demographic payload."
+                : "[AADHAAR-AUTH-STRATEGY] Aadhaar mock mode enabled. Producing verified dummy demographic payload.");
+        clearOtpAttempts(refId);
+        return createMockDemographics(rawAadhaar, refId);
+    }
+
+    private void clearOtpAttempts(String refId) {
+        if (StringUtils.isNotBlank(refId)) {
+            otpAttemptsByRefId.remove(refId);
+        }
+    }
+
+    private VerifiedAadhaarDemographics invokeAadhaarVerificationAdapter(LoginV2Request request, String refId,
+                                                                           String rawAadhaar, String otp) throws Exception {
+        String host = getRequesterServiceHost();
+        String endpoint = getRequesterVerifyEndpoint();
+        String url = host.endsWith("/") ? host + endpoint : host + "/" + endpoint;
+
+        Map<String, Object> reqBody = new HashMap<>();
+        reqBody.put(UserConstants.JSON_KEY_REQUEST_INFO, request.getRequestInfo());
+        reqBody.put(UserConstants.JSON_KEY_TXN_ID, refId);
+        reqBody.put(UserConstants.JSON_KEY_REFERENCE_ID, refId);
+        reqBody.put(UserConstants.JSON_KEY_OTP, otp);
+        reqBody.put(UserConstants.PARAM_TENANT_ID, request.getTenantId());
+        reqBody.put(UserConstants.JSON_KEY_IS_RESYNC, false);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(reqBody, headers);
+
+        log.info("[AADHAAR-AUTH-STRATEGY] Invoking identity verification adapter at URL: {}", url);
+        ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
+        if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+            return null;
+        }
+        JsonNode root = objectMapper.readTree(response.getBody());
+        boolean isVerified = root.path(UserConstants.JSON_KEY_IS_VERIFIED).asBoolean(false);
+        if (!isVerified) {
+            recordFailedOtpAttempt(refId);
+            log.error("[AADHAAR-AUTH-STRATEGY] Identity provider reported verification unsuccessful");
+            throw new CustomException(UserConstants.ERROR_AADHAAR_VERIFICATION_FAILED, UserConstants.MSG_AADHAAR_VERIFICATION_REJECTED);
+        }
+        clearOtpAttempts(refId);
+        return parseVerifiedDemographics(root, rawAadhaar);
+    }
+
+    private VerifiedAadhaarDemographics parseVerifiedDemographics(JsonNode root, String rawAadhaar) {
+        String maskedAadhaar = root.path(UserConstants.JSON_KEY_MASKED_AADHAAR).asText(MaskUtils.maskAadhaar(rawAadhaar));
+        JsonNode demoNode = root.path(UserConstants.JSON_KEY_DEMOGRAPHICS);
+        String name = demoNode.hasNonNull(UserConstants.JSON_KEY_NAME)
+                ? demoNode.path(UserConstants.JSON_KEY_NAME).asText()
+                : root.path(UserConstants.JSON_KEY_NAME).asText(null);
+        String genderStr = demoNode.hasNonNull(UserConstants.JSON_KEY_GENDER)
+                ? demoNode.path(UserConstants.JSON_KEY_GENDER).asText()
+                : root.path(UserConstants.JSON_KEY_GENDER).asText(null);
+        String dobStr = demoNode.hasNonNull(UserConstants.JSON_KEY_DOB)
+                ? demoNode.path(UserConstants.JSON_KEY_DOB).asText()
+                : root.path(UserConstants.JSON_KEY_DOB).asText(null);
+        String mobileStr = readVerifiedMobile(demoNode, root);
+        String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rawAadhaar);
+        return VerifiedAadhaarDemographics.builder()
+                .fullAadhaarNumber(fullAadhaar)
+                .maskedAadhaar(maskedAadhaar)
+                .name(name)
+                .gender(parseGender(genderStr))
+                .dob(parseDob(dobStr))
+                .mobileNumber(mobileStr)
+                .build();
     }
 
     /**
@@ -506,7 +547,7 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
         String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rawAadhaar);
         // Fix for PR Comment #16 (MockAadhaarRecordService.java:144):
         // Deterministically select mock citizen persona based on Aadhaar number hash.
-        String aadhaarKey = StringUtils.isNotBlank(fullAadhaar) ? fullAadhaar : (StringUtils.isNotBlank(rawAadhaar) ? rawAadhaar : refId);
+        String aadhaarKey = resolveAadhaarLookupKey(fullAadhaar, rawAadhaar, refId);
         MockCitizenRecord record = MockAadhaarRecordService.getRecordForAadhaar(aadhaarKey);
         Gender gender = UserConstants.GENDER_FEMALE_CODE.equalsIgnoreCase(record.getGender()) ? Gender.FEMALE : Gender.MALE;
         Date dob = parseDob(record.getDob() != null ? record.getDob() : UserConstants.DEFAULT_MOCK_DOB);
@@ -535,31 +576,37 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
         if (StringUtils.isBlank(fullAadhaarTwelve)) {
             return null;
         }
+        User matchedOnMobile = findExistingUserByMobileAndAadhaar(mobileNumber, fullAadhaarTwelve, stateTenant, requestInfo);
+        if (matchedOnMobile != null) {
+            return matchedOnMobile;
+        }
+        return findExistingUserByAadhaarCriteria(fullAadhaarTwelve, stateTenant, requestInfo);
+    }
 
-        // Query citizen accounts associated with verified mobile number; match only on full 12-digit Aadhaar equality
-        if (StringUtils.isNotBlank(mobileNumber)) {
-            List<User> matchedUsers = findUsersByMobile(mobileNumber, stateTenant, requestInfo);
-            if (!CollectionUtils.isEmpty(matchedUsers)) {
-                for (User u : matchedUsers) {
-                    if (AadhaarNumberUtils.sameTwelveDigits(u.getAadhaarNumber(), fullAadhaarTwelve)) {
-                        if (!Boolean.TRUE.equals(u.getActive())) {
-                            log.error("[AADHAAR-AUTH-STRATEGY] Matched Aadhaar citizen account {} is inactive", u.getUuid());
-                            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-                        }
-                        return u;
-                    }
-                }
-
-                // If all matched accounts on this mobile are inactive, reject immediately
-                boolean allInactive = matchedUsers.stream().allMatch(u -> !Boolean.TRUE.equals(u.getActive()));
-                if (allInactive) {
-                    log.error("[AADHAAR-AUTH-STRATEGY] All citizen accounts for mobile {} are inactive", MaskUtils.maskMobile(mobileNumber));
-                    throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-                }
+    private User findExistingUserByMobileAndAadhaar(String mobileNumber, String fullAadhaarTwelve, String stateTenant,
+                                                    RequestInfo requestInfo) {
+        if (StringUtils.isBlank(mobileNumber)) {
+            return null;
+        }
+        List<User> matchedUsers = findUsersByMobile(mobileNumber, stateTenant, requestInfo);
+        if (CollectionUtils.isEmpty(matchedUsers)) {
+            return null;
+        }
+        for (User u : matchedUsers) {
+            if (AadhaarNumberUtils.sameTwelveDigits(u.getAadhaarNumber(), fullAadhaarTwelve)) {
+                ensureActiveCitizen(u.getUuid(), u.getActive());
+                return u;
             }
         }
+        boolean allInactive = matchedUsers.stream().allMatch(u -> !Boolean.TRUE.equals(u.getActive()));
+        if (allInactive) {
+            log.error("[AADHAAR-AUTH-STRATEGY] All citizen accounts for mobile {} are inactive", MaskUtils.maskMobile(mobileNumber));
+            throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
+        }
+        return null;
+    }
 
-        // Match by full Aadhaar across state tenant (no last-4 or caller-supplied UUID fallback)
+    private User findExistingUserByAadhaarCriteria(String fullAadhaarTwelve, String stateTenant, RequestInfo requestInfo) {
         UserSearchCriteria criteria = UserSearchCriteria.builder()
                 .aadhaarNumber(fullAadhaarTwelve)
                 .tenantId(stateTenant)
@@ -570,19 +617,17 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
                     ? encryptionDecryptionUtil.encryptObject(criteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class)
                     : criteria;
             List<User> users = userRepository.findAll(encCriteria != null ? encCriteria : criteria);
-            if (!CollectionUtils.isEmpty(users)) {
-                List<User> decrypted = (encryptionDecryptionUtil != null)
-                        ? encryptionDecryptionUtil.decryptObject(users, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo)
-                        : users;
-                List<User> resultList = !CollectionUtils.isEmpty(decrypted) ? decrypted : users;
-                for (User u : resultList) {
-                    if (!Boolean.TRUE.equals(u.getActive())) {
-                        log.error("[AADHAAR-AUTH-STRATEGY] Matched Aadhaar citizen account {} is inactive", u.getUuid());
-                        throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
-                    }
-                    if (AadhaarNumberUtils.sameTwelveDigits(u.getAadhaarNumber(), fullAadhaarTwelve)) {
-                        return u;
-                    }
+            if (CollectionUtils.isEmpty(users)) {
+                return null;
+            }
+            List<User> decrypted = (encryptionDecryptionUtil != null)
+                    ? encryptionDecryptionUtil.decryptObject(users, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo)
+                    : users;
+            List<User> resultList = !CollectionUtils.isEmpty(decrypted) ? decrypted : users;
+            for (User u : resultList) {
+                ensureActiveCitizen(u.getUuid(), u.getActive());
+                if (AadhaarNumberUtils.sameTwelveDigits(u.getAadhaarNumber(), fullAadhaarTwelve)) {
+                    return u;
                 }
             }
         } catch (CustomException ce) {
@@ -590,7 +635,6 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
         } catch (Exception e) {
             log.warn("[AADHAAR-AUTH-STRATEGY] Error querying by Aadhaar: {}", e.getMessage());
         }
-
         return null;
     }
 
@@ -604,59 +648,46 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
      */
     private List<User> findUsersByMobile(String mobileNumber, String stateTenant, RequestInfo requestInfo) {
         Map<String, User> userMap = new LinkedHashMap<>();
-
-        // 1. Search by mobileNumber
-        UserSearchCriteria mobileCriteria = UserSearchCriteria.builder()
+        mergeCitizensByCriteria(userMap, UserSearchCriteria.builder()
                 .mobileNumber(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
-        try {
-            UserSearchCriteria encCriteria = (encryptionDecryptionUtil != null)
-                    ? encryptionDecryptionUtil.encryptObject(mobileCriteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class)
-                    : mobileCriteria;
-            List<User> usersByMobile = userRepository.findAll(encCriteria != null ? encCriteria : mobileCriteria);
-            if (!CollectionUtils.isEmpty(usersByMobile)) {
-                for (User u : usersByMobile) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[AADHAAR-AUTH-STRATEGY] Error querying by mobile: {}", e.getMessage());
-        }
-
-        // 2. Search by userName (in case first profile used mobileNumber as username)
-        UserSearchCriteria userCriteria = UserSearchCriteria.builder()
+                .build(), "mobile");
+        mergeCitizensByCriteria(userMap, UserSearchCriteria.builder()
                 .userName(mobileNumber)
                 .tenantId(stateTenant)
                 .type(UserType.CITIZEN)
-                .build();
-        try {
-            UserSearchCriteria encCriteria = (encryptionDecryptionUtil != null)
-                    ? encryptionDecryptionUtil.encryptObject(userCriteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class)
-                    : userCriteria;
-            List<User> usersByUserName = userRepository.findAll(encCriteria != null ? encCriteria : userCriteria);
-            if (!CollectionUtils.isEmpty(usersByUserName)) {
-                for (User u : usersByUserName) {
-                    if (u.getUuid() != null) {
-                        userMap.put(u.getUuid(), u);
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("[AADHAAR-AUTH-STRATEGY] Error querying by userName: {}", e.getMessage());
-        }
-
+                .build(), "userName");
         if (userMap.isEmpty()) {
             return Collections.emptyList();
         }
+        return decryptCitizenList(new ArrayList<>(userMap.values()), requestInfo);
+    }
 
-        List<User> encryptedList = new ArrayList<>(userMap.values());
+    private void mergeCitizensByCriteria(Map<String, User> userMap, UserSearchCriteria criteria, String queryLabel) {
+        try {
+            UserSearchCriteria encCriteria = (encryptionDecryptionUtil != null)
+                    ? encryptionDecryptionUtil.encryptObject(criteria, UserConstants.USER_ENCRYPTION_KEY, UserSearchCriteria.class)
+                    : criteria;
+            List<User> users = userRepository.findAll(encCriteria != null ? encCriteria : criteria);
+            if (CollectionUtils.isEmpty(users)) {
+                return;
+            }
+            for (User u : users) {
+                if (u.getUuid() != null) {
+                    userMap.put(u.getUuid(), u);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[AADHAAR-AUTH-STRATEGY] Error querying by {}: {}", queryLabel, e.getMessage());
+        }
+    }
+
+    private List<User> decryptCitizenList(List<User> encryptedList, RequestInfo requestInfo) {
         try {
             if (encryptionDecryptionUtil != null) {
-                List<User> decryptedList = encryptionDecryptionUtil.decryptObject(encryptedList, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
+                List<User> decryptedList = encryptionDecryptionUtil.decryptObject(
+                        encryptedList, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
                 if (!CollectionUtils.isEmpty(decryptedList)) {
                     return decryptedList;
                 }
@@ -759,6 +790,36 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
     /**
      * Inner data carrier holding verified citizen demographics extracted from an upstream Aadhaar e-KYC response.
      */
+    private static String resolveAadhaarLookupKey(String fullAadhaar, String rawAadhaar, String refId) {
+        if (StringUtils.isNotBlank(fullAadhaar)) {
+            return fullAadhaar;
+        }
+        if (StringUtils.isNotBlank(rawAadhaar)) {
+            return rawAadhaar;
+        }
+        return refId;
+    }
+
+    private static String resolveProvisionedCitizenName(VerifiedAadhaarDemographics eKyc, LoginV2Request request) {
+        if (StringUtils.isNotBlank(eKyc.getName())) {
+            return eKyc.getName();
+        }
+        if (StringUtils.isNotBlank(request.getName())) {
+            return request.getName();
+        }
+        return UserConstants.DEFAULT_CITIZEN_NAME;
+    }
+
+    private static String readVerifiedMobile(JsonNode demoNode, JsonNode root) {
+        if (demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE)) {
+            return demoNode.path(UserConstants.JSON_KEY_MOBILE).asText();
+        }
+        if (demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE_NUMBER)) {
+            return demoNode.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText();
+        }
+        return root.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText(null);
+    }
+
     @Getter
     @Setter
     @Builder

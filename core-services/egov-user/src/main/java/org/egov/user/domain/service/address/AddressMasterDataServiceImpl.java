@@ -40,7 +40,6 @@ import java.util.stream.Collectors;
 public class AddressMasterDataServiceImpl implements AddressMasterDataService {
 
     private final RestTemplate restTemplate;
-    private final ObjectMapper objectMapper;
     private final UserConfiguration userConfiguration;
 
     /**
@@ -79,11 +78,11 @@ public class AddressMasterDataServiceImpl implements AddressMasterDataService {
      * @param objectMapper      Jackson object mapper for parsing MDMS JSON payloads
      * @param userConfiguration application properties including cache TTL and endpoint URLs
      */
+  @SuppressWarnings("java:S1172")
     public AddressMasterDataServiceImpl(RestTemplate restTemplate,
                                       ObjectMapper objectMapper,
                                       UserConfiguration userConfiguration) {
         this.restTemplate = restTemplate;
-        this.objectMapper = objectMapper;
         this.userConfiguration = userConfiguration;
     }
 
@@ -112,7 +111,7 @@ public class AddressMasterDataServiceImpl implements AddressMasterDataService {
             return entry.getAllowedTypes();
         }
 
-        Set<String> allowedTypes = new HashSet<>();
+        Set<String> allowedTypes;
         boolean mdmsEnabled = userConfiguration == null || Boolean.TRUE.equals(userConfiguration.getMdmsAddressTypeEnabled());
         String mdmsHost = userConfiguration != null ? userConfiguration.getMdmsHost() : null;
         String mdmsPath = userConfiguration != null ? userConfiguration.getMdmsPath() : null;

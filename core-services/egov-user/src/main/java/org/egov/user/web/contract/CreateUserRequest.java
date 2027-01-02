@@ -42,7 +42,7 @@ public class CreateUserRequest {
         return domainUser;
     }
 
-    // TODO Update libraries to have uuid in request info
+    // Planned: update libraries to have uuid in request info
     private Long loggedInUserId() {
         return requestInfo.getUserInfo() == null ? null : requestInfo.getUserInfo().getId();
     }

@@ -25,6 +25,10 @@ import java.util.Map;
 @EqualsAndHashCode(of = {"id"})
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Address {
+
+    private static final String MAP_KEY_FILESTORE_ID = "filestoreId";
+    private static final String MAP_KEY_FILE_STORE_ID = "fileStoreId";
+
     private String pinCode;
     private String city;
     private String address;
@@ -68,14 +72,14 @@ public class Address {
     @JsonProperty("addressProof")
     public void setAddressProof(Object proof) {
         if (proof == null) return;
-        if (proof instanceof String) {
-            this.filestoreId = (String) proof;
+        if (proof instanceof String string) {
+            this.filestoreId = string;
         } else if (proof instanceof Map) {
             Map<?, ?> map = (Map<?, ?>) proof;
-            if (map.containsKey("filestoreId")) {
-                this.filestoreId = String.valueOf(map.get("filestoreId"));
-            } else if (map.containsKey("fileStoreId")) {
-                this.filestoreId = String.valueOf(map.get("fileStoreId"));
+            if (map.containsKey(MAP_KEY_FILESTORE_ID)) {
+                this.filestoreId = String.valueOf(map.get(MAP_KEY_FILESTORE_ID));
+            } else if (map.containsKey(MAP_KEY_FILE_STORE_ID)) {
+                this.filestoreId = String.valueOf(map.get(MAP_KEY_FILE_STORE_ID));
             }
         }
     }
@@ -105,13 +109,13 @@ public class Address {
             Object first = docs.get(0);
             if (first instanceof Map) {
                 Map<?, ?> map = (Map<?, ?>) first;
-                if (map.containsKey("filestoreId")) {
-                    this.filestoreId = String.valueOf(map.get("filestoreId"));
-                } else if (map.containsKey("fileStoreId")) {
-                    this.filestoreId = String.valueOf(map.get("fileStoreId"));
+                if (map.containsKey(MAP_KEY_FILESTORE_ID)) {
+                    this.filestoreId = String.valueOf(map.get(MAP_KEY_FILESTORE_ID));
+                } else if (map.containsKey(MAP_KEY_FILE_STORE_ID)) {
+                    this.filestoreId = String.valueOf(map.get(MAP_KEY_FILE_STORE_ID));
                 }
-            } else if (first instanceof String) {
-                this.filestoreId = (String) first;
+            } else if (first instanceof String string) {
+                this.filestoreId = string;
             }
         }
     }

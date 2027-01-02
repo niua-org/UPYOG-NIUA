@@ -81,7 +81,7 @@ public class LoginV2Service {
             List<UserAccountSummary> summaries = authResult.getMatchedUsers() != null
                     ? authResult.getMatchedUsers().stream()
                         .map(UserAccountSummary::fromUser)
-                        .collect(Collectors.toList())
+                        .toList()
                     : Collections.emptyList();
 
             ResponseInfo responseInfo = ResponseInfo.builder()

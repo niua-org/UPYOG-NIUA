@@ -220,9 +220,11 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
     private String buildVerifyUrl() {
         String host = getRequesterServiceHost();
         String endpoint = getRequesterVerifyEndpoint();
-        return host.endsWith("/")
-                ? host + (endpoint.startsWith("/") ? endpoint.substring(1) : endpoint)
-                : host + (endpoint.startsWith("/") ? endpoint : "/" + endpoint);
+        String normalizedEndpoint = endpoint.startsWith("/") ? endpoint.substring(1) : endpoint;
+        if (host.endsWith("/")) {
+            return host + normalizedEndpoint;
+        }
+        return host + "/" + normalizedEndpoint;
     }
 
     /**
@@ -320,12 +322,12 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
         // Fix for PR Comment #16 (MockAadhaarRecordService.java:144):
         // Deterministically select mock citizen persona based on Aadhaar number hash.
         String aadhaarKey = StringUtils.isNotBlank(rawAadhaar) ? rawAadhaar : refId;
-        MockCitizenRecord record = MockAadhaarRecordService.getRecordForAadhaar(aadhaarKey);
-        Gender gender = UserConstants.GENDER_FEMALE_CODE.equalsIgnoreCase(record.getGender()) ? Gender.FEMALE : Gender.MALE;
-        Date dob = parseDob(record.getDob() != null ? record.getDob() : UserConstants.DEFAULT_MOCK_DOB);
+        MockCitizenRecord mockCitizen = MockAadhaarRecordService.getRecordForAadhaar(aadhaarKey);
+        Gender gender = UserConstants.GENDER_FEMALE_CODE.equalsIgnoreCase(mockCitizen.getGender()) ? Gender.FEMALE : Gender.MALE;
+        Date dob = parseDob(mockCitizen.getDob() != null ? mockCitizen.getDob() : UserConstants.DEFAULT_MOCK_DOB);
         return VerifiedAadhaarDemographics.builder()
                 .maskedAadhaar(masked)
-                .name(record.getName())
+                .name(mockCitizen.getName())
                 .gender(gender)
                 .dob(dob)
                 .mobileNumber(mockMobile)

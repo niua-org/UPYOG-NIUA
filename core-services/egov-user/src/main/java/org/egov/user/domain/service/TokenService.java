@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.egov.user.web.contract.auth.Role;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -27,10 +28,6 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.stereotype.Service;
-
-// REMOVED DEPRECATED IMPORTS:
-// import org.springframework.security.oauth2.provider.OAuth2Authentication;
-// import org.springframework.security.oauth2.provider.token.TokenStore;
 
 @Service
 @Slf4j
@@ -72,8 +69,7 @@ public class TokenService {
         if (authorization != null) {
             // JWT token path - extract SecureUser from OAuth2Authorization
             Authentication authentication = authorization.getAttribute(Authentication.class.getName());
-            if (authentication != null && authentication.getPrincipal() instanceof SecureUser) {
-                SecureUser secureUser = (SecureUser) authentication.getPrincipal();
+            if (authentication != null && authentication.getPrincipal() instanceof SecureUser secureUser) {
                 return new UserDetail(secureUser, null);
             }
         }
@@ -135,7 +131,7 @@ public class TokenService {
         
         // Convert to User contract object
         Object idObj = userRequest.get("id");
-        Long userId = idObj instanceof Integer ? ((Integer) idObj).longValue() : (Long) idObj;
+        Long userId = idObj instanceof Integer integer ? integer.longValue() : (Long) idObj;
         
         User user = User.builder()
             .id(userId)
@@ -245,7 +241,7 @@ public class TokenService {
             .tenantId(domainUser.getTenantId())
             .roles(domainUser.getRoles() != null ?
                 domainUser.getRoles().stream()
-                    .map(role -> new org.egov.user.web.contract.auth.Role(role))
+                    .map(org.egov.user.web.contract.auth.Role::new)
                     .collect(Collectors.toSet()) : new HashSet<>()) // Ensure empty set instead of null
             .build();
     }
@@ -285,9 +281,8 @@ public class TokenService {
                                     (String) roleMap.get("code"),     // Second param = code
                                     (String) roleMap.get("tenantId")
                                 );
-                            } else if (roleItem instanceof org.egov.user.web.contract.auth.Role) {
-                                // Handle direct Role object (if Redis preserves object type)
-                                return (org.egov.user.web.contract.auth.Role) roleItem;
+                            } else if (roleItem instanceof org.egov.user.web.contract.auth.Role role) {
+                                return role;
                             } else {
                                 log.warn("ROLE EXTRACTION: Unexpected role item type: {}", roleItem.getClass().getName());
                                 return null;
@@ -297,7 +292,7 @@ public class TokenService {
                             return null;
                         }
                     })
-                    .filter(role -> role != null)
+                    .filter(Objects::nonNull)
                     .collect(Collectors.toCollection(HashSet::new));
 
                 log.info("ROLE EXTRACTION: Successfully extracted {} roles", roles.size());

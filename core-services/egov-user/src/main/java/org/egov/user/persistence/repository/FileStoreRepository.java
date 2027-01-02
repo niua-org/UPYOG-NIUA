@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 import org.springframework.web.client.HttpClientErrorException;
@@ -16,14 +15,18 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class FileStoreRepository {
 
-    @Value("${egov.filestore.host}")
-    private String fileStoreHost;
+    private final RestTemplate restTemplate;
+    private final String fileStoreHost;
+    private final String fileStorePath;
 
-    @Value("${egov.filestore.path}")
-    private String fileStorePath;
-
-    @Autowired
-    private RestTemplate restTemplate;
+    public FileStoreRepository(
+            RestTemplate restTemplate,
+            @Value("${egov.filestore.host}") String fileStoreHost,
+            @Value("${egov.filestore.path}") String fileStorePath) {
+        this.restTemplate = restTemplate;
+        this.fileStoreHost = fileStoreHost;
+        this.fileStorePath = fileStorePath;
+    }
 
     /**
      * Get FileStoreUrls By passing FileStore Id's

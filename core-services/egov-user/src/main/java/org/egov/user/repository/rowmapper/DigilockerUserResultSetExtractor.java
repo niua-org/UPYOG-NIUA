@@ -1,8 +1,6 @@
 package org.egov.user.repository.rowmapper;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.user.domain.model.User;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Service;
@@ -14,12 +12,6 @@ import java.util.*;
 
 @Service
 public class DigilockerUserResultSetExtractor implements ResultSetExtractor<List<User>> {
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    DigilockerUserResultSetExtractor(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-    }
 
     @Override
     public List<User> extractData(ResultSet rs) throws SQLException, DataAccessException {

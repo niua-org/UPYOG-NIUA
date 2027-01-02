@@ -7,7 +7,7 @@ import org.egov.user.domain.model.UserSearchCriteria;
 public class UserNotFoundException extends RuntimeException {
 
     private static final long serialVersionUID = -761312648494992125L;
-    private UserSearchCriteria userSearchCriteria;
+    private final transient UserSearchCriteria userSearchCriteria;
 
     public UserNotFoundException(final UserSearchCriteria userSearchCriteria) {
         super("User not found for given criteria: " + userSearchCriteria.toString());

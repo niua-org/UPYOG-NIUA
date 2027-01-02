@@ -18,6 +18,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.user.config.UserServiceConstants;
+import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.domain.model.Address;
 import org.egov.user.domain.model.UserDocument;
 
@@ -167,8 +168,8 @@ public class ProfileCreateRequest {
         if (this.tenantId != null && !this.tenantId.trim().isEmpty()) {
             return this.tenantId;
         }
-        if (this.user != null && this.user.get("tenantId") != null) {
-            return String.valueOf(this.user.get("tenantId"));
+        if (this.user != null && this.user.get(UserConstants.PARAM_TENANT_ID) != null) {
+            return String.valueOf(this.user.get(UserConstants.PARAM_TENANT_ID));
         }
         return this.tenantId;
     }
@@ -213,8 +214,8 @@ public class ProfileCreateRequest {
     public void unpackUserIfPresent() {
         if (this.user == null) return;
         Map<String, Object> userMap = this.user;
-        if ((this.tenantId == null || this.tenantId.trim().isEmpty()) && userMap.get("tenantId") != null) {
-            this.tenantId = String.valueOf(userMap.get("tenantId"));
+        if ((this.tenantId == null || this.tenantId.trim().isEmpty()) && userMap.get(UserConstants.PARAM_TENANT_ID) != null) {
+            this.tenantId = String.valueOf(userMap.get(UserConstants.PARAM_TENANT_ID));
         }
         if ((this.name == null || this.name.trim().isEmpty()) && userMap.get("name") != null) {
             this.name = String.valueOf(userMap.get("name"));
@@ -238,8 +239,8 @@ public class ProfileCreateRequest {
             else if (userMap.get("guardianRelationship") != null) this.guardianRelation = String.valueOf(userMap.get("guardianRelationship"));
             else if (userMap.get("relationship") != null) this.guardianRelation = String.valueOf(userMap.get("relationship"));
         }
-        if ((this.mobileNumber == null || this.mobileNumber.trim().isEmpty()) && userMap.get("mobileNumber") != null) {
-            this.mobileNumber = String.valueOf(userMap.get("mobileNumber"));
+        if ((this.mobileNumber == null || this.mobileNumber.trim().isEmpty()) && userMap.get(UserConstants.JSON_KEY_MOBILE_NUMBER) != null) {
+            this.mobileNumber = String.valueOf(userMap.get(UserConstants.JSON_KEY_MOBILE_NUMBER));
         }
         if (this.alternateMobileNumber == null || this.alternateMobileNumber.trim().isEmpty()) {
             if (userMap.get("alternateMobileNumber") != null) this.alternateMobileNumber = String.valueOf(userMap.get("alternateMobileNumber"));
@@ -325,8 +326,8 @@ public class ProfileCreateRequest {
 
     private Date parseDateHelper(Object dobObj) {
         if (dobObj == null) return null;
-        if (dobObj instanceof Number) {
-            return new Date(((Number) dobObj).longValue());
+        if (dobObj instanceof Number number) {
+            return new Date(number.longValue());
         }
         String str = String.valueOf(dobObj).trim();
         if (str.isEmpty()) return null;

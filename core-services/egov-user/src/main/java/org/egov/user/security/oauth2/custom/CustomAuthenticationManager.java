@@ -8,9 +8,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.stereotype.Service;
 
-// REMOVED DEPRECATED IMPORT:
-// import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
-
 import java.util.List;
 
 @Service("customAuthenticationManager") // Added explicit name for better autowiring
@@ -56,10 +53,8 @@ public class CustomAuthenticationManager implements AuthenticationManager {
         }
 
         if (result != null) {
-            if (eraseCredentialsAfterAuthentication && (result instanceof CredentialsContainer)) {
-                // Authentication is complete. Remove credentials and other secret data
-                // from authentication
-                ((CredentialsContainer) result).eraseCredentials();
+            if (eraseCredentialsAfterAuthentication && (result instanceof CredentialsContainer credentialsContainer)) {
+                credentialsContainer.eraseCredentials();
             }
 
             return result;
@@ -81,8 +76,7 @@ public class CustomAuthenticationManager implements AuthenticationManager {
      * @param dest   the destination authentication object
      */
     private void copyDetails(Authentication source, Authentication dest) {
-        if ((dest instanceof AbstractAuthenticationToken) && (dest.getDetails() == null)) {
-            AbstractAuthenticationToken token = (AbstractAuthenticationToken) dest;
+        if ((dest instanceof AbstractAuthenticationToken token) && (dest.getDetails() == null)) {
             token.setDetails(source.getDetails());
         }
     }

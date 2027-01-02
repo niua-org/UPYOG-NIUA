@@ -19,7 +19,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 
-public class ActionRestRepositoryTest {
+class ActionRestRepositoryTest {
 
     private static final String HOST = "http://host";
     private static final String ROLE_ACTION = "/access/v1/actions/_search";
@@ -29,33 +29,32 @@ public class ActionRestRepositoryTest {
     private MockRestServiceServer server;
 
     @BeforeEach
-    public void before() {
+    void before() {
         final RestTemplate restTemplate = new RestTemplate();
         actionRestRepository = new ActionRestRepository(restTemplate, HOST, ROLE_ACTION);
         server = MockRestServiceServer.bindTo(restTemplate).build();
     }
 
-	/*@Test
-	public void testShouldGetActionByRole() {
-		server.expect(once(),
-				requestTo("http://host/access/v1/actions/_search"))
-				.andExpect(method(HttpMethod.POST))
-				.andExpect(content().string(resources.getFileContents("actionRequest.json")))
-				.andRespond(withSuccess(resources.getFileContents("actionsResponse.json"),
-						MediaType.APPLICATION_JSON_UTF8));
+    @Test
+    void testShouldGetActionByRole() {
+        server.expect(once(),
+                requestTo("http://host/access/v1/actions/_search"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(resources.getFileContents("actionsResponse.json"),
+                        MediaType.APPLICATION_JSON));
 
-		final List<Action> actions = actionRestRepository.getActionByRoleCodes(getRoles(), "default", null);
+        final List<Action> actions = actionRestRepository.getActionByRoleCodes(getRoles(), "default", null);
 
-		server.verify();
-		assertEquals(2, actions.size());
-		assertEquals("GetallReceivingMode", actions.get(0).getName());
-		assertEquals("/pgr/receivingmode", actions.get(0).getUrl());
-		assertEquals("GetallReceivingMode", actions.get(0).getDisplayName());
-		assertEquals(Integer.valueOf(0), actions.get(0).getOrderNumber());
-		assertEquals("1", actions.get(0).getParentModule());
-		assertEquals("tenantId=", actions.get(0).getQueryParams());
-		assertEquals("PGR", actions.get(0).getServiceCode());
-	}*/
+        server.verify();
+        assertEquals(2, actions.size());
+        assertEquals("GetallReceivingMode", actions.get(0).getName());
+        assertEquals("/pgr/receivingmode", actions.get(0).getUrl());
+        assertEquals("GetallReceivingMode", actions.get(0).getDisplayName());
+        assertEquals(Integer.valueOf(0), actions.get(0).getOrderNumber());
+        assertEquals("1", actions.get(0).getParentModule());
+        assertEquals("tenantId=", actions.get(0).getQueryParams());
+        assertEquals("PGR", actions.get(0).getServiceCode());
+    }
 
     public List<String> getRoles() {
         List<String> roleCodes = new ArrayList<String>();

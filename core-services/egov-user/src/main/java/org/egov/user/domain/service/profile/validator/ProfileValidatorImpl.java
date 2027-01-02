@@ -27,9 +27,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
-import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
-import lombok.RequiredArgsConstructor;
 /**
  * Implementation of {@link ProfileValidator} enforcing Section 8 mandatory field requirements
  * and non-editable field restrictions across profile workflows.
@@ -39,12 +36,13 @@ import lombok.RequiredArgsConstructor;
  */
 @Component
 @Slf4j
-@NoArgsConstructor
-@AllArgsConstructor
 public class ProfileValidatorImpl implements ProfileValidator {
 
-    @Autowired(required = false)
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+
+    public ProfileValidatorImpl(@Autowired(required = false) UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     /**
      * Determines whether the authenticated caller is a CITIZEN as per the database record.
@@ -187,15 +185,6 @@ public class ProfileValidatorImpl implements ProfileValidator {
                 if (StringUtils.isNotBlank(fallbackAddressProof)) {
                     addr.setFilestoreId(fallbackAddressProof);
                 }
-                // TODO: Uncomment when address proof document becomes mandatory for profile creation
-                /*
-                else {
-                    String typeStr = addr.getType() != null ? addr.getType().name() : (addr.getAddressType() != null ? addr.getAddressType() : "Address");
-                    log.error("[PROFILE-VALIDATOR] Upload Address Proof is mandatory for address: {}", typeStr);
-                    throw new CustomException(UserConstants.UG_USER_DOC_ADDRESS_PROOF_MANDATORY,
-                            "Upload Address Proof is mandatory for " + typeStr + ".");
-                }
-                */
             }
         }
 
@@ -423,12 +412,7 @@ public class ProfileValidatorImpl implements ProfileValidator {
 
         String callerUuid = (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getUuid()))
                 ? callerDbUser.getUuid() : caller.getUuid();
-        String callerMobile = (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getMobileNumber()))
-                ? callerDbUser.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getMobileNumber())
-                ? caller.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getUserName()) && StringUtils.isNumeric(caller.getUserName().trim())
-                ? caller.getUserName().trim() : null));
+        String callerMobile = resolveCallerMobile(callerDbUser, caller);
         String callerUserName = (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getUsername()))
                 ? callerDbUser.getUsername() : caller.getUserName();
 
@@ -580,5 +564,19 @@ public class ProfileValidatorImpl implements ProfileValidator {
         Calendar cal = Calendar.getInstance();
         cal.add(Calendar.YEAR, -18);
         return dob.after(cal.getTime());
+    }
+
+    private static String resolveCallerMobile(User callerDbUser, org.egov.common.contract.request.User caller) {
+        if (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getMobileNumber())) {
+            return callerDbUser.getMobileNumber().trim();
+        }
+        if (StringUtils.isNotBlank(caller.getMobileNumber())) {
+            return caller.getMobileNumber().trim();
+        }
+        String userName = caller.getUserName();
+        if (StringUtils.isNotBlank(userName) && StringUtils.isNumeric(userName.trim())) {
+            return userName.trim();
+        }
+        return null;
     }
 }

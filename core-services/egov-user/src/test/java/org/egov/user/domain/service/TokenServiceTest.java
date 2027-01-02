@@ -140,6 +140,20 @@ class TokenServiceTest {
                 .isInstanceOf(InvalidAccessTokenException.class);
     }
 
+    @Test
+    void getUser_jwtAuthorizationWithoutSecureUserPrincipal_throwsInvalidAccessTokenException() {
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken("not-secure-user", null);
+        OAuth2Authorization authorization = mock(OAuth2Authorization.class);
+        when(authorization.getAttribute(org.springframework.security.core.Authentication.class.getName()))
+                .thenReturn(authentication);
+        when(authorizationService.findByToken("jwt-bad", OAuth2TokenType.ACCESS_TOKEN)).thenReturn(authorization);
+        when(valueOperations.get("access_token:jwt-bad")).thenReturn(null);
+
+        assertThatThrownBy(() -> tokenService.getUser("jwt-bad"))
+                .isInstanceOf(InvalidAccessTokenException.class);
+    }
+
     private Map<String, Object> opaqueTokenMetadata() {
         Map<String, Object> role = Map.of("code", "CITIZEN", "name", "Citizen", "tenantId", "pb");
         Map<String, Object> userRequest = new HashMap<>();

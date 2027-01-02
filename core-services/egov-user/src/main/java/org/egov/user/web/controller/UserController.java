@@ -164,6 +164,20 @@ public class UserController {
     public UserDetailResponse createUserWithoutValidation(@RequestBody @Valid CreateUserRequest createUserRequest,
                                                           @RequestHeader HttpHeaders headers) {
 
+        User user = prepareUserForCreateWithoutValidation(createUserRequest);
+        UserDetailResponse existingUserResponse = findExistingUserByMobileForCreate(user, createUserRequest);
+        if (existingUserResponse != null) {
+            return existingUserResponse;
+        }
+
+        boolean mobileRequired = isMobileValidationRequired(headers) && StringUtils.isNotBlank(user.getMobileNumber());
+        user.setMobileValidationMandatory(mobileRequired);
+        user.setOtpValidationMandatory(false);
+        final User newUser = userService.createUser(user, createUserRequest.getRequestInfo());
+        return createResponse(newUser);
+    }
+
+    private User prepareUserForCreateWithoutValidation(CreateUserRequest createUserRequest) {
         User user = createUserRequest.toDomain(true);
         if (StringUtils.isBlank(user.getUsername())) {
             if (StringUtils.isNotBlank(user.getMobileNumber())) {
@@ -181,47 +195,47 @@ public class UserController {
         if (CollectionUtils.isEmpty(user.getRoles()) && UserType.CITIZEN.equals(user.getType())) {
             user.setRoles(Collections.singleton(Role.getCitizenRole()));
         }
+        return user;
+    }
 
-        if (StringUtils.isNotBlank(user.getMobileNumber())) {
-            String mobileNumber = user.getMobileNumber().trim();
-            try {
-                UserSearchCriteria searchCriteria = UserSearchCriteria.builder()
-                        .mobileNumber(mobileNumber)
-                        .tenantId(user.getTenantId())
-                        .type(user.getType())
-                        .build();
-
-                List<User> existingUsers = userService.searchUsers(searchCriteria, true, createUserRequest.getRequestInfo());
-                if (!CollectionUtils.isEmpty(existingUsers)) {
-                    if (existingUsers.size() == 1) {
-                        log.info("[USER-CONTROLLER] Exactly one existing user found for mobile: {}. Returning user UUID: {}",
-                                MaskUtils.maskMobile(mobileNumber), existingUsers.get(0).getUuid());
-                        return createResponse(existingUsers.get(0));
-                    } else {
-                        // In case of multiple users, return the user whose username is same as mobile number
-                        User matchedUser = existingUsers.stream()
-                                .filter(u -> u != null && StringUtils.equalsIgnoreCase(
-                                        u.getUsername() != null ? u.getUsername().trim() : null, mobileNumber))
-                                .findFirst()
-                                .orElse(existingUsers.get(0));
-
-                        log.info("[USER-CONTROLLER] Multiple ({}) existing users found for mobile: {}. Returning user UUID: {} (username: {})",
-                                existingUsers.size(), MaskUtils.maskMobile(mobileNumber), matchedUser.getUuid(),
-                                MaskUtils.maskIdentifier(matchedUser.getUsername()));
-                        return createResponse(matchedUser);
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("[USER-CONTROLLER] Error searching existing users for mobile {} during _createnovalidate: {}",
-                        MaskUtils.maskMobile(mobileNumber), e.getMessage());
-            }
+    private UserDetailResponse findExistingUserByMobileForCreate(User user, CreateUserRequest createUserRequest) {
+        if (StringUtils.isBlank(user.getMobileNumber())) {
+            return null;
         }
+        String mobileNumber = user.getMobileNumber().trim();
+        try {
+            UserSearchCriteria searchCriteria = UserSearchCriteria.builder()
+                    .mobileNumber(mobileNumber)
+                    .tenantId(user.getTenantId())
+                    .type(user.getType())
+                    .build();
+            List<User> existingUsers = userService.searchUsers(searchCriteria, true, createUserRequest.getRequestInfo());
+            if (CollectionUtils.isEmpty(existingUsers)) {
+                return null;
+            }
+            return createResponse(selectExistingUserForMobile(existingUsers, mobileNumber));
+        } catch (Exception e) {
+            log.warn("[USER-CONTROLLER] Error searching existing users for mobile {} during _createnovalidate: {}",
+                    MaskUtils.maskMobile(mobileNumber), e.getMessage());
+            return null;
+        }
+    }
 
-        boolean mobileRequired = isMobileValidationRequired(headers) && StringUtils.isNotBlank(user.getMobileNumber());
-        user.setMobileValidationMandatory(mobileRequired);
-        user.setOtpValidationMandatory(false);
-        final User newUser = userService.createUser(user, createUserRequest.getRequestInfo());
-        return createResponse(newUser);
+    private User selectExistingUserForMobile(List<User> existingUsers, String mobileNumber) {
+        if (existingUsers.size() == 1) {
+            log.info("[USER-CONTROLLER] Exactly one existing user found for mobile: {}. Returning user UUID: {}",
+                    MaskUtils.maskMobile(mobileNumber), existingUsers.get(0).getUuid());
+            return existingUsers.get(0);
+        }
+        User matchedUser = existingUsers.stream()
+                .filter(u -> u != null && StringUtils.equalsIgnoreCase(
+                        u.getUsername() != null ? u.getUsername().trim() : null, mobileNumber))
+                .findFirst()
+                .orElse(existingUsers.get(0));
+        log.info("[USER-CONTROLLER] Multiple ({}) existing users found for mobile: {}. Returning user UUID: {} (username: {})",
+                existingUsers.size(), MaskUtils.maskMobile(mobileNumber), matchedUser.getUuid(),
+                MaskUtils.maskIdentifier(matchedUser.getUsername()));
+        return matchedUser;
     }
 
     /**
@@ -309,7 +323,7 @@ public class UserController {
                         .name(role.getName())
                         .tenantId(role.getTenantId())
                         .build())
-                    .collect(Collectors.toList()) : Collections.emptyList())
+                    .toList() : Collections.emptyList())
             .build();
 
         // Debug logging for authorization troubleshooting
@@ -396,7 +410,7 @@ public class UserController {
 
         List<User> userModels = userService.searchUsers(searchCriteria, isInterServiceCall(headers), request.getRequestInfo());
         List<UserSearchResponseContent> userContracts = userModels.stream().map(UserSearchResponseContent::new)
-                .collect(Collectors.toList());
+                .toList();
         ResponseInfo responseInfo = ResponseInfo.builder().status(String.valueOf(HttpStatus.OK.value())).build();
         return new UserSearchResponse(responseInfo, userContracts);
     }
@@ -554,7 +568,7 @@ public class UserController {
         List<User> userModels = userService.searchUsersV2(searchCriteria, isInterServiceCall(headers), request.getRequestInfo());
         List<UserSearchResponseContent> userContracts = userModels.stream()
                 .map(UserSearchResponseContent::new)
-                .collect(Collectors.toList());
+                .toList();
         ResponseInfo responseInfo = ResponseInfo.builder().status(String.valueOf(HttpStatus.OK.value())).build();
 
         return new UserSearchResponse(responseInfo, userContracts);

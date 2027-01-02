@@ -37,7 +37,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void isOtpValidationComplete_validatedOtp_returnsTrue() throws Exception {
+    void isOtpValidationComplete_validatedOtp_returnsTrue() {
         server.expect(once(), requestTo(OTP_HOST + OTP_SEARCH))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpSearchValidatedResponse.json"),
@@ -50,7 +50,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void isOtpValidationComplete_pendingOtp_returnsFalse() throws Exception {
+    void isOtpValidationComplete_pendingOtp_returnsFalse() {
         server.expect(once(), requestTo(OTP_HOST + OTP_SEARCH))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpSearchNonValidatedResponse.json"),
@@ -61,7 +61,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void validateOtp_successfulValidation_returnsTrue() throws Exception {
+    void validateOtp_successfulValidation_returnsTrue() {
         server.expect(once(), requestTo(OTP_HOST + OTP_VALIDATE))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpValidateResponse.json"),
@@ -72,7 +72,7 @@ class OtpRepositoryTest {
     }
 
     @Test
-    void validateOtp_failedValidation_returnsFalse() throws Exception {
+    void validateOtp_failedValidation_returnsFalse() {
         server.expect(once(), requestTo(OTP_HOST + OTP_VALIDATE))
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withSuccess(new Resources().getFileContents("otpNonValidateResponse.json"),
@@ -88,9 +88,24 @@ class OtpRepositoryTest {
                 .andExpect(method(HttpMethod.POST))
                 .andRespond(withBadRequest().body("{\"error\":\"invalid otp\"}"));
 
-        assertThatThrownBy(() -> otpRepository.validateOtp(buildValidateRequest()))
+        OtpValidateRequest validateRequest = buildValidateRequest();
+        assertThatThrownBy(() -> otpRepository.validateOtp(validateRequest))
                 .isInstanceOf(ServiceCallException.class);
         server.verify();
+    }
+
+    @Test
+    void validateOtp_nullOtpPayload_returnsFalse() {
+        RestTemplate restTemplate = org.mockito.Mockito.mock(RestTemplate.class);
+        OtpRepository repository = new OtpRepository(OTP_HOST, OTP_SEARCH, OTP_VALIDATE, restTemplate);
+        org.egov.user.persistence.dto.OtpResponse emptyPayload =
+                new org.egov.user.persistence.dto.OtpResponse();
+        org.mockito.Mockito.when(restTemplate.postForObject(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(
+                        org.egov.user.persistence.dto.OtpResponse.class)))
+                .thenReturn(emptyPayload);
+
+        assertThat(repository.validateOtp(buildValidateRequest())).isFalse();
     }
 
     @Test

@@ -133,8 +133,9 @@ class EncryptionDecryptionUtilTest {
 
         Map<String, String> keyPurpose = util.getKeyToDecrypt(user, User.builder().uuid("uuid-4").build());
 
-        assertThat(keyPurpose).containsEntry("key", "UserSelf");
-        assertThat(keyPurpose).containsEntry("purpose", "AbacDisabled");
+        assertThat(keyPurpose)
+                .containsEntry("key", "UserSelf")
+                .containsEntry("purpose", "AbacDisabled");
     }
 
     @Test
@@ -143,8 +144,9 @@ class EncryptionDecryptionUtilTest {
 
         Map<String, String> keyPurpose = util.getKeyToDecrypt(address, User.builder().uuid("actor").build());
 
-        assertThat(keyPurpose).containsEntry("key", "Address");
-        assertThat(keyPurpose).containsEntry("purpose", "Address");
+        assertThat(keyPurpose)
+                .containsEntry("key", "Address")
+                .containsEntry("purpose", "Address");
     }
 
     @Test
@@ -153,8 +155,9 @@ class EncryptionDecryptionUtilTest {
 
         Map<String, String> keyPurpose = util.getKeyToDecrypt(user, User.builder().uuid("uuid-self").build());
 
-        assertThat(keyPurpose).containsEntry("key", "UserSelf");
-        assertThat(keyPurpose).containsEntry("purpose", "Self");
+        assertThat(keyPurpose)
+                .containsEntry("key", "UserSelf")
+                .containsEntry("purpose", "Self");
     }
 
     @Test
@@ -163,8 +166,9 @@ class EncryptionDecryptionUtilTest {
 
         Map<String, String> keyPurpose = util.getKeyToDecrypt(users, User.builder().uuid("actor").build());
 
-        assertThat(keyPurpose).containsEntry("key", "User");
-        assertThat(keyPurpose).containsEntry("purpose", "BulkSearchResult");
+        assertThat(keyPurpose)
+                .containsEntry("key", "User")
+                .containsEntry("purpose", "BulkSearchResult");
     }
 
     private org.egov.user.domain.model.User plainUser(String uuid) {

@@ -6,11 +6,11 @@ import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class RoleRequestTest {
+class RoleRequestTest {
 
     @Test
-    public void test_model_to_contract_conversion() throws Exception {
-        Calendar calendar = Calendar.getInstance();
+    void test_model_to_contract_conversion() {
+        Calendar calendar = org.egov.user.testsupport.FixedTestTime.utcCalendar();
         calendar.set(1990, Calendar.JULY, 1);
         Date date = calendar.getTime();
 

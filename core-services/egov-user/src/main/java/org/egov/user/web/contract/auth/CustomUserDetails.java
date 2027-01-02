@@ -37,7 +37,6 @@ public class CustomUserDetails {
         this.active = secureUser.getUser().isActive();
         this.tenantId = secureUser.getUser().getTenantId();
         this.uuid = secureUser.getUser().getUuid();
-//		this.actions = userDetail.getActions().stream().map(Action::new).collect(Collectors.toList());
     }
 }
 

@@ -23,6 +23,20 @@ import java.util.*;
 @Slf4j
 public class UserDocumentRepository {
 
+    private static final String COL_USER_ID = "user_id";
+    private static final String COL_USER_UUID = "user_uuid";
+    private static final String COL_DOCUMENT_TYPE = "document_type";
+    private static final String COL_DOCUMENT_UID = "document_uid";
+    private static final String COL_FILESTORE_ID = "filestore_id";
+    private static final String COL_FILE_NAME = "file_name";
+    private static final String COL_IS_VERIFIED = "is_verified";
+    private static final String COL_ACTIVE = "active";
+    private static final String COL_REFERENCE_TYPE = "reference_type";
+    private static final String COL_REFERENCE_ID = "reference_id";
+    private static final String COL_LAST_MODIFIED_BY = "lastmodifiedby";
+    private static final String COL_LAST_MODIFIED_DATE = "lastmodifieddate";
+    private static final String COL_ADDITIONAL_DETAILS = "additional_details";
+
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private final ObjectMapper objectMapper;
     private final UserDocumentQueryBuilder queryBuilder;
@@ -95,22 +109,22 @@ public class UserDocumentRepository {
 
         Map<String, Object> params = new HashMap<>();
         params.put("id", document.getId());
-        params.put("user_id", userId);
-        params.put("user_uuid", userUuid);
+        params.put(COL_USER_ID, userId);
+        params.put(COL_USER_UUID, userUuid);
         params.put("tenant_id", document.getTenantId());
-        params.put("document_type", document.getDocumentType());
-        params.put("document_uid", document.getDocumentUid());
-        params.put("filestore_id", document.getFilestoreId());
-        params.put("file_name", document.getFileName());
-        params.put("is_verified", document.getIsVerified());
-        params.put("active", document.getActive());
-        params.put("reference_type", document.getReferenceType());
-        params.put("reference_id", document.getReferenceId());
+        params.put(COL_DOCUMENT_TYPE, document.getDocumentType());
+        params.put(COL_DOCUMENT_UID, document.getDocumentUid());
+        params.put(COL_FILESTORE_ID, document.getFilestoreId());
+        params.put(COL_FILE_NAME, document.getFileName());
+        params.put(COL_IS_VERIFIED, document.getIsVerified());
+        params.put(COL_ACTIVE, document.getActive());
+        params.put(COL_REFERENCE_TYPE, document.getReferenceType());
+        params.put(COL_REFERENCE_ID, document.getReferenceId());
         params.put("createdby", document.getCreatedBy());
         params.put("createddate", document.getCreatedDate());
-        params.put("lastmodifiedby", document.getLastModifiedBy());
-        params.put("lastmodifieddate", document.getLastModifiedDate());
-        params.put("additional_details", serializeJson(document.getAdditionalDetails()));
+        params.put(COL_LAST_MODIFIED_BY, document.getLastModifiedBy());
+        params.put(COL_LAST_MODIFIED_DATE, document.getLastModifiedDate());
+        params.put(COL_ADDITIONAL_DETAILS, serializeJson(document.getAdditionalDetails()));
 
         log.debug("[USER-DOC-REPO] Executing insert for document ID: {}, userUuid: {}", document.getId(), userUuid);
         namedParameterJdbcTemplate.update(queryBuilder.getInsertQuery(), params);
@@ -139,19 +153,19 @@ public class UserDocumentRepository {
 
         Map<String, Object> params = new HashMap<>();
         params.put("id", document.getId());
-        params.put("user_id", userId);
-        params.put("user_uuid", userUuid);
-        params.put("document_type", document.getDocumentType());
-        params.put("document_uid", document.getDocumentUid());
-        params.put("filestore_id", document.getFilestoreId());
-        params.put("file_name", document.getFileName());
-        params.put("is_verified", document.getIsVerified() != null ? document.getIsVerified() : false);
-        params.put("active", document.getActive() != null ? document.getActive() : true);
-        params.put("reference_type", document.getReferenceType());
-        params.put("reference_id", document.getReferenceId());
-        params.put("lastmodifiedby", document.getLastModifiedBy());
-        params.put("lastmodifieddate", document.getLastModifiedDate());
-        params.put("additional_details", serializeJson(document.getAdditionalDetails()));
+        params.put(COL_USER_ID, userId);
+        params.put(COL_USER_UUID, userUuid);
+        params.put(COL_DOCUMENT_TYPE, document.getDocumentType());
+        params.put(COL_DOCUMENT_UID, document.getDocumentUid());
+        params.put(COL_FILESTORE_ID, document.getFilestoreId());
+        params.put(COL_FILE_NAME, document.getFileName());
+        params.put(COL_IS_VERIFIED, Boolean.TRUE.equals(document.getIsVerified()));
+        params.put(COL_ACTIVE, !Boolean.FALSE.equals(document.getActive()));
+        params.put(COL_REFERENCE_TYPE, document.getReferenceType());
+        params.put(COL_REFERENCE_ID, document.getReferenceId());
+        params.put(COL_LAST_MODIFIED_BY, document.getLastModifiedBy());
+        params.put(COL_LAST_MODIFIED_DATE, document.getLastModifiedDate());
+        params.put(COL_ADDITIONAL_DETAILS, serializeJson(document.getAdditionalDetails()));
 
         log.debug("[USER-DOC-REPO] Executing update for document ID: {}", document.getId());
         namedParameterJdbcTemplate.update(queryBuilder.getUpdateQuery(), params);
@@ -166,8 +180,8 @@ public class UserDocumentRepository {
     public void delete(String id, String actorUuid) {
         Map<String, Object> params = new HashMap<>();
         params.put("id", id);
-        params.put("lastmodifiedby", actorUuid);
-        params.put("lastmodifieddate", new Date());
+        params.put(COL_LAST_MODIFIED_BY, actorUuid);
+        params.put(COL_LAST_MODIFIED_DATE, new Date());
 
         log.debug("[USER-DOC-REPO] Executing soft delete for document ID: {}, actorUuid: {}", id, actorUuid);
         namedParameterJdbcTemplate.update(queryBuilder.getSoftDeleteQuery(), params);
@@ -196,14 +210,14 @@ public class UserDocumentRepository {
     private UserDocument mapRow(ResultSet rs, int rowNum) throws SQLException {
         String userUuid = null;
         try {
-            userUuid = rs.getString("user_uuid");
+            userUuid = rs.getString(COL_USER_UUID);
         } catch (SQLException e) {
             log.trace("[USER-DOC-REPO] user_uuid column not present in result set: {}", e.getMessage());
         }
 
         Long userId = null;
         try {
-            long uid = rs.getLong("user_id");
+            long uid = rs.getLong(COL_USER_ID);
             if (!rs.wasNull()) {
                 userId = uid;
             }
@@ -214,8 +228,8 @@ public class UserDocumentRepository {
         String referenceType = null;
         String referenceId = null;
         try {
-            referenceType = rs.getString("reference_type");
-            referenceId = rs.getString("reference_id");
+            referenceType = rs.getString(COL_REFERENCE_TYPE);
+            referenceId = rs.getString(COL_REFERENCE_ID);
         } catch (SQLException e) {
             log.trace("[USER-DOC-REPO] reference columns not present in result set: {}", e.getMessage());
         }
@@ -225,19 +239,19 @@ public class UserDocumentRepository {
                 .userId(userId)
                 .userUuid(userUuid)
                 .tenantId(rs.getString("tenant_id"))
-                .documentType(rs.getString("document_type"))
-                .documentUid(rs.getString("document_uid"))
-                .filestoreId(rs.getString("filestore_id"))
-                .fileName(rs.getString("file_name"))
-                .isVerified(rs.getBoolean("is_verified"))
-                .active(rs.getBoolean("active"))
+                .documentType(rs.getString(COL_DOCUMENT_TYPE))
+                .documentUid(rs.getString(COL_DOCUMENT_UID))
+                .filestoreId(rs.getString(COL_FILESTORE_ID))
+                .fileName(rs.getString(COL_FILE_NAME))
+                .isVerified(rs.getBoolean(COL_IS_VERIFIED))
+                .active(rs.getBoolean(COL_ACTIVE))
                 .referenceType(referenceType)
                 .referenceId(referenceId)
                 .createdBy(rs.getString("createdby"))
                 .createdDate(rs.getTimestamp("createddate"))
-                .lastModifiedBy(rs.getString("lastmodifiedby"))
-                .lastModifiedDate(rs.getTimestamp("lastmodifieddate"))
-                .additionalDetails(deserializeJson(rs.getString("additional_details")))
+                .lastModifiedBy(rs.getString(COL_LAST_MODIFIED_BY))
+                .lastModifiedDate(rs.getTimestamp(COL_LAST_MODIFIED_DATE))
+                .additionalDetails(deserializeJson(rs.getString(COL_ADDITIONAL_DETAILS)))
                 .build();
     }
 
@@ -288,10 +302,10 @@ public class UserDocumentRepository {
         }
         try {
             Map<String, Object> params = new HashMap<>();
-            params.put("user_uuid", userUuid);
-            params.put("reference_type", referenceType);
-            params.put("reference_id", referenceId);
-            params.put("filestore_id", filestoreId);
+            params.put(COL_USER_UUID, userUuid);
+            params.put(COL_REFERENCE_TYPE, referenceType);
+            params.put(COL_REFERENCE_ID, referenceId);
+            params.put(COL_FILESTORE_ID, filestoreId);
             List<String> list = namedParameterJdbcTemplate.query(
                     UserDocumentQueryBuilder.SELECT_DOCUMENT_ID_BY_USER_AND_REF_SQL,
                     params,
@@ -317,8 +331,8 @@ public class UserDocumentRepository {
         }
         try {
             Map<String, Object> params = new HashMap<>();
-            params.put("user_uuid", userUuid);
-            params.put("filestore_id", filestoreId);
+            params.put(COL_USER_UUID, userUuid);
+            params.put(COL_FILESTORE_ID, filestoreId);
             List<String> list = namedParameterJdbcTemplate.query(
                     UserDocumentQueryBuilder.SELECT_DOCUMENT_ID_BY_USER_AND_FILESTORE_SQL,
                     params,
@@ -346,7 +360,7 @@ public class UserDocumentRepository {
             List<String> list = namedParameterJdbcTemplate.query(
                     UserDocumentQueryBuilder.SELECT_DOCUMENT_USER_UUID_BY_ID_SQL,
                     params,
-                    (rs, rowNum) -> rs.getString("user_uuid")
+                    (rs, rowNum) -> rs.getString(COL_USER_UUID)
             );
             return (list != null && !list.isEmpty()) ? list.get(0) : null;
         } catch (Exception e) {

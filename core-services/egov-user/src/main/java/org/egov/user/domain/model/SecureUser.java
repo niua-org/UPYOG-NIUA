@@ -73,7 +73,7 @@ public class SecureUser implements UserDetails {
             return user.getRoles()
                     .stream()
                     .map(Role::getCode)
-                    .collect(Collectors.toList());
+                    .toList();
         }
         return new ArrayList<>();
     }
