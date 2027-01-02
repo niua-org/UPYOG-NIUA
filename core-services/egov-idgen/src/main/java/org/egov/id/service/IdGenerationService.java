@@ -47,6 +47,8 @@ public class IdGenerationService {
 	private static final int DEFAULT_COUNT = 1;
 	private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\[(.*?)]");
 	private static final Pattern RANDOM_LENGTH_PATTERN = Pattern.compile("\\{(.*?)}");
+	/** Valid PostgreSQL identifier for sequence names coming from MDMS/DB format templates. */
+	private static final Pattern SAFE_SEQUENCE_NAME = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
 	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
 	private final PropertiesManager propertiesManager;
@@ -389,7 +391,8 @@ public class IdGenerationService {
 	 * @param sequenceName sequence identifier used in format templates
 	 */
 	private void createSequenceInDb(String sequenceName) {
-		String query = "CREATE SEQUENCE " + sequenceName;
+		String safeName = requireSafeSequenceName(sequenceName);
+		String query = "CREATE SEQUENCE " + safeName;
 		try {
 			jdbcTemplate.execute(query);
 		} catch (Exception ex) {
@@ -412,7 +415,8 @@ public class IdGenerationService {
 	}
 
 	private List<String> fetchRawSequenceValues(String sequenceName, boolean autoCreateNewSeqFlag, int count) {
-		String sequenceSql = "SELECT NEXTVAL ('" + sequenceName + "') FROM GENERATE_SERIES(1,?)";
+		String safeName = requireSafeSequenceName(sequenceName);
+		String sequenceSql = "SELECT NEXTVAL ('" + safeName + "') FROM GENERATE_SERIES(1,?)";
 		try {
 			return jdbcTemplate.queryForList(sequenceSql, String.class, count);
 		} catch (BadSqlGrammarException ex) {
@@ -461,6 +465,13 @@ public class IdGenerationService {
 
 	private static boolean isDisallowedMissingSequence(boolean sequenceEmpty, boolean autoCreateNewSeqFlag) {
 		return sequenceEmpty && !autoCreateNewSeqFlag;
+	}
+
+	private static String requireSafeSequenceName(String sequenceName) {
+		if (!StringUtils.hasText(sequenceName) || !SAFE_SEQUENCE_NAME.matcher(sequenceName).matches()) {
+			throw new CustomException("SEQ_NUMBER_ERROR", "Invalid sequence name in id format");
+		}
+		return sequenceName;
 	}
 
 }

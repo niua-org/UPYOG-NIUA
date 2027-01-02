@@ -34,7 +34,7 @@ class IdGenerationServiceCoverageTest {
 	private MdmsService mdmsService;
 
 	@Test
-	void generateIdResponse_withStaticFormatAndSequence() throws Exception {
+	void generateIdResponse_withStaticFormatAndSequence() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("7"));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb.amritsar", "[seq_ack]", 1);
@@ -51,7 +51,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_resolvesFormatFromMdms() throws Exception {
+	void generateIdResponse_resolvesFormatFromMdms() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_mdms]");
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(2))).thenReturn(List.of("1", "2"));
@@ -99,7 +99,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_formatFromDatabaseWhenMdmsDisabled() throws Exception {
+	void generateIdResponse_formatFromDatabaseWhenMdmsDisabled() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
 		when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any(), any())).thenReturn("[seq_db]");
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("3"));
@@ -114,7 +114,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_autoCreatesSequenceWhenEnabled() throws Exception {
+	void generateIdResponse_autoCreatesSequenceWhenEnabled() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, true);
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_new]");
 		BadSqlGrammarException missingSeq = new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01"));
@@ -133,7 +133,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_substitutesFinancialAndCalendarYear() throws Exception {
+	void generateIdResponse_substitutesFinancialAndCalendarYear() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		String format = "FY-[fy:yyyy-yyyy]-CY-[cy:cy:yyyy]";
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", format, 1);
@@ -147,7 +147,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_includesCityFromMdms() throws Exception {
+	void generateIdResponse_includesCityFromMdms() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(mdmsService.getCity(any(), any())).thenReturn("AMR");
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("1"));
@@ -163,7 +163,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_tenantTokenReplacement() throws Exception {
+	void generateIdResponse_tenantTokenReplacement() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("1"));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb.amritsar",
@@ -205,7 +205,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_dbFormatLookupSwallowsErrors() throws Exception {
+	void generateIdResponse_dbFormatLookupSwallowsErrors() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
 		when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any(), any()))
 				.thenThrow(new RuntimeException("db"));
@@ -259,7 +259,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_multipleIdsInOneRequest() throws Exception {
+	void generateIdResponse_multipleIdsInOneRequest() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
 				.thenReturn(List.of("1"))
@@ -278,7 +278,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_readsFormatFromDbFallbackQuery() throws Exception {
+	void generateIdResponse_readsFormatFromDbFallbackQuery() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, false, false);
 		when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any(), any())).thenReturn("");
 		when(jdbcTemplate.queryForObject(anyString(), eq(String.class), any())).thenReturn("[seq_fb]");
@@ -294,7 +294,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_randomTextWithExplicitLength() throws Exception {
+	void generateIdResponse_randomTextWithExplicitLength() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "R-[d{4}]", 1);
 		IdGenerationRequest request = new IdGenerationRequest();
@@ -307,7 +307,7 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_defaultCountWhenNull() throws Exception {
+	void generateIdResponse_defaultCountWhenNull() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(Collections.singletonList("4"));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_default]", null);

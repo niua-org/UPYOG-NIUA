@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.lang.reflect.Method;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -67,6 +68,25 @@ class IdGenerationServiceBranchesTest {
 		request.setIdRequests(List.of(idRequest));
 
 		assertThrows(CustomException.class, () -> service.generateIdResponse(request));
+	}
+
+	@Test
+	void requireSafeSequenceName_rejectsBlankName() throws Exception {
+		Method method = IdGenerationService.class.getDeclaredMethod("requireSafeSequenceName", String.class);
+		method.setAccessible(true);
+		assertThrows(CustomException.class, () -> ReflectiveTestInvoke.invoke(method, null, "  "));
+	}
+
+	@Test
+	void generateIdResponse_rejectsUnsafeSequenceNameInFormat() {
+		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
+		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_bad-name]", 1);
+		IdGenerationRequest request = new IdGenerationRequest();
+		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());
+		request.setIdRequests(List.of(idRequest));
+
+		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(request));
+		org.assertj.core.api.Assertions.assertThat(ex.getCode()).isEqualTo("SEQ_NUMBER_ERROR");
 	}
 
 	@Test
