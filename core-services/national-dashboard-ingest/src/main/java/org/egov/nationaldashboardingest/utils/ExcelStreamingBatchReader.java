@@ -152,24 +152,28 @@ public class ExcelStreamingBatchReader {
     private Optional<List<IngestRowData>> parseJsonCellsFromRow(Row row,
             java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder) {
         for (int i = 0; i < row.getLastCellNum(); i++) {
-            Cell cell = row.getCell(i);
-            if (cell == null) {
-                continue;
-            }
-            String cellValue = getCellValueAsString(cell).trim();
-            if (!cellValue.startsWith("{") || !cellValue.endsWith("}")) {
-                continue;
-            }
-            Optional<List<IngestRowData>> ingestRows = tryParseIngestRequestCell(cellValue, commonRequestInfoHolder);
-            if (ingestRows.isPresent()) {
-                return ingestRows;
-            }
-            Optional<List<IngestRowData>> dataRow = tryParseDataJsonCell(cellValue, commonRequestInfoHolder);
-            if (dataRow.isPresent()) {
-                return dataRow;
+            Optional<List<IngestRowData>> parsed = parseJsonFromCell(row.getCell(i), commonRequestInfoHolder);
+            if (parsed.isPresent()) {
+                return parsed;
             }
         }
         return Optional.empty();
+    }
+
+    private Optional<List<IngestRowData>> parseJsonFromCell(Cell cell,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder) {
+        if (cell == null) {
+            return Optional.empty();
+        }
+        String cellValue = getCellValueAsString(cell).trim();
+        if (!cellValue.startsWith("{") || !cellValue.endsWith("}")) {
+            return Optional.empty();
+        }
+        Optional<List<IngestRowData>> ingestRows = tryParseIngestRequestCell(cellValue, commonRequestInfoHolder);
+        if (ingestRows.isPresent()) {
+            return ingestRows;
+        }
+        return tryParseDataJsonCell(cellValue, commonRequestInfoHolder);
     }
 
     private Optional<List<IngestRowData>> tryParseIngestRequestCell(String cellValue,

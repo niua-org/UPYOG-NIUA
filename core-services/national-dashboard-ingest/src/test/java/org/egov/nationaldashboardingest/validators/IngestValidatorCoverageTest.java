@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
@@ -24,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class IngestValidatorCoverageTest {
@@ -119,7 +119,7 @@ class IngestValidatorCoverageTest {
         assertThrows(CustomException.class, () -> validator.verifyDataStructure(invalidUlb));
 
         Data futureDate = NationalDashboardTestFixtures.sampleMetricData();
-        futureDate.setDate(LocalDate.of(2099, 12, 31).format(DateTimeFormatter.ofPattern("dd-MM-yyyy")));
+        futureDate.setDate(LocalDate.of(2099, Month.DECEMBER, 31).format(DateTimeFormatter.ofPattern("dd-MM-yyyy")));
         assertThrows(CustomException.class, () -> validator.verifyDataStructure(futureDate));
     }
 

@@ -7,6 +7,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 
 import java.util.List;
 
@@ -28,7 +29,7 @@ class IngestDataRepositoryTest {
     @Test
     void findsWhetherRecordsExist() {
         when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
-        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+        when(jdbcTemplate.query(eq("select"), any(ResultSetExtractor.class), any(Object[].class)))
                 .thenReturn(true);
         assertTrue(repository.findIfRecordExists(List.of("k1")));
     }
@@ -36,7 +37,7 @@ class IngestDataRepositoryTest {
     @Test
     void returnsNullWhenNoJdbcRow() {
         when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
-        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+        when(jdbcTemplate.query(eq("select"), any(ResultSetExtractor.class), any(Object[].class)))
                 .thenReturn(null);
         assertNull(repository.findIfRecordExists(List.of("k1")));
     }
@@ -44,10 +45,9 @@ class IngestDataRepositoryTest {
     @Test
     void jdbcExtractorHandlesEmptyResultSet() throws Exception {
         when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
-        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+        when(jdbcTemplate.query(eq("select"), any(ResultSetExtractor.class), any(Object[].class)))
                 .thenAnswer(invocation -> {
-                    org.springframework.jdbc.core.ResultSetExtractor<Boolean> extractor =
-                            invocation.getArgument(2);
+                    ResultSetExtractor<Boolean> extractor = invocation.getArgument(1);
                     java.sql.ResultSet rs = org.mockito.Mockito.mock(java.sql.ResultSet.class);
                     when(rs.next()).thenReturn(false);
                     return extractor.extractData(rs);
@@ -58,10 +58,9 @@ class IngestDataRepositoryTest {
     @Test
     void jdbcExtractorReadsBooleanFromResultSet() throws Exception {
         when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
-        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+        when(jdbcTemplate.query(eq("select"), any(ResultSetExtractor.class), any(Object[].class)))
                 .thenAnswer(invocation -> {
-                    org.springframework.jdbc.core.ResultSetExtractor<Boolean> extractor =
-                            invocation.getArgument(2);
+                    ResultSetExtractor<Boolean> extractor = invocation.getArgument(1);
                     java.sql.ResultSet rs = org.mockito.Mockito.mock(java.sql.ResultSet.class);
                     when(rs.next()).thenReturn(true);
                     when(rs.getBoolean(1)).thenReturn(true);

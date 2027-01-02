@@ -168,10 +168,17 @@ class IngestValidatorTest {
 
         List<Data> dup = List.of(data, NationalDashboardTestFixtures.sampleMetricData());
         assertThrows(CustomException.class, () -> validator.verifyIfDataAlreadyIngested(dup));
+    }
 
+    @Test
+    void rejectsIngestWhenJdbcRecordAlreadyExists() {
+        Data data = NationalDashboardTestFixtures.sampleMetricData();
         when(dataRepository.findIfRecordExists(anyList())).thenReturn(true);
         assertThrows(CustomException.class, () -> validator.verifyIfDataAlreadyIngested(List.of(data)));
+    }
 
+    @Test
+    void rejectsDuplicateMasterDataInSearchIndex() {
         when(elasticSearchRepository.findIfRecordAlreadyExists(any())).thenReturn(1);
         MasterData ingestedMaster = NationalDashboardTestFixtures.masterDataRequest().getMasterData();
         assertThrows(CustomException.class, () -> validator.verifyIfMasterDataAlreadyIngested(ingestedMaster));

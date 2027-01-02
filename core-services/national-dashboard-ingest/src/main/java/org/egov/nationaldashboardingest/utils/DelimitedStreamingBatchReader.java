@@ -1,5 +1,6 @@
 package org.egov.nationaldashboardingest.utils;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -298,14 +299,17 @@ public class DelimitedStreamingBatchReader {
         };
     }
 
-    private boolean applyMetricsJsonValue(ColumnHeaderMeta.HeaderType type, String val, RowParseContext ctx)
-            throws Exception {
+    private boolean applyMetricsJsonValue(ColumnHeaderMeta.HeaderType type, String val, RowParseContext ctx) {
         if (type != ColumnHeaderMeta.HeaderType.METRICS_JSON) {
             return false;
         }
         if (StringUtils.isNotBlank(val) && val.startsWith("{")) {
-            Map<String, Object> parsedJson = objectMapper.readValue(val, HashMap.class);
-            ctx.metricsMap.putAll(parsedJson);
+            try {
+                Map<String, Object> parsedJson = objectMapper.readValue(val, HashMap.class);
+                ctx.metricsMap.putAll(parsedJson);
+            } catch (JsonProcessingException e) {
+                throw new CustomException("EG_DS_FLATTEN_ERR", "Invalid metrics JSON in delimited column value");
+            }
         }
         return true;
     }

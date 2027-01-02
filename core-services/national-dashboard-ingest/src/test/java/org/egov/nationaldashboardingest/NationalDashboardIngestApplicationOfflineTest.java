@@ -54,7 +54,7 @@ class NationalDashboardIngestApplicationOfflineTest {
     void trustSelfSignedSslLogsWhenTlsUnavailable() {
         try (var sslContext = mockStatic(SSLContext.class)) {
             sslContext.when(() -> SSLContext.getInstance("TLS")).thenThrow(new NoSuchAlgorithmException("test"));
-            assertDoesNotThrow(() -> NationalDashboardIngestApplication.trustSelfSignedSSL());
+            assertDoesNotThrow(NationalDashboardIngestApplication::trustSelfSignedSSL);
         }
     }
 
