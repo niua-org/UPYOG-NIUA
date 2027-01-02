@@ -29,7 +29,7 @@ public class AadhaarCitizenVerifyRequest implements Serializable {
     @Schema(description = "Standard UPYOG RequestInfo contract", requiredMode = Schema.RequiredMode.REQUIRED)
     @JsonProperty("RequestInfo")
     @NotNull(message = "RequestInfo cannot be null")
-    private RequestInfo requestInfo;
+    private transient RequestInfo requestInfo;
 
     @Schema(description = "Aadhaar e-KYC transaction or reference ID from OTP generation", example = "298662")
     @JsonProperty("referenceId")

@@ -27,7 +27,7 @@ public class AadhaarEkycMarkVerifiedRequest implements Serializable {
     private static final long serialVersionUID = 1L;
 
     @JsonProperty("RequestInfo")
-    private RequestInfo requestInfo;
+    private transient RequestInfo requestInfo;
 
     @NotBlank
     @JsonProperty("userUuid")

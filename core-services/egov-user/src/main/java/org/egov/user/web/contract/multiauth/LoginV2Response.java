@@ -33,7 +33,7 @@ public class LoginV2Response implements Serializable {
 
     @Schema(description = "Standard UPYOG ResponseInfo contract")
     @JsonProperty("ResponseInfo")
-    private ResponseInfo responseInfo;
+    private transient ResponseInfo responseInfo;
 
     @Schema(description = "OAuth2 access token for authenticating subsequent API requests", example = "a1b2c3d4-e5f6-7890-abcd-ef1234567890")
     @JsonProperty("access_token")
