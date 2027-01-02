@@ -11,3 +11,7 @@ See `target/site/jacoco/index.html` after each `mvn verify` for the measured rep
 ## MinIO client APIs
 
 MinIO Java SDK 7.x documents `getObject(String, String, String)` and `getPresignedObjectUrl(Method, ...)` as deprecated. Production code uses `GetObjectArgs` / `GetPresignedObjectUrlArgs` builders where the SDK provides them; no Sonar suppressions were added for deprecated calls.
+
+## Azure SAS policy dates (`java:S2143`)
+
+`CloudFileMgrUtils.generateSASToken` computes expiry with `java.time.Instant` but must pass `java.util.Date` to `SharedAccessBlobPolicy.setSharedAccessStartTime` / `setSharedAccessExpiryTime` because the Microsoft Azure Storage Blob SDK has no `java.time` overloads. Conversion uses `Date.from(Instant…)` only at that boundary; behavior is unchanged.

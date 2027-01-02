@@ -3,7 +3,6 @@ package org.egov.filestore.repository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,7 +13,6 @@ import java.util.Map;
 import org.egov.filestore.config.FileStoreConfig;
 import org.egov.filestore.domain.model.Artifact;
 import org.egov.filestore.domain.model.FileLocation;
-import org.egov.filestore.repository.AzureClientFacade;
 import org.egov.filestore.repository.impl.AzureBlobStorageImpl;
 import org.egov.filestore.repository.impl.CloudFileMgrUtils;
 import org.egov.filestore.repository.impl.minio.MinioConfig;
@@ -54,7 +52,7 @@ class CloudFilesManagerTest {
 		CloudFileMgrUtils util = mock(CloudFileMgrUtils.class);
 		FileStoreConfig fileStoreConfig = mock(FileStoreConfig.class);
 		when(util.isFileAnImage("tenant/mod/doc.pdf")).thenReturn(false);
-		when(util.generateSASToken(eq(cloudBlobClient), eq("tenant/mod/doc.pdf"))).thenReturn("sig=test");
+		when(util.generateSASToken(cloudBlobClient, "tenant/mod/doc.pdf")).thenReturn("sig=test");
 
 		AzureBlobStorageImpl azure = new AzureBlobStorageImpl(azureFacade, util, fileStoreConfig);
 		ReflectionTestUtils.setField(azure, "azureBlobStorageHost", "https://$accountName.blob.core.windows.net");
