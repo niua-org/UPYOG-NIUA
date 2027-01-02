@@ -12,8 +12,10 @@ import org.upyog.family.notification.model.NotificationContext;
 import org.upyog.family.notification.model.NotificationRecipient;
 import org.upyog.family.notification.model.NotificationRecipientAudience;
 import org.upyog.family.notification.spi.NotificationContextMapper;
+import org.upyog.family.notification.support.FamilyCertificateUrls;
 import org.upyog.family.notification.support.NotificationPortalLinks;
 import org.upyog.family.notification.support.NotificationRecipientNames;
+import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.CitizenProfile;
@@ -41,14 +43,18 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
 
     private final NotificationSettings settings;
     private final UserClient userClient;
+    private final FileStoreClient fileStoreClient;
 
     /**
-     * @param settings   notification configuration
-     * @param userClient egov-user client used to resolve verified contact details
+     * @param settings        notification configuration
+     * @param userClient      egov-user client used to resolve verified contact details
+     * @param fileStoreClient optional filestore client used to resolve certificate download URLs on approval
      */
-    public FamilyNotificationMapper(NotificationSettings settings, UserClient userClient) {
+    public FamilyNotificationMapper(NotificationSettings settings, UserClient userClient,
+                                    FileStoreClient fileStoreClient) {
         this.settings = settings;
         this.userClient = userClient;
+        this.fileStoreClient = fileStoreClient;
     }
 
     /**
@@ -106,6 +112,8 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
         placeholders.put(NotificationPlaceholderKeys.TENANT, StringUtils.defaultString(family.getTenantId()));
         placeholders.put(NotificationPlaceholderKeys.PORTAL_LINK,
                 NotificationPortalLinks.portalLink(settings, linkContext));
+        placeholders.put(NotificationPlaceholderKeys.CERTIFICATE_URL,
+                FamilyCertificateUrls.certificateUrl(family, fileStoreClient, settings));
 
         return Optional.of(NotificationContext.builder()
                 .requestInfo(request.getRequestInfo())

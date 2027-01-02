@@ -23,6 +23,12 @@ public final class NotificationPlaceholderKeys {
     /** Citizen portal URL for the family summary (from {@code egov.usr.events.view.application.link}). */
     public static final String PORTAL_LINK = "PORTAL_LINK";
 
+    /**
+     * Download URL for the approved family certificate when {@code familyCertificateId} is set on an {@code APPROVED}
+     * application (resolved via egov-filestore when the id is not already an HTTP URL).
+     */
+    public static final String CERTIFICATE_URL = "CERTIFICATE_URL";
+
     private NotificationPlaceholderKeys() {
     }
 }

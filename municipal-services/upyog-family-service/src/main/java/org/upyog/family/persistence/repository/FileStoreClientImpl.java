@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Default implementation of {@link FileStoreClient} interacting with UPYOG filestore.
@@ -44,10 +45,18 @@ public class FileStoreClientImpl implements FileStoreClient {
      * @throws CustomException if filestore configuration is missing or remote lookup fails
      */
     @Override
-    @SuppressWarnings("unchecked")
     public boolean validateFileExists(String tenantId, String fileStoreId) {
+        return resolveFileUrl(tenantId, fileStoreId).isPresent();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public Optional<String> resolveFileUrl(String tenantId, String fileStoreId) {
         if (StringUtils.isBlank(fileStoreId)) {
-            return false;
+            return Optional.empty();
         }
 
         if (configuration == null || StringUtils.isBlank(configuration.getFileStoreHost())) {
@@ -61,21 +70,21 @@ public class FileStoreClientImpl implements FileStoreClient {
         String url = configuration.getFileStoreHost() + configuration.getFileStoreUrlPath()
                 + "?tenantId=" + stateTenant + "&fileStoreIds=" + fileStoreId;
 
-        log.debug("[UPYOG-FILESTORE-CLIENT] Validating fileStoreId: {} via URL: {}", fileStoreId, url);
+        log.debug("[UPYOG-FILESTORE-CLIENT] Resolving fileStoreId: {} via URL: {}", fileStoreId, url);
 
         try {
             Map<String, Object> response = serviceRequestRepository.getResult(url, Map.class);
             if (response != null && response.containsKey(fileStoreId)) {
                 String fileUrl = (String) response.get(fileStoreId);
-                return StringUtils.isNotBlank(fileUrl);
+                return StringUtils.isNotBlank(fileUrl) ? Optional.of(fileUrl) : Optional.empty();
             }
         } catch (CustomException ce) {
             throw ce;
         } catch (Exception e) {
-            log.error("[UPYOG-FILESTORE-CLIENT] filestore verification failed: {}", e.getMessage(), e);
+            log.error("[UPYOG-FILESTORE-CLIENT] filestore lookup failed: {}", e.getMessage(), e);
             throw new CustomException(FamilyConstants.ERROR_FILESTORE_NOT_FOUND, "Failed to verify document in filestore: " + e.getMessage());
         }
 
-        return false;
+        return Optional.empty();
     }
 }
