@@ -10,7 +10,14 @@ import io.restassured.specification.FilterableResponseSpecification;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
+import java.util.logging.StreamHandler;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -41,7 +48,7 @@ class RequestSpecFactoryTest {
         stubFor(get(urlEqualTo("/ok")).willReturn(aResponse().withStatus(200).withBody("UP")));
         SmokeConfig config = minimalConfig(wm.getHttpBaseUrl());
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(log, () -> getOk(config));
+        String logged = captureLog(log, () -> getOk(config));
         clearMinimalProps();
         assertThat(logged).isEmpty();
     }
@@ -61,7 +68,7 @@ class RequestSpecFactoryTest {
         Mockito.when(request.getURI()).thenReturn("http://example/fail");
 
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(log, () -> runFailureFilter(request, responseSpec, context));
+        String logged = captureLog(log, () -> runFailureFilter(request, responseSpec, context));
         assertThat(logged).contains("SMOKE_HTTP_FAILURE");
     }
 
@@ -70,7 +77,7 @@ class RequestSpecFactoryTest {
         String payload = "x".repeat(500);
         stubFor(get(urlEqualTo("/big")).willReturn(aResponse().withStatus(500).withBody(payload)));
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(log, () -> getBigFailurePayload(wm.getHttpBaseUrl()));
+        String logged = captureLog(log, () -> getBigFailurePayload(wm.getHttpBaseUrl()));
         assertThat(logged).contains("...");
         long bodyChars = logged.chars().filter(ch -> ch == 'x').count();
         assertThat(bodyChars).isLessThanOrEqualTo(400);
@@ -83,7 +90,7 @@ class RequestSpecFactoryTest {
 
         SmokeConfig config = minimalConfig(wm.getHttpBaseUrl());
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(log, () -> getFail(config));
+        String logged = captureLog(log, () -> getFail(config));
         clearMinimalProps();
         assertThat(logged)
                 .contains("SMOKE_HTTP_FAILURE")
@@ -129,5 +136,28 @@ class RequestSpecFactoryTest {
         System.clearProperty("BASE_URL");
         System.clearProperty("SMOKE_TENANT_ID");
         System.clearProperty("SMOKE_TOKEN");
+    }
+
+    private static String captureLog(Logger logger, Runnable action) {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        Handler handler = new StreamHandler(buffer, new SimpleFormatter()) {
+            @Override
+            public synchronized void publish(LogRecord record) {
+                super.publish(record);
+                flush();
+            }
+        };
+        handler.setLevel(Level.ALL);
+        Level previousLevel = logger.getLevel();
+        logger.setLevel(Level.ALL);
+        logger.addHandler(handler);
+        try {
+            action.run();
+            handler.flush();
+            return buffer.toString(StandardCharsets.UTF_8);
+        } finally {
+            logger.removeHandler(handler);
+            logger.setLevel(previousLevel);
+        }
     }
 }

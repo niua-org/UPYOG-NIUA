@@ -49,7 +49,7 @@ class CoreServicesSmokeTest {
         Assumptions.assumeTrue(service.has(service.healthPath()),
                 "health path not confirmed in application.properties or application.yml");
         String url = SmokeUrlBuilder.endpoint(service.basePath(), service.healthPath());
-        Polling.until(() -> HealthCheck.healthy(given().spec(spec).get(url)));
+        Polling.until(() -> healthResponseHealthy(url));
         Response health = given().spec(spec).get(url);
         assertThat(HealthCheck.healthy(health)).isTrue();
     }
@@ -127,5 +127,9 @@ class CoreServicesSmokeTest {
     private static void selected(ServiceDefinition service) {
         Assumptions.assumeTrue(config.matchesService(service.name()),
                 "filtered by SERVICE/-Dservice=" + config.service());
+    }
+
+    private boolean healthResponseHealthy(String url) {
+        return HealthCheck.healthy(given().spec(spec).get(url));
     }
 }

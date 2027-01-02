@@ -33,13 +33,13 @@ public final class RequestSpecFactory {
             Pattern.compile("(?i)authorization\\s*:\\s*bearer\\s+\\S+");
     private static final Pattern AUTHORIZATION_SECRET = Pattern.compile("(?i)authorization\\s*=\\s*\\S+");
     private static final Pattern PASSWORD_SECRET =
-            Pattern.compile("(?i)password\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
+            Pattern.compile("(?i)password\"?\\s*[:=]\\s*\"?\\S+");
     private static final Pattern ACCESS_TOKEN_SECRET =
-            Pattern.compile("(?i)access_token\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
+            Pattern.compile("(?i)access_token\"?\\s*[:=]\\s*\"?\\S+");
     private static final Pattern AUTH_TOKEN_SECRET =
-            Pattern.compile("(?i)authToken\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
+            Pattern.compile("(?i)authToken\"?\\s*[:=]\\s*\"?\\S+");
     private static final Pattern TOKEN_SECRET =
-            Pattern.compile("(?i)token\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
+            Pattern.compile("(?i)token\"?\\s*[:=]\\s*\"?\\S+");
 
     private RequestSpecFactory() {
     }
@@ -87,16 +87,16 @@ public final class RequestSpecFactory {
                         ? requestSpec.getHeaders().getValue(CORRELATION_HEADER)
                         : "";
                 String body = response.getBody() == null ? "" : response.getBody().asString();
-                if (body.length() > BODY_EXCERPT) {
-                    body = body.substring(0, BODY_EXCERPT) + "...";
-                }
-                LOG.log(Level.WARNING, mask(String.format(
+                final String bodyExcerpt = body.length() > BODY_EXCERPT
+                        ? body.substring(0, BODY_EXCERPT) + "..."
+                        : body;
+                LOG.log(Level.WARNING, () -> mask(String.format(
                         "SMOKE_HTTP_FAILURE method=%s url=%s status=%d correlation=%s body=%s",
                         requestSpec.getMethod(),
                         requestSpec.getURI(),
                         status,
                         correlation,
-                        body)));
+                        bodyExcerpt)));
             }
             return response;
         }
