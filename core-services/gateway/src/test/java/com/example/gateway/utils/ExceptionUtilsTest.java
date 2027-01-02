@@ -214,6 +214,20 @@ class ExceptionUtilsTest {
     }
 
     @Test
+    void raiseErrorFilterException_rbacMissingUser_responseBodyMatchesRuntimeException() throws Exception {
+        String message = "User information not found. Can't execute RBAC filter";
+        Fixture rbacFixture = fixture(HttpStatus.OK);
+        Fixture runtimeFixture = fixture(HttpStatus.OK);
+
+        ExceptionUtils.raiseErrorFilterException(
+                rbacFixture.exchange, new com.example.gateway.exception.RbacUserMissingException(message)).block();
+        ExceptionUtils.raiseErrorFilterException(
+                runtimeFixture.exchange, new RuntimeException(message)).block();
+
+        assertThat(rbacFixture.bodyText()).isEqualTo(runtimeFixture.bodyText());
+    }
+
+    @Test
     void raiseErrorFilterException_unknownException_setsInternalServerError() throws Exception {
         Fixture fixture = fixture(HttpStatus.OK);
 
