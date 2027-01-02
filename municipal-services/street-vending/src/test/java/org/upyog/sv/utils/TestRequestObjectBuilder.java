@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
-import org.upyog.sv.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.sv.web.models.StreetVendingDetail;
 import org.upyog.sv.web.models.StreetVendingRequest;
 import org.upyog.sv.web.models.VendorDetail;
@@ -47,17 +47,17 @@ public class TestRequestObjectBuilder {
                 .build();
     }
 
-    private static List<Address> createSampleAddressDetails() {
-        List<Address> addresses = new ArrayList<>();
-        Address address = Address.builder()
-                .houseNo("123")
-                .addressLine1("Test Street")
-                .addressLine2("Test Area")
+    private static List<AddressV2> createSampleAddressDetails() {
+        List<AddressV2> addresses = new ArrayList<>();
+        AddressV2 address = AddressV2.builder()
+                .houseNumber("123")
+                .address("Test Street")
+                .address2("Test Area")
                 .city("Amritsar")
-                .cityCode("AMR")
+                .city("AMR")
                 .locality("Test Locality")
-                .localityCode("LOC1")
-                .pincode("143001")
+                .locality("LOC1")
+                .pinCode("143001")
                 .addressType("PERMANENT")
                 .build();
         addresses.add(address);

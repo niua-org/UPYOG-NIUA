@@ -4,15 +4,19 @@ import static org.egov.infra.mdms.constants.ConfigConstants.*;
 
 import lombok.RequiredArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.common.contract.request.User;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.constants.ConfigConstants;
+import org.egov.infra.mdms.service.ConfigAuthService;
 import org.egov.infra.mdms.service.ConfigService;
 import org.egov.infra.mdms.service.WorkflowService;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -27,6 +31,7 @@ public class ConfigServiceImpl implements ConfigService {
     private final ConfigRepository configRepository;
     private final WorkflowService workflowService;
     private final ApplicationConfig applicationConfig;
+    private final ConfigAuthService configAuthService;
 
     /**
      * Creates and publishes a configuration using the default publish action.
@@ -102,13 +107,14 @@ public class ConfigServiceImpl implements ConfigService {
         }
 
         Config stored = findStoredConfig(config.getId(), config.getTenantId());
-        requireDraft(stored);
+        requireDraftOrApproved(stored);
         requireMatchingScope(config, stored);
 
         config.setTenantId(stored.getTenantId());
         config.setConfigType(stored.getConfigType());
         config.setEnvironment(stored.getEnvironment());
         config.setThemeType(stored.getThemeType());
+        config.setThemeName(stored.getThemeName());
         config.setBusinessService(stored.getBusinessService());
         config.setModule(stored.getModule());
         config.setCreatedBy(stored.getCreatedBy());
@@ -222,9 +228,10 @@ public class ConfigServiceImpl implements ConfigService {
     /**
      * Searches configurations while limiting results to the caller's permissions.
      *
+     * @param id optional exact configuration identifier
      * @param tenantId tenant identifier
      * @param configType configuration type
-     * @param environment deployment environment
+     * @param environment optional deployment environment; exact IDs search all environments when omitted
      * @param themeType optional theme type
      * @param businessService optional workflow scope
      * @param module optional workflow module
@@ -237,6 +244,7 @@ public class ConfigServiceImpl implements ConfigService {
      */
     @Override
     public List<Config> search(
+            String id,
             String tenantId,
             String configType,
             String environment,
@@ -248,6 +256,43 @@ public class ConfigServiceImpl implements ConfigService {
             int offset,
             int limit,
             RequestInfo requestInfo) {
+        return search(id, tenantId, configType, environment, themeType, businessService, module,
+                status, isActive, offset, limit, requestInfo, null);
+    }
+
+    /**
+     * Searches configurations using the browser origin to authorize unpublished theme previews.
+     *
+     * @param id optional exact configuration identifier
+     * @param tenantId tenant identifier
+     * @param configType configuration type
+     * @param environment optional deployment environment; exact IDs search all environments when omitted
+     * @param themeType optional theme type
+     * @param businessService optional workflow scope
+     * @param module optional workflow module
+     * @param status optional configuration status
+     * @param isActive optional active-state filter
+     * @param offset zero-based offset
+     * @param limit maximum number of results
+     * @param requestInfo authenticated request information
+     * @param origin browser Origin or Referer header, when supplied
+     * @return matching configurations visible to the caller
+     */
+    @Override
+    public List<Config> search(
+            String id,
+            String tenantId,
+            String configType,
+            String environment,
+            String themeType,
+            String businessService,
+            String module,
+            String status,
+            Boolean isActive,
+            int offset,
+            int limit,
+            RequestInfo requestInfo,
+            String origin) {
         if (isBlank(tenantId) || isBlank(configType)) {
             throw configError(
                     ConfigConstants.CONFIG_SEARCH_SCOPE_REQUIRED,
@@ -259,20 +304,96 @@ public class ConfigServiceImpl implements ConfigService {
                     "offset must be non-negative and limit must be between 1 and " + MAX_SEARCH_LIMIT);
         }
 
-        String safeStatus = status;
-        if (!hasConfigAdminRole(requestInfo)) {
-            if (!isBlank(status) && !DEPLOYED.equalsIgnoreCase(status)) {
+        String searchId = isBlank(id) ? null : validateSearchId(id);
+        String safeStatus = isBlank(status) ? null : status.trim().toUpperCase(Locale.ROOT);
+        boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(configType);
+
+        // When an exact id is supplied (with or without status), return directly — no auth needed.
+        // If status is not given, resolve it from DB so the correct record is returned.
+        // The API is whitelisted at gateway level; service-level auth is skipped for all id-based lookups.
+        if (theme && searchId != null) {
+            if (safeStatus == null) {
+                Config existing = configRepository.findByIdAndTenantId(searchId, tenantId);
+                if (existing != null && existing.getStatus() != null) {
+                    safeStatus = existing.getStatus().trim().toUpperCase(Locale.ROOT);
+                }
+            }
+            String searchEnvironment = isBlank(environment) ? null : environment.trim().toUpperCase(Locale.ROOT);
+            return configRepository.search(searchId, tenantId, configType, searchEnvironment,
+                    themeType, businessService, module, safeStatus, isActive, offset, limit);
+        }
+
+        // preview=true only when the resolved or explicit status is DRAFT or PENDING on a THEME config.
+        boolean previewStatus = DRAFT.equals(safeStatus) || PENDING.equals(safeStatus);
+        boolean preview = theme && previewStatus && !Boolean.TRUE.equals(isActive);
+
+        // themeSelection: unauthenticated listing of all themes (no status filter, no id) — resolved to APPROVED below
+        // unless the caller holds THEME_ADMIN, in which case APPROVED themes are shown for selection.
+        boolean themeSelection = theme && searchId == null && safeStatus == null && !Boolean.TRUE.equals(isActive);
+
+        // unpublished covers any case where non-DEPLOYED records may be returned.
+        boolean unpublished = preview || APPROVED.equals(safeStatus) || themeSelection;
+
+        // Attempt token verification only for THEME configs that may return non-DEPLOYED records,
+        // or for open listings where role-based filtering (THEME_ADMIN / CONFIG_ADMIN) may apply.
+        boolean verifyLogin = theme && (unpublished || (searchId == null && safeStatus == null
+                && !Boolean.TRUE.equals(isActive)));
+        User verifiedUser = verifyLogin && requestInfo != null && !isBlank(requestInfo.getAuthToken())
+                ? configAuthService.authenticate(requestInfo.getAuthToken()) : null;
+
+        boolean admin = theme ? verifiedUser != null && hasConfigAdminRole(verifiedUser)
+                : hasConfigAdminRole(requestInfo);
+        boolean themeAdmin = theme && verifiedUser != null && hasThemeAdminRole(verifiedUser);
+
+        // allowedOrigin: browser origin matches the configured preview whitelist.
+        boolean allowedOrigin = preview && isPreviewOriginAllowed(origin);
+        String actorId = verifiedUser == null ? null : verifiedUser.getUuid();
+
+        // authenticatedPreview: logged-in non-admin creator previewing their own DRAFT/PENDING.
+        // Allowed when the request comes from a whitelisted origin OR directly (no Origin header — e.g. Postman / internal call).
+        boolean authenticatedPreview = preview && !admin && !isBlank(actorId)
+                && (allowedOrigin || isBlank(origin));
+
+        if (!admin) {
+            if (themeSelection && themeAdmin) {
+                // THEME_ADMIN browsing available themes — show APPROVED ones for selection.
+                safeStatus = APPROVED;
+            } else if (safeStatus != null && !DEPLOYED.equals(safeStatus) && !authenticatedPreview) {
+                // Caller requested a non-DEPLOYED status but is neither CONFIG_ADMIN nor an authenticated creator.
+                if (verifiedUser == null) {
+                    // No valid token supplied — require login before exposing unpublished configs.
+                    throw configError(ConfigConstants.CONFIG_AUTH_REQUIRED, ConfigConstants.CONFIG_AUTH_REQUIRED_MESSAGE);
+                }
+                // Token is valid but the role is insufficient.
                 throw configError(
                         ConfigConstants.CONFIG_ADMIN_REQUIRED,
                         "CONFIG_ADMIN role is required to search unpublished configs");
+            } else if (!authenticatedPreview) {
+                // Default public access — restrict results to DEPLOYED configs only.
+                safeStatus = DEPLOYED;
             }
-            safeStatus = DEPLOYED;
         }
-
+        boolean listableWorkflowStatus = DRAFT.equals(safeStatus) || PENDING.equals(safeStatus)
+                || APPROVED.equals(safeStatus);
+        if (authenticatedPreview && searchId == null && (!listableWorkflowStatus || DRAFT.equals(safeStatus))) {
+            return configRepository.searchByCreator(
+                    tenantId, configType,
+                    isBlank(environment) ? (DRAFT.equals(safeStatus) ? null : DEFAULT_ENVIRONMENT)
+                            : environment.trim().toUpperCase(Locale.ROOT),
+                    themeType, businessService, module, safeStatus, isActive, offset, limit, actorId);
+        }
+        // An explicit environment always applies; exact IDs and workflow listings can span environments when omitted.
+        String searchEnvironment = null;
+        if (!isBlank(environment)) {
+            searchEnvironment = environment.trim().toUpperCase(Locale.ROOT);
+        } else if (searchId == null && !listableWorkflowStatus) {
+            searchEnvironment = DEFAULT_ENVIRONMENT;
+        }
         return configRepository.search(
+                searchId,
                 tenantId,
                 configType,
-                isBlank(environment) ? DEFAULT_ENVIRONMENT : environment.trim().toUpperCase(Locale.ROOT),
+                searchEnvironment,
                 themeType,
                 businessService,
                 module,
@@ -280,6 +401,101 @@ public class ConfigServiceImpl implements ConfigService {
                 isActive,
                 offset,
                 limit);
+    }
+
+    /**
+     * Validates an optional search ID without accepting shortened or non-UUID forms.
+     *
+     * @param id supplied identifier
+     * @return trimmed identifier in its original case
+     */
+    private String validateSearchId(String id) {
+        try {
+            String normalized = id.trim();
+            if (UUID.fromString(normalized).toString().equalsIgnoreCase(normalized)) {
+                return normalized;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Report invalid identifiers consistently with other config operations.
+        }
+        throw configError(ConfigConstants.CONFIG_ID_INVALID, ConfigConstants.CONFIG_ID_INVALID_MESSAGE);
+    }
+
+    /**
+     * Checks an Origin or Referer against configured HTTP(S) origins. Loopback entries
+     * without a port allow any port; other entries must match scheme, host and effective port.
+     *
+     * @param origin request header value
+     * @return whether the origin is allowed
+     */
+    private boolean isPreviewOriginAllowed(String origin) {
+        if (isBlank(origin) || applicationConfig.getThemePreviewAllowedOrigins() == null) {
+            return false;
+        }
+        try {
+            URI source = URI.create(origin.trim());
+            if (source.getHost() == null || source.getUserInfo() != null
+                    || !isHttpOrigin(source) || source.getPort() > 65535) {
+                return false;
+            }
+            return Arrays.stream(applicationConfig.getThemePreviewAllowedOrigins().split(","))
+                    .map(String::trim)
+                    .filter(value -> !value.isEmpty())
+                    .anyMatch(value -> {
+                        URI allowed = URI.create(value);
+                        if (allowed.getHost() == null || allowed.getUserInfo() != null || !isHttpOrigin(allowed)
+                                || allowed.getPort() > 65535
+                                || (allowed.getRawPath() != null && !allowed.getRawPath().isEmpty()
+                                    && !"/".equals(allowed.getRawPath()))
+                                || allowed.getRawQuery() != null || allowed.getRawFragment() != null) {
+                            return false;
+                        }
+                        if (isLoopbackHost(allowed.getHost()) && allowed.getPort() == -1) {
+                            return isLoopbackHost(source.getHost());
+                        }
+                        return source.getScheme().equalsIgnoreCase(allowed.getScheme())
+                                && source.getHost().equalsIgnoreCase(allowed.getHost())
+                                && effectivePort(source) == effectivePort(allowed);
+                    });
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Checks whether the URI uses an HTTP(S) scheme.
+     *
+     * @param uri origin to inspect
+     * @return whether the scheme is HTTP or HTTPS
+     */
+    private boolean isHttpOrigin(URI uri) {
+        return "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
+    }
+
+    /**
+     * Uses the HTTP(S) default port when the origin omits an explicit port.
+     *
+     * @param uri origin to inspect
+     * @return explicit port or the default for the scheme
+     */
+    private int effectivePort(URI uri) {
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        int defaultPort = switch (scheme) {
+            case "https" -> 443;
+            case "http" -> 80;
+            default -> throw new IllegalArgumentException("Unsupported scheme: " + uri.getScheme());
+        };
+        return uri.getPort() != -1 ? uri.getPort() : defaultPort;
+    }
+
+    /**
+     * Recognizes the two supported loopback host spellings.
+     *
+     * @param host origin host
+     * @return whether the host is localhost or its IPv4 loopback alias
+     */
+    private boolean isLoopbackHost(String host) {
+        return LOOPBACK_HOST.equalsIgnoreCase(host) || IPV4_LOOPBACK_HOST.equals(host);
     }
 
     /**
@@ -414,8 +630,8 @@ public class ConfigServiceImpl implements ConfigService {
      *
      * @param config stored configuration
      */
-    private void requireDraft(Config config) {
-        if (!DRAFT.equalsIgnoreCase(config.getStatus())) {
+    private void requireDraftOrApproved(Config config) {
+        if (!DRAFT.equalsIgnoreCase(config.getStatus()) && !APPROVED.equalsIgnoreCase(config.getStatus())) {
             throw configError(
                     ConfigConstants.CONFIG_STATE_INVALID,
                     ConfigConstants.CONFIG_DRAFT_REQUIRED);
@@ -524,11 +740,17 @@ public class ConfigServiceImpl implements ConfigService {
      * @return true when CONFIG_ADMIN is present
      */
     private boolean hasConfigAdminRole(RequestInfo requestInfo) {
-        return requestInfo != null
-                && requestInfo.getUserInfo() != null
-                && requestInfo.getUserInfo().getRoles() != null
-                && requestInfo.getUserInfo().getRoles().stream()
+        return requestInfo != null && hasConfigAdminRole(requestInfo.getUserInfo());
+    }
+
+    private boolean hasConfigAdminRole(User user) {
+        return user != null && user.getRoles() != null && user.getRoles().stream()
                 .anyMatch(role -> role != null && CONFIG_ADMIN_ROLE.equalsIgnoreCase(role.getCode()));
+    }
+
+    private boolean hasThemeAdminRole(User user) {
+        return user != null && user.getRoles() != null && user.getRoles().stream()
+                .anyMatch(role -> role != null && THEME_ADMIN_ROLE.equalsIgnoreCase(role.getCode()));
     }
 
     /**

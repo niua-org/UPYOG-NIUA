@@ -1,189 +1,192 @@
-import {
-    Card,
-    CardHeader,
-    CardSectionHeader,
-    CardSubHeader,
-    CardText,
-    CheckBox,
-    LinkButton,
-    Row,
-    StatusTable,
-    SubmitBar,
-    DeleteIcon
-  } from "@nudmcdgnpm/digit-ui-react-components";
-  import React, { useState } from "react";
-  import { useTranslation } from "react-i18next";
-  
-  import {
-    checkForNA
-  } from "../../../utils";
-  import Timeline from "../../../components/ADSTimeline";
-  import ADSDocument from "../../../pageComponents/ADSDocument";
-  import ApplicationTable from "../../../components/ApplicationTable";
-  import { TimerValues } from "../../../components/TimerValues";
+import { Card, CardHeader, CardSectionHeader, CardText, CheckBox, CustomButton, DeleteIcon, LinkButton, ProfileUpdateConsentModal, Row, StatusTable, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
+import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
+import ADSDocument from "../../../pageComponents/ADSDocument";
+import ApplicationTable from "../../../components/ApplicationTable";
+import BookingSidebar from "./BookingSidebar";
 
 /**
- * CheckPage component displays a summary of the applicant's details,
- * address information, and uploaded documents for the ADS application.
- * Users can review their inputs and confirm their declaration before 
- * submitting the application. Navigation buttons allow editing of any section.
+ * Renders the Advertisement booking Summary/Check page with applicant, address, cart, and document review.
+ *
+ * @param {Object} props Component props.
+ * @param {Function} props.onEdit Navigates to a specific booking section for editing.
+ * @param {Function} props.onBack Navigates back to slot search.
+ * @param {boolean} [props.pending=false] Whether submission is in progress.
+ * @param {Function} props.onSubmit Submits the booking application.
+ * @param {Object} [props.value={}] Current booking session state.
+ * @param {React.ReactNode} [props.desktopTimer] Reservation timer element.
+ * @returns {React.ReactElement} Summary review screen.
  */
+const CheckPage = ({ onEdit, onBack, pending = false, onSubmit, value = {}, desktopTimer }) => {
+  const { t } = useTranslation();
+  const [params, setParams] = Digit.Hooks.useSessionStorage("ADS_CREATE", {});
+  const { applicant, adslist, documents, address } = value;
 
-
-  const ActionButton = ({ jumpTo }) => {
-    const { t } = useTranslation();
-    const navigate = Digit.Hooks.useCustomNavigate();
-    function routeTo() {
-      navigate(jumpTo);
+  const handleDelete = (idxToRemove) => {
+    const updatedParams = { ...params };
+    if (updatedParams?.adslist?.cartDetails) {
+      updatedParams.adslist.cartDetails = updatedParams.adslist.cartDetails.filter((_, idx) => idx !== idxToRemove);
     }
-  
-    return <LinkButton label={t("CS_COMMON_EDIT")} className="check-page-link-button" onClick={routeTo} />;
+    setParams(updatedParams);
   };
-  
-  const CheckPage = ({ onSubmit, value = {} }) => {
-    const { t } = useTranslation();
-    const navigate = Digit.Hooks.useCustomNavigate();
-    const [params, setParams] = Digit.Hooks.useSessionStorage("ADS_CREATE", {});
-    const {
-      applicant,
-      adslist,
-      index,    
-      isEditADS,
-      isUpdateADS,
-      documents,
-      address,
-     
-    } = value;
-  
-    const typeOfApplication = !isEditADS && !isUpdateADS ? `bookad` : `editbookad`;
-    const columns = [
-      { Header: `${t("ADS_TYPE")}`, accessor: "addType" },
-      { Header: `${t("ADS_LOCATION")}`, accessor: "location" },
-      { Header: `${t("ADS_FACE_AREA")}`, accessor: "faceArea" },
-      {
-        Header: t("ADS_NIGHT_LIGHT"),
-        accessor: "nightLight",
-        Cell: ({ value }) => (
-          <div>{value ? t("Yes") : t("No")}</div>
-        ),
-      },
-      { Header: `${t("ADS_DATE")}`, accessor: "bookingDate" },
-      {
-        Header: t("DELETE_KEY"),
-        accessor: "delete",
-        Cell: ({ row }) => (
-          <button onClick={() => handleDelete(row.index)}>
-            <DeleteIcon className="delete ads-check-page-icon-action-ml-md" fill="var(--primary-main)" />
-          </button>
-        ),
-      },
-    ];
-    const handleDelete = (index) => {
-      // Make a shallow copy of the current params state to ensure immutability
-      const updatedParams = { ...params };
-    
-      // Check if adslist exists and if cartDetails is an array
-      if (updatedParams?.adslist?.cartDetails) {
-        // Create a new array with the item at the given index removed
-        updatedParams.adslist.cartDetails = updatedParams.adslist.cartDetails.filter((_, idx) => idx !== index);
-      }
-    
-      // Update the state with the modified params
-      setParams(updatedParams);
-    };
-    const adslistRows = params?.adslist?.cartDetails?.map((slot) => ({
+
+  const columns = [
+    { Header: `${t("ADS_TYPE")}`, accessor: "addType" },
+    { Header: `${t("ADS_LOCATION")}`, accessor: "location" },
+    { Header: `${t("ADS_FACE_AREA")}`, accessor: "faceArea" },
+    {
+      Header: t("ADS_NIGHT_LIGHT"),
+      accessor: "nightLight",
+      Cell: ({ value: nightLight }) => <div>{nightLight ? t("Yes") : t("No")}</div>,
+    },
+    { Header: `${t("ADS_DATE")}`, accessor: "bookingDate" },
+    {
+      Header: t("DELETE_KEY"),
+      accessor: "delete",
+      Cell: ({ row }) => (
+        <CustomButton className="ads-cart-details-delete-btn" onClick={() => handleDelete(row.index)}>
+          <DeleteIcon className="delete ads-check-page-icon-action-ml-md" fill="var(--primary-main)" />
+        </CustomButton>
+      ),
+    },
+  ];
+
+  const adslistRows =
+    params?.adslist?.cartDetails?.map((slot) => ({
       addType: slot.addType,
       location: slot.location,
       faceArea: slot.faceArea,
       nightLight: slot.nightLight,
       bookingDate: slot.bookingDate,
     })) || [];
-    const [agree, setAgree] = useState(false);
-    const [updateProfileConsent, setUpdateProfileConsent] = useState(false);
-    const user = Digit.UserService.getUser()?.info;
-    const isCitizenDetailsModified =
-      (applicant?.emailId || "") !== (applicant?.originalEmailId ?? user?.emailId ?? "");
-    const setdeclarationhandler = () => {
-      setAgree(!agree);
-    };
+  const [agree, setAgree] = useState(false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
+  const user = Digit.UserService.getUser()?.info;
+  // Prompt to update the user profile if the applicant email differs from the original user email.
+  const isCitizenDetailsModified = (applicant?.emailId || "") !== (applicant?.originalEmailId ?? user?.emailId ?? "");
 
-    return (
-      <React.Fragment>
-       {window.location.href.includes("/citizen") ? <Timeline currentStep={4}/> : null}
-      <Card>
-        <div className="ads-check-page-full-width-row-between">
-              <CardHeader>{t("ADS_SUMMARY")}</CardHeader>
-              <CardSubHeader>
-                <TimerValues timerValues={params?.adslist?.existingDataSet?.timervalue?.timervalue} SlotSearchData={params?.adslist?.cartDetails} draftId={params?.adslist?.existingDataSet?.draftId} />
-              </CardSubHeader>
-              </div>
+  const handleSubmitClick = () => {
+    if (isCitizenDetailsModified) {
+      setShowConsentModal(true);
+    } else {
+      onSubmit({ updateProfileConsent: false, isEmailModified: false });
+    }
+  };
+
+  return (
+    <>
+      <div className="ads-flow-actions ads-flow-heading">
         <div>
-        <CardText>{t("ADS_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</CardText>
-          <CardSubHeader className="ads-check-page-subheader-title-lg">{t("ADS_APPLICANT_DETAILS")}</CardSubHeader>
-          <StatusTable>
-          <Row label={t("ADS_APPLICANT_NAME")} text={`${t(checkForNA(applicant?.applicantName))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/applicant-details`} />} />
-  
-          <Row label={t("ADS_MOBILE_NUMBER")} text={`${t(checkForNA(applicant?.mobileNumber))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/applicant-details`} />} />
-          <Row label={t("ADS_ALT_MOBILE_NUMBER")} text={`${t(checkForNA(applicant?.alternateNumber))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/applicant-details`} />} />
-  
-          <Row label={t("ADS_EMAIL_ID")} text={`${t(checkForNA(applicant?.emailId))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/applicant-details`} />} />
-          </StatusTable>
-          
-          <CardSubHeader className="ads-check-page-subheader-title-lg">{t("ADS_ADDRESS_DETAILS")}</CardSubHeader>
-          <StatusTable>
-          <Row label={t("ADS_HOUSE_NO")} text={`${t(checkForNA(address?.houseNo))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-          <Row label={t("ADS_HOUSE_NAME")} text={`${t(checkForNA(address?.houseName))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-          <Row label={t("ADS_STREET_NAME")} text={`${t(checkForNA(address?.streetName))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-          <Row label={t("ADS_ADDRESS_LINE1")} text={`${t(checkForNA(address?.addressline1))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-          <Row label={t("ADS_ADDRESS_LINE2")} text={`${t(checkForNA(address?.addressline2))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-           <Row label={t("ADS_LANDMARK")} text={`${t(checkForNA(address?.landmark))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-           <Row label={t("ADS_CITY")} text={`${t(checkForNA(address?.city?.city?.name))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-           <Row label={t("ADS_LOCALITY")} text={`${t(checkForNA(address?.locality?.i18nKey))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-           <Row label={t("ADS_WARD")} text={`${t(checkForNA(address?.ward))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-          <Row label={t("ADS_ADDRESS_PINCODE")} text={`${t(checkForNA(address?.pincode))}`} actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ads/${typeOfApplication}/address-details`} />} />
-          </StatusTable>
-          <CardSubHeader className="ads-check-page-subheader-title-lg">{t("ADS_CART_DETAILS")}</CardSubHeader>
-          <ApplicationTable
+          <CardHeader>{t("ADS_SUMMARY")}</CardHeader>
+          <CardText>{t("ADS_CHECK_CHECK_YOUR_ANSWERS_TEXT")}</CardText>
+        </div>
+        {desktopTimer}
+      </div>
+      <div className="ads-flow-columns">
+        <div>
+          <Card className="ads-flow-card">
+            <div className="ads-flow-card-heading ads-flow-actions">
+              <CardSectionHeader>{t("ADS_APPLICANT_DETAILS")}</CardSectionHeader>
+              <LinkButton label={t("CS_COMMON_EDIT")} className="ads-flow-link" onClick={() => onEdit("applicant-details")} />
+            </div>
+            <div className="ads-flow-panel">
+              <StatusTable>
+                {[
+                  ["ADS_APPLICANT_NAME", applicant?.applicantName],
+                  ["ADS_MOBILE_NUMBER", applicant?.mobileNumber],
+                  ["ADS_ALT_MOBILE_NUMBER", applicant?.alternateNumber],
+                  ["ADS_EMAIL_ID", applicant?.emailId],
+                ].map(([label, val], index, arr) => (
+                  <Row
+                    key={label}
+                    label={t(label)}
+                    text={val == null || val === "" ? t("CS_NA") : val}
+                    last={index === arr.length - 1}
+                  />
+                ))}
+              </StatusTable>
+            </div>
+          </Card>
+
+          <Card className="ads-flow-card">
+            <div className="ads-flow-card-heading ads-flow-actions">
+              <CardSectionHeader>{t("ADS_ADDRESS_DETAILS")}</CardSectionHeader>
+              <LinkButton label={t("CS_COMMON_EDIT")} className="ads-flow-link" onClick={() => onEdit("address-details")} />
+            </div>
+            <div className="ads-flow-panel">
+              <StatusTable>
+                {Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ key, title, value }, index, arr) => (
+                  <Row key={key} label={title} text={value} last={index === arr.length - 1} />
+                ))}
+              </StatusTable>
+            </div>
+          </Card>
+
+          <Card className="ads-flow-card">
+            <div className="ads-flow-card-heading ads-flow-actions">
+              <CardSectionHeader>{t("ADS_CART_DETAILS")}</CardSectionHeader>
+            </div>
+            <div className="ads-flow-panel ads-flow-table">
+              <ApplicationTable
                 t={t}
                 data={adslistRows}
                 columns={columns}
-                getCellProps={(cellInfo) => ({
-                  style: {
-                    minWidth: "150px",
-                    padding: "10px",
-                    fontSize: "16px",
-                    paddingLeft: "20px",
-                  },
-                })}
+                getCellProps={() => ({})}
                 isPaginationRequired={false}
                 totalRecords={params?.adslist?.cartDetails?.length || 0}
               />
-          <CardSubHeader className="ads-check-page-subheader-title-lg">{t("ADS_DOCUMENTS_DETAILS")}</CardSubHeader>
-          <StatusTable>
-          <Card>
-            {documents?.documents?.map((doc, index) => (
-            <ADSDocument value={value} Code={doc?.documentType} index={index}  key={doc?.documentType || index} />
-            ))}
+            </div>
           </Card>
-          </StatusTable>
-         
-          {isCitizenDetailsModified && (
+
+          <Card className="ads-flow-card">
+            <div className="ads-flow-card-heading ads-flow-actions">
+              <CardSectionHeader>{t("ADS_DOCUMENTS_DETAILS")}</CardSectionHeader>
+              <LinkButton label={t("CS_COMMON_EDIT")} className="ads-flow-link" onClick={() => onEdit("document-details")} />
+            </div>
+            <div className="ads-flow-panel">
+              {documents?.documents?.map((doc, idx) => (
+                <ADSDocument value={value} Code={doc?.documentType} index={idx} key={doc?.documentType || idx} />
+              ))}
+            </div>
+          </Card>
+
+          <Card className="ads-flow-card ads-flow-panel">
             <CheckBox
-              label={t("ADS_UPDATE_PROFILE_CONSENT")}
-              onChange={() => setUpdateProfileConsent(!updateProfileConsent)}
-              checked={updateProfileConsent}
-              styles={{ height: "auto", marginBottom: "8px" }}
+              label={t("ADS_FINAL_DECLARATION_MESSAGE")}
+              onChange={() => setAgree(!agree)}
+              checked={agree}
+              styles={{ height: "auto", marginBottom: "16px" }}
             />
-          )}
-          <CheckBox label={t("ADS_FINAL_DECLARATION_MESSAGE")} onChange={setdeclarationhandler} styles={{
-          height: "auto"
-        }}
-        //disabled={!agree}
-        />
+            <div className="ads-flow-actions ads-flow-form-actions">
+              <SubmitBar
+                className="ads-flow-primary"
+                label={t("ADS_COMMON_BUTTON_SUBMIT")}
+                disabled={!agree || pending}
+                onSubmit={handleSubmitClick}
+              />
+            </div>
+          </Card>
         </div>
-        <SubmitBar label={t("ADS_COMMON_BUTTON_SUBMIT")} onSubmit={() => onSubmit({ updateProfileConsent, isEmailModified: isCitizenDetailsModified })} disabled={!agree} />
-      </Card>
-     </React.Fragment>
-    );
+        <BookingSidebar adslist={adslist} t={t} onSearch={onBack} />
+      </div>
+
+      <ProfileUpdateConsentModal
+        t={t}
+        open={showConsentModal}
+        header="ADS_APPLICANT_DETAILS"
+        message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
+        isDisabled={pending}
+        onClose={() => setShowConsentModal(false)}
+        onDecline={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: false, isEmailModified: true });
+        }}
+        onConfirm={() => {
+          setShowConsentModal(false);
+          onSubmit({ updateProfileConsent: true, isEmailModified: true });
+        }}
+      />
+    </>
+  );
 };
 export default CheckPage;

@@ -124,11 +124,11 @@ public class UserUtil {
 	 * @return
 	 */
 	private Role getCitizenRole(String tenantId) {
-		Role role = new Role();
-		role.setCode("CITIZEN");
-		role.setName("Citizen");
-		role.setTenantId(getStateLevelTenant(tenantId));
-		return role;
+		return Role.builder()
+				.code("CITIZEN")
+				.name("Citizen")
+				.tenantId(getStateLevelTenant(tenantId))
+				.build();
 	}
 
 	public String getStateLevelTenant(String tenantId) {

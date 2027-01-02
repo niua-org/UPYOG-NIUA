@@ -33,13 +33,7 @@ const EmployeeApp = ({ path, url, userType }) => {
       <React.Fragment>
         <div className="ground-container">
           {!isRes ? (
-            <div
-              style={
-                isNewRegistration
-                  ? { marginLeft: "12px", display: "flex", alignItems: "center" }
-                  : { marginLeft: "-4px", display: "flex", alignItems: "center" }
-              }
-            >
+            <div className={isNewRegistration ? "ads-employee-back-wrap ads-employee-back-wrap--wide" : "ads-employee-back-wrap"}>
               <BackButton location={location} />
             </div>
           ) : null}

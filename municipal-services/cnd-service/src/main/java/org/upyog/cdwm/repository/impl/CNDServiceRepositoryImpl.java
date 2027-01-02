@@ -62,12 +62,7 @@ public class CNDServiceRepositoryImpl implements CNDServiceRepository {
     }
 
     private void pushCNDApplicationToKafka(CNDApplicationRequest cndApplicationRequest) {
-        if (Boolean.TRUE.equals(config.getIsUserProfileEnabled())) {
-            producer.push(config.getCndApplicationWithProfileSaveTopic(), cndApplicationRequest);
-        }
-        else {
-            producer.push(config.getCndApplicationSaveTopic(), cndApplicationRequest);
-        }
+        producer.push(config.getCndApplicationWithProfileSaveTopic(), cndApplicationRequest);
     }
     /**
      * Retrieves CND application details based on the search criteria.

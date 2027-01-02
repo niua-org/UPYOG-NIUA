@@ -18,7 +18,7 @@ import org.upyog.rs.constant.RequestServiceConstants;
 import org.upyog.rs.repository.ServiceRequestRepository;
 import org.upyog.rs.util.RequestServiceUtil;
 import org.upyog.rs.util.UserUtil;
-import org.upyog.rs.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingDetail;
 import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingRequest;
@@ -119,7 +119,7 @@ public class UserService {
 	 * @param tenantId        The tenant ID.
 	 * @return The created user.
 	 */
-	public User createUserHandler(RequestInfo requestInfo,  ApplicantDetail applicantDetail, Address address, String tenantId) {
+	public User createUserHandler(RequestInfo requestInfo,  ApplicantDetail applicantDetail, AddressV2 address, String tenantId) {
 		Role role = getCitizenRole();
 		User user = convertApplicantToUserRequest(applicantDetail, role, tenantId);
 		AddressV2 addressV2 = convertApplicantAddressToUserAddress(address, tenantId);
@@ -268,23 +268,23 @@ public class UserService {
 	 * @param user The set of addresses.
 	 * @return The converted address detail.
 	 */
-	public Address convertUserAddressToAddressDetail(User user, String applicantUuid) {
+	public AddressV2 convertUserAddressToAddressDetail(User user, String applicantUuid) {
 		if (CollectionUtils.isEmpty(user.getAddresses())) {
 			return null;
 		}
 		AddressV2 addressV2 = user.getAddresses().get(0);
-		return Address.builder()
-				.addressLine1(addressV2.getAddress())
-				.addressLine2(addressV2.getAddress2())
+		return AddressV2.builder()
+				.address(addressV2.getAddress())
+				.address2(addressV2.getAddress2())
 				.city(addressV2.getCity())
-				.pincode(addressV2.getPinCode())
+				.pinCode(addressV2.getPinCode())
 				.streetName(addressV2.getStreetName())
 				.landmark(addressV2.getLandmark())
-				.houseNo(addressV2.getHouseNumber())
+				.houseNumber(addressV2.getHouseNumber())
 				.locality(addressV2.getLocality())
-				.addressId(addressV2.getId().toString())
-				.addressType(addressV2.getType())
-				.applicantId(applicantUuid)
+				.id(addressV2.getId())
+				.addressType(addressV2.getAddressType())
+				.userUuid(applicantUuid)
 				.build();
 	}
 
@@ -373,21 +373,21 @@ public class UserService {
 	 * @param tenantId         The tenant ID.
 	 * @return The converted User address object.
 	 */
-	public static AddressV2 convertApplicantAddressToUserAddress(Address address, String tenantId) {
+	public static AddressV2 convertApplicantAddressToUserAddress(AddressV2 address, String tenantId) {
 		if (address == null) {
 			log.info("The address details are empty or null");
 		}
 		return AddressV2.builder().
-				address(address.getAddressLine1()).
-				address2(address.getAddressLine2()).
+				address(address.getAddress()).
+				address2(address.getAddress2()).
 				city(address.getCity()).
 				landmark(address.getLandmark()).
 				locality(address.getLocality()).
-				pinCode(address.getPincode()).
-				houseNumber(address.getHouseNo()).
+				pinCode(address.getPinCode()).
+				houseNumber(address.getHouseNumber()).
 				streetName(address.getStreetName()).
 				tenantId(tenantId).
-				type(address.getAddressType()).
+				addressType(address.getAddressType()).
 				build();
 	}
 
@@ -404,7 +404,7 @@ public class UserService {
 	 * and the method returns null.
 	 *
 	 * @param address The request object containing the application data and user information.
-	 * @return The newly created Address object, or null if creation fails.
+	 * @return The newly created AddressV2 object, or null if creation fails.
 	 */
 	public AddressV2 createNewAddressV2ByUserUuid(AddressV2 address, @Valid RequestInfo requestInfo, String applicantUuid) {
 		AddressRequestV2 addressRequest = AddressRequestV2.builder().requestInfo(requestInfo).address(address).userUuid(applicantUuid).build();
