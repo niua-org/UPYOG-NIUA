@@ -5,6 +5,9 @@ import org.egov.access.web.contract.role.RoleContract;
 
 import java.util.List;
 
+/**
+ * TenantRoleContract for the access-control (org.egov.access.web.contract.validateaction).
+ */
 @Getter
 @Builder
 @AllArgsConstructor

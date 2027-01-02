@@ -7,7 +7,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class ValidateActionContractTest {
 
@@ -19,8 +19,8 @@ public class ValidateActionContractTest {
 		ValidateActionContract validateAction = ValidateActionContract.builder().tenantRole(tenantRole).actionUrl("url")
 				.build();
 
-		assertEquals(tenantRole, validateAction.getTenantRole());
-		assertEquals("url", validateAction.getActionUrl());
+		assertThat(validateAction).returns(tenantRole, ValidateActionContract::getTenantRole)
+				.returns("url", ValidateActionContract::getActionUrl);
 
 	}
 }

@@ -9,6 +9,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * RoleActionsResponse for the access-control (org.egov.access.web.contract.action).
+ */
 @Getter
 @Setter
 @NoArgsConstructor

@@ -6,6 +6,9 @@ import org.springframework.jdbc.core.RowMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+/**
+ * ActionValidationRowMapper for the access-control (org.egov.access.persistence.repository.rowmapper).
+ */
 public class ActionValidationRowMapper implements RowMapper<ActionValidation> {
 	@Override
 	public ActionValidation mapRow(ResultSet resultSet, int i) throws SQLException {

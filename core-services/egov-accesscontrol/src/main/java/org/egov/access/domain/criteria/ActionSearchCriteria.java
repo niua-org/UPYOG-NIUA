@@ -7,6 +7,9 @@ import lombok.Getter;
 
 import java.util.List;
 
+/**
+ * ActionSearchCriteria for the access-control (org.egov.access.domain.criteria).
+ */
 @AllArgsConstructor
 @Builder
 @Getter

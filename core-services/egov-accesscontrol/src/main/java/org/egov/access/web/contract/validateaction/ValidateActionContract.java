@@ -4,6 +4,9 @@ import jakarta.validation.Valid;
 import lombok.*;
 
 
+/**
+ * ValidateActionContract for the access-control (org.egov.access.web.contract.validateaction).
+ */
 @Getter
 @Builder
 @AllArgsConstructor

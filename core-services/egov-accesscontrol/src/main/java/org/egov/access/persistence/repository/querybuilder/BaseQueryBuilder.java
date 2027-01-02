@@ -1,5 +1,8 @@
 package org.egov.access.persistence.repository.querybuilder;
 
+/**
+ * BaseQueryBuilder for the access-control (org.egov.access.persistence.repository.querybuilder).
+ */
 public interface BaseQueryBuilder {
     String build();
     

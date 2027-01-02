@@ -4,10 +4,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+/**
+ * ActionQueryBuilder for the access-control (org.egov.access.persistence.repository.querybuilder).
+ */
 @Component
 public class ActionQueryBuilder {
 
 	private static final Logger logger = LoggerFactory.getLogger(ActionQueryBuilder.class);
+
+	private ActionQueryBuilder() {
+		// utility
+	}
 
 	public static String insertActionQuery() {
 

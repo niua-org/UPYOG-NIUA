@@ -5,9 +5,12 @@ import lombok.*;
 import org.egov.access.domain.model.Action;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
+/**
+ * ActionContract for the access-control (org.egov.access.web.contract.action).
+ */
+@SuppressWarnings("java:S2143") // Legacy java.util.Date JSON contract; see SONAR_EXCEPTIONS.md
 @Getter
 @Builder
 @NoArgsConstructor
@@ -25,16 +28,16 @@ public class ActionContract {
 	private String serviceCode;
 
 	@JsonFormat(pattern = "dd/MM/yyyy")
-	private Date createdDate;
+	private java.util.Date createdDate;
 
 	private Long createdBy;
 
-	private Date lastModifiedDate;
+	private java.util.Date lastModifiedDate;
 
 	private Long lastModifiedBy;
 
 	public List<ActionContract> getActions(List<Action> actions) {
-		List<ActionContract> actionsContractList = new ArrayList<ActionContract>();
+		List<ActionContract> actionsContractList = new ArrayList<>();
 		for (Action action : actions) {
 			ActionContract actionContract = ActionContract.builder().name(action.getName()).id(action.getId())
 					.createdBy(action.getCreatedBy()).createdDate(action.getCreatedDate())

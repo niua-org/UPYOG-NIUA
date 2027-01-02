@@ -5,7 +5,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class ValidateActionCriteriaTest {
 
@@ -14,8 +14,8 @@ public class ValidateActionCriteriaTest {
 		ValidateActionCriteria validateActionCriteria = ValidateActionCriteria.builder()
 				.roleNames(Arrays.asList("role1, role2")).tenantId("tenant").actionUrl("url").build();
 
-		assertEquals(Arrays.asList("role1, role2"), validateActionCriteria.getRoleNames());
-		assertEquals("tenant", validateActionCriteria.getTenantId());
-		assertEquals("url", validateActionCriteria.getActionUrl());
+		assertThat(validateActionCriteria).returns(Arrays.asList("role1, role2"), ValidateActionCriteria::getRoleNames)
+				.returns("tenant", ValidateActionCriteria::getTenantId)
+				.returns("url", ValidateActionCriteria::getActionUrl);
 	}
 }

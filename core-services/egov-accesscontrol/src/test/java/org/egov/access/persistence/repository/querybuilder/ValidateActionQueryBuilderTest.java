@@ -5,9 +5,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class ValidateActionQueryBuilderTest {
 
@@ -21,8 +19,8 @@ public class ValidateActionQueryBuilderTest {
 				+ " JOIN eg_ms_role AS r ON ra.rolecode = r.code" + " JOIN eg_action AS a on ra.actionid = a.id"
 				+ " WHERE r.name in (?,?)" + " AND ra.tenantid = ?"
 				+ " AND a.url = ?) AS \"exists\"";
-		assertEquals(expectedQuery, builder.build());
-		assertArrayEquals(new Object[] { "r1", "r2", "tenantid", "url" }, builder.getParameters());
+		assertThat(builder.build()).isEqualTo(expectedQuery);
+		assertThat(builder.getParameters()).containsExactly("r1", "r2", "tenantid", "url");
 	}
 	
 	@Test
@@ -33,10 +31,8 @@ public class ValidateActionQueryBuilderTest {
 		ValidateActionQueryBuilder builder = new ValidateActionQueryBuilder(criteria);
 
 		String query = builder.build();
-		assertFalse(query.contains("OR '1'='1'"));
-		assertFalse(query.contains("UNION"));
-		assertArrayEquals(new Object[] { "x') UNION SELECT 1 -- ", "x' OR '1'='1' -- ", "url" },
-				builder.getParameters());
+		assertThat(query).doesNotContain("OR '1'='1'").doesNotContain("UNION");
+		assertThat(builder.getParameters()).containsExactly("x') UNION SELECT 1 -- ", "x' OR '1'='1' -- ", "url");
 	}
 
 }

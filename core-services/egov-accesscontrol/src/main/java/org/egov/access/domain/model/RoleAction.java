@@ -5,6 +5,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * RoleAction for the access-control (org.egov.access.domain.model).
+ */
 @NoArgsConstructor
 @Getter
 @Setter

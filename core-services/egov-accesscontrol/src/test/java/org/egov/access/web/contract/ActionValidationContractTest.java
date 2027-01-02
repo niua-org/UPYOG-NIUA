@@ -3,7 +3,7 @@ package org.egov.access.web.contract;
 import org.egov.access.web.contract.validateaction.ActionValidationContract;
 import org.junit.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class ActionValidationContractTest {
 
@@ -11,6 +11,6 @@ public class ActionValidationContractTest {
 	public void testThatActionValidationContractContainsInfoAboutActionAllow() {
 		ActionValidationContract actionValidation = ActionValidationContract.builder().allowed("TRUE").build();
 
-		assertEquals("TRUE", actionValidation.getAllowed());
+		assertThat(actionValidation.getAllowed()).isEqualTo("TRUE");
 	}
 }

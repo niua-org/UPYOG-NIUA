@@ -9,6 +9,9 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * Base repository for the access-control (org.egov.access.persistence.repository).
+ */
 @Repository
 @Slf4j
 public class BaseRepository {
@@ -19,9 +22,11 @@ public class BaseRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<Object> run(BaseQueryBuilder queryBuilder, RowMapper rowMapper) {
+    public <T> List<T> run(BaseQueryBuilder queryBuilder, RowMapper<T> rowMapper) {
         String query = queryBuilder.build();
-        log.debug("Query : " + query);
+        if (log.isDebugEnabled()) {
+            log.debug("Query : {}", query);
+        }
         return jdbcTemplate.query(query, rowMapper, queryBuilder.getParameters());
     }
 }

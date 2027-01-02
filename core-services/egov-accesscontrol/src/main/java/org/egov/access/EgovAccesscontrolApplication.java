@@ -23,6 +23,9 @@ import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * EgovAccesscontrolApplication for the access-control (org.egov.access).
+ */
 @SpringBootApplication
 @EnableCaching
 @Import(TracerConfiguration.class)
@@ -69,7 +72,7 @@ public class EgovAccesscontrolApplication {
 
 			@Override
 			public void configureContentNegotiation(ContentNegotiationConfigurer configurer) {
-				configurer.defaultContentType(MediaType.APPLICATION_JSON_UTF8);
+				configurer.defaultContentType(MediaType.APPLICATION_JSON);
 			}
 
 		};

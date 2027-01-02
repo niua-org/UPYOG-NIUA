@@ -46,18 +46,23 @@ import java.text.SimpleDateFormat;
 import org.egov.access.web.contract.factory.ResponseInfoFactory;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 
+/**
+ * ErrorHandler for the access-control (org.egov.access.web.errorhandlers).
+ */
 @Component
 public class ErrorHandler {
 
-	@Autowired
-	private ResponseInfoFactory responseInfoFactory;
+	private final ResponseInfoFactory responseInfoFactory;
+
+	public ErrorHandler(ResponseInfoFactory responseInfoFactory) {
+		this.responseInfoFactory = responseInfoFactory;
+	}
 
 	public ResponseEntity<ErrorResponse> getErrorResponseEntityForMissingRequestInfo(final BindingResult bindingResult,
 			final RequestInfo requestInfo) {

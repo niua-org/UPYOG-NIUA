@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+/**
+ * RoleRowMapper for the access-control (org.egov.access.persistence.repository.rowmapper).
+ */
 @Component
 public class RoleRowMapper implements RowMapper<Role> {
 

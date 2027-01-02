@@ -8,6 +8,9 @@ import org.egov.common.contract.request.RequestInfo;
 
 import java.util.stream.Collectors;
 
+/**
+ * ValidateActionRequest for the access-control (org.egov.access.web.contract.validateaction).
+ */
 @Getter
 @Builder
 @AllArgsConstructor

@@ -12,7 +12,7 @@ UPYOG services primarily follow the DIGIT API convention:
 
 ## API Contract Locations
 
-- `core-services/docs/access-control-contract.yml`
+- `core-services/docs/egov-accesscontrol-contract.yml`
 - `core-services/docs/chatbot-contract.yml`
 - `core-services/docs/common-contract.yml`
 - `core-services/docs/common-contract_v1-1.yml`

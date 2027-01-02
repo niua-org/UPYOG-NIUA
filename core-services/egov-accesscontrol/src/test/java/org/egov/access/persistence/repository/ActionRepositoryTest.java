@@ -34,7 +34,7 @@ public class ActionRepositoryTest {
 		actionRequest.setActions(getActions());
 
 		List<Action> actions = actionRepository.createAction(actionRequest);
-		assertThat(actions.size()).isEqualTo(2);
+		assertThat(actions).hasSize(2);
 	}
 
 	@Test
@@ -49,7 +49,7 @@ public class ActionRepositoryTest {
 
 		List<Action> actions = actionRepository.createAction(actionRequest);
 
-		assertThat(actions.size()).isEqualTo(0);
+		assertThat(actions).isEmpty();
 	}
 
 	@Test(expected = NullPointerException.class)
@@ -60,7 +60,7 @@ public class ActionRepositoryTest {
 
 		List<Action> actions = actionRepository.createAction(actionRequest);
 
-		assertThat(actions).isEqualTo(null);
+		assertThat(actions).isNull();
 	}
 
 	@Test
@@ -68,7 +68,7 @@ public class ActionRepositoryTest {
 	public void TestCheckActionNameExit() {
 
 		boolean exist = actionRepository.checkActionNameExit("Get all ReceivingMode");
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 
 	}
 
@@ -77,7 +77,7 @@ public class ActionRepositoryTest {
 	public void TestCheckActionNameDoesNotExit() {
 
 		boolean exist = actionRepository.checkActionNameExit("TestActionName");
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 
 	}
 
@@ -86,7 +86,7 @@ public class ActionRepositoryTest {
 	public void TestCheckCombinationOfUrlAndqueryparamsExist() {
 
 		boolean exist = actionRepository.checkCombinationOfUrlAndqueryparamsExist("/pgr/receivingmode", "tenantId=");
-		assertThat(exist == true);
+		assertThat(exist).isTrue();
 	}
 
 	@Test
@@ -94,7 +94,7 @@ public class ActionRepositoryTest {
 	public void TestCheckCombinationOfUrlAndqueryparamsNotExist() {
 
 		boolean exist = actionRepository.checkCombinationOfUrlAndqueryparamsExist("/test/testreceivingmode", "test=");
-		assertThat(exist == false);
+		assertThat(exist).isFalse();
 	}
 
 	@Test
@@ -118,8 +118,8 @@ public class ActionRepositoryTest {
 
 		List<Action> actions = actionRepository.updateAction(actionRequest);
 
-		assertThat(actions.size()).isEqualTo(1);
-		assertThat(actions.get(0).getUrl().equals("/test/getAllReceivingMode"));
+		assertThat(actions).hasSize(1);
+		assertThat(actions.get(0).getUrl()).isEqualTo("/test/getAllReceivingMode");
 	}
 
 	@Test
@@ -142,7 +142,7 @@ public class ActionRepositoryTest {
 
 		List<Module> modules = actionRepository.getAllActionsBasedOnRoles(actionRequest).getModules();
 
-		assertThat(modules.size()).isEqualTo(0);
+		assertThat(modules).isEmpty();
 	}
 
 	private List<Action> getActions() {

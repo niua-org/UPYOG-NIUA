@@ -1,7 +1,5 @@
 package org.egov.access.domain.model;
 
-import java.util.Date;
-
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,6 +9,10 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 
+/**
+ * Role for the access-control (org.egov.access.domain.model).
+ */
+@SuppressWarnings("java:S2143") // Legacy java.util.Date; see SONAR_EXCEPTIONS.md
 @Getter
 @Setter
 @Builder
@@ -29,8 +31,8 @@ public class Role {
 
 	@Size(max = 50)
 	private String code;
-	private Date createdDate;
+	private java.util.Date createdDate;
 	private Long createdBy;
-	private Date lastModifiedDate;
+	private java.util.Date lastModifiedDate;
 	private Long lastModifiedBy;
 }

@@ -54,6 +54,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Error for the access-control (org.egov.access.web.errorhandlers).
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -71,10 +74,6 @@ public class Error {
 
 	private List<ErrorField> errorFields;
 
-	/**
-	 * FIXME : If we take List of Object, it will generate twice the actual
-	 * result. On first line, the key & on next line the value. PROPOSITION :
-	 * Can take Map instead where Key is fieldName, Value is Error description
-	 */
+	/** Field-level binding errors keyed by field name. */
 	private Map<String, Object> fields = new LinkedHashMap<>();
 }

@@ -7,6 +7,9 @@ import lombok.Getter;
 
 import java.util.List;
 
+/**
+ * RoleSearchCriteria for the access-control (org.egov.access.domain.criteria).
+ */
 @AllArgsConstructor
 @Builder
 @Getter

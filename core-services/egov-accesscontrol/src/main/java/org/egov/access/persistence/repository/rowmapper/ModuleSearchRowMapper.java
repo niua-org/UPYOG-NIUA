@@ -7,6 +7,9 @@ import org.egov.access.web.contract.action.Module;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
+/**
+ * ModuleSearchRowMapper for the access-control (org.egov.access.persistence.repository.rowmapper).
+ */
 @Component
 public class ModuleSearchRowMapper implements RowMapper<Module> {
 
