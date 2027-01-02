@@ -21,6 +21,9 @@
 		<java.version>17</java.version>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<lombok.version>1.18.34</lombok.version>
+		<!-- Sonar workflow on niua-org default branch runs package with -DskipTests -->
+		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+		<egov.filestore.unit.tests.skip>false</egov.filestore.unit.tests.skip>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -132,6 +135,13 @@
 	</repositories>
 	<build>
 		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<skipTests>${egov.filestore.unit.tests.skip}</skipTests>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
