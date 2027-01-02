@@ -21,7 +21,8 @@
         <joda-time-version>2.12.5</joda-time-version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lombok.version>1.18.22</lombok.version>
-         <skipTests>false</skipTests>
+        <egov.user.skipTests>false</egov.user.skipTests>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <sonar.exclusions>src/main/resources/db/migration/dev/V20170425163119__user_insert_users.sql,src/main/resources/db/migration/dev/V20170517175914__insert_user_data.sql,src/main/resources/db/migration/dev/V20170529191439__user_initial_data_panavel.sql,src/main/resources/db/migration/dev/V20170530134617__users_data_panavel.sql,src/main/resources/db/migration/dev/V20170530150635__update_password_panavel.sql,src/main/resources/db/migration/qa/V20170425163119__user_insert_users.sql,src/main/resources/db/migration/qa/V20170529191439__user_initial_data_panavel.sql,src/main/resources/db/migration/qa/V20170530134617__users_data_panavel.sql,src/main/resources/db/migration/qa/V20170530150635__update_password_panavel.sql,src/main/resources/db/migration/seed/V20170223151327__user_setup_data.sql,src/main/resources/db/migration/seed/V20170405171456__user_initial_data.sql,src/main/resources/db/migration/seed/V20170419163013__user_delete_add_user.sql,src/main/resources/db/migration/seed/V20180927171820__sysintg_role_user.sql,src/main/resources/db/migration/seed/V20181010222820__sysintg_role_user_mohali_naya.sql,src/main/resources/db/migration/seed/V20181011140910__sysintg_role_user_amritsar.sql</sonar.exclusions>
         <sonar.issue.ignore.multicriteria>s5804,s6863,s1845a,s1845b,s1845c</sonar.issue.ignore.multicriteria>
         <sonar.issue.ignore.multicriteria.s5804.ruleKey>java:S5804</sonar.issue.ignore.multicriteria.s5804.ruleKey>
@@ -256,6 +257,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <skipTests>${egov.user.skipTests}</skipTests>
                     <excludes>
                         <exclude>**/*IT.java</exclude>
                     </excludes>
@@ -275,7 +277,7 @@
                     </execution>
                     <execution>
                         <id>report</id>
-                        <phase>test</phase>
+                        <phase>package</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>

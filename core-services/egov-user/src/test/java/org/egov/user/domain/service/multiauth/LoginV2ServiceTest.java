@@ -2,8 +2,6 @@ package org.egov.user.domain.service.multiauth;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.user.domain.model.User;
-import org.egov.user.domain.model.enums.Gender;
-import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.multiauth.strategy.AuthenticatedUserResult;
 import org.egov.user.domain.service.multiauth.strategy.MultiAuthStrategy;
 import org.egov.user.domain.service.multiauth.validator.LoginV2Validator;
@@ -18,7 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import org.egov.user.testsupport.FixedTestTime;
+import org.egov.user.testsupport.MultiauthStrategyTestFixtures;
 
 import java.util.Arrays;
 import java.util.List;
@@ -56,21 +54,6 @@ public class LoginV2ServiceTest {
         loginV2Service = new LoginV2Service(strategyFactory, tokenGenerationService, validator, userRepository);
     }
 
-    private User buildUser(Long id, String uuid, String username, String mobile, String name) {
-        return User.builder()
-                .id(id)
-                .uuid(uuid)
-                .username(username)
-                .mobileNumber(mobile)
-                .name(name)
-                .gender(Gender.MALE)
-                .dob(FixedTestTime.asDate())
-                .type(UserType.CITIZEN)
-                .tenantId("pg")
-                .active(true)
-                .build();
-    }
-
     @Test
     @DisplayName("Should return 200 with multipleUsersFound=true and user accounts without minting tokens when multiple profiles exist")
     void testLogin_WhenMultipleUsersFound_ReturnsAccountsForSelection() {
@@ -81,8 +64,8 @@ public class LoginV2ServiceTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User user1 = buildUser(101L, "uuid-1", "9876543210", "9876543210", "User One");
-        User user2 = buildUser(102L, "uuid-2", "9876543210_sub", "9876543210", "User Two");
+        User user1 = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-1", "9876543210", "9876543210", "User One");
+        User user2 = MultiauthStrategyTestFixtures.citizenUser(102L, "uuid-2", "9876543210_sub", "9876543210", "User Two");
         List<User> matchedUsers = Arrays.asList(user1, user2);
 
         AuthenticatedUserResult multiUserResult = AuthenticatedUserResult.builder()
@@ -116,7 +99,7 @@ public class LoginV2ServiceTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User user = buildUser(101L, "uuid-1", "9876543210", "9876543210", "User One");
+        User user = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-1", "9876543210", "9876543210", "User One");
 
         AuthenticatedUserResult singleUserResult = AuthenticatedUserResult.builder()
                 .user(user)

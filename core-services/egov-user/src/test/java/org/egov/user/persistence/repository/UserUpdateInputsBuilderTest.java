@@ -100,7 +100,9 @@ class UserUpdateInputsBuilderTest {
 
     @Test
     void build_throws_on_null_user() {
-        assertThatThrownBy(() -> UserUpdateInputsBuilder.build(null, oldUser(), 1L, false))
+        User missing = null;
+        User previous = oldUser();
+        assertThatThrownBy(() -> UserUpdateInputsBuilder.build(missing, previous, 1L, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("user and oldUser are required");
     }

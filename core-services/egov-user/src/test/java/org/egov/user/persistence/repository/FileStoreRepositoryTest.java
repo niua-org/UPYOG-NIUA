@@ -17,7 +17,7 @@ import org.springframework.web.client.RestTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(MockitoExtension.class)
-public class FileStoreRepositoryTest {
+class FileStoreRepositoryTest {
 
     private static final String FILE_STORE_HOST = "http://host";
     private static final String FILE_STORE_PATH = "/path";

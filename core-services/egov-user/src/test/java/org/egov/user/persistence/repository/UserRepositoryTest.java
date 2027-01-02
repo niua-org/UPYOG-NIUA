@@ -136,7 +136,7 @@ public class UserRepositoryTest {
         assertThat(actualUser.getEmailId()).isEqualTo("Test@gmail.com");
         assertThat(actualUser.getAadhaarNumber()).isEqualTo("AadharNumber");
         assertThat(actualUser.getMobileNumber()).isEqualTo("1234567890");
-        assertThat(actualUser.getGender().toString()).isEqualTo("FEMALE");
+        assertThat(actualUser.getGender()).hasToString("FEMALE");
         assertThat(actualUser.getCreatedBy()).isEqualTo(10l);
         assertThat(actualUser.getLastModifiedBy()).isEqualTo(10l);
         assertThat(actualUser.getTenantId()).isEqualTo("ap.public");
@@ -162,7 +162,7 @@ public class UserRepositoryTest {
         assertThat(actualUser.getUsername()).isEqualTo("TestUserName");
         assertThat(actualUser.getTenantId()).isEqualTo("ap.public");
         assertThat(actualUser.getCorrespondenceAddress()).isNotNull();
-        assertThat(actualUser.getCorrespondenceAddress().getAddressType().toString()).isEqualTo("CORRESPONDENCE");
+        assertThat(actualUser.getCorrespondenceAddress().getAddressType()).hasToString("CORRESPONDENCE");
         assertThat(actualUser.getCorrespondenceAddress().getCity()).isEqualTo("city");
         assertThat(actualUser.getCorrespondenceAddress().getAddress()).isEqualTo("address");
         assertThat(actualUser.getCorrespondenceAddress().getPinCode()).isEqualTo("123");
@@ -188,7 +188,7 @@ public class UserRepositoryTest {
         assertThat(actualUser.getUsername()).isEqualTo("TestUserName");
         assertThat(actualUser.getTenantId()).isEqualTo("ap.public");
         assertThat(actualUser.getPermanentAddress()).isNotNull();
-        assertThat(actualUser.getPermanentAddress().getAddressType().toString()).isEqualTo("PERMANENT");
+        assertThat(actualUser.getPermanentAddress().getAddressType()).hasToString("PERMANENT");
         assertThat(actualUser.getPermanentAddress().getCity()).isEqualTo("city");
         assertThat(actualUser.getPermanentAddress().getAddress()).isEqualTo("address");
         assertThat(actualUser.getPermanentAddress().getPinCode()).isEqualTo("123");
@@ -362,7 +362,7 @@ public class UserRepositoryTest {
         assertThat(actualUser.getUsername()).isEqualTo("TestUserName");
         assertThat(actualUser.getEmailId()).isEqualTo("Test@gmail.com");
         assertThat(actualUser.getAadhaarNumber()).isEqualTo("AadharNumber");
-        assertThat(actualUser.getGender().toString()).isEqualTo("FEMALE");
+        assertThat(actualUser.getGender()).hasToString("FEMALE");
         assertThat(actualUser.getCreatedBy()).isEqualTo(10L);
         assertThat(actualUser.getLastModifiedBy()).isEqualTo(10L);
         assertThat(actualUser.getTenantId()).isEqualTo("ap.public");

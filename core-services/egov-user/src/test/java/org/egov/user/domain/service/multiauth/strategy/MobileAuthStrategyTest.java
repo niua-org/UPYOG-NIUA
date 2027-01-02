@@ -2,11 +2,8 @@ package org.egov.user.domain.service.multiauth.strategy;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
-import org.egov.user.config.UserConfiguration;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.UserSearchCriteria;
-import org.egov.user.domain.model.enums.Gender;
-import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
@@ -25,7 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Arrays;
 import java.util.Collections;
-import org.egov.user.testsupport.FixedTestTime;
+import org.egov.user.testsupport.MultiauthStrategyTestFixtures;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -38,7 +35,7 @@ import static org.mockito.Mockito.*;
  * multi-user account detection for shared mobile numbers, and selected profile resolution.
  */
 @ExtendWith(MockitoExtension.class)
-public class MobileAuthStrategyTest {
+class MobileAuthStrategyTest {
 
     @Mock
     private UserService userService;
@@ -56,27 +53,9 @@ public class MobileAuthStrategyTest {
 
     @BeforeEach
     void setUp() {
-        UserConfiguration config = new UserConfiguration();
-        config.setCitizenLoginPasswordOtpFixedEnabled(false);
-        config.setRolesStateLevelEnabled(true);
-        config.setOtpMaxInvalidAttempts(3);
-        mobileAuthStrategy = new MobileAuthStrategy(userService, userRepository, otpRepository, encryptionDecryptionUtil, config);
-    }
-
-    private User buildUser(Long id, String uuid, String username, String mobile, String name, String aadhaar) {
-        return User.builder()
-                .id(id)
-                .uuid(uuid)
-                .username(username)
-                .mobileNumber(mobile)
-                .name(name)
-                .aadhaarNumber(aadhaar)
-                .gender(Gender.MALE)
-                .dob(FixedTestTime.asDate())
-                .type(UserType.CITIZEN)
-                .tenantId("pg")
-                .active(true)
-                .build();
+        mobileAuthStrategy = new MobileAuthStrategy(
+                userService, userRepository, otpRepository, encryptionDecryptionUtil,
+                MultiauthStrategyTestFixtures.mobileOtpConfiguration());
     }
 
     @Test
@@ -89,7 +68,7 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User existingUser = buildUser(101L, "uuid-user-1", "9876543210", "9876543210", "Ravi Kumar", "XXXXXXXX1234");
+        User existingUser = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-user-1", "9876543210", "9876543210", "Ravi Kumar", "XXXXXXXX1234");
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);
         when(encryptionDecryptionUtil.encryptObject(any(UserSearchCriteria.class), eq(UserConstants.USER_ENCRYPTION_KEY), eq(UserSearchCriteria.class)))
@@ -118,8 +97,8 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User father = buildUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
-        User son = buildUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
+        User father = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
+        User son = MultiauthStrategyTestFixtures.citizenUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
         List<User> userList = Arrays.asList(father, son);
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);
@@ -149,8 +128,8 @@ public class MobileAuthStrategyTest {
                 .build();
 
         // Son (username != mobileNumber) is at index 0; Father (username == mobileNumber) is at index 1
-        User son = buildUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
-        User father = buildUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
+        User son = MultiauthStrategyTestFixtures.citizenUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
+        User father = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
         List<User> userList = Arrays.asList(son, father);
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);
@@ -179,8 +158,8 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User son = buildUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
-        User father = buildUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
+        User son = MultiauthStrategyTestFixtures.citizenUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
+        User father = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
         father.setActive(false);
         List<User> userList = Arrays.asList(son, father);
 
@@ -200,12 +179,12 @@ public class MobileAuthStrategyTest {
     @Test
     @DisplayName("Should flag multipleUsersFound and return list when multi-account selection is enabled")
     void testAuthenticate_WhenMultipleUsersFound_SelectionEnabled_ReturnsMultipleUsersResult() {
-        UserConfiguration config = new UserConfiguration();
-        config.setCitizenLoginPasswordOtpFixedEnabled(false);
-        config.setRolesStateLevelEnabled(true);
-        config.setOtpMaxInvalidAttempts(3);
-        config.setCitizenMultiAccountSelectionEnabled(true);
-        MobileAuthStrategy strategyWithSelection = new MobileAuthStrategy(userService, userRepository, otpRepository, encryptionDecryptionUtil, config);
+        MobileAuthStrategy strategyWithSelection = new MobileAuthStrategy(
+                userService,
+                userRepository,
+                otpRepository,
+                encryptionDecryptionUtil,
+                MultiauthStrategyTestFixtures.mobileOtpWithMultiAccountSelectionConfiguration());
 
         LoginV2Request request = LoginV2Request.builder()
                 .mobileNumber("9876543210")
@@ -214,8 +193,8 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User father = buildUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
-        User son = buildUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
+        User father = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-father", "9876543210", "9876543210", "Ravi Kumar (Father)", "XXXXXXXX1111");
+        User son = MultiauthStrategyTestFixtures.citizenUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
         List<User> userList = Arrays.asList(father, son);
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);
@@ -247,7 +226,7 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User son = buildUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
+        User son = MultiauthStrategyTestFixtures.citizenUser(102L, "uuid-son", "9876543210_sub1", "9876543210", "Aarav Kumar (Son)", "XXXXXXXX2222");
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(son));
@@ -275,7 +254,7 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User newlyCreated = buildUser(201L, "uuid-new-citizen", "9876543210", "9876543210", "New Citizen", null);
+        User newlyCreated = MultiauthStrategyTestFixtures.citizenUser(201L, "uuid-new-citizen", "9876543210", "9876543210", "New Citizen", null);
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);
         when(encryptionDecryptionUtil.encryptObject(any(UserSearchCriteria.class), eq(UserConstants.USER_ENCRYPTION_KEY), eq(UserSearchCriteria.class)))
@@ -304,9 +283,9 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User user1 = buildUser(101L, "uuid-1", "9876543210", "9876543210", "Citizen 1", null);
+        User user1 = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-1", "9876543210", "9876543210", "Citizen 1", null);
         user1.setActive(false);
-        User user2 = buildUser(102L, "uuid-2", "9876543210_sub1", "9876543210", "Citizen 2", null);
+        User user2 = MultiauthStrategyTestFixtures.citizenUser(102L, "uuid-2", "9876543210_sub1", "9876543210", "Citizen 2", null);
         user2.setActive(false);
         List<User> userList = Arrays.asList(user1, user2);
 
@@ -336,7 +315,7 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User user1 = buildUser(101L, "uuid-1", "9876543210", "9876543210", "Citizen 1", null);
+        User user1 = MultiauthStrategyTestFixtures.citizenUser(101L, "uuid-1", "9876543210", "9876543210", "Citizen 1", null);
         user1.setActive(false);
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);
@@ -365,7 +344,7 @@ public class MobileAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User inactiveUser = buildUser(103L, "uuid-inactive", "9876543210_sub2", "9876543210", "Inactive Citizen", null);
+        User inactiveUser = MultiauthStrategyTestFixtures.citizenUser(103L, "uuid-inactive", "9876543210_sub2", "9876543210", "Inactive Citizen", null);
         inactiveUser.setActive(false);
 
         when(otpRepository.validateOtp(any(OtpValidateRequest.class))).thenReturn(true);

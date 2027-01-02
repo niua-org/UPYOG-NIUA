@@ -2,10 +2,7 @@ package org.egov.user.domain.service.multiauth.strategy;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
-import org.egov.user.config.UserConfiguration;
 import org.egov.user.domain.model.User;
-import org.egov.user.domain.model.enums.Gender;
-import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.persistence.repository.OtpRepository;
@@ -20,7 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
-import org.egov.user.testsupport.FixedTestTime;
+import org.egov.user.testsupport.MultiauthStrategyTestFixtures;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,7 +28,7 @@ import static org.mockito.Mockito.*;
  * when logging in with either Family ID alone or with Member Mobile Number.
  */
 @ExtendWith(MockitoExtension.class)
-public class FamilyIdAuthStrategyTest {
+class FamilyIdAuthStrategyTest {
 
     @Mock
     private UserService userService;
@@ -45,34 +42,14 @@ public class FamilyIdAuthStrategyTest {
     @Mock
     private EncryptionDecryptionUtil encryptionDecryptionUtil;
 
-    private UserConfiguration userConfiguration;
     private FamilyIdAuthStrategy familyIdAuthStrategy;
 
     @BeforeEach
     void setUp() {
-        userConfiguration = new UserConfiguration();
-        userConfiguration.setCitizenLoginPasswordOtpFixedEnabled(true);
-        userConfiguration.setCitizenLoginPasswordOtpFixedValue("123456");
-        userConfiguration.setRolesStateLevelEnabled(true);
-
         familyIdAuthStrategy = new FamilyIdAuthStrategy(
-                userService, userRepository, otpRepository, encryptionDecryptionUtil, userConfiguration
+                userService, userRepository, otpRepository, encryptionDecryptionUtil,
+                MultiauthStrategyTestFixtures.fixedOtpConfiguration()
         );
-    }
-
-    private User buildUser(Long id, String uuid, String username, String mobile, String name) {
-        return User.builder()
-                .id(id)
-                .uuid(uuid)
-                .username(username)
-                .mobileNumber(mobile)
-                .name(name)
-                .gender(Gender.MALE)
-                .dob(FixedTestTime.asDate())
-                .type(UserType.CITIZEN)
-                .tenantId("pg")
-                .active(true)
-                .build();
     }
 
     @Test
@@ -86,7 +63,7 @@ public class FamilyIdAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User existingUser = buildUser(301L, "uuid-fam-head", "HR-PPP-998877", null, "Family Head");
+        User existingUser = MultiauthStrategyTestFixtures.citizenUser(301L, "uuid-fam-head", "HR-PPP-998877", null, "Family Head");
         when(userRepository.findAll(any())).thenReturn(Collections.singletonList(existingUser));
         when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenReturn(existingUser);
 
@@ -113,7 +90,7 @@ public class FamilyIdAuthStrategyTest {
 
         when(userRepository.findAll(any())).thenReturn(Collections.emptyList());
 
-        User newUser = buildUser(401L, "uuid-new-head", "HR-PPP-NEW", null, "Kavita Sharma");
+        User newUser = MultiauthStrategyTestFixtures.citizenUser(401L, "uuid-new-head", "HR-PPP-NEW", null, "Kavita Sharma");
         when(userService.createUser(any(), any())).thenReturn(newUser);
 
         AuthenticatedUserResult result = familyIdAuthStrategy.authenticateAndResolveUser(request);
@@ -137,7 +114,7 @@ public class FamilyIdAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User existingUser = buildUser(501L, "uuid-member", "9876543210", "9876543210", "Member One");
+        User existingUser = MultiauthStrategyTestFixtures.citizenUser(501L, "uuid-member", "9876543210", "9876543210", "Member One");
         when(userRepository.findAll(any())).thenReturn(Collections.singletonList(existingUser));
         when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenReturn(existingUser);
 
@@ -184,7 +161,7 @@ public class FamilyIdAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User inactiveUser = buildUser(501L, "uuid-member", "9876543210", "9876543210", "Member One");
+        User inactiveUser = MultiauthStrategyTestFixtures.citizenUser(501L, "uuid-member", "9876543210", "9876543210", "Member One");
         inactiveUser.setActive(false);
         when(userRepository.findAll(any())).thenReturn(Collections.singletonList(inactiveUser));
         when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenReturn(inactiveUser);
@@ -206,7 +183,7 @@ public class FamilyIdAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User inactiveUser = buildUser(501L, "uuid-member", "9876543210", "9876543210", "Member One");
+        User inactiveUser = MultiauthStrategyTestFixtures.citizenUser(501L, "uuid-member", "9876543210", "9876543210", "Member One");
         inactiveUser.setActive(false);
         when(userRepository.findAll(any())).thenReturn(Collections.singletonList(inactiveUser));
         when(encryptionDecryptionUtil.decryptObject(any(), any(), any(), any())).thenReturn(inactiveUser);

@@ -6,8 +6,6 @@ import org.egov.tracer.model.CustomException;
 import org.egov.user.config.UserConfiguration;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.UserSearchCriteria;
-import org.egov.user.domain.model.enums.Gender;
-import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.UserRepository;
@@ -24,7 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
-import org.egov.user.testsupport.FixedTestTime;
+import org.egov.user.testsupport.MultiauthStrategyTestFixtures;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +32,7 @@ import static org.mockito.Mockito.*;
  * Unit tests for {@link AadhaarAuthStrategy} verifying identity verification and inactive account rejection.
  */
 @ExtendWith(MockitoExtension.class)
-public class AadhaarAuthStrategyTest {
+class AadhaarAuthStrategyTest {
 
     @Mock
     private UserService userService;
@@ -52,29 +50,9 @@ public class AadhaarAuthStrategyTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        userConfiguration = new UserConfiguration();
-        userConfiguration.setCitizenLoginPasswordOtpFixedEnabled(true);
-        userConfiguration.setCitizenLoginPasswordOtpFixedValue("123456");
-        userConfiguration.setRolesStateLevelEnabled(true);
-
+        userConfiguration = MultiauthStrategyTestFixtures.fixedOtpConfiguration();
         aadhaarAuthStrategy = new AadhaarAuthStrategy(
-                userService, userRepository, restTemplate, objectMapper, null, userConfiguration
-        );
-    }
-
-    private User buildUser(Long id, String uuid, String username, String mobile, String name, boolean active) {
-        return User.builder()
-                .id(id)
-                .uuid(uuid)
-                .username(username)
-                .mobileNumber(mobile)
-                .name(name)
-                .gender(Gender.MALE)
-                .dob(FixedTestTime.asDate())
-                .type(UserType.CITIZEN)
-                .tenantId("pg")
-                .active(active)
-                .build();
+                userService, userRepository, restTemplate, objectMapper, null, userConfiguration);
     }
 
     @Test
@@ -88,7 +66,7 @@ public class AadhaarAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User inactiveCitizen = buildUser(201L, "uuid-inactive", "9999999999", "9999999999", "Aadhaar User", false);
+        User inactiveCitizen = MultiauthStrategyTestFixtures.citizenUser(201L, "uuid-inactive", "9999999999", "9999999999", "Aadhaar User", false);
         inactiveCitizen.setAadhaarNumber("123456789012");
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(inactiveCitizen));
@@ -109,7 +87,7 @@ public class AadhaarAuthStrategyTest {
                 .requestInfo(new RequestInfo())
                 .build();
 
-        User activeCitizen = buildUser(201L, "uuid-active", "9999999999", "9999999999", "Aadhaar User", true);
+        User activeCitizen = MultiauthStrategyTestFixtures.citizenUser(201L, "uuid-active", "9999999999", "9999999999", "Aadhaar User", true);
         activeCitizen.setAadhaarNumber("123456789012");
 
         when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(activeCitizen));
