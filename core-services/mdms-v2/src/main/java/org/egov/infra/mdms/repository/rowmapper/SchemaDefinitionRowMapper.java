@@ -9,7 +9,7 @@ import org.egov.tracer.model.CustomException;
 import org.postgresql.util.PGobject;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
-import org.springframework.lang.NonNull;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -26,8 +26,7 @@ public class SchemaDefinitionRowMapper implements ResultSetExtractor<List<Schema
     private final ObjectMapper objectMapper;
 
     @Override
-    @NonNull
-    public List<SchemaDefinition> extractData(@NonNull ResultSet resultSet) throws SQLException, DataAccessException {
+    public List<SchemaDefinition> extractData(@Nullable ResultSet resultSet) throws SQLException, DataAccessException {
         List<SchemaDefinition> schemaDefinitions = new ArrayList<>();
         while(resultSet.next()){
 
