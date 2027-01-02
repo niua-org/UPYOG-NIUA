@@ -13,13 +13,13 @@
   <version>2.9.0-SNAPSHOT</version>
   <name>egov-idgen</name>
   <description>Id generation service</description>
+  <!-- egov.idgen.skipTests (default false): Sonar CI uses package -DskipTests; sonar-coverage-tests still runs JaCoCo. Docker/image builds pass -Degov.idgen.skipTests=true to opt out. -->
   <properties>
     <log4j2.version>2.17.1</log4j2.version>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <lombok.version>1.18.34</lombok.version>
-  <!-- See sonar-coverage-tests: default false so Sonar CI (package -DskipTests) still runs JaCoCo; Docker/image builds pass -Degov.idgen.skipTests=true to opt out. -->
     <egov.idgen.skipTests>false</egov.idgen.skipTests>
     <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
   </properties>
