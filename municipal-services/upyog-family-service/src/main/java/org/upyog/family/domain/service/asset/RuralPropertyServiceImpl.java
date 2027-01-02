@@ -116,19 +116,7 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
             prop.setDocumentId(docId);
         }
 
-        // Prepare co-owners on aggregate before atomic Kafka persistence
-        if (!CollectionUtils.isEmpty(prop.getOwners())) {
-            for (PropertyOwner owner : prop.getOwners()) {
-                if (owner == null) continue;
-                if (StringUtils.isBlank(owner.getId())) {
-                    owner.setId(UUID.randomUUID().toString());
-                }
-                owner.setPropertyId(prop.getId());
-                owner.setTenantId(prop.getTenantId());
-                owner.setCreatedBy(actorUuid);
-                owner.setLastModifiedBy(actorUuid);
-            }
-        }
+        stampRuralOwners(prop.getOwners(), prop.getId(), prop.getTenantId(), actorUuid);
         prop.setRuralPropertyDetail(rural);
         propertyRepository.saveProperty(prop);
 
@@ -188,18 +176,8 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
             existing.setDocument(incoming.getDocument());
         }
 
-        // Update or add co-owners if provided
         if (incoming.getOwners() != null && !incoming.getOwners().isEmpty()) {
-            for (PropertyOwner owner : incoming.getOwners()) {
-                if (owner == null) continue;
-                if (StringUtils.isBlank(owner.getId())) {
-                    owner.setId(UUID.randomUUID().toString());
-                }
-                owner.setPropertyId(existing.getId());
-                owner.setTenantId(existing.getTenantId());
-                owner.setCreatedBy(actorUuid);
-                owner.setLastModifiedBy(actorUuid);
-            }
+            stampRuralOwners(incoming.getOwners(), existing.getId(), existing.getTenantId(), actorUuid);
             existing.setOwners(incoming.getOwners());
         }
 
@@ -440,6 +418,24 @@ public class RuralPropertyServiceImpl implements RuralPropertyService {
             } catch (Exception e) {
                 log.warn("[RURAL-PROP-SERVICE] Failed to generate rural property ID during update: {}", e.getMessage());
             }
+        }
+    }
+
+    private void stampRuralOwners(List<PropertyOwner> owners, String propertyId, String tenantId, String actorUuid) {
+        if (CollectionUtils.isEmpty(owners)) {
+            return;
+        }
+        for (PropertyOwner owner : owners) {
+            if (owner == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(owner.getId())) {
+                owner.setId(UUID.randomUUID().toString());
+            }
+            owner.setPropertyId(propertyId);
+            owner.setTenantId(tenantId);
+            owner.setCreatedBy(actorUuid);
+            owner.setLastModifiedBy(actorUuid);
         }
     }
 

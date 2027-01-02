@@ -70,14 +70,7 @@ public class VehicleServiceImpl implements VehicleService {
 
         String callerUuid = assetAuthorizationService.resolveCallerUuid(request.getRequestInfo());
         UserVehicle veh = request.resolveVehicle();
-        String userUuid = veh.getUserUuid();
-        if (StringUtils.isBlank(userUuid)) {
-            if (assetAuthorizationService.isPrivilegedCaller(request.getRequestInfo())) {
-                throw new CustomException(AssetConstants.ERROR_USER_UUID_REQUIRED, AssetConstants.MSG_CITIZEN_USER_UUID_REQUIRED);
-            }
-            userUuid = callerUuid;
-            veh.setUserUuid(userUuid);
-        }
+        String userUuid = resolveVehicleOwnerUuid(request, veh, callerUuid);
 
         // Validate caller authorization: caller must be self, Head of Family for member, or privileged employee
         assetAuthorizationService.validateAssetAccess(callerUuid, userUuid, veh.getTenantId(), request.getRequestInfo());
@@ -102,18 +95,7 @@ public class VehicleServiceImpl implements VehicleService {
                     AssetConstants.MSG_VEHICLE_ALREADY_REGISTERED + veh.getVehicleNumber());
         }
 
-        // Natural key deduplication by vehicle registration number if ID is not explicitly provided
-        if (StringUtils.isBlank(veh.getId())) {
-            if (StringUtils.isNotBlank(veh.getVehicleNumber())) {
-                String existingId = vehicleRepository.findVehicleIdByUserAndNumber(userUuid, veh.getVehicleNumber());
-                if (existingId != null) {
-                    veh.setId(existingId);
-                }
-            }
-            if (StringUtils.isBlank(veh.getId())) {
-                veh.setId(UUID.randomUUID().toString());
-            }
-        }
+        assignVehicleId(veh, userUuid);
 
         veh.setUserUuid(userUuid);
         if (StringUtils.isBlank(veh.getStatus())) {
@@ -175,48 +157,7 @@ public class VehicleServiceImpl implements VehicleService {
 
         String actorUuid = callerUuid;
         UserVehicle incoming = request.resolveVehicle();
-
-        // Merge attributes
-        if (StringUtils.isNotBlank(incoming.getVehicleNumber())
-                && !incoming.getVehicleNumber().trim().equalsIgnoreCase(existing.getVehicleNumber())) {
-            String incomingNum = incoming.getVehicleNumber().trim();
-            String existingOwnerUuid = vehicleRepository.findActiveOwnerByVehicleNumber(incomingNum);
-            if (StringUtils.isNotBlank(existingOwnerUuid) && !existingOwnerUuid.equals(existing.getUserUuid())) {
-                log.error("[VEHICLE-SERVICE] Cannot update vehicle number to {}: already actively registered to citizen: {}",
-                        incomingNum, existingOwnerUuid);
-                throw new CustomException(AssetConstants.ERROR_VEHICLE_ALREADY_REGISTERED,
-                        AssetConstants.MSG_VEHICLE_ALREADY_REGISTERED + incomingNum);
-            }
-            existing.setVehicleNumber(incomingNum);
-        }
-        if (StringUtils.isNotBlank(incoming.getPurchaseDate())) {
-            existing.setPurchaseDate(incoming.getPurchaseDate().trim());
-        }
-        if (StringUtils.isNotBlank(incoming.getVehicleType())) {
-            existing.setVehicleType(incoming.getVehicleType().trim());
-        }
-        if (StringUtils.isNotBlank(incoming.getMakerModel())) {
-            existing.setMakerModel(incoming.getMakerModel().trim());
-        }
-        if (StringUtils.isNotBlank(incoming.getFuelType())) {
-            existing.setFuelType(incoming.getFuelType().trim());
-        }
-        if (StringUtils.isNotBlank(incoming.getCategory())) {
-            existing.setCategory(incoming.getCategory().trim());
-        }
-        if (StringUtils.isNotBlank(incoming.getStatus())) {
-            existing.setStatus(incoming.getStatus().trim().toUpperCase());
-        }
-        if (incoming.getIsVerified() != null) {
-            existing.setIsVerified(incoming.getIsVerified());
-        }
-        if (StringUtils.isNotBlank(incoming.getValidationSource())) {
-            existing.setValidationSource(incoming.getValidationSource().trim());
-        }
-        if (incoming.getAdditionalDetails() != null) {
-            existing.setAdditionalDetails(incoming.getAdditionalDetails());
-        }
-        existing.setLastModifiedBy(actorUuid);
+        mergeIncomingVehicleFields(existing, incoming, actorUuid);
 
         // Update Registration Certificate document if new document attached
         if (incoming.getRcDocument() != null && StringUtils.isNotBlank(incoming.getRcDocument().getFilestoreId())) {
@@ -249,24 +190,7 @@ public class VehicleServiceImpl implements VehicleService {
         }
 
         String callerUuid = assetAuthorizationService.resolveCallerUuid(requestInfo);
-
-        if (criteria != null && criteria.getCriteria() != null) {
-            VehicleSearchCriteria inner = criteria.getCriteria();
-            if (inner.getRequestInfo() == null) {
-                inner.setRequestInfo(criteria.getRequestInfo());
-            }
-            if (inner.getLimit() == null) {
-                inner.setLimit(criteria.getLimit());
-            }
-            if (inner.getOffset() == null) {
-                inner.setOffset(criteria.getOffset());
-            }
-            criteria = inner;
-        }
-
-        if (criteria == null) {
-            criteria = new VehicleSearchCriteria();
-        }
+        criteria = unwrapVehicleSearchCriteria(criteria);
 
         // Enforce caller authorization and auto-scope unconstrained citizen searches
         assetAuthorizationService.scopeSearchCriteria(
@@ -336,5 +260,97 @@ public class VehicleServiceImpl implements VehicleService {
                 existing.getId(), existing.getUserUuid());
 
         return existing;
+    }
+
+    private String resolveVehicleOwnerUuid(VehicleRequest request, UserVehicle veh, String callerUuid) {
+        String userUuid = veh.getUserUuid();
+        if (StringUtils.isNotBlank(userUuid)) {
+            return userUuid;
+        }
+        if (assetAuthorizationService.isPrivilegedCaller(request.getRequestInfo())) {
+            throw new CustomException(AssetConstants.ERROR_USER_UUID_REQUIRED, AssetConstants.MSG_CITIZEN_USER_UUID_REQUIRED);
+        }
+        veh.setUserUuid(callerUuid);
+        return callerUuid;
+    }
+
+    private void assignVehicleId(UserVehicle veh, String userUuid) {
+        if (StringUtils.isNotBlank(veh.getId())) {
+            return;
+        }
+        if (StringUtils.isNotBlank(veh.getVehicleNumber())) {
+            String existingId = vehicleRepository.findVehicleIdByUserAndNumber(userUuid, veh.getVehicleNumber());
+            if (existingId != null) {
+                veh.setId(existingId);
+            }
+        }
+        if (StringUtils.isBlank(veh.getId())) {
+            veh.setId(UUID.randomUUID().toString());
+        }
+    }
+
+    private void mergeIncomingVehicleFields(UserVehicle existing, UserVehicle incoming, String actorUuid) {
+        applyIncomingVehicleNumber(existing, incoming);
+        if (StringUtils.isNotBlank(incoming.getPurchaseDate())) {
+            existing.setPurchaseDate(incoming.getPurchaseDate().trim());
+        }
+        if (StringUtils.isNotBlank(incoming.getVehicleType())) {
+            existing.setVehicleType(incoming.getVehicleType().trim());
+        }
+        if (StringUtils.isNotBlank(incoming.getMakerModel())) {
+            existing.setMakerModel(incoming.getMakerModel().trim());
+        }
+        if (StringUtils.isNotBlank(incoming.getFuelType())) {
+            existing.setFuelType(incoming.getFuelType().trim());
+        }
+        if (StringUtils.isNotBlank(incoming.getCategory())) {
+            existing.setCategory(incoming.getCategory().trim());
+        }
+        if (StringUtils.isNotBlank(incoming.getStatus())) {
+            existing.setStatus(incoming.getStatus().trim().toUpperCase());
+        }
+        if (incoming.getIsVerified() != null) {
+            existing.setIsVerified(incoming.getIsVerified());
+        }
+        if (StringUtils.isNotBlank(incoming.getValidationSource())) {
+            existing.setValidationSource(incoming.getValidationSource().trim());
+        }
+        if (incoming.getAdditionalDetails() != null) {
+            existing.setAdditionalDetails(incoming.getAdditionalDetails());
+        }
+        existing.setLastModifiedBy(actorUuid);
+    }
+
+    private void applyIncomingVehicleNumber(UserVehicle existing, UserVehicle incoming) {
+        if (StringUtils.isBlank(incoming.getVehicleNumber())
+                || incoming.getVehicleNumber().trim().equalsIgnoreCase(existing.getVehicleNumber())) {
+            return;
+        }
+        String incomingNum = incoming.getVehicleNumber().trim();
+        String existingOwnerUuid = vehicleRepository.findActiveOwnerByVehicleNumber(incomingNum);
+        if (StringUtils.isNotBlank(existingOwnerUuid) && !existingOwnerUuid.equals(existing.getUserUuid())) {
+            log.error("[VEHICLE-SERVICE] Cannot update vehicle number to {}: already actively registered to citizen: {}",
+                    incomingNum, existingOwnerUuid);
+            throw new CustomException(AssetConstants.ERROR_VEHICLE_ALREADY_REGISTERED,
+                    AssetConstants.MSG_VEHICLE_ALREADY_REGISTERED + incomingNum);
+        }
+        existing.setVehicleNumber(incomingNum);
+    }
+
+    private VehicleSearchCriteria unwrapVehicleSearchCriteria(VehicleSearchCriteria criteria) {
+        if (criteria != null && criteria.getCriteria() != null) {
+            VehicleSearchCriteria inner = criteria.getCriteria();
+            if (inner.getRequestInfo() == null) {
+                inner.setRequestInfo(criteria.getRequestInfo());
+            }
+            if (inner.getLimit() == null) {
+                inner.setLimit(criteria.getLimit());
+            }
+            if (inner.getOffset() == null) {
+                inner.setOffset(criteria.getOffset());
+            }
+            return inner;
+        }
+        return criteria != null ? criteria : new VehicleSearchCriteria();
     }
 }

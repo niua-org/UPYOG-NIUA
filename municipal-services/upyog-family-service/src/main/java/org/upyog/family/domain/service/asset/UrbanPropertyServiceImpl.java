@@ -120,12 +120,7 @@ public class UrbanPropertyServiceImpl implements UrbanPropertyService {
             throw new CustomException(AssetConstants.ERROR_PROPERTY_NOT_FOUND, AssetConstants.MSG_URBAN_PROPERTY_NOT_FOUND_PREFIX + propertyId);
         }
 
-        List<Map<String, Object>> linkedUsers = userPropertyRepository.findActiveLinkedUsersForUrbanProperty(tenantId, propertyId);
-        if (linkedUsers == null) {
-            linkedUsers = Collections.emptyList();
-        } else if (!linkedUsers.isEmpty() && userClient != null) {
-            enrichLinkedUserMobiles(linkedUsers, requestInfo);
-        }
+        List<Map<String, Object>> linkedUsers = loadLinkedUsers(tenantId, propertyId, requestInfo);
 
         // Enforce ownership rules and resolve destination owner contact via validator (SRP)
         String targetOwnerMobile = ownershipValidator.validateAndResolveTargetOwnerMobile(
@@ -317,6 +312,17 @@ public class UrbanPropertyServiceImpl implements UrbanPropertyService {
                 .msgId(callerRequestInfo != null ? callerRequestInfo.getMsgId() : UUID.randomUUID().toString())
                 .userInfo(systemUser)
                 .build();
+    }
+
+    private List<Map<String, Object>> loadLinkedUsers(String tenantId, String propertyId, RequestInfo requestInfo) {
+        List<Map<String, Object>> linkedUsers = userPropertyRepository.findActiveLinkedUsersForUrbanProperty(tenantId, propertyId);
+        if (linkedUsers == null) {
+            return Collections.emptyList();
+        }
+        if (!linkedUsers.isEmpty() && userClient != null) {
+            enrichLinkedUserMobiles(linkedUsers, requestInfo);
+        }
+        return linkedUsers;
     }
 
     private void enrichLinkedUserMobiles(List<Map<String, Object>> linkedUsers, RequestInfo requestInfo) {

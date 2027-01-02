@@ -100,22 +100,29 @@ public class FamilyMemberAssetService {
         if (CollectionUtils.isEmpty(members)) {
             return;
         }
-        String actorUuid = (requestInfo != null && requestInfo.getUserInfo() != null
-                && StringUtils.isNotBlank(requestInfo.getUserInfo().getUuid()))
-                ? requestInfo.getUserInfo().getUuid().trim()
-                : AssetConstants.SYSTEM_USER_UUID;
-
+        String actorUuid = resolvePersistActorUuid(requestInfo);
         for (FamilyMember member : members) {
-            if (member == null || StringUtils.isBlank(member.getUserUuid())) {
-                continue;
-            }
-            String userUuid = member.getUserUuid().trim();
-            String effectiveTenant = StringUtils.isNotBlank(member.getTenantId()) ? member.getTenantId() : tenantId;
-
-            persistProperties(member.getProperties(), userUuid, effectiveTenant, actorUuid, requestInfo);
-            persistIncomes(member.getIncomes(), userUuid, effectiveTenant, actorUuid, requestInfo);
-            persistVehicles(member.getVehicles(), userUuid, effectiveTenant, actorUuid, requestInfo);
+            persistAssetsForMember(member, tenantId, actorUuid, requestInfo);
         }
+    }
+
+    private String resolvePersistActorUuid(RequestInfo requestInfo) {
+        if (requestInfo != null && requestInfo.getUserInfo() != null
+                && StringUtils.isNotBlank(requestInfo.getUserInfo().getUuid())) {
+            return requestInfo.getUserInfo().getUuid().trim();
+        }
+        return AssetConstants.SYSTEM_USER_UUID;
+    }
+
+    private void persistAssetsForMember(FamilyMember member, String tenantId, String actorUuid, RequestInfo requestInfo) {
+        if (member == null || StringUtils.isBlank(member.getUserUuid())) {
+            return;
+        }
+        String userUuid = member.getUserUuid().trim();
+        String effectiveTenant = StringUtils.isNotBlank(member.getTenantId()) ? member.getTenantId() : tenantId;
+        persistProperties(member.getProperties(), userUuid, effectiveTenant, actorUuid, requestInfo);
+        persistIncomes(member.getIncomes(), userUuid, effectiveTenant, actorUuid, requestInfo);
+        persistVehicles(member.getVehicles(), userUuid, effectiveTenant, actorUuid, requestInfo);
     }
 
     /**
@@ -179,16 +186,34 @@ public class FamilyMemberAssetService {
                 memberDetailRepository.findRelationDetailsByMemberIds(memberIds));
 
         Map<String, UserDocument> hydratedDocs = hydrateReferencedDocuments(propsByUser, incomesByUser, vehiclesByUser);
+        hydrateAllFamilyMembers(families, propsByUser, incomesByUser, vehiclesByUser,
+                banksByMember, agriByMember, eduByMember, pobByMember, relationsByMember, hydratedDocs);
+    }
 
+    private void hydrateAllFamilyMembers(List<Family> families,
+                                         Map<String, List<UserProperty>> propsByUser,
+                                         Map<String, List<UserIncome>> incomesByUser,
+                                         Map<String, List<UserVehicle>> vehiclesByUser,
+                                         Map<String, List<FamilyMemberBankDetail>> banksByMember,
+                                         Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember,
+                                         Map<String, List<FamilyMemberEducationalDetail>> eduByMember,
+                                         Map<String, List<FamilyMemberPobDetail>> pobByMember,
+                                         Map<String, List<FamilyMemberRelationDetail>> relationsByMember,
+                                         Map<String, UserDocument> hydratedDocs) {
+        for (FamilyMember member : collectMembers(families)) {
+            hydrateSingleMemberAssets(member, propsByUser, incomesByUser, vehiclesByUser,
+                    banksByMember, agriByMember, eduByMember, pobByMember, relationsByMember, hydratedDocs);
+        }
+    }
+
+    private List<FamilyMember> collectMembers(List<Family> families) {
+        List<FamilyMember> members = new ArrayList<>();
         for (Family family : families) {
-            if (family.getMembers() == null) {
-                continue;
-            }
-            for (FamilyMember member : family.getMembers()) {
-                hydrateSingleMemberAssets(member, propsByUser, incomesByUser, vehiclesByUser,
-                        banksByMember, agriByMember, eduByMember, pobByMember, relationsByMember, hydratedDocs);
+            if (family != null && family.getMembers() != null) {
+                members.addAll(family.getMembers());
             }
         }
+        return members;
     }
 
     private void hydrateSingleMemberAssets(FamilyMember member,
@@ -469,20 +494,7 @@ public class FamilyMemberAssetService {
             return;
         }
         for (UserIncomeDetail contractIncome : contractIncomes) {
-            if (contractIncome == null) {
-                continue;
-            }
-            UserIncome income = toDomainIncome(contractIncome, userUuid, tenantId);
-            resolveIncomeId(income, userUuid);
-            income.setUserUuid(userUuid);
-            income.setTenantId(StringUtils.isNotBlank(income.getTenantId()) ? income.getTenantId() : tenantId);
-            if (StringUtils.isBlank(income.getStatus())) {
-                income.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-            }
-            income.setCreatedBy(actorUuid);
-            income.setLastModifiedBy(actorUuid);
-            persistIncomeDocuments(income, userUuid, actorUuid, requestInfo);
-            incomeRepository.saveIncome(income);
+            persistOneIncome(contractIncome, userUuid, tenantId, actorUuid, requestInfo);
         }
     }
 
@@ -492,21 +504,44 @@ public class FamilyMemberAssetService {
             return;
         }
         for (UserVehicleDetail cv : contractVehicles) {
-            if (cv == null) {
-                continue;
-            }
-            UserVehicle veh = toDomainVehicle(cv, userUuid, tenantId);
-            resolveVehicleId(veh, userUuid);
-            veh.setUserUuid(userUuid);
-            veh.setTenantId(StringUtils.isNotBlank(veh.getTenantId()) ? veh.getTenantId() : tenantId);
-            if (StringUtils.isBlank(veh.getStatus())) {
-                veh.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
-            }
-            veh.setCreatedBy(actorUuid);
-            veh.setLastModifiedBy(actorUuid);
-            persistVehicleDocument(veh, userUuid, actorUuid, requestInfo);
-            vehicleRepository.saveVehicle(veh);
+            persistOneVehicle(cv, userUuid, tenantId, actorUuid, requestInfo);
         }
+    }
+
+    private void persistOneIncome(UserIncomeDetail contractIncome, String userUuid, String tenantId,
+                                  String actorUuid, RequestInfo requestInfo) {
+        if (contractIncome == null) {
+            return;
+        }
+        UserIncome income = toDomainIncome(contractIncome, userUuid, tenantId);
+        resolveIncomeId(income, userUuid);
+        income.setUserUuid(userUuid);
+        income.setTenantId(StringUtils.isNotBlank(income.getTenantId()) ? income.getTenantId() : tenantId);
+        if (StringUtils.isBlank(income.getStatus())) {
+            income.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+        }
+        income.setCreatedBy(actorUuid);
+        income.setLastModifiedBy(actorUuid);
+        persistIncomeDocuments(income, userUuid, actorUuid, requestInfo);
+        incomeRepository.saveIncome(income);
+    }
+
+    private void persistOneVehicle(UserVehicleDetail cv, String userUuid, String tenantId,
+                                   String actorUuid, RequestInfo requestInfo) {
+        if (cv == null) {
+            return;
+        }
+        UserVehicle veh = toDomainVehicle(cv, userUuid, tenantId);
+        resolveVehicleId(veh, userUuid);
+        veh.setUserUuid(userUuid);
+        veh.setTenantId(StringUtils.isNotBlank(veh.getTenantId()) ? veh.getTenantId() : tenantId);
+        if (StringUtils.isBlank(veh.getStatus())) {
+            veh.setStatus(AssetConstants.STATUS_ACTIVE_UPPERCASE);
+        }
+        veh.setCreatedBy(actorUuid);
+        veh.setLastModifiedBy(actorUuid);
+        persistVehicleDocument(veh, userUuid, actorUuid, requestInfo);
+        vehicleRepository.saveVehicle(veh);
     }
 
     private void resolveIncomeId(UserIncome income, String userUuid) {

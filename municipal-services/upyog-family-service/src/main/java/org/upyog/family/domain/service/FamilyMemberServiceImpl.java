@@ -248,21 +248,7 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
             existingFamily.setMembers(new ArrayList<>());
         }
         existingFamily.getMembers().add(joinedMember);
-
-        if (request.getDocuments() != null && !request.getDocuments().isEmpty()) {
-            if (existingFamily.getDocuments() == null) {
-                existingFamily.setDocuments(new ArrayList<>());
-            }
-            for (FamilyDocument document : request.getDocuments()) {
-                FamilyDetailEnricher.enrichDocument(
-                        document,
-                        existingFamily.getFamilyId(),
-                        FamilyConstants.DOC_OWNER_FAMILY,
-                        existingFamily.getTenantId(),
-                        existingFamily.getAuditDetails());
-                existingFamily.getDocuments().add(document);
-            }
-        }
+        attachJoinDocuments(request, existingFamily);
 
         existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
         existingFamily.getAuditDetails().setLastModifiedTime(now);
@@ -547,6 +533,24 @@ public class FamilyMemberServiceImpl implements FamilyMemberService {
                 .lastModifiedBy(userUuid)
                 .lastModifiedTime(now)
                 .build());
+    }
+
+    private void attachJoinDocuments(JoinFamilyRequest request, Family existingFamily) {
+        if (request.getDocuments() == null || request.getDocuments().isEmpty()) {
+            return;
+        }
+        if (existingFamily.getDocuments() == null) {
+            existingFamily.setDocuments(new ArrayList<>());
+        }
+        for (FamilyDocument document : request.getDocuments()) {
+            FamilyDetailEnricher.enrichDocument(
+                    document,
+                    existingFamily.getFamilyId(),
+                    FamilyConstants.DOC_OWNER_FAMILY,
+                    existingFamily.getTenantId(),
+                    existingFamily.getAuditDetails());
+            existingFamily.getDocuments().add(document);
+        }
     }
 
     private void mergeRequestedMemberAssets(FamilyMember newMember, AddMemberRequest request) {

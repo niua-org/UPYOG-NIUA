@@ -118,66 +118,10 @@ public class JoinFamilyValidator {
                 request != null ? request.getApplicantUserUuid() : null,
                 request != null ? request.getFamilyId() : null);
 
-        if (request == null) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "JoinFamilyRequest cannot be null.");
-        }
-
-        if (existingFamily == null) {
-            throw new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
-                    "Family with ID " + request.getFamilyId() + " not found.");
-        }
-
-        if (existingFamily.getStatus() != FamilyStatus.ACTIVE) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Cannot join a family with status: " + existingFamily.getStatus());
-        }
-
+        requireJoinRequest(request, existingFamily);
         detailValidatorSupport.validateFamilyDocuments(request.getDocuments(), request.getTenantId());
-
-        if (StringUtils.isBlank(request.getApplicantUserUuid())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Applicant userUuid is mandatory.");
-        }
-
-        // Ensure caller is identity-verified in user registry database
-        userClient.validateCallerIsVerified(request.getRequestInfo());
-
-        // Validate state family configuration policy
-        if (familyConfigurationService != null) {
-            familyConfigurationService.validateUpyogNativeFamily(request.getRequestInfo(), request.getTenantId());
-        }
-
-        // Caller authorization: Authenticated caller details in RequestInfo.userInfo are mandatory to prevent impersonation
-        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null
-                || StringUtils.isBlank(request.getRequestInfo().getUserInfo().getUuid())) {
-            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                    "Authenticated caller details in RequestInfo.userInfo are mandatory.");
-        }
-        String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
-        if (!FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
-                && !callerUuid.equals(request.getApplicantUserUuid())) {
-            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
-                    "Applicant userUuid must match the authenticated caller.");
-        }
-
-        // Ensure applicant is identity-verified in user registry database
-        userClient.validateUserIsVerified(request.getApplicantUserUuid(), request.getRequestInfo());
-
-        // Validate relationship against UPYOG MDMS
-        masterDataService.validateRelationship(request.getRequestInfo(), request.getTenantId(), request.getRelationshipWithHead());
-
-        // Check if applicant already belongs to an active family
-        List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(request.getApplicantUserUuid());
-        if (!activeFamilyIds.isEmpty()) {
-            throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
-                    "Applicant already belongs to active family: " + activeFamilyIds.get(0));
-        }
-
-        // Validate HoF authorization transaction identifier (txnId)
-        if (StringUtils.isBlank(request.getTxnId())) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                    "Head of Family authorization transaction identifier (txnId) is mandatory to join this family.");
-        }
+        requireVerifiedApplicant(request);
+        requireJoinTxnId(request);
 
         // ========================================================================================================
         // 3NF Member Asset & Demographics Validations (Added for Parity with Family Creation / FamilyValidator)
@@ -203,6 +147,56 @@ public class JoinFamilyValidator {
         validateVehicles(request, request.getTenantId());
 
         log.info("[UPYOG-JOIN-FAMILY-VALIDATOR] Successfully validated join family request for applicant: {}", request.getApplicantUserUuid());
+    }
+
+    private void requireJoinRequest(JoinFamilyRequest request, Family existingFamily) {
+        if (request == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "JoinFamilyRequest cannot be null.");
+        }
+        if (existingFamily == null) {
+            throw new CustomException(FamilyConstants.ERROR_FAMILY_NOT_FOUND,
+                    "Family with ID " + request.getFamilyId() + " not found.");
+        }
+        if (existingFamily.getStatus() != FamilyStatus.ACTIVE) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "Cannot join a family with status: " + existingFamily.getStatus());
+        }
+        if (StringUtils.isBlank(request.getApplicantUserUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "Applicant userUuid is mandatory.");
+        }
+    }
+
+    private void requireVerifiedApplicant(JoinFamilyRequest request) {
+        userClient.validateCallerIsVerified(request.getRequestInfo());
+        if (familyConfigurationService != null) {
+            familyConfigurationService.validateUpyogNativeFamily(request.getRequestInfo(), request.getTenantId());
+        }
+        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null
+                || StringUtils.isBlank(request.getRequestInfo().getUserInfo().getUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Authenticated caller details in RequestInfo.userInfo are mandatory.");
+        }
+        String callerUuid = request.getRequestInfo().getUserInfo().getUuid();
+        if (!FamilyConstants.SYSTEM_USER.equalsIgnoreCase(callerUuid)
+                && !callerUuid.equals(request.getApplicantUserUuid())) {
+            throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
+                    "Applicant userUuid must match the authenticated caller.");
+        }
+        userClient.validateUserIsVerified(request.getApplicantUserUuid(), request.getRequestInfo());
+        masterDataService.validateRelationship(request.getRequestInfo(), request.getTenantId(), request.getRelationshipWithHead());
+        List<String> activeFamilyIds = familyRepository.findActiveFamilyIdsByMemberUuid(request.getApplicantUserUuid());
+        if (!activeFamilyIds.isEmpty()) {
+            throw new CustomException(FamilyConstants.ERROR_MEMBER_ALREADY_EXISTS,
+                    "Applicant already belongs to active family: " + activeFamilyIds.get(0));
+        }
+    }
+
+    private void requireJoinTxnId(JoinFamilyRequest request) {
+        if (StringUtils.isBlank(request.getTxnId())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    "Head of Family authorization transaction identifier (txnId) is mandatory to join this family.");
+        }
     }
 
     /**

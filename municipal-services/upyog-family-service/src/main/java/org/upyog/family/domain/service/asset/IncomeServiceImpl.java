@@ -120,14 +120,7 @@ public class IncomeServiceImpl implements IncomeService {
 
         String callerUuid = assetAuthorizationService.resolveCallerUuid(request.getRequestInfo());
         UserIncome inc = request.resolveIncome();
-        String userUuid = inc.getUserUuid();
-        if (StringUtils.isBlank(userUuid)) {
-            if (assetAuthorizationService.isPrivilegedCaller(request.getRequestInfo())) {
-                throw new CustomException(AssetConstants.ERROR_USER_UUID_REQUIRED, AssetConstants.MSG_CITIZEN_USER_UUID_REQUIRED);
-            }
-            userUuid = callerUuid;
-            inc.setUserUuid(userUuid);
-        }
+        String userUuid = resolveIncomeOwnerUuid(request, inc, callerUuid);
 
         // Enforce caller authorization: caller must be self, Head of Family for member, or privileged employee
         assetAuthorizationService.validateAssetAccess(callerUuid, userUuid, inc.getTenantId(), request.getRequestInfo());
@@ -489,6 +482,18 @@ public class IncomeServiceImpl implements IncomeService {
         return types;
     }
 
+    private String resolveIncomeOwnerUuid(IncomeRequest request, UserIncome inc, String callerUuid) {
+        String userUuid = inc.getUserUuid();
+        if (StringUtils.isNotBlank(userUuid)) {
+            return userUuid;
+        }
+        if (assetAuthorizationService.isPrivilegedCaller(request.getRequestInfo())) {
+            throw new CustomException(AssetConstants.ERROR_USER_UUID_REQUIRED, AssetConstants.MSG_CITIZEN_USER_UUID_REQUIRED);
+        }
+        inc.setUserUuid(callerUuid);
+        return callerUuid;
+    }
+
     private void validateCreateIncomeFields(IncomeRequest request, UserIncome inc) {
         boolean unemployed = AssetConstants.SOURCE_UNEMPLOYED.equalsIgnoreCase(StringUtils.trimToEmpty(inc.getSourceOfIncome()));
         boolean panAbsent = Boolean.FALSE.equals(inc.getHasPanCard());
@@ -514,6 +519,12 @@ public class IncomeServiceImpl implements IncomeService {
     }
 
     private void applyIncomingIncomeFields(IncomeRequest request, UserIncome existing, UserIncome incoming) {
+        applyIncomingIncomeSourceAndAmount(request, existing, incoming);
+        applyIncomingIncomeIdentifier(request, existing, incoming);
+        applyIncomingIncomeVerification(existing, incoming);
+    }
+
+    private void applyIncomingIncomeSourceAndAmount(IncomeRequest request, UserIncome existing, UserIncome incoming) {
         if (StringUtils.isNotBlank(incoming.getSourceOfIncome())) {
             validateSourceOfIncomeIfPresent(request.getRequestInfo(), existing.getTenantId(), incoming.getSourceOfIncome());
             existing.setSourceOfIncome(incoming.getSourceOfIncome().trim());
@@ -521,12 +532,16 @@ public class IncomeServiceImpl implements IncomeService {
         if (incoming.getHasPanCard() != null) {
             existing.setHasPanCard(incoming.getHasPanCard());
         }
-        if (incoming.getAnnualIncome() != null) {
-            if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
-            }
-            existing.setAnnualIncome(incoming.getAnnualIncome());
+        if (incoming.getAnnualIncome() == null) {
+            return;
         }
+        if (incoming.getAnnualIncome().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new CustomException(AssetConstants.ERROR_INVALID_INCOME_REQUEST, AssetConstants.MSG_ANNUAL_INCOME_GREATER_THAN_ZERO);
+        }
+        existing.setAnnualIncome(incoming.getAnnualIncome());
+    }
+
+    private void applyIncomingIncomeIdentifier(IncomeRequest request, UserIncome existing, UserIncome incoming) {
         if (StringUtils.isNotBlank(incoming.getIdentifierType())) {
             Set<String> allowedIdentifierTypes = getAllowedIdentifierTypes(request.getRequestInfo(), existing.getTenantId());
             String idType = incoming.getIdentifierType().trim().toUpperCase();
@@ -540,6 +555,9 @@ public class IncomeServiceImpl implements IncomeService {
         if (StringUtils.isNotBlank(incoming.getIdentifierValue())) {
             existing.setIdentifierValue(incoming.getIdentifierValue().trim().toUpperCase());
         }
+    }
+
+    private void applyIncomingIncomeVerification(UserIncome existing, UserIncome incoming) {
         if (incoming.getIsVerified() != null) {
             existing.setIsVerified(incoming.getIsVerified());
         }

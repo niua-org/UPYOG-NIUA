@@ -87,27 +87,13 @@ public class LeaveFamilyValidator {
 
         requireCallerIsSelfOrHead(request, existingFamily);
 
-        // Find the member in the family
-        FamilyMember memberToLeave = null;
-        int activeMembersCount = 0;
-
-        if (existingFamily.getMembers() != null) {
-            for (FamilyMember m : existingFamily.getMembers()) {
-                if (Boolean.TRUE.equals(m.getActive())) {
-                    activeMembersCount++;
-                    if (request.getMemberUserUuid().equals(m.getUserUuid())) {
-                        memberToLeave = m;
-                    }
-                }
-            }
-        }
-
-        if (memberToLeave == null) {
+        ActiveMemberLookup lookup = findActiveMemberToLeave(existingFamily, request.getMemberUserUuid());
+        if (lookup.member() == null) {
             throw new CustomException(FamilyConstants.ERROR_MEMBER_NOT_FOUND,
                     "Member " + request.getMemberUserUuid() + " is not an active member of family " + existingFamily.getFamilyId());
         }
 
-        rejectHeadLeavingWithRemainingMembers(memberToLeave, request, existingFamily, activeMembersCount);
+        rejectHeadLeavingWithRemainingMembers(lookup.member(), request, existingFamily, lookup.activeCount());
 
         log.info("[UPYOG-LEAVE-FAMILY-VALIDATOR] Successfully validated leave request for member: {}", request.getMemberUserUuid());
     }
@@ -126,6 +112,27 @@ public class LeaveFamilyValidator {
             throw new CustomException(FamilyConstants.ERROR_UNAUTHORIZED_ACCESS,
                     "Only the member themselves or the Head of Family is authorized to leave/exit the family unit.");
         }
+    }
+
+    private ActiveMemberLookup findActiveMemberToLeave(Family existingFamily, String memberUserUuid) {
+        int activeMembersCount = 0;
+        FamilyMember memberToLeave = null;
+        if (existingFamily.getMembers() == null) {
+            return new ActiveMemberLookup(null, 0);
+        }
+        for (FamilyMember member : existingFamily.getMembers()) {
+            if (!Boolean.TRUE.equals(member.getActive())) {
+                continue;
+            }
+            activeMembersCount++;
+            if (memberUserUuid.equals(member.getUserUuid())) {
+                memberToLeave = member;
+            }
+        }
+        return new ActiveMemberLookup(memberToLeave, activeMembersCount);
+    }
+
+    private record ActiveMemberLookup(FamilyMember member, int activeCount) {
     }
 
     private void rejectHeadLeavingWithRemainingMembers(FamilyMember memberToLeave, LeaveFamilyRequest request,

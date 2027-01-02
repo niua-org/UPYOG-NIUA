@@ -341,33 +341,7 @@ public class FamilyServiceImpl implements FamilyService {
         String userUuid = resolveActorUuid(requestInfo);
         Long now = System.currentTimeMillis();
 
-        // 1. Separate splitting members out of parent family
-        List<FamilyMember> splittingMembers = new ArrayList<>();
-        for (FamilyMember member : parentFamily.getMembers()) {
-            if (request.getSplittingMemberUserUuids().contains(member.getUserUuid())) {
-                member.setActive(false);
-                member.setEffectiveTo(now);
-                if (member.getAuditDetails() == null) {
-                    member.setAuditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build());
-                }
-                member.getAuditDetails().setLastModifiedBy(userUuid);
-                member.getAuditDetails().setLastModifiedTime(now);
-
-                FamilyMember newUnitMember = FamilyMember.builder()
-                        .userUuid(member.getUserUuid())
-                        .tenantId(request.getTenantId())
-                        .relationshipWithHead(member.getUserUuid().equals(request.getNewFamilyHeadUserUuid())
-                                ? FamilyConstants.RELATIONSHIP_SELF
-                                : member.getRelationshipWithHead())
-                        .isHead(member.getUserUuid().equals(request.getNewFamilyHeadUserUuid()))
-                        .isVerified(member.getIsVerified())
-                        .active(true)
-                        .effectiveFrom(now)
-                        .additionalDetails(member.getAdditionalDetails())
-                        .build();
-                splittingMembers.add(newUnitMember);
-            }
-        }
+        List<FamilyMember> splittingMembers = deactivateAndCopySplittingMembers(request, parentFamily, userUuid, now);
 
         // Update parent family via Kafka persister
         parentFamily.getAuditDetails().setLastModifiedBy(userUuid);
@@ -446,34 +420,7 @@ public class FamilyServiceImpl implements FamilyService {
         String userUuid = resolveActorUuid(requestInfo);
         Long now = System.currentTimeMillis();
 
-        // 1. Move members of merging family into surviving family
-        for (FamilyMember member : mergingFamily.getMembers()) {
-            if (Boolean.TRUE.equals(member.getActive())) {
-                member.setActive(false);
-                member.setEffectiveTo(now);
-                if (member.getAuditDetails() == null) {
-                    member.setAuditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build());
-                }
-                member.getAuditDetails().setLastModifiedBy(userUuid);
-                member.getAuditDetails().setLastModifiedTime(now);
-
-                FamilyMember transferredMember = FamilyMember.builder()
-                        .id(UUID.randomUUID().toString())
-                        .memberId(member.getMemberId())
-                        .userUuid(member.getUserUuid())
-                        .tenantId(request.getTenantId())
-                        .relationshipWithHead(member.getUserUuid().equals(request.getCommonHeadUserUuid())
-                                ? FamilyConstants.RELATIONSHIP_SELF
-                                : member.getRelationshipWithHead())
-                        .isHead(member.getUserUuid().equals(request.getCommonHeadUserUuid()))
-                        .isVerified(member.getIsVerified())
-                        .active(true)
-                        .effectiveFrom(now)
-                        .additionalDetails(member.getAdditionalDetails())
-                        .build();
-                survivingFamily.getMembers().add(transferredMember);
-            }
-        }
+        transferActiveMembersToSurvivor(request, mergingFamily, survivingFamily, userUuid, now);
 
         // Deactivate merging family via Kafka persister
         mergingFamily.setStatus(FamilyStatus.MERGED);
@@ -509,6 +456,72 @@ public class FamilyServiceImpl implements FamilyService {
 
         enrichCitizenDemographics(Collections.singletonList(survivingFamily), requestInfo);
         return survivingFamily;
+    }
+
+    private List<FamilyMember> deactivateAndCopySplittingMembers(FamilySplitRequest request, Family parentFamily,
+                                                                 String userUuid, Long now) {
+        List<FamilyMember> splittingMembers = new ArrayList<>();
+        for (FamilyMember member : parentFamily.getMembers()) {
+            if (!request.getSplittingMemberUserUuids().contains(member.getUserUuid())) {
+                continue;
+            }
+            deactivateMember(member, userUuid, now);
+            splittingMembers.add(copyMemberToNewUnit(member, request.getTenantId(),
+                    request.getNewFamilyHeadUserUuid(), now));
+        }
+        return splittingMembers;
+    }
+
+    private void transferActiveMembersToSurvivor(FamilyMergeRequest request, Family mergingFamily,
+                                                 Family survivingFamily, String userUuid, Long now) {
+        for (FamilyMember member : mergingFamily.getMembers()) {
+            if (!Boolean.TRUE.equals(member.getActive())) {
+                continue;
+            }
+            deactivateMember(member, userUuid, now);
+            survivingFamily.getMembers().add(copyMemberForMerge(member, request.getTenantId(),
+                    request.getCommonHeadUserUuid(), now));
+        }
+    }
+
+    private void deactivateMember(FamilyMember member, String userUuid, Long now) {
+        member.setActive(false);
+        member.setEffectiveTo(now);
+        if (member.getAuditDetails() == null) {
+            member.setAuditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build());
+        }
+        member.getAuditDetails().setLastModifiedBy(userUuid);
+        member.getAuditDetails().setLastModifiedTime(now);
+    }
+
+    private FamilyMember copyMemberToNewUnit(FamilyMember member, String tenantId, String newHeadUuid, Long now) {
+        boolean isNewHead = member.getUserUuid().equals(newHeadUuid);
+        return FamilyMember.builder()
+                .userUuid(member.getUserUuid())
+                .tenantId(tenantId)
+                .relationshipWithHead(isNewHead ? FamilyConstants.RELATIONSHIP_SELF : member.getRelationshipWithHead())
+                .isHead(isNewHead)
+                .isVerified(member.getIsVerified())
+                .active(true)
+                .effectiveFrom(now)
+                .additionalDetails(member.getAdditionalDetails())
+                .build();
+    }
+
+    private FamilyMember copyMemberForMerge(FamilyMember member, String tenantId, String commonHeadUuid, Long now) {
+        boolean isCommonHead = member.getUserUuid().equals(commonHeadUuid);
+        return FamilyMember.builder()
+                .id(UUID.randomUUID().toString())
+                .memberId(member.getMemberId())
+                .userUuid(member.getUserUuid())
+                .tenantId(tenantId)
+                .relationshipWithHead(isCommonHead ? FamilyConstants.RELATIONSHIP_SELF : member.getRelationshipWithHead())
+                .isHead(isCommonHead)
+                .isVerified(member.getIsVerified())
+                .active(true)
+                .effectiveFrom(now)
+                .additionalDetails(member.getAdditionalDetails())
+                .build();
     }
 
     private String resolveActorUuid(RequestInfo requestInfo) {
