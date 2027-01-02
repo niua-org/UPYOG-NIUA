@@ -19,6 +19,8 @@
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <lombok.version>1.18.34</lombok.version>
+  <!-- See sonar-coverage-tests: default false so Sonar CI (package -DskipTests) still runs JaCoCo; Docker/image builds pass -Degov.idgen.skipTests=true to opt out. -->
+    <egov.idgen.skipTests>false</egov.idgen.skipTests>
     <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
   </properties>
   <dependencies>
@@ -130,6 +132,9 @@
             <goals>
               <goal>report</goal>
             </goals>
+            <configuration>
+              <skip>${egov.idgen.skipTests}</skip>
+            </configuration>
           </execution>
           <execution>
             <id>check</id>
@@ -166,7 +171,7 @@
           <forkCount>1</forkCount>
         </configuration>
         <executions>
-          <!-- Sonar workflow on master still uses package -DskipTests; run tests once for JaCoCo. -->
+          <!-- Uses egov.idgen.skipTests (not skipTests) so -DskipTests alone does not skip this run; set -Degov.idgen.skipTests=true to opt out. -->
           <execution>
             <id>sonar-coverage-tests</id>
             <phase>prepare-package</phase>
@@ -174,8 +179,7 @@
               <goal>test</goal>
             </goals>
             <configuration>
-              <skipTests>false</skipTests>
-              <skip>false</skip>
+              <skipTests>${egov.idgen.skipTests}</skipTests>
             </configuration>
           </execution>
         </executions>
