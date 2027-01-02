@@ -64,16 +64,13 @@ class ConfigServiceImplAdditionalTest {
 
     @Test
     void create_invalidAction_throws() {
-        Config config = formConfig("pg");
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(config, info, "SUBMIT"))
+        assertThatThrownBy(() -> service.create(formConfig("pg"), requestInfo(), "SUBMIT"))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void create_nullConfig_throws() {
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(null, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(null, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -81,8 +78,7 @@ class ConfigServiceImplAdditionalTest {
     void create_themeWithoutThemeType_throws() {
         Config config = Config.builder().tenantId("pg").configType("THEME").build();
         when(configRepository.existsConfig(any(), any(), any(), any())).thenReturn(true);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(config, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(config, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -95,8 +91,7 @@ class ConfigServiceImplAdditionalTest {
                 .themeName("System Default")
                 .build();
         when(configRepository.existsConfig("pg", "THEME", "PROD", "LOGIN")).thenReturn(true);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(config, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(config, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("reserved");
     }
@@ -105,8 +100,7 @@ class ConfigServiceImplAdditionalTest {
     void create_pendingExists_throws() {
         Config config = formConfig("pg");
         when(configRepository.existsPendingConfig(config)).thenReturn(true);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(config, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(config, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -121,9 +115,7 @@ class ConfigServiceImplAdditionalTest {
 
     @Test
     void update_blankIdDraft_throws() {
-        Config config = formConfig("pg");
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.update(config, info, "DRAFT"))
+        assertThatThrownBy(() -> service.update(formConfig("pg"), requestInfo(), "DRAFT"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -147,8 +139,7 @@ class ConfigServiceImplAdditionalTest {
                 .configType("THEME")
                 .build();
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.update(request, info, "DRAFT"))
+        assertThatThrownBy(() -> service.update(request, requestInfo(), "DRAFT"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -164,35 +155,35 @@ class ConfigServiceImplAdditionalTest {
                 .build();
         Config request = Config.builder().id(ID).tenantId("pg").configType("THEME").build();
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.update(request, info, "DRAFT"))
+        assertThatThrownBy(() -> service.update(request, requestInfo(), "DRAFT"))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void findStored_invalidUuid_throws() {
-        Config config = Config.builder().id("not-uuid").tenantId("pg").build();
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(config, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id("not-uuid").tenantId("pg").build(),
+                "APPROVE",
+                requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void findStored_notFound_throws() {
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(null);
-        Config config = Config.builder().id(ID).tenantId("pg").build();
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(config, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("pg").build(),
+                "APPROVE",
+                requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void updateWorkflowStatus_missingIdOrTenant_throws() {
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(null, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(null, "APPROVE", requestInfo()))
                 .isInstanceOf(CustomException.class);
-        Config missingId = Config.builder().tenantId("pg").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(missingId, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().tenantId("pg").build(), "APPROVE", requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -239,9 +230,8 @@ class ConfigServiceImplAdditionalTest {
     void updateWorkflowStatus_invalidAction_throws() {
         Config stored = pendingTheme(ID);
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
-        Config config = Config.builder().id(ID).tenantId("pg").build();
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(config, "HOLD", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("pg").build(), "HOLD", requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -285,9 +275,10 @@ class ConfigServiceImplAdditionalTest {
         Config stored = pendingTheme(ID);
         stored.setStatus("DEPLOYED");
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
-        Config config = Config.builder().id(ID).tenantId("pg").build();
-        RequestInfo admin = adminRequestInfo();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(config, "DEACTIVATE", admin))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("pg").build(),
+                "DEACTIVATE",
+                adminRequestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -296,9 +287,10 @@ class ConfigServiceImplAdditionalTest {
         Config stored = pendingTheme(ID);
         stored.setStatus("PENDING");
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
-        Config config = Config.builder().id(ID).tenantId("pg").build();
-        RequestInfo admin = adminRequestInfo();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(config, "SET_DEFAULT", admin))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("pg").build(),
+                "SET_DEFAULT",
+                adminRequestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -317,21 +309,19 @@ class ConfigServiceImplAdditionalTest {
 
     @Test
     void search_nullCriteria_throws() {
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.search(null, info))
+        assertThatThrownBy(() -> service.search(null, requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void search_invalidPaging_throws() {
-        RequestInfo info = requestInfo();
         ConfigCriteria badOffset = ConfigCriteria.builder()
                 .tenantId("pg")
                 .configType("FORM")
                 .offset(-1)
                 .limit(10)
                 .build();
-        assertThatThrownBy(() -> service.search(badOffset, info))
+        assertThatThrownBy(() -> service.search(badOffset, requestInfo()))
                 .isInstanceOf(CustomException.class);
 
         ConfigCriteria badLimit = ConfigCriteria.builder()
@@ -340,7 +330,7 @@ class ConfigServiceImplAdditionalTest {
                 .offset(0)
                 .limit(501)
                 .build();
-        assertThatThrownBy(() -> service.search(badLimit, info))
+        assertThatThrownBy(() -> service.search(badLimit, requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -353,8 +343,7 @@ class ConfigServiceImplAdditionalTest {
                 .offset(0)
                 .limit(10)
                 .build();
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.search(criteria, info))
+        assertThatThrownBy(() -> service.search(criteria, requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 

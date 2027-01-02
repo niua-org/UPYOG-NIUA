@@ -19,7 +19,7 @@ class QueryUtilTest {
 
         QueryUtil.addClauseIfRequired(query, params);
 
-        assertThat(query).hasToString("SELECT 1 WHERE ");
+        assertThat(query.toString()).isEqualTo("SELECT 1 WHERE ");
     }
 
     @Test
@@ -57,18 +57,18 @@ class QueryUtilTest {
     void preparePartialJsonStringFromFilterMap_singleFilter_returnsJsonFragment() {
         String json = QueryUtil.preparePartialJsonStringFromFilterMap(Map.of("code", "A"));
 
-        assertThat(json).contains("\"code\"").contains("A");
+        assertThat(json).contains("\"code\"");
+        assertThat(json).contains("A");
     }
 
     @Test
     void preparePartialJsonStringFromFilterMap_nestedKey_buildsNestedJson() {
         String json = QueryUtil.preparePartialJsonStringFromFilterMap(Map.of("a.b.c.d", "value"));
 
-        assertThat(json)
-                .contains("\"a\"")
-                .contains("\"b\"")
-                .contains("\"c\"")
-                .contains("value");
+        assertThat(json).contains("\"a\"");
+        assertThat(json).contains("\"b\"");
+        assertThat(json).contains("\"c\"");
+        assertThat(json).contains("value");
     }
 
     @Test

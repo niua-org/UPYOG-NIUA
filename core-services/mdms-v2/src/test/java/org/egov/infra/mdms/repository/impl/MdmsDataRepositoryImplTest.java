@@ -19,6 +19,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
+import org.springframework.jdbc.core.RowMapper;
+
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -95,6 +97,10 @@ class MdmsDataRepositoryImplTest {
 
     @Test
     void getById_emptySearch_returnsNull() {
+        MdmsCriteriaV2 criteria = MdmsCriteriaV2.builder()
+                .tenantId("pg.citya")
+                .ids(Collections.singleton("id-1"))
+                .build();
         when(mdmsDataQueryBuilderV2.getMdmsDataSearchQuery(any(), any())).thenReturn("SELECT 1");
         when(jdbcTemplate.query(eq("SELECT 1"), any(PreparedStatementSetter.class), eq(mdmsDataRowMapperV2)))
                 .thenReturn(Collections.emptyList());

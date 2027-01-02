@@ -61,8 +61,7 @@ class ConfigServiceImplBranchCoverageTest {
                 .themeType("LOGIN")
                 .build();
         when(configRepository.existsConfig("pg", "THEME", "PROD", "LOGIN")).thenReturn(true);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(config, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(config, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -83,27 +82,23 @@ class ConfigServiceImplBranchCoverageTest {
 
     @Test
     void create_nullConfig_throws() {
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(null, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(null, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void create_blankTenantOrType_throws() {
-        RequestInfo info = requestInfo();
-        Config missingTenant = Config.builder().configType("FORM").build();
-        assertThatThrownBy(() -> service.create(missingTenant, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(
+                Config.builder().configType("FORM").build(), requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
-        Config missingType = Config.builder().tenantId("pg").build();
-        assertThatThrownBy(() -> service.create(missingType, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(
+                Config.builder().tenantId("pg").build(), requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void create_invalidAction_throws() {
-        Config config = formConfig();
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(config, info, "HOLD"))
+        assertThatThrownBy(() -> service.create(formConfig(), requestInfo(), "HOLD"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -113,8 +108,7 @@ class ConfigServiceImplBranchCoverageTest {
                 .tenantId("pg")
                 .configType("THEME")
                 .build();
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.create(config, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.create(config, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -164,44 +158,40 @@ class ConfigServiceImplBranchCoverageTest {
         Config request = Config.builder().id(ID).tenantId("pg").configType("FORM").build();
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
         when(configRepository.existsPendingConfig(any())).thenReturn(true);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.update(request, info, "PUBLISH"))
+        assertThatThrownBy(() -> service.update(request, requestInfo(), "PUBLISH"))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void updateWorkflowStatus_blankTenantOrNullAction_throws() {
-        RequestInfo info = requestInfo();
-        Config blankTenant = Config.builder().id(ID).tenantId("").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(blankTenant, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("").build(), "APPROVE", requestInfo()))
                 .isInstanceOf(CustomException.class);
 
         Config stored = pendingTheme();
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
-        Config workflowConfig = Config.builder().id(ID).tenantId("pg").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(workflowConfig, null, info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("pg").build(), null, requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void findStoredConfig_blankIdOrTenant_throws() {
-        RequestInfo info = requestInfo();
-        Config blankId = Config.builder().id("").tenantId("pg").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(blankId, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id("").tenantId("pg").build(), "APPROVE", requestInfo()))
                 .isInstanceOf(CustomException.class);
-        Config blankTenant = Config.builder().id(ID).tenantId("").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(blankTenant, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("").build(), "APPROVE", requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
     @Test
     void search_blankTenantOrType_throws() {
-        RequestInfo info = requestInfo();
-        ConfigCriteria missingTenant = ConfigCriteria.builder().configType("FORM").offset(0).limit(1).build();
-        assertThatThrownBy(() -> service.search(missingTenant, info))
+        assertThatThrownBy(() -> service.search(
+                ConfigCriteria.builder().configType("FORM").offset(0).limit(1).build(), requestInfo()))
                 .isInstanceOf(CustomException.class);
-        ConfigCriteria missingType = ConfigCriteria.builder().tenantId("pg").offset(0).limit(1).build();
-        assertThatThrownBy(() -> service.search(missingType, info))
+        assertThatThrownBy(() -> service.search(
+                ConfigCriteria.builder().tenantId("pg").offset(0).limit(1).build(), requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -213,8 +203,7 @@ class ConfigServiceImplBranchCoverageTest {
                 .offset(0)
                 .limit(0)
                 .build();
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.search(criteria, info))
+        assertThatThrownBy(() -> service.search(criteria, requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -254,12 +243,11 @@ class ConfigServiceImplBranchCoverageTest {
 
     @Test
     void updateWorkflowStatus_whitespaceIdOrTenant_throws() {
-        RequestInfo info = requestInfo();
-        Config whitespaceId = Config.builder().id("   ").tenantId("pg").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(whitespaceId, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id("   ").tenantId("pg").build(), "APPROVE", requestInfo()))
                 .isInstanceOf(CustomException.class);
-        Config whitespaceTenant = Config.builder().id(ID).tenantId("   ").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(whitespaceTenant, "APPROVE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("   ").build(), "APPROVE", requestInfo()))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -345,8 +333,7 @@ class ConfigServiceImplBranchCoverageTest {
         Config stored = draftForm();
         Config request = Config.builder().id(ID).tenantId("   ").configType("FORM").build();
         when(configRepository.findByIdAndTenantId(ID, "pg")).thenReturn(stored);
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.update(request, info, "DRAFT"))
+        assertThatThrownBy(() -> service.update(request, requestInfo(), "DRAFT"))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -405,8 +392,8 @@ class ConfigServiceImplBranchCoverageTest {
                         .roles(List.of(Role.builder().code(null).build()))
                         .build())
                 .build();
-        Config workflowConfig = Config.builder().id(ID).tenantId("pg").build();
-        assertThatThrownBy(() -> service.updateWorkflowStatus(workflowConfig, "ACTIVATE", info))
+        assertThatThrownBy(() -> service.updateWorkflowStatus(
+                Config.builder().id(ID).tenantId("pg").build(), "ACTIVATE", info))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -428,8 +415,7 @@ class ConfigServiceImplBranchCoverageTest {
     }
 
     private void assertMismatch(Config request) {
-        RequestInfo info = requestInfo();
-        assertThatThrownBy(() -> service.update(request, info, "DRAFT"))
+        assertThatThrownBy(() -> service.update(request, requestInfo(), "DRAFT"))
                 .isInstanceOf(CustomException.class);
     }
 

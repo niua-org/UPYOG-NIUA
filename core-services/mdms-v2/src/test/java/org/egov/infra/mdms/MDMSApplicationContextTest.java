@@ -1,12 +1,8 @@
 package org.egov.infra.mdms;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.TestPropertySource;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Ensures the Spring context starts with constructor-injected beans and without
@@ -19,11 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class MDMSApplicationContextTest {
 
-    @Autowired
-    private ApplicationContext applicationContext;
-
     @Test
     void applicationContextStarts() {
-        assertThat(applicationContext).isNotNull();
+        // Context load is the assertion; failures surface missing constructors or bad beans.
     }
 }
