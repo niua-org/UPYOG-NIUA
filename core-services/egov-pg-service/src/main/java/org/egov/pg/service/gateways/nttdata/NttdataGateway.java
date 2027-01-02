@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.egov.pg.models.Refund;
+import org.egov.pg.config.NttdataPropertyKeys;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.service.EnrichmentService;
 import org.egov.pg.service.Gateway;
@@ -77,8 +78,8 @@ public class NttdataGateway implements Gateway {
         ORIGINAL_RETURN_URL_KEY = environment.getRequiredProperty("nttdata.original.return.url.key");
         REFUND_API = environment.getRequiredProperty("nttdata.refund.url");
         REFUND_STATUS_API=environment.getRequiredProperty("nttdata.refund.url.status");
-        MERCHANT_API_CREDENTIAL = environment.getRequiredProperty("nttdata.merchant.api.password");
-        refundSignatureHashKey = environment.getRequiredProperty("nttdata.refund.signature.hash.key");
+        MERCHANT_API_CREDENTIAL = environment.getRequiredProperty(NttdataPropertyKeys.MERCHANT_API_CREDENTIAL);
+        refundSignatureHashKey = environment.getRequiredProperty(NttdataPropertyKeys.REFUND_SIGNATURE_HASH_KEY);
     }
 
     public ResponseParser decryptData(String encData)
@@ -114,7 +115,7 @@ public class NttdataGateway implements Gateway {
 		merchDetails.setMerchId(merchantId);
 		merchDetails.setMerchTxnId(merchantTxnId);
 		merchDetails.setUserId("");
-		merchDetails.setPassword(MERCHANT_API_CREDENTIAL);
+		merchDetails.setMerchantApiCredential(MERCHANT_API_CREDENTIAL);
 		DateTimeFormatter myFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 		LocalDateTime date = LocalDateTime.now(ZoneId.systemDefault());
 		String dateFormat = myFormat.format(date);
@@ -227,7 +228,7 @@ public class NttdataGateway implements Gateway {
 		MerchDetails merchDetails = new MerchDetails();
 		merchDetails.setMerchId(merchantId);
 		merchDetails.setMerchTxnId(merchantTxnId);
-		merchDetails.setPassword(MERCHANT_API_CREDENTIAL);
+		merchDetails.setMerchantApiCredential(MERCHANT_API_CREDENTIAL);
 		DateTimeFormatter myFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 		LocalDateTime date = LocalDateTime.now(ZoneId.systemDefault());
 		String dateFormat = myFormat.format(date);

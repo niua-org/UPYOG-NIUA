@@ -58,7 +58,7 @@ public class EnrichmentServiceTest {
     public void setUp() {
         objectMapper = new ObjectMapper();
         Environment environment = mock(Environment.class);
-        when(environment.getRequiredProperty("nttdata.merchant.api.password")).thenReturn("Test@123");
+        when(environment.getRequiredProperty("nttdata.merchant.api.credential")).thenReturn("uat-merchant-credential");
         when(environment.getRequiredProperty("nttdata.refund.signature.hash.key")).thenReturn("KEY123657234");
         enrichmentService = new EnrichmentService(idGenService, bankAccountRepository, objectMapper, userService,
                 transactionRepository, environment);

@@ -16,7 +16,7 @@ All findings that apply to code present on `niua-dev-3.0` were addressed via ref
 | S115 / S116 | `AtomEncryption`, `AuthEncryption`, `Hex` | NTTDATA/Atom protocol helper identifiers. |
 | S115 | `NotificationUtil` (`localizationFetchFailed`) | Log message field; not an enum-style constant name. |
 | Weak cipher / static IV (S5542, S3329, etc.) | `AtomEncryption`, `AuthEncryption` | NTTDATA/Atom payment spec requires **AES/CBC/PKCS5Padding** with provider-defined IV handling. Marked `// NOSONAR` with protocol justification. |
-| NTT merchant API credential | `application.properties` → `nttdata.merchant.api.password`; env `NTTDATA_MERCHANT_API_PASSWORD` | UAT/default in config, not Java literals (`EnrichmentService`, `NttdataGateway`). **Rotate** per environment via env override. |
+| NTT merchant API credential | `application.properties` → `nttdata.merchant.api.credential`; env `NTTDATA_MERCHANT_API_PASSWORD` | Loaded via `NttdataPropertyKeys`, not Java literals (`EnrichmentService`, `NttdataGateway`). **Rotate** per environment via env override. |
 | Atom refund signature key | `application.properties` → `nttdata.refund.signature.hash.key`; env `NTTDATA_REFUND_SIGNATURE_HASH_KEY` | Externalized for Sonar S2068; rotate in production via env. |
 
 ## Not applicable on `niua-dev-3.0` at export time

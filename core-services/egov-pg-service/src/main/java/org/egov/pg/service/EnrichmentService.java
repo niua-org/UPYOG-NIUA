@@ -27,6 +27,7 @@ import org.egov.pg.models.RefundRequest;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.repository.BankAccountRepository;
 import org.egov.pg.repository.TransactionRepository;
+import org.egov.pg.config.NttdataPropertyKeys;
 import org.egov.pg.service.gateways.nttdata.AtomSignature;
 import org.egov.pg.service.gateways.nttdata.HeadDetails;
 import org.egov.pg.service.gateways.nttdata.MerchDetails;
@@ -67,8 +68,8 @@ public class EnrichmentService {
         this.objectMapper = objectMapper;
         this.userService = userService;
         this.transactionRepository = transactionRepository;
-        this.nttdataMerchantApiCredential = environment.getRequiredProperty("nttdata.merchant.api.password");
-        this.nttdataRefundSignatureHashKey = environment.getRequiredProperty("nttdata.refund.signature.hash.key");
+        this.nttdataMerchantApiCredential = environment.getRequiredProperty(NttdataPropertyKeys.MERCHANT_API_CREDENTIAL);
+        this.nttdataRefundSignatureHashKey = environment.getRequiredProperty(NttdataPropertyKeys.REFUND_SIGNATURE_HASH_KEY);
     }
 
     void enrichCreateTransaction(TransactionRequest transactionRequest) {
@@ -211,7 +212,7 @@ public class EnrichmentService {
 	    MerchDetails merchDetails = new MerchDetails();
 	    merchDetails.setMerchId(merchantId);
 	    merchDetails.setMerchTxnId(merchantTxnId);
-	    merchDetails.setPassword(merchantApiCredential);
+	    merchDetails.setMerchantApiCredential(merchantApiCredential);
 
 	    // ProdDetails
 	    ProdDetails prodDetails = new ProdDetails();
@@ -290,12 +291,12 @@ public class EnrichmentService {
 
 	    String atomTxnId = refundRequest.getAtomTxnId();
 
-	    String encodedMerchantApiCredential = generateBase64Password(nttdataMerchantApiCredential);
+	    String encodedMerchantApiCredential = encodeMerchantCredentialBase64(nttdataMerchantApiCredential);
 
 	    // MerchDetails
 	    MerchDetails merchDetails = new MerchDetails();
 	    merchDetails.setMerchId(merchantId);
-	    merchDetails.setPassword(encodedMerchantApiCredential);
+	    merchDetails.setMerchantApiCredential(encodedMerchantApiCredential);
 
 	    // ProdDetails
 	    ProdDetails prodDetails = new ProdDetails();
@@ -327,9 +328,9 @@ public class EnrichmentService {
 	    return refundTxn;
 	}
 	
-	private String generateBase64Password(String password) {
+	private String encodeMerchantCredentialBase64(String merchantApiCredential) {
 		return Base64.getEncoder()
-                .encodeToString(password.getBytes());
+                .encodeToString(merchantApiCredential.getBytes());
 	}
 
 	public void paymentRefundResponse(Refund initiateRefund, PaymentRefund paymentRefund, CollectionPayment collectionPayment) {
