@@ -97,8 +97,8 @@ class ModelLombokEqualsCoverageTest {
         T left = factory.get();
         T right = factory.get();
         assertThat(left).isEqualTo(right);
-        assertThat(left).hasSameHashCodeAs(right);
-        assertThat(left).isNotNull();
+        assertThat(left.hashCode()).isEqualTo(right.hashCode());
+        assertThat(left).isNotEqualTo(null);
         assertThat(left).isNotEqualTo("other-type");
 
         for (Field field : type.getDeclaredFields()) {
@@ -144,7 +144,7 @@ class ModelLombokEqualsCoverageTest {
             field.set(allNullAgain, null);
         }
         assertThat(allNull).isEqualTo(allNullAgain);
-        assertThat(allNull).hasSameHashCodeAs(allNullAgain);
+        assertThat(allNull.hashCode()).isEqualTo(allNullAgain.hashCode());
     }
 
     private static Object readField(Field field, Object target) throws IllegalAccessException {

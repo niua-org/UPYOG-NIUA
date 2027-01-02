@@ -29,9 +29,8 @@ class MdmsDataQueryBuilderTest {
 
         String sql = queryBuilder.getMdmsDataSearchQuery(criteria, params);
 
-        assertThat(sql)
-                .contains("data.tenantid LIKE ?")
-                .contains("data.isactive = ?");
+        assertThat(sql).contains("data.tenantid LIKE ?");
+        assertThat(sql).contains("data.isactive = ?");
         assertThat(params).contains("pg.citya%", true);
     }
 
@@ -47,11 +46,10 @@ class MdmsDataQueryBuilderTest {
 
         String sql = queryBuilder.getMdmsDataSearchQuery(criteria, params);
 
-        assertThat(sql)
-                .contains("data.id IN")
-                .contains("data.uniqueidentifier = ?")
-                .contains("data.schemacode IN")
-                .contains("order by data.createdtime desc");
+        assertThat(sql).contains("data.id IN");
+        assertThat(sql).contains("data.uniqueidentifier = ?");
+        assertThat(sql).contains("data.schemacode IN");
+        assertThat(sql).contains("order by data.createdtime desc");
         assertThat(params).contains("pg%", "id-1", "uid-1", "common.StateInfo");
     }
 }

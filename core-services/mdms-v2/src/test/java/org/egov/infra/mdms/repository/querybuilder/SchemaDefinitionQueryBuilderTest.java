@@ -44,9 +44,8 @@ class SchemaDefinitionQueryBuilderTest {
 
         String sql = queryBuilder.getSchemaSearchQuery(criteria, params);
 
-        assertThat(sql)
-                .contains("schema.tenantid = ?")
-                .contains("schema.code IN");
+        assertThat(sql).contains("schema.tenantid = ?");
+        assertThat(sql).contains("schema.code IN");
         assertThat(params).contains("pg", "common.StateInfo", 0, 50);
     }
 
@@ -73,9 +72,8 @@ class SchemaDefinitionQueryBuilderTest {
 
         String sql = queryBuilder.getSchemaSearchQuery(criteria, params);
 
-        assertThat(sql)
-                .contains("DISTINCT ON")
-                .contains("tenantid = ?");
+        assertThat(sql).contains("DISTINCT ON");
+        assertThat(sql).contains("tenantid = ?");
         assertThat(params).contains("pg", 0, 50);
     }
 
