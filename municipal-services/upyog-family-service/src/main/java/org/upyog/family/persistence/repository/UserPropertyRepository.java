@@ -238,22 +238,6 @@ public class UserPropertyRepository {
     }
 
     /**
-     * Serializes an arbitrary object to a JSON string representation for JSONB column storage.
-     *
-     * @param obj object to serialize
-     * @return JSON string or null if object is null or serialization fails
-     */
-    private String serializeJson(Object obj) {
-        if (obj == null) return null;
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (Exception e) {
-            log.warn("[USER-PROP-REPO] Failed to serialize additionalDetails: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
      * Looks up existing property owner user_uuid to enforce ownership boundary.
      *
      * @param propertyId property primary key ID

@@ -231,58 +231,49 @@ public class IncomeRequest {
             target.setTenantId(effectiveTenantId);
         }
 
+        applyIncomeFieldOverrides(target);
+        return target;
+    }
+
+    private void applyIncomeFieldOverrides(UserIncome target) {
         if (StringUtils.isNotBlank(this.sourceOfIncome)) {
             target.setSourceOfIncome(this.sourceOfIncome.trim());
         }
-
         if (this.hasPanCard != null) {
             target.setHasPanCard(this.hasPanCard);
         }
-
         if (this.annualIncome != null) {
             target.setAnnualIncome(this.annualIncome);
         }
-
         if (StringUtils.isNotBlank(this.identifierType)) {
             target.setIdentifierType(this.identifierType.trim().toUpperCase());
         }
-
         if (StringUtils.isNotBlank(this.identifierValue)) {
             target.setIdentifierValue(this.identifierValue.trim().toUpperCase());
         }
-
         if (this.isVerified != null) {
             target.setIsVerified(this.isVerified);
         }
-
         if (StringUtils.isNotBlank(this.verificationSource)) {
             target.setVerificationSource(this.verificationSource.trim());
         }
-
         if (this.verificationDate != null) {
             target.setVerificationDate(this.verificationDate);
         }
-
         if (this.otpVerified != null) {
             target.setOtpVerified(this.otpVerified);
         }
-
         if (this.salaryProofDocument != null) {
             target.setSalaryProofDocument(this.salaryProofDocument);
         }
-
         if (this.taxProofDocument != null) {
             target.setTaxProofDocument(this.taxProofDocument);
         }
-
         if (StringUtils.isNotBlank(this.status)) {
             target.setStatus(this.status.trim().toUpperCase());
         }
-
         if (this.additionalDetails != null) {
             target.setAdditionalDetails(this.additionalDetails);
         }
-
-        return target;
     }
 }

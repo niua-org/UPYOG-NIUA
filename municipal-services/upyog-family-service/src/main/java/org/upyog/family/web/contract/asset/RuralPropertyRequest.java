@@ -226,17 +226,21 @@ public class RuralPropertyRequest {
             target.setOwners(this.owners);
         }
 
-        RuralPropertyDetail effectiveRural = this.ruralProperty != null ? this.ruralProperty : target.getRuralPropertyDetail();
-        if (effectiveRural != null) {
-            if (StringUtils.isBlank(effectiveRural.getTenantId())) {
-                effectiveRural.setTenantId(target.getTenantId());
-            }
-            if (StringUtils.isBlank(effectiveRural.getPropertyRecordId())) {
-                effectiveRural.setPropertyRecordId(target.getId());
-            }
-            target.setRuralPropertyDetail(effectiveRural);
-        }
-
+        attachRuralDetail(target);
         return target;
+    }
+
+    private void attachRuralDetail(UserProperty target) {
+        RuralPropertyDetail effectiveRural = this.ruralProperty != null ? this.ruralProperty : target.getRuralPropertyDetail();
+        if (effectiveRural == null) {
+            return;
+        }
+        if (StringUtils.isBlank(effectiveRural.getTenantId())) {
+            effectiveRural.setTenantId(target.getTenantId());
+        }
+        if (StringUtils.isBlank(effectiveRural.getPropertyRecordId())) {
+            effectiveRural.setPropertyRecordId(target.getId());
+        }
+        target.setRuralPropertyDetail(effectiveRural);
     }
 }

@@ -250,7 +250,7 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         }
         if (StringUtils.isNotBlank(memberUuidOrAadhaar)) {
             requestBody.put(FamilyConstants.JSON_KEY_USER_UUID, memberUuidOrAadhaar);
-            if (memberUuidOrAadhaar.matches("^[2-9]{1}[0-9]{11}$")) {
+            if (memberUuidOrAadhaar.matches("^[2-9]\\d{11}$")) {
                 requestBody.put(FamilyConstants.JSON_KEY_AADHAAR_NUMBER, memberUuidOrAadhaar);
             }
         }
@@ -279,19 +279,18 @@ public class RequesterDxClientImpl implements RequesterDxClient {
             Object maskedAadhaarObj = response.get(FamilyConstants.JSON_KEY_MASKED_AADHAAR);
             String responseMaskedAadhaar = maskedAadhaarObj != null ? String.valueOf(maskedAadhaarObj) : null;
             if (StringUtils.isNotBlank(memberUuidOrAadhaar) && StringUtils.isNotBlank(responseMaskedAadhaar)) {
-                if (memberUuidOrAadhaar.matches("^[2-9]{1}[0-9]{11}$")) {
+                if (memberUuidOrAadhaar.matches("^[2-9]\\d{11}$")) {
                     String expectedLast4 = memberUuidOrAadhaar.substring(8);
                     if (!responseMaskedAadhaar.endsWith(expectedLast4)) {
                         log.error("[UPYOG-DX-CLIENT] Aadhaar mismatch: Gateway returned masked Aadhaar '{}', but member Aadhaar ends with '{}'",
                                 responseMaskedAadhaar, expectedLast4);
                         return false;
                     }
-                } else if (memberUuidOrAadhaar.matches("^[0-9]{4}$")) {
-                    if (!responseMaskedAadhaar.endsWith(memberUuidOrAadhaar)) {
-                        log.error("[UPYOG-DX-CLIENT] Aadhaar 4-digit suffix mismatch: Gateway returned '{}', expected '{}'",
-                                responseMaskedAadhaar, memberUuidOrAadhaar);
-                        return false;
-                    }
+                } else if (memberUuidOrAadhaar.matches("^\\d{4}$")
+                        && !responseMaskedAadhaar.endsWith(memberUuidOrAadhaar)) {
+                    log.error("[UPYOG-DX-CLIENT] Aadhaar 4-digit suffix mismatch: Gateway returned '{}', expected '{}'",
+                            responseMaskedAadhaar, memberUuidOrAadhaar);
+                    return false;
                 }
             }
 

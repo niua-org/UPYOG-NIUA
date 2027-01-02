@@ -52,11 +52,10 @@ public final class FamilyConstants {
     // ==========================================
     public static final String RELATIONSHIP_SELF = "SELF";
     /**
-     * @deprecated In accordance with MDMS taxonomy (#356), {@code HEAD} relationship is deactivated
-     *             and {@code SELF} is used for Head of Family. Retained for backwards compatibility.
+     * Legacy HoF relationship code from payloads created before MDMS taxonomy #356.
+     * New records use {@link #RELATIONSHIP_SELF}; this value is still accepted for normalization.
      */
-    @Deprecated(since = "1.0.0", forRemoval = true)
-    public static final String RELATIONSHIP_HEAD = "HEAD";
+    public static final String LEGACY_RELATIONSHIP_HEAD = "HEAD";
     public static final String RELATIONSHIP_MEMBER = "MEMBER";
     public static final String RELATIONSHIP_SPOUSE = "SPOUSE";
     public static final String RELATIONSHIP_SON = "SON";

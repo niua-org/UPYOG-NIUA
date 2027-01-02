@@ -37,6 +37,8 @@ import java.util.Map;
 @Tag(name = "State Family Integration (UC2)", description = "Endpoints for State Wrapper ingestion, Family Found display, and JIT member provisioning")
 public class StateFamilySyncController {
 
+    private static final String JSON_TENANT_ID = "tenantId";
+
     private final StateFamilySyncService stateFamilySyncService;
     private final ResponseInfoFactory responseInfoFactory;
     private final UserClient userClient;
@@ -167,9 +169,9 @@ public class StateFamilySyncController {
         if (StringUtils.isNotBlank(stateFamilyId) && userObj instanceof Map<?, ?> rawUser) {
             Map<String, Object> userMap = new LinkedHashMap<>((Map<String, Object>) rawUser);
             String userUuid = extractString(userMap, "uuid");
-            String tenantId = StringUtils.isNotBlank(extractString(loginRequest, "tenantId"))
-                    ? extractString(loginRequest, "tenantId")
-                    : extractString(userMap, "tenantId");
+            String tenantId = StringUtils.isNotBlank(extractString(loginRequest, JSON_TENANT_ID))
+                    ? extractString(loginRequest, JSON_TENANT_ID)
+                    : extractString(userMap, JSON_TENANT_ID);
             if (StringUtils.isNotBlank(userUuid) && StringUtils.isNotBlank(tenantId)) {
                 Family family = stateFamilySyncService.jitProvisionFamilyAndMember(
                         StateFamilyJitProvisionRequest.builder()

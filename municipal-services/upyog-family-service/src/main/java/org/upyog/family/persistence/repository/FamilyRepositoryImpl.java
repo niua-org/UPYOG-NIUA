@@ -118,31 +118,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                 member.setFamilyId(family.getFamilyId());
                 member.setTenantId(family.getTenantId());
 
-                String memberDetailsJson = convertToJsonString(member.getAdditionalDetails());
-
-                jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
-                        member.getId(),
-                        member.getMemberId(),
-                        member.getFamilyId(),
-                        member.getTenantId(),
-                        member.getUserUuid(),
-                        member.getRelationshipWithHead(),
-                        Boolean.TRUE.equals(member.getIsHead()),
-                        Boolean.TRUE.equals(member.getIsVerified()),
-                        member.getActive() != null ? member.getActive() : Boolean.TRUE,
-                        member.getStatus() != null ? member.getStatus().name() : (Boolean.FALSE.equals(member.getActive()) ? FamilyConstants.STATUS_EXITED : FamilyConstants.STATUS_ACTIVE),
-                        member.getExitReason() != null ? member.getExitReason().name() : null,
-                        member.getExitDate(),
-                        member.getConsentToken(),
-                        member.getConsentDate(),
-                        member.getEffectiveFrom(),
-                        member.getEffectiveTo(),
-                        memberDetailsJson,
-                        member.getAuditDetails() != null ? member.getAuditDetails().getCreatedBy() : null,
-                        member.getAuditDetails() != null ? member.getAuditDetails().getCreatedTime() : null,
-                        member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedBy() : null,
-                        member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedTime() : null
-                );
+                insertMember(member);
             }
         }
 
@@ -183,55 +159,14 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                 String memberDetailsJson = convertToJsonString(member.getAdditionalDetails());
 
                 if (StringUtils.isNotBlank(member.getId()) && existsMember(member.getId())) {
-                    jdbcTemplate.update(FamilyQueryBuilder.UPDATE_MEMBER_SQL,
-                            member.getMemberId(),
-                            member.getUserUuid(),
-                            member.getRelationshipWithHead(),
-                            Boolean.TRUE.equals(member.getIsHead()),
-                            Boolean.TRUE.equals(member.getIsVerified()),
-                            member.getActive() != null ? member.getActive() : Boolean.TRUE,
-                            member.getStatus() != null ? member.getStatus().name() : (Boolean.FALSE.equals(member.getActive()) ? FamilyConstants.STATUS_EXITED : FamilyConstants.STATUS_ACTIVE),
-                            member.getExitReason() != null ? member.getExitReason().name() : null,
-                            member.getExitDate(),
-                            member.getConsentToken(),
-                            member.getConsentDate(),
-                            member.getEffectiveFrom(),
-                            member.getEffectiveTo(),
-                            memberDetailsJson,
-                            member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedBy() : null,
-                            member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedTime() : null,
-                            member.getId()
-                    );
+                    updateMember(member, memberDetailsJson);
                 } else {
                     if (StringUtils.isBlank(member.getId())) {
                         member.setId(UUID.randomUUID().toString());
                     }
                     member.setFamilyId(family.getFamilyId());
                     member.setTenantId(family.getTenantId());
-
-                    jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
-                            member.getId(),
-                            member.getMemberId(),
-                            member.getFamilyId(),
-                            member.getTenantId(),
-                            member.getUserUuid(),
-                            member.getRelationshipWithHead(),
-                            Boolean.TRUE.equals(member.getIsHead()),
-                            Boolean.TRUE.equals(member.getIsVerified()),
-                            member.getActive() != null ? member.getActive() : Boolean.TRUE,
-                            member.getStatus() != null ? member.getStatus().name() : (Boolean.FALSE.equals(member.getActive()) ? FamilyConstants.STATUS_EXITED : FamilyConstants.STATUS_ACTIVE),
-                            member.getExitReason() != null ? member.getExitReason().name() : null,
-                            member.getExitDate(),
-                            member.getConsentToken(),
-                            member.getConsentDate(),
-                            member.getEffectiveFrom(),
-                            member.getEffectiveTo(),
-                            memberDetailsJson,
-                            member.getAuditDetails() != null ? member.getAuditDetails().getCreatedBy() : null,
-                            member.getAuditDetails() != null ? member.getAuditDetails().getCreatedTime() : null,
-                            member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedBy() : null,
-                            member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedTime() : null
-                    );
+                    insertMember(member);
                 }
             }
         }
@@ -334,6 +269,66 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                 .build(), familyId, familyId);
     }
 
+    private void insertMember(FamilyMember member) {
+        String memberDetailsJson = convertToJsonString(member.getAdditionalDetails());
+        jdbcTemplate.update(FamilyQueryBuilder.INSERT_MEMBER_SQL,
+                member.getId(),
+                member.getMemberId(),
+                member.getFamilyId(),
+                member.getTenantId(),
+                member.getUserUuid(),
+                member.getRelationshipWithHead(),
+                Boolean.TRUE.equals(member.getIsHead()),
+                Boolean.TRUE.equals(member.getIsVerified()),
+                resolveMemberActive(member),
+                resolveMemberStatus(member),
+                member.getExitReason() != null ? member.getExitReason().name() : null,
+                member.getExitDate(),
+                member.getConsentToken(),
+                member.getConsentDate(),
+                member.getEffectiveFrom(),
+                member.getEffectiveTo(),
+                memberDetailsJson,
+                member.getAuditDetails() != null ? member.getAuditDetails().getCreatedBy() : null,
+                member.getAuditDetails() != null ? member.getAuditDetails().getCreatedTime() : null,
+                member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedBy() : null,
+                member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedTime() : null
+        );
+    }
+
+    private void updateMember(FamilyMember member, String memberDetailsJson) {
+        jdbcTemplate.update(FamilyQueryBuilder.UPDATE_MEMBER_SQL,
+                member.getMemberId(),
+                member.getUserUuid(),
+                member.getRelationshipWithHead(),
+                Boolean.TRUE.equals(member.getIsHead()),
+                Boolean.TRUE.equals(member.getIsVerified()),
+                resolveMemberActive(member),
+                resolveMemberStatus(member),
+                member.getExitReason() != null ? member.getExitReason().name() : null,
+                member.getExitDate(),
+                member.getConsentToken(),
+                member.getConsentDate(),
+                member.getEffectiveFrom(),
+                member.getEffectiveTo(),
+                memberDetailsJson,
+                member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedBy() : null,
+                member.getAuditDetails() != null ? member.getAuditDetails().getLastModifiedTime() : null,
+                member.getId()
+        );
+    }
+
+    private Boolean resolveMemberActive(FamilyMember member) {
+        return member.getActive() != null ? member.getActive() : Boolean.TRUE;
+    }
+
+    private String resolveMemberStatus(FamilyMember member) {
+        if (member.getStatus() != null) {
+            return member.getStatus().name();
+        }
+        return Boolean.FALSE.equals(member.getActive()) ? FamilyConstants.STATUS_EXITED : FamilyConstants.STATUS_ACTIVE;
+    }
+
     /**
      * Checks if a member record exists in the ug_family_member database table.
      *
@@ -380,21 +375,25 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         if (familyIds.isEmpty()) {
             return;
         }
+        hydrateAddresses(families, familyIds);
+        hydrateDocuments(families, familyIds);
+    }
 
-        // 1. Batch hydrate household addressDetails by familyId
+    private void hydrateAddresses(List<Family> families, List<String> familyIds) {
         String addrSql = queryBuilder.buildBatchInQuery(
-                FamilyQueryBuilder.SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX, familyIds.size(), "ORDER BY created_time ASC");
+                FamilyQueryBuilder.SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX, familyIds.size(), FamilyQueryBuilder.ORDER_BY_CREATED_TIME_ASC);
         try {
             List<FamilyAddressDetail> addrRows = jdbcTemplate.query(addrSql, (rs, rowNum) -> mapAddressRow(rs), familyIds.toArray());
-            if (addrRows != null && !addrRows.isEmpty()) {
-                Map<String, List<FamilyAddressDetail>> byFamily = addrRows.stream()
-                        .filter(a -> StringUtils.isNotBlank(a.getFamilyId()))
-                        .collect(Collectors.groupingBy(FamilyAddressDetail::getFamilyId));
-                for (Family f : families) {
-                    List<FamilyAddressDetail> list = byFamily.get(f.getFamilyId());
-                    if (list != null) {
-                        f.setAddressDetails(list);
-                    }
+            if (addrRows == null || addrRows.isEmpty()) {
+                return;
+            }
+            Map<String, List<FamilyAddressDetail>> byFamily = addrRows.stream()
+                    .filter(a -> StringUtils.isNotBlank(a.getFamilyId()))
+                    .collect(Collectors.groupingBy(FamilyAddressDetail::getFamilyId));
+            for (Family f : families) {
+                List<FamilyAddressDetail> list = byFamily.get(f.getFamilyId());
+                if (list != null) {
+                    f.setAddressDetails(list);
                 }
             }
         } catch (DataAccessException ex) {
@@ -402,8 +401,9 @@ public class FamilyRepositoryImpl implements FamilyRepository {
             throw new CustomException(FamilyConstants.ERROR_DB_FETCH_FAILED,
                     "Failed to fetch family address details: " + ex.getMessage());
         }
+    }
 
-        // 2. Single batch hydrate ug_family_document for both families (familyId) and members (memberId)
+    private void hydrateDocuments(List<Family> families, List<String> familyIds) {
         Set<String> ownerIds = new LinkedHashSet<>(familyIds);
         for (Family f : families) {
             if (f.getMembers() != null) {
@@ -414,48 +414,71 @@ public class FamilyRepositoryImpl implements FamilyRepository {
             }
         }
         String docSql = queryBuilder.buildBatchInQuery(
-                FamilyQueryBuilder.SELECT_DOCS_BY_OWNER_IDS_PREFIX, ownerIds.size(), "ORDER BY created_time ASC");
+                FamilyQueryBuilder.SELECT_DOCS_BY_OWNER_IDS_PREFIX, ownerIds.size(), FamilyQueryBuilder.ORDER_BY_CREATED_TIME_ASC);
         try {
             List<FamilyDocument> docRows = jdbcTemplate.query(docSql, (rs, rowNum) -> mapDocumentRow(rs), ownerIds.toArray());
             if (docRows == null || docRows.isEmpty()) {
                 return;
             }
-            Map<String, List<FamilyDocument>> familyDocsMap = new HashMap<>();
-            Map<String, List<FamilyDocument>> memberDocsMap = new HashMap<>();
-            for (FamilyDocument d : docRows) {
-                if (FamilyConstants.DOC_OWNER_FAMILY.equalsIgnoreCase(d.getOwnerType())) {
-                    familyDocsMap.computeIfAbsent(d.getOwnerId(), k -> new ArrayList<>()).add(d);
-                } else if (StringUtils.isNotBlank(d.getOwnerId())) {
-                    memberDocsMap.computeIfAbsent(d.getOwnerId(), k -> new ArrayList<>()).add(d);
-                }
-            }
-            for (Family f : families) {
-                List<FamilyDocument> fDocs = familyDocsMap.get(f.getFamilyId());
-                if (fDocs != null) {
-                    f.setDocuments(fDocs);
-                }
-                if (f.getMembers() != null) {
-                    for (FamilyMember m : f.getMembers()) {
-                        List<FamilyDocument> mDocs = memberDocsMap.get(resolveMemberOwnerId(m));
-                        if (mDocs != null) {
-                            m.setDocuments(mDocs);
-                            for (FamilyDocument md : mDocs) {
-                                if (FamilyConstants.DOC_OWNER_VOTER_ID.equalsIgnoreCase(md.getOwnerType())
-                                        && StringUtils.isBlank(m.getVoterIdDocFilestoreId())) {
-                                    m.setVoterIdDocFilestoreId(md.getFilestoreId());
-                                } else if (FamilyConstants.DOC_OWNER_DIVYANG_CERT.equalsIgnoreCase(md.getOwnerType())
-                                        && StringUtils.isBlank(m.getDivyangDocFilestoreId())) {
-                                    m.setDivyangDocFilestoreId(md.getFilestoreId());
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            applyHydratedDocuments(families, groupDocumentsByOwner(docRows));
         } catch (DataAccessException ex) {
             log.error("[UPYOG-FAMILY-REPO] Batch document hydration failed", ex);
             throw new CustomException(FamilyConstants.ERROR_DB_FETCH_FAILED,
                     "Failed to fetch family document records: " + ex.getMessage());
+        }
+    }
+
+    private Map<Boolean, Map<String, List<FamilyDocument>>> groupDocumentsByOwner(List<FamilyDocument> docRows) {
+        Map<String, List<FamilyDocument>> familyDocsMap = new HashMap<>();
+        Map<String, List<FamilyDocument>> memberDocsMap = new HashMap<>();
+        for (FamilyDocument d : docRows) {
+            if (FamilyConstants.DOC_OWNER_FAMILY.equalsIgnoreCase(d.getOwnerType())) {
+                familyDocsMap.computeIfAbsent(d.getOwnerId(), k -> new ArrayList<>()).add(d);
+            } else if (StringUtils.isNotBlank(d.getOwnerId())) {
+                memberDocsMap.computeIfAbsent(d.getOwnerId(), k -> new ArrayList<>()).add(d);
+            }
+        }
+        Map<Boolean, Map<String, List<FamilyDocument>>> grouped = new HashMap<>();
+        grouped.put(Boolean.TRUE, familyDocsMap);
+        grouped.put(Boolean.FALSE, memberDocsMap);
+        return grouped;
+    }
+
+    private void applyHydratedDocuments(List<Family> families, Map<Boolean, Map<String, List<FamilyDocument>>> grouped) {
+        Map<String, List<FamilyDocument>> familyDocsMap = grouped.get(Boolean.TRUE);
+        Map<String, List<FamilyDocument>> memberDocsMap = grouped.get(Boolean.FALSE);
+        for (Family f : families) {
+            List<FamilyDocument> fDocs = familyDocsMap.get(f.getFamilyId());
+            if (fDocs != null) {
+                f.setDocuments(fDocs);
+            }
+            applyMemberDocuments(f, memberDocsMap);
+        }
+    }
+
+    private void applyMemberDocuments(Family family, Map<String, List<FamilyDocument>> memberDocsMap) {
+        if (family.getMembers() == null) {
+            return;
+        }
+        for (FamilyMember m : family.getMembers()) {
+            List<FamilyDocument> mDocs = memberDocsMap.get(resolveMemberOwnerId(m));
+            if (mDocs == null) {
+                continue;
+            }
+            m.setDocuments(mDocs);
+            for (FamilyDocument md : mDocs) {
+                applyProofFilestore(m, md);
+            }
+        }
+    }
+
+    private void applyProofFilestore(FamilyMember member, FamilyDocument document) {
+        if (FamilyConstants.DOC_OWNER_VOTER_ID.equalsIgnoreCase(document.getOwnerType())
+                && StringUtils.isBlank(member.getVoterIdDocFilestoreId())) {
+            member.setVoterIdDocFilestoreId(document.getFilestoreId());
+        } else if (FamilyConstants.DOC_OWNER_DIVYANG_CERT.equalsIgnoreCase(document.getOwnerType())
+                && StringUtils.isBlank(member.getDivyangDocFilestoreId())) {
+            member.setDivyangDocFilestoreId(document.getFilestoreId());
         }
     }
 

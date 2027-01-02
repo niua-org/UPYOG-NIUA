@@ -12,6 +12,7 @@ import org.upyog.family.web.contract.FamilyMember;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
@@ -58,6 +59,7 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
      * @throws DataAccessException in case of Spring JDBC data access errors
      */
     @Override
+    @NonNull
     public List<Family> extractData(ResultSet rs) throws SQLException, DataAccessException {
         Map<String, Family> familyMap = new LinkedHashMap<>();
         Map<String, Set<String>> memberIdMap = new LinkedHashMap<>();
@@ -67,141 +69,154 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
             if (StringUtils.isBlank(familyId)) {
                 continue;
             }
-
             Family family = familyMap.get(familyId);
             if (family == null) {
-                AuditDetails familyAudit = AuditDetails.builder()
-                        .createdBy(rs.getString("f_created_by"))
-                        .createdTime(rs.getLong("f_created_time"))
-                        .lastModifiedBy(rs.getString("f_last_modified_by"))
-                        .lastModifiedTime(rs.getLong("f_last_modified_time"))
-                        .build();
-
-                Object additionalDetails = null;
-                String additionalDetailsJson = rs.getString("f_additional_details");
-                if (StringUtils.isNotBlank(additionalDetailsJson)) {
-                    try {
-                        additionalDetails = objectMapper.readTree(additionalDetailsJson);
-                    } catch (Exception e) {
-                        log.warn("[UPYOG-ROW-MAPPER] Error deserializing family additional_details for familyId: {}", familyId, e);
-                    }
-                }
-
-                String familyAddressPropertyId = null;
-                String familySource = null;
-                String occupation = null;
-                String applicationStatus = null;
-                String applicationNo = null;
-                String approvedBy = null;
-                Long approvalDate = null;
-                String familyCertificateId = null;
-                try {
-                    familyAddressPropertyId = rs.getString("f_family_address_property_id");
-                    familySource = rs.getString("f_family_source");
-                    occupation = safeGetString(rs, "f_occupation");
-                    applicationStatus = rs.getString("f_application_status");
-                    applicationNo = rs.getString("f_application_no");
-                    approvedBy = rs.getString("f_approved_by");
-                    long appDateVal = rs.getLong("f_approval_date");
-                    if (!rs.wasNull()) {
-                        approvalDate = appDateVal;
-                    }
-                    familyCertificateId = rs.getString("f_family_certificate_id");
-                } catch (Exception ignored) {
-                }
-
-                family = Family.builder()
-                        .id(rs.getString("f_id"))
-                        .familyId(familyId)
-                        .tenantId(rs.getString("f_tenant_id"))
-                        .headUserUuid(rs.getString("f_head_user_uuid"))
-                        .category(rs.getString("f_category"))
-                        .status(FamilyStatus.fromValue(rs.getString("f_status")))
-                        .applicationStatus(applicationStatus)
-                        .applicationNo(applicationNo)
-                        .approvedBy(approvedBy)
-                        .approvalDate(approvalDate)
-                        .familyCertificateId(familyCertificateId)
-                        .familyType(rs.getString("f_family_type"))
-                        .occupation(occupation)
-                        .familyAddressPropertyId(familyAddressPropertyId)
-                        .familySource(familySource)
-                        .additionalDetails(additionalDetails)
-                        .addressDetails(new ArrayList<>())
-                        .members(new ArrayList<>())
-                        .documents(new ArrayList<>())
-                        .auditDetails(familyAudit)
-                        .build();
-
+                family = mapFamily(rs, familyId);
                 familyMap.put(familyId, family);
                 memberIdMap.put(familyId, new HashSet<>());
             }
-
-            // Extract member
-            String memberId = rs.getString("m_id");
-            if (StringUtils.isNotBlank(memberId) && !memberIdMap.get(familyId).contains(memberId)) {
-                AuditDetails memberAudit = AuditDetails.builder()
-                        .createdBy(rs.getString("m_created_by"))
-                        .createdTime(rs.getLong("m_created_time"))
-                        .lastModifiedBy(rs.getString("m_last_modified_by"))
-                        .lastModifiedTime(rs.getLong("m_last_modified_time"))
-                        .build();
-
-                Object memberAdditionalDetails = null;
-                String memberAdditionalJson = rs.getString("m_additional_details");
-                if (StringUtils.isNotBlank(memberAdditionalJson)) {
-                    try {
-                        memberAdditionalDetails = objectMapper.readTree(memberAdditionalJson);
-                    } catch (Exception e) {
-                        log.warn("[UPYOG-ROW-MAPPER] Error deserializing member additional_details for memberId: {}", memberId, e);
-                    }
-                }
-
-                String memberBusinessId = null;
-                try {
-                    memberBusinessId = rs.getString("m_member_id");
-                } catch (SQLException ignored) {
-                }
-
-                FamilyMember member = FamilyMember.builder()
-                        .id(memberId)
-                        .memberId(memberBusinessId)
-                        .familyId(rs.getString("m_family_id"))
-                        .tenantId(rs.getString("m_tenant_id"))
-                        .userUuid(rs.getString("m_user_uuid"))
-                        .relationshipWithHead(rs.getString("m_relationship"))
-                        .isHead(rs.getBoolean("m_is_head"))
-                        .isVerified(rs.getBoolean("m_is_verified"))
-                        .active(rs.getBoolean("m_active"))
-                        .status(MemberStatus.fromValue(rs.getString("m_status")))
-                        .exitReason(ExitReason.fromValue(rs.getString("m_exit_reason")))
-                        .exitDate(rs.getObject("m_exit_date") != null ? rs.getLong("m_exit_date") : null)
-                        .consentToken(rs.getString("m_consent_token"))
-                        .consentDate(rs.getObject("m_consent_date") != null ? rs.getLong("m_consent_date") : null)
-                        .effectiveFrom(rs.getLong("m_effective_from"))
-                        .effectiveTo(rs.getLong("m_effective_to"))
-                        .residingInIndia(safeGetBoolean(rs, "m_residing_in_india"))
-                        .maritalStatus(safeGetString(rs, "m_marital_status"))
-                        .isVoterInState(safeGetBoolean(rs, "m_is_voter_in_state"))
-                        .voterIdNumber(safeGetString(rs, "m_voter_id_number"))
-                        .voterIdIssueDate(safeGetString(rs, "m_voter_id_issue_date"))
-                        .voterElectoralRegistrationOfficer(safeGetString(rs, "m_voter_electoral_registration_officer"))
-                        .isDivyang(safeGetBoolean(rs, "m_is_divyang"))
-                        .divyangType(safeGetString(rs, "m_divyang_type"))
-                        .divyangPercentage(safeGetBigDecimal(rs, "m_divyang_percentage"))
-                        .divyangCertificateIssuedBy(safeGetString(rs, "m_divyang_certificate_issued_by"))
-                        .divyangCertificateValidity(safeGetString(rs, "m_divyang_certificate_validity"))
-                        .documents(new ArrayList<>())
-                        .additionalDetails(memberAdditionalDetails)
-                        .auditDetails(memberAudit)
-                        .build();
-
-                family.getMembers().add(member);
-                memberIdMap.get(familyId).add(memberId);
-            }
+            mapMemberIfPresent(rs, family, familyId, memberIdMap);
         }
 
         return new ArrayList<>(familyMap.values());
+    }
+
+    private Family mapFamily(ResultSet rs, String familyId) throws SQLException {
+        AuditDetails familyAudit = AuditDetails.builder()
+                .createdBy(rs.getString("f_created_by"))
+                .createdTime(rs.getLong("f_created_time"))
+                .lastModifiedBy(rs.getString("f_last_modified_by"))
+                .lastModifiedTime(rs.getLong("f_last_modified_time"))
+                .build();
+
+        Object additionalDetails = parseJson(rs.getString("f_additional_details"), familyId, "family");
+        OptionalFamilyColumns optional = readOptionalFamilyColumns(rs);
+
+        return Family.builder()
+                .id(rs.getString("f_id"))
+                .familyId(familyId)
+                .tenantId(rs.getString("f_tenant_id"))
+                .headUserUuid(rs.getString("f_head_user_uuid"))
+                .category(rs.getString("f_category"))
+                .status(FamilyStatus.fromValue(rs.getString("f_status")))
+                .applicationStatus(optional.applicationStatus)
+                .applicationNo(optional.applicationNo)
+                .approvedBy(optional.approvedBy)
+                .approvalDate(optional.approvalDate)
+                .familyCertificateId(optional.familyCertificateId)
+                .familyType(rs.getString("f_family_type"))
+                .occupation(optional.occupation)
+                .familyAddressPropertyId(optional.familyAddressPropertyId)
+                .familySource(optional.familySource)
+                .additionalDetails(additionalDetails)
+                .addressDetails(new ArrayList<>())
+                .members(new ArrayList<>())
+                .documents(new ArrayList<>())
+                .auditDetails(familyAudit)
+                .build();
+    }
+
+    private OptionalFamilyColumns readOptionalFamilyColumns(ResultSet rs) {
+        OptionalFamilyColumns columns = new OptionalFamilyColumns();
+        try {
+            columns.familyAddressPropertyId = rs.getString("f_family_address_property_id");
+            columns.familySource = rs.getString("f_family_source");
+            columns.occupation = safeGetString(rs, "f_occupation");
+            columns.applicationStatus = rs.getString("f_application_status");
+            columns.applicationNo = rs.getString("f_application_no");
+            columns.approvedBy = rs.getString("f_approved_by");
+            long appDateVal = rs.getLong("f_approval_date");
+            if (!rs.wasNull()) {
+                columns.approvalDate = appDateVal;
+            }
+            columns.familyCertificateId = rs.getString("f_family_certificate_id");
+        } catch (Exception ignored) {
+            // Older schemas omit optional family columns; leave mapped fields null.
+        }
+        return columns;
+    }
+
+    private void mapMemberIfPresent(ResultSet rs, Family family, String familyId,
+                                    Map<String, Set<String>> memberIdMap) throws SQLException {
+        String memberId = rs.getString("m_id");
+        if (StringUtils.isBlank(memberId) || memberIdMap.get(familyId).contains(memberId)) {
+            return;
+        }
+        family.getMembers().add(mapMember(rs, memberId));
+        memberIdMap.get(familyId).add(memberId);
+    }
+
+    private FamilyMember mapMember(ResultSet rs, String memberId) throws SQLException {
+        AuditDetails memberAudit = AuditDetails.builder()
+                .createdBy(rs.getString("m_created_by"))
+                .createdTime(rs.getLong("m_created_time"))
+                .lastModifiedBy(rs.getString("m_last_modified_by"))
+                .lastModifiedTime(rs.getLong("m_last_modified_time"))
+                .build();
+
+        Object memberAdditionalDetails = parseJson(rs.getString("m_additional_details"), memberId, "member");
+        String memberBusinessId = null;
+        try {
+            memberBusinessId = rs.getString("m_member_id");
+        } catch (SQLException ignored) {
+            // m_member_id is absent on some search projections; keep memberId as the record id only.
+        }
+
+        return FamilyMember.builder()
+                .id(memberId)
+                .memberId(memberBusinessId)
+                .familyId(rs.getString("m_family_id"))
+                .tenantId(rs.getString("m_tenant_id"))
+                .userUuid(rs.getString("m_user_uuid"))
+                .relationshipWithHead(rs.getString("m_relationship"))
+                .isHead(rs.getBoolean("m_is_head"))
+                .isVerified(rs.getBoolean("m_is_verified"))
+                .active(rs.getBoolean("m_active"))
+                .status(MemberStatus.fromValue(rs.getString("m_status")))
+                .exitReason(ExitReason.fromValue(rs.getString("m_exit_reason")))
+                .exitDate(rs.getObject("m_exit_date") != null ? rs.getLong("m_exit_date") : null)
+                .consentToken(rs.getString("m_consent_token"))
+                .consentDate(rs.getObject("m_consent_date") != null ? rs.getLong("m_consent_date") : null)
+                .effectiveFrom(rs.getLong("m_effective_from"))
+                .effectiveTo(rs.getLong("m_effective_to"))
+                .residingInIndia(nullableBoolean(rs, "m_residing_in_india"))
+                .maritalStatus(safeGetString(rs, "m_marital_status"))
+                .isVoterInState(nullableBoolean(rs, "m_is_voter_in_state"))
+                .voterIdNumber(safeGetString(rs, "m_voter_id_number"))
+                .voterIdIssueDate(safeGetString(rs, "m_voter_id_issue_date"))
+                .voterElectoralRegistrationOfficer(safeGetString(rs, "m_voter_electoral_registration_officer"))
+                .isDivyang(nullableBoolean(rs, "m_is_divyang"))
+                .divyangType(safeGetString(rs, "m_divyang_type"))
+                .divyangPercentage(safeGetBigDecimal(rs, "m_divyang_percentage"))
+                .divyangCertificateIssuedBy(safeGetString(rs, "m_divyang_certificate_issued_by"))
+                .divyangCertificateValidity(safeGetString(rs, "m_divyang_certificate_validity"))
+                .documents(new ArrayList<>())
+                .additionalDetails(memberAdditionalDetails)
+                .auditDetails(memberAudit)
+                .build();
+    }
+
+    private Object parseJson(String json, String ownerId, String ownerKind) {
+        if (StringUtils.isBlank(json)) {
+            return null;
+        }
+        try {
+            return objectMapper.readTree(json);
+        } catch (Exception e) {
+            log.warn("[UPYOG-ROW-MAPPER] Error deserializing {} additional_details for {}: {}", ownerKind, ownerId, e.getMessage());
+            return null;
+        }
+    }
+
+    private static final class OptionalFamilyColumns {
+        private String familyAddressPropertyId;
+        private String familySource;
+        private String occupation;
+        private String applicationStatus;
+        private String applicationNo;
+        private String approvedBy;
+        private Long approvalDate;
+        private String familyCertificateId;
     }
 
     private String safeGetString(ResultSet rs, String col) {
@@ -212,12 +227,19 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
         }
     }
 
-    private Boolean safeGetBoolean(ResultSet rs, String col) {
+    private Boolean nullableBoolean(ResultSet rs, String col) {
+        return safeGetBoolean(rs, col).orElse(null);
+    }
+
+    private java.util.Optional<Boolean> safeGetBoolean(ResultSet rs, String col) {
         try {
             Object val = rs.getObject(col);
-            return val != null ? rs.getBoolean(col) : null;
+            if (val == null) {
+                return java.util.Optional.empty();
+            }
+            return java.util.Optional.of(rs.getBoolean(col));
         } catch (SQLException e) {
-            return null;
+            return java.util.Optional.empty();
         }
     }
 

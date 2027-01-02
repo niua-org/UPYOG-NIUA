@@ -360,16 +360,16 @@ public class UserClientImpl implements UserClient {
 
         Boolean isIdentityVerified = null;
         Object idVerifiedObj = map.get(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED);
-        if (idVerifiedObj instanceof Boolean) {
-            isIdentityVerified = (Boolean) idVerifiedObj;
+        if (idVerifiedObj instanceof Boolean booleanValue) {
+            isIdentityVerified = booleanValue;
         } else if (idVerifiedObj != null) {
             isIdentityVerified = Boolean.valueOf(String.valueOf(idVerifiedObj));
         }
 
         Boolean isSpeciallyAbled = null;
         Object speciallyAbledObj = map.get(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED);
-        if (speciallyAbledObj instanceof Boolean) {
-            isSpeciallyAbled = (Boolean) speciallyAbledObj;
+        if (speciallyAbledObj instanceof Boolean booleanValue) {
+            isSpeciallyAbled = booleanValue;
         } else if (speciallyAbledObj != null) {
             isSpeciallyAbled = Boolean.valueOf(String.valueOf(speciallyAbledObj));
         }
@@ -393,8 +393,7 @@ public class UserClientImpl implements UserClient {
         Long idVerifiedDate = parseEpochMillis(map.get("identityVerifiedDate"));
         Long lastResyncDate = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_LAST_RESYNC_DATE));
         Integer edittedCount = map.get(FamilyConstants.JSON_KEY_EDITTED_COUNT) instanceof Number n ? n.intValue() : null;
-        Boolean active = map.get("active") instanceof Boolean b ? b
-                : (map.get("active") != null ? Boolean.valueOf(String.valueOf(map.get("active"))) : null);
+        Boolean active = parseBoolean(map.get(FamilyConstants.JSON_KEY_ACTIVE));
 
         return CitizenProfile.builder()
                 .id(id)
@@ -475,7 +474,7 @@ public class UserClientImpl implements UserClient {
     @SuppressWarnings("unchecked")
     private List<UserDocument> parseProfileDocuments(Object rawDocuments) {
         if (!(rawDocuments instanceof List<?> docList)) {
-            return null;
+            return Collections.emptyList();
         }
         List<UserDocument> parsed = new ArrayList<>(docList.size());
         for (Object item : docList) {
@@ -597,8 +596,7 @@ public class UserClientImpl implements UserClient {
     private UserDocument mapToUserDocument(Map<String, Object> map) {
         return UserDocument.builder()
                 .id(map.get("id") != null ? String.valueOf(map.get("id")) : null)
-                .userUuid(map.get("uuid") != null ? String.valueOf(map.get("uuid"))
-                        : (map.get("userUuid") != null ? String.valueOf(map.get("userUuid")) : null))
+                .userUuid(firstNonNullString(map.get("uuid"), map.get("userUuid")))
                 .tenantId(map.get("tenantId") != null ? String.valueOf(map.get("tenantId")) : null)
                 .documentType(map.get("documentType") != null ? String.valueOf(map.get("documentType")) : null)
                 .filestoreId(map.get("filestoreId") != null ? String.valueOf(map.get("filestoreId")) : null)
@@ -608,6 +606,23 @@ public class UserClientImpl implements UserClient {
                 .referenceId(map.get("referenceId") != null ? String.valueOf(map.get("referenceId")) : null)
                 .isVerified(map.get("isVerified") instanceof Boolean b ? b : null)
                 .build();
+    }
+
+    private Boolean parseBoolean(Object value) {
+        if (value instanceof Boolean b) {
+            return b;
+        }
+        if (value == null) {
+            return null;
+        }
+        return Boolean.valueOf(String.valueOf(value));
+    }
+
+    private String firstNonNullString(Object primary, Object fallback) {
+        if (primary != null) {
+            return String.valueOf(primary);
+        }
+        return fallback != null ? String.valueOf(fallback) : null;
     }
 
     private HttpHeaders createInterServiceHeaders() {

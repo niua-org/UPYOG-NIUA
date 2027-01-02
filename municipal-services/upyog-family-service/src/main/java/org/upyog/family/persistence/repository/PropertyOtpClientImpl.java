@@ -82,9 +82,7 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
             throw new CustomException(AssetConstants.ERROR_OTP_SERVICE_CONFIG_MISSING, AssetConstants.MSG_OTP_SERVICE_CONFIG_MISSING);
         }
 
-        String url = otpHost.endsWith("/")
-                ? otpHost + (otpCreateEndpoint.startsWith("/") ? otpCreateEndpoint.substring(1) : otpCreateEndpoint)
-                : otpHost + (otpCreateEndpoint.startsWith("/") ? otpCreateEndpoint : "/" + otpCreateEndpoint);
+        String url = joinOtpUrl(otpHost, otpCreateEndpoint);
 
         Map<String, Object> innerOtp = new HashMap<>();
         innerOtp.put(AssetConstants.OTP_JSON_IDENTITY, mobileNumber);
@@ -148,9 +146,7 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
             return false;
         }
 
-        String url = otpHost.endsWith("/")
-                ? otpHost + (otpValidateEndpoint.startsWith("/") ? otpValidateEndpoint.substring(1) : otpValidateEndpoint)
-                : otpHost + (otpValidateEndpoint.startsWith("/") ? otpValidateEndpoint : "/" + otpValidateEndpoint);
+        String url = joinOtpUrl(otpHost, otpValidateEndpoint);
 
         Map<String, Object> innerOtp = new HashMap<>();
         innerOtp.put(AssetConstants.OTP_JSON_IDENTITY, mobileNumber);
@@ -184,5 +180,12 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
             log.error("[PROPERTY-OTP-CLIENT] Exception during OTP validation via egov-otp at {}: {}", url, e.getMessage());
             return false;
         }
+    }
+
+    private String joinOtpUrl(String host, String path) {
+        if (host.endsWith("/")) {
+            return host + (path.startsWith("/") ? path.substring(1) : path);
+        }
+        return host + (path.startsWith("/") ? path : "/" + path);
     }
 }

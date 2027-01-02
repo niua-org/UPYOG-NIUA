@@ -67,7 +67,7 @@ public class FamilyMemberDetailRepository {
         return fetchGroupedByMemberId(
                 FamilyMemberDetailQueryBuilder.SELECT_BANK_DETAILS_BASE,
                 memberIds,
-                this::mapBankDetail,
+                (rs, rowNum) -> mapBankDetail(rs),
                 FamilyMemberBankDetail::getMemberId);
     }
 
@@ -81,7 +81,7 @@ public class FamilyMemberDetailRepository {
         return fetchGroupedByMemberId(
                 FamilyMemberDetailQueryBuilder.SELECT_AGRI_LAND_DETAILS_BASE,
                 memberIds,
-                this::mapAgriLandDetail,
+                (rs, rowNum) -> mapAgriLandDetail(rs),
                 FamilyMemberAgricultureLandDetail::getMemberId);
     }
 
@@ -95,7 +95,7 @@ public class FamilyMemberDetailRepository {
         return fetchGroupedByMemberId(
                 FamilyMemberDetailQueryBuilder.SELECT_EDUCATIONAL_DETAILS_BASE,
                 memberIds,
-                this::mapEducationalDetail,
+                (rs, rowNum) -> mapEducationalDetail(rs),
                 FamilyMemberEducationalDetail::getMemberId);
     }
 
@@ -109,7 +109,7 @@ public class FamilyMemberDetailRepository {
         return fetchGroupedByMemberId(
                 FamilyMemberDetailQueryBuilder.SELECT_POB_DETAILS_BASE,
                 memberIds,
-                this::mapPobDetail,
+                (rs, rowNum) -> mapPobDetail(rs),
                 FamilyMemberPobDetail::getMemberId);
     }
 
@@ -123,7 +123,7 @@ public class FamilyMemberDetailRepository {
         return fetchGroupedByMemberId(
                 FamilyMemberDetailQueryBuilder.SELECT_RELATION_DETAILS_BASE,
                 memberIds,
-                this::mapRelationDetail,
+                (rs, rowNum) -> mapRelationDetail(rs),
                 FamilyMemberRelationDetail::getMemberId);
     }
 
@@ -161,24 +161,27 @@ public class FamilyMemberDetailRepository {
         }
     }
 
-    private FamilyMemberBankDetail mapBankDetail(ResultSet rs, int rowNum) throws SQLException {
+    private static final String COL_MEMBER_ID = "member_id";
+    private static final String COL_ADDITIONAL_DETAILS = "additional_details";
+
+    private FamilyMemberBankDetail mapBankDetail(ResultSet rs) throws SQLException {
         return FamilyMemberBankDetail.builder()
                 .id(rs.getString("id"))
-                .memberId(rs.getString("member_id"))
+                .memberId(rs.getString(COL_MEMBER_ID))
                 .accountNo(rs.getString("account_no"))
                 .ifscCode(rs.getString("ifsc_code"))
                 .bankName(rs.getString("bank_name"))
                 .bankBranchName(rs.getString("bank_branch_name"))
                 .accountHolderName(rs.getString("account_holder_name"))
-                .additionalDetails(fromJson(rs.getString("additional_details")))
+                .additionalDetails(fromJson(rs.getString(COL_ADDITIONAL_DETAILS)))
                 .auditDetails(readAudit(rs))
                 .build();
     }
 
-    private FamilyMemberAgricultureLandDetail mapAgriLandDetail(ResultSet rs, int rowNum) throws SQLException {
+    private FamilyMemberAgricultureLandDetail mapAgriLandDetail(ResultSet rs) throws SQLException {
         return FamilyMemberAgricultureLandDetail.builder()
                 .id(rs.getString("id"))
-                .memberId(rs.getString("member_id"))
+                .memberId(rs.getString(COL_MEMBER_ID))
                 .ownsAgriculturalLand(getNullableBoolean(rs, "owns_agricultural_land"))
                 .locatedInState(getNullableBoolean(rs, "located_in_state"))
                 .district(rs.getString("district"))
@@ -186,49 +189,49 @@ public class FamilyMemberDetailRepository {
                 .wardVillage(rs.getString("ward_village"))
                 .landUnit(rs.getString("land_unit"))
                 .landValue(rs.getString("land_value"))
-                .additionalDetails(fromJson(rs.getString("additional_details")))
+                .additionalDetails(fromJson(rs.getString(COL_ADDITIONAL_DETAILS)))
                 .auditDetails(readAudit(rs))
                 .build();
     }
 
-    private FamilyMemberEducationalDetail mapEducationalDetail(ResultSet rs, int rowNum) throws SQLException {
+    private FamilyMemberEducationalDetail mapEducationalDetail(ResultSet rs) throws SQLException {
         return FamilyMemberEducationalDetail.builder()
                 .id(rs.getString("id"))
-                .memberId(rs.getString("member_id"))
+                .memberId(rs.getString(COL_MEMBER_ID))
                 .educationQualification(rs.getString("education_qualification"))
                 .institutionName(rs.getString("institution_name"))
                 .passingYear(rs.getString("passing_year"))
-                .additionalDetails(fromJson(rs.getString("additional_details")))
+                .additionalDetails(fromJson(rs.getString(COL_ADDITIONAL_DETAILS)))
                 .auditDetails(readAudit(rs))
                 .build();
     }
 
-    private FamilyMemberPobDetail mapPobDetail(ResultSet rs, int rowNum) throws SQLException {
+    private FamilyMemberPobDetail mapPobDetail(ResultSet rs) throws SQLException {
         return FamilyMemberPobDetail.builder()
                 .id(rs.getString("id"))
-                .memberId(rs.getString("member_id"))
+                .memberId(rs.getString(COL_MEMBER_ID))
                 .areaType(rs.getString("area_type"))
                 .city(rs.getString("city"))
                 .district(rs.getString("district"))
                 .locality(rs.getString("locality"))
                 .village(rs.getString("village"))
                 .residingInStateSince(rs.getString("residing_in_state_since"))
-                .additionalDetails(fromJson(rs.getString("additional_details")))
+                .additionalDetails(fromJson(rs.getString(COL_ADDITIONAL_DETAILS)))
                 .auditDetails(readAudit(rs))
                 .build();
     }
 
-    private FamilyMemberRelationDetail mapRelationDetail(ResultSet rs, int rowNum) throws SQLException {
+    private FamilyMemberRelationDetail mapRelationDetail(ResultSet rs) throws SQLException {
         return FamilyMemberRelationDetail.builder()
                 .id(rs.getString("id"))
-                .memberId(rs.getString("member_id"))
+                .memberId(rs.getString(COL_MEMBER_ID))
                 .relationType(rs.getString("relation_type"))
                 .isAlive(getNullableBoolean(rs, "is_alive"))
                 .firstName(rs.getString("first_name"))
                 .lastName(rs.getString("last_name"))
                 .aadhaarNumber(rs.getString("aadhaar_number"))
                 .deathDate(rs.getString("death_date"))
-                .additionalDetails(fromJson(rs.getString("additional_details")))
+                .additionalDetails(fromJson(rs.getString(COL_ADDITIONAL_DETAILS)))
                 .auditDetails(readAudit(rs))
                 .build();
     }

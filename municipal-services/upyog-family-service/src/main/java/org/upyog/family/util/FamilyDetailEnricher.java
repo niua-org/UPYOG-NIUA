@@ -71,103 +71,180 @@ public final class FamilyDetailEnricher {
         }
         String userUuid = member.getUserUuid();
         String memberId = StringUtils.isNotBlank(member.getMemberId()) ? member.getMemberId() : member.getId();
-
-        if (member.getProperties() != null) {
-            for (UserProperty prop : member.getProperties()) {
-                if (prop == null) continue;
-                prop.setTenantId(tenantId);
-                if (StringUtils.isBlank(prop.getUserUuid())) {
-                    prop.setUserUuid(userUuid);
-                }
-                if (prop.getAuditDetails() == null) {
-                    prop.setAuditDetails(audit);
-                }
-            }
-        }
-        if (member.getIncomes() != null) {
-            for (UserIncomeDetail inc : member.getIncomes()) {
-                if (inc == null) continue;
-                inc.setTenantId(tenantId);
-                if (StringUtils.isBlank(inc.getUserUuid())) {
-                    inc.setUserUuid(userUuid);
-                }
-                if (inc.getAuditDetails() == null) {
-                    inc.setAuditDetails(audit);
-                }
-            }
-        }
-        if (member.getVehicles() != null) {
-            for (UserVehicleDetail vehicle : member.getVehicles()) {
-                if (vehicle == null) continue;
-                vehicle.setTenantId(tenantId);
-                if (StringUtils.isBlank(vehicle.getUserUuid())) {
-                    vehicle.setUserUuid(userUuid);
-                }
-                if (vehicle.getAuditDetails() == null) {
-                    vehicle.setAuditDetails(audit);
-                }
-            }
-        }
-        if (member.getBankDetails() != null) {
-            for (FamilyMemberBankDetail b : member.getBankDetails()) {
-                if (b == null) continue;
-                if (StringUtils.isBlank(b.getId())) b.setId(UUID.randomUUID().toString());
-                b.setMemberId(memberId);
-                if (b.getAuditDetails() == null) b.setAuditDetails(audit);
-            }
-        }
-        if (member.getAgricultureLandDetails() != null) {
-            for (FamilyMemberAgricultureLandDetail ag : member.getAgricultureLandDetails()) {
-                if (ag == null) continue;
-                if (StringUtils.isBlank(ag.getId())) ag.setId(UUID.randomUUID().toString());
-                ag.setMemberId(memberId);
-                if (ag.getAuditDetails() == null) ag.setAuditDetails(audit);
-            }
-        }
-        if (member.getEducationalDetails() != null) {
-            for (FamilyMemberEducationalDetail ed : member.getEducationalDetails()) {
-                if (ed == null) continue;
-                if (StringUtils.isBlank(ed.getId())) ed.setId(UUID.randomUUID().toString());
-                ed.setMemberId(memberId);
-                if (ed.getAuditDetails() == null) ed.setAuditDetails(audit);
-            }
-        }
-        if (member.getPobDetails() != null) {
-            for (FamilyMemberPobDetail pob : member.getPobDetails()) {
-                if (pob == null) continue;
-                if (StringUtils.isBlank(pob.getId())) pob.setId(UUID.randomUUID().toString());
-                pob.setMemberId(memberId);
-                if (pob.getAuditDetails() == null) pob.setAuditDetails(audit);
-            }
-        }
-        if (member.getRelationDetails() != null) {
-            for (FamilyMemberRelationDetail rel : member.getRelationDetails()) {
-                if (rel == null) continue;
-                if (StringUtils.isBlank(rel.getId())) rel.setId(UUID.randomUUID().toString());
-                rel.setMemberId(memberId);
-                if (rel.getAuditDetails() == null) rel.setAuditDetails(audit);
-                if (StringUtils.isNotBlank(rel.getDeathCertificateFilestoreId())) {
-                    Map<String, Object> meta = new LinkedHashMap<>();
-                    meta.put(FamilyConstants.META_KEY_RELATION_ID, rel.getId());
-                    meta.put(FamilyConstants.META_KEY_RELATION_TYPE, rel.getRelationType());
-                    ensureMemberDocument(member, FamilyConstants.DOC_OWNER_DEATH_CERT,
-                            rel.getDeathCertificateFilestoreId(), meta);
-                }
-            }
-        }
-
+        enrichProperties(member.getProperties(), tenantId, userUuid, audit);
+        enrichIncomes(member.getIncomes(), tenantId, userUuid, audit);
+        enrichVehicles(member.getVehicles(), tenantId, userUuid, audit);
+        enrichBankDetails(member.getBankDetails(), memberId, audit);
+        enrichAgricultureLandDetails(member.getAgricultureLandDetails(), memberId, audit);
+        enrichEducationalDetails(member.getEducationalDetails(), memberId, audit);
+        enrichPobDetails(member.getPobDetails(), memberId, audit);
+        enrichRelationDetails(member, memberId, audit);
         if (StringUtils.isNotBlank(member.getVoterIdDocFilestoreId())) {
             ensureMemberDocument(member, FamilyConstants.DOC_OWNER_VOTER_ID, member.getVoterIdDocFilestoreId(), null);
         }
         if (StringUtils.isNotBlank(member.getDivyangDocFilestoreId())) {
             ensureMemberDocument(member, FamilyConstants.DOC_OWNER_DIVYANG_CERT, member.getDivyangDocFilestoreId(), null);
         }
+        enrichMemberDocuments(member.getDocuments(), memberId, tenantId, audit);
+    }
 
-        List<FamilyDocument> memberDocs = member.getDocuments();
-        if (memberDocs != null) {
-            for (FamilyDocument doc : memberDocs) {
-                enrichDocument(doc, memberId, FamilyConstants.DOC_OWNER_FAMILY_MEMBER, tenantId, audit);
+    private static void enrichProperties(List<UserProperty> properties, String tenantId, String userUuid, AuditDetails audit) {
+        if (properties == null) {
+            return;
+        }
+        for (UserProperty prop : properties) {
+            if (prop == null) {
+                continue;
             }
+            prop.setTenantId(tenantId);
+            if (StringUtils.isBlank(prop.getUserUuid())) {
+                prop.setUserUuid(userUuid);
+            }
+            if (prop.getAuditDetails() == null) {
+                prop.setAuditDetails(audit);
+            }
+        }
+    }
+
+    private static void enrichIncomes(List<UserIncomeDetail> incomes, String tenantId, String userUuid, AuditDetails audit) {
+        if (incomes == null) {
+            return;
+        }
+        for (UserIncomeDetail inc : incomes) {
+            if (inc == null) {
+                continue;
+            }
+            inc.setTenantId(tenantId);
+            if (StringUtils.isBlank(inc.getUserUuid())) {
+                inc.setUserUuid(userUuid);
+            }
+            if (inc.getAuditDetails() == null) {
+                inc.setAuditDetails(audit);
+            }
+        }
+    }
+
+    private static void enrichVehicles(List<UserVehicleDetail> vehicles, String tenantId, String userUuid, AuditDetails audit) {
+        if (vehicles == null) {
+            return;
+        }
+        for (UserVehicleDetail vehicle : vehicles) {
+            if (vehicle == null) {
+                continue;
+            }
+            vehicle.setTenantId(tenantId);
+            if (StringUtils.isBlank(vehicle.getUserUuid())) {
+                vehicle.setUserUuid(userUuid);
+            }
+            if (vehicle.getAuditDetails() == null) {
+                vehicle.setAuditDetails(audit);
+            }
+        }
+    }
+
+    private static void enrichBankDetails(List<FamilyMemberBankDetail> details, String memberId, AuditDetails audit) {
+        if (details == null) {
+            return;
+        }
+        for (FamilyMemberBankDetail b : details) {
+            if (b == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(b.getId())) {
+                b.setId(UUID.randomUUID().toString());
+            }
+            b.setMemberId(memberId);
+            if (b.getAuditDetails() == null) {
+                b.setAuditDetails(audit);
+            }
+        }
+    }
+
+    private static void enrichAgricultureLandDetails(List<FamilyMemberAgricultureLandDetail> details, String memberId, AuditDetails audit) {
+        if (details == null) {
+            return;
+        }
+        for (FamilyMemberAgricultureLandDetail ag : details) {
+            if (ag == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(ag.getId())) {
+                ag.setId(UUID.randomUUID().toString());
+            }
+            ag.setMemberId(memberId);
+            if (ag.getAuditDetails() == null) {
+                ag.setAuditDetails(audit);
+            }
+        }
+    }
+
+    private static void enrichEducationalDetails(List<FamilyMemberEducationalDetail> details, String memberId, AuditDetails audit) {
+        if (details == null) {
+            return;
+        }
+        for (FamilyMemberEducationalDetail ed : details) {
+            if (ed == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(ed.getId())) {
+                ed.setId(UUID.randomUUID().toString());
+            }
+            ed.setMemberId(memberId);
+            if (ed.getAuditDetails() == null) {
+                ed.setAuditDetails(audit);
+            }
+        }
+    }
+
+    private static void enrichPobDetails(List<FamilyMemberPobDetail> details, String memberId, AuditDetails audit) {
+        if (details == null) {
+            return;
+        }
+        for (FamilyMemberPobDetail pob : details) {
+            if (pob == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(pob.getId())) {
+                pob.setId(UUID.randomUUID().toString());
+            }
+            pob.setMemberId(memberId);
+            if (pob.getAuditDetails() == null) {
+                pob.setAuditDetails(audit);
+            }
+        }
+    }
+
+    private static void enrichRelationDetails(FamilyMember member, String memberId, AuditDetails audit) {
+        if (member.getRelationDetails() == null) {
+            return;
+        }
+        for (FamilyMemberRelationDetail rel : member.getRelationDetails()) {
+            if (rel == null) {
+                continue;
+            }
+            if (StringUtils.isBlank(rel.getId())) {
+                rel.setId(UUID.randomUUID().toString());
+            }
+            rel.setMemberId(memberId);
+            if (rel.getAuditDetails() == null) {
+                rel.setAuditDetails(audit);
+            }
+            if (StringUtils.isNotBlank(rel.getDeathCertificateFilestoreId())) {
+                Map<String, Object> meta = new LinkedHashMap<>();
+                meta.put(FamilyConstants.META_KEY_RELATION_ID, rel.getId());
+                meta.put(FamilyConstants.META_KEY_RELATION_TYPE, rel.getRelationType());
+                ensureMemberDocument(member, FamilyConstants.DOC_OWNER_DEATH_CERT,
+                        rel.getDeathCertificateFilestoreId(), meta);
+            }
+        }
+    }
+
+    private static void enrichMemberDocuments(List<FamilyDocument> memberDocs, String memberId, String tenantId, AuditDetails audit) {
+        if (memberDocs == null) {
+            return;
+        }
+        for (FamilyDocument doc : memberDocs) {
+            enrichDocument(doc, memberId, FamilyConstants.DOC_OWNER_FAMILY_MEMBER, tenantId, audit);
         }
     }
 

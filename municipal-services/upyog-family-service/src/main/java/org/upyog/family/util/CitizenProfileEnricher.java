@@ -42,19 +42,7 @@ public final class CitizenProfileEnricher {
             return;
         }
 
-        List<String> allMemberUuids = new ArrayList<>(families.stream()
-                .filter(f -> f.getMembers() != null)
-                .flatMap(f -> f.getMembers().stream())
-                .map(FamilyMember::getUserUuid)
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .toList());
-
-        for (Family f : families) {
-            if (StringUtils.isNotBlank(f.getHeadUserUuid()) && !allMemberUuids.contains(f.getHeadUserUuid())) {
-                allMemberUuids.add(f.getHeadUserUuid());
-            }
-        }
+        List<String> allMemberUuids = collectMemberAndHeadUuids(families);
         if (allMemberUuids.isEmpty()) {
             return;
         }
@@ -62,20 +50,55 @@ public final class CitizenProfileEnricher {
         String effectiveTenant = StringUtils.isNotBlank(tenantId) ? tenantId : families.get(0).getTenantId();
         Map<String, CitizenProfile> profileMap = resolveProfilesByUuids(
                 userClient, allMemberUuids, effectiveTenant, requestInfo, full);
+        applyResolvedProfiles(families, profileMap);
+    }
 
+    private static List<String> collectMemberAndHeadUuids(List<Family> families) {
+        List<String> allMemberUuids = new ArrayList<>(families.stream()
+                .filter(f -> f.getMembers() != null)
+                .flatMap(f -> f.getMembers().stream())
+                .map(FamilyMember::getUserUuid)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList());
+        for (Family f : families) {
+            if (StringUtils.isNotBlank(f.getHeadUserUuid()) && !allMemberUuids.contains(f.getHeadUserUuid())) {
+                allMemberUuids.add(f.getHeadUserUuid());
+            }
+        }
+        return allMemberUuids;
+    }
+
+    private static void applyResolvedProfiles(List<Family> families, Map<String, CitizenProfile> profileMap) {
+        if (profileMap == null || profileMap.isEmpty()) {
+            return;
+        }
         for (Family family : families) {
-            if (family.getMembers() != null) {
-                for (FamilyMember member : family.getMembers()) {
-                    if (profileMap.containsKey(member.getUserUuid())) {
-                        member.enrichFromCitizenProfile(profileMap.get(member.getUserUuid()));
-                    }
-                }
-                family.enrichHeadName();
+            enrichFamilyMembersFromProfileMap(family, profileMap);
+            applyHeadNameFromProfileMap(family, profileMap);
+        }
+    }
+
+    private static void enrichFamilyMembersFromProfileMap(Family family, Map<String, CitizenProfile> profileMap) {
+        if (family.getMembers() == null) {
+            return;
+        }
+        for (FamilyMember member : family.getMembers()) {
+            CitizenProfile profile = profileMap.get(member.getUserUuid());
+            if (profile != null) {
+                member.enrichFromCitizenProfile(profile);
             }
-            if (StringUtils.isBlank(family.getHeadName()) && StringUtils.isNotBlank(family.getHeadUserUuid())
-                    && profileMap.get(family.getHeadUserUuid()) != null) {
-                family.setHeadName(profileMap.get(family.getHeadUserUuid()).getName());
-            }
+        }
+        family.enrichHeadName();
+    }
+
+    private static void applyHeadNameFromProfileMap(Family family, Map<String, CitizenProfile> profileMap) {
+        if (StringUtils.isNotBlank(family.getHeadName()) || StringUtils.isBlank(family.getHeadUserUuid())) {
+            return;
+        }
+        CitizenProfile headProfile = profileMap.get(family.getHeadUserUuid());
+        if (headProfile != null && StringUtils.isNotBlank(headProfile.getName())) {
+            family.setHeadName(headProfile.getName());
         }
     }
 

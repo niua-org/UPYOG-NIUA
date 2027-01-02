@@ -122,22 +122,6 @@ public class UserIncomeRepository {
     }
 
     /**
-     * Serializes an arbitrary object to a JSON string representation for JSONB column storage.
-     *
-     * @param obj object to serialize
-     * @return JSON string or null if object is null or serialization fails
-     */
-    private String serializeJson(Object obj) {
-        if (obj == null) return null;
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (Exception e) {
-            log.warn("[USER-INCOME-REPO] Failed to serialize additionalDetails: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
      * Looks up existing active income record ID for a citizen to enable idempotent re-sync.
      *
      * @param userUuid citizen user UUID
@@ -359,6 +343,7 @@ public class UserIncomeRepository {
                 hasPanCard = rs.getBoolean("i_has_pan_card");
             }
         } catch (java.sql.SQLException ignored) {
+            // Optional column i_has_pan_card is absent on older schemas.
         }
 
         return UserIncome.builder()

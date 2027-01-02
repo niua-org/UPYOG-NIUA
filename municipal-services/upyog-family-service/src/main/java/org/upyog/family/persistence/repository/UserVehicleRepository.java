@@ -14,10 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -113,9 +115,7 @@ public class UserVehicleRepository {
             vehicle.setIsVerified(false);
         }
 
-        // Normalize purchaseDate to ISO yyyy-MM-dd string so persister CAST(::date) handles all input formats
-        Date parsedDate = parsePurchaseDate(vehicle.getPurchaseDate());
-        vehicle.setPurchaseDate(parsedDate != null ? parsedDate.toString() : null);
+        vehicle.setPurchaseDate(normalizePurchaseDate(vehicle.getPurchaseDate()));
 
         Map<String, Object> payload = new HashMap<>();
         payload.put("auditId", UUID.randomUUID().toString());
@@ -132,41 +132,29 @@ public class UserVehicleRepository {
     }
 
     /**
-     * Parses a flexible vehicle purchase date string (epoch timestamp, ISO yyyy-MM-dd, or dd-MM-yyyy) into a SQL Date.
+     * Parses a flexible vehicle purchase date string (epoch timestamp, ISO yyyy-MM-dd, or dd-MM-yyyy)
+     * into an ISO {@code yyyy-MM-dd} value.
      *
      * @param dateStr input date string
-     * @return parsed {@link Date} object or null if input is empty or cannot be parsed
+     * @return normalized date string or null if input is empty or cannot be parsed
      */
-    private Date parsePurchaseDate(String dateStr) {
-        if (StringUtils.isBlank(dateStr)) return null;
-        try {
-            if (dateStr.matches("^\\d+$")) {
-                long epoch = Long.parseLong(dateStr);
-                return new Date(epoch);
-            }
-            if (dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
-                return Date.valueOf(dateStr);
-            }
-            SimpleDateFormat sdf = new SimpleDateFormat("dd-MM-yyyy");
-            return new Date(sdf.parse(dateStr).getTime());
-        } catch (Exception e) {
-            log.warn("[USER-VEHICLE-REPO] Unable to parse purchase date '{}': {}", dateStr, e.getMessage());
+    private String normalizePurchaseDate(String dateStr) {
+        if (StringUtils.isBlank(dateStr)) {
             return null;
         }
-    }
-
-    /**
-     * Serializes an arbitrary object to a JSON string representation for JSONB column storage.
-     *
-     * @param obj object to serialize
-     * @return JSON string or null if object is null or serialization fails
-     */
-    private String serializeJson(Object obj) {
-        if (obj == null) return null;
         try {
-            return objectMapper.writeValueAsString(obj);
+            if (dateStr.matches("^\\d+$")) {
+                return Instant.ofEpochMilli(Long.parseLong(dateStr))
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                        .toString();
+            }
+            if (dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+                return LocalDate.parse(dateStr).toString();
+            }
+            return LocalDate.parse(dateStr, DateTimeFormatter.ofPattern("dd-MM-yyyy")).toString();
         } catch (Exception e) {
-            log.warn("[USER-VEHICLE-REPO] Failed to serialize additionalDetails: {}", e.getMessage());
+            log.warn("[USER-VEHICLE-REPO] Unable to parse purchase date '{}': {}", dateStr, e.getMessage());
             return null;
         }
     }
@@ -375,8 +363,8 @@ public class UserVehicleRepository {
             }
         }
 
-        Date pDate = rs.getDate("v_purchase_date");
-        String purchaseDateStr = pDate != null ? pDate.toString() : null;
+        java.sql.Date pDate = rs.getDate("v_purchase_date");
+        String purchaseDateStr = pDate != null ? pDate.toLocalDate().toString() : null;
 
         return UserVehicle.builder()
                 .id(rs.getString("v_id"))

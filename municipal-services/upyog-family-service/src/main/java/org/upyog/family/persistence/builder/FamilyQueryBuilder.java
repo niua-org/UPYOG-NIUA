@@ -67,6 +67,7 @@ public class FamilyQueryBuilder {
             + "created_by, created_time, last_modified_by, last_modified_time FROM ug_family_document WHERE id IN (";
 
     public static final String ACTIVE_DOC_SUFFIX = "AND active = true";
+    public static final String ORDER_BY_CREATED_TIME_ASC = "ORDER BY created_time ASC";
 
     public static final String INSERT_LINEAGE_SQL =
             "INSERT INTO ug_family_lineage (id, parent_family_id, child_family_id, action_type, reason, created_time) "
@@ -133,74 +134,22 @@ public class FamilyQueryBuilder {
         query.append("FROM (SELECT f.* FROM ug_family f ");
 
         StringBuilder whereClause = new StringBuilder();
-
-        if (StringUtils.isNotBlank(criteria.getTenantId())) {
-            addClause(whereClause);
-            whereClause.append("f.tenant_id = ? ");
-            preparedStmtList.add(criteria.getTenantId());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getFamilyId())) {
-            addClause(whereClause);
-            whereClause.append("f.family_id = ? ");
-            preparedStmtList.add(criteria.getFamilyId());
-        }
-
-        if (criteria.getFamilyIds() != null && !criteria.getFamilyIds().isEmpty()) {
-            addClause(whereClause);
-            whereClause.append("f.family_id IN (");
-            for (int i = 0; i < criteria.getFamilyIds().size(); i++) {
-                whereClause.append("?");
-                if (i < criteria.getFamilyIds().size() - 1) {
-                    whereClause.append(", ");
-                }
-                preparedStmtList.add(criteria.getFamilyIds().get(i));
-            }
-            whereClause.append(") ");
-        }
-
-        if (StringUtils.isNotBlank(criteria.getHeadUserUuid())) {
-            addClause(whereClause);
-            whereClause.append("f.head_user_uuid = ? ");
-            preparedStmtList.add(criteria.getHeadUserUuid());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getCategory())) {
-            addClause(whereClause);
-            whereClause.append("f.category = ? ");
-            preparedStmtList.add(criteria.getCategory());
-        }
-
+        appendEqualityFilter(whereClause, preparedStmtList, "f.tenant_id = ? ", criteria.getTenantId());
+        appendEqualityFilter(whereClause, preparedStmtList, "f.family_id = ? ", criteria.getFamilyId());
+        appendFamilyIdsFilter(whereClause, preparedStmtList, criteria.getFamilyIds());
+        appendEqualityFilter(whereClause, preparedStmtList, "f.head_user_uuid = ? ", criteria.getHeadUserUuid());
+        appendEqualityFilter(whereClause, preparedStmtList, "f.category = ? ", criteria.getCategory());
         if (criteria.getStatus() != null) {
             addClause(whereClause);
             whereClause.append("f.status = ? ");
             preparedStmtList.add(criteria.getStatus().name());
         }
-
-        if (StringUtils.isNotBlank(criteria.getFamilyType())) {
-            addClause(whereClause);
-            whereClause.append("f.family_type = ? ");
-            preparedStmtList.add(criteria.getFamilyType());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getApplicationStatus())) {
-            addClause(whereClause);
-            whereClause.append("f.application_status = ? ");
-            preparedStmtList.add(criteria.getApplicationStatus());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getApplicationNo())) {
-            addClause(whereClause);
-            whereClause.append("f.application_no = ? ");
-            preparedStmtList.add(criteria.getApplicationNo());
-        }
-
-        if (StringUtils.isNotBlank(criteria.getMemberUserUuid())) {
-            addClause(whereClause);
-            whereClause.append("f.family_id IN (SELECT family_id FROM ug_family_member WHERE user_uuid = ? AND active = true) ");
-            preparedStmtList.add(criteria.getMemberUserUuid());
-        }
-
+        appendEqualityFilter(whereClause, preparedStmtList, "f.family_type = ? ", criteria.getFamilyType());
+        appendEqualityFilter(whereClause, preparedStmtList, "f.application_status = ? ", criteria.getApplicationStatus());
+        appendEqualityFilter(whereClause, preparedStmtList, "f.application_no = ? ", criteria.getApplicationNo());
+        appendEqualityFilter(whereClause, preparedStmtList,
+                "f.family_id IN (SELECT family_id FROM ug_family_member WHERE user_uuid = ? AND active = true) ",
+                criteria.getMemberUserUuid());
         if (criteria.getMemberUserUuids() != null && !criteria.getMemberUserUuids().isEmpty()) {
             addClause(whereClause);
             addMemberUserUuidsClause(whereClause, criteria.getMemberUserUuids(), preparedStmtList);
@@ -253,6 +202,31 @@ public class FamilyQueryBuilder {
      *
      * @param whereClause StringBuilder accumulating WHERE conditions
      */
+    private void appendEqualityFilter(StringBuilder whereClause, List<Object> preparedStmtList, String sql, String value) {
+        if (StringUtils.isBlank(value)) {
+            return;
+        }
+        addClause(whereClause);
+        whereClause.append(sql);
+        preparedStmtList.add(value);
+    }
+
+    private void appendFamilyIdsFilter(StringBuilder whereClause, List<Object> preparedStmtList, List<String> familyIds) {
+        if (familyIds == null || familyIds.isEmpty()) {
+            return;
+        }
+        addClause(whereClause);
+        whereClause.append("f.family_id IN (");
+        for (int i = 0; i < familyIds.size(); i++) {
+            whereClause.append("?");
+            if (i < familyIds.size() - 1) {
+                whereClause.append(", ");
+            }
+            preparedStmtList.add(familyIds.get(i));
+        }
+        whereClause.append(") ");
+    }
+
     private void addClause(StringBuilder whereClause) {
         if (!whereClause.isEmpty()) {
             whereClause.append("AND ");

@@ -204,6 +204,11 @@ public class VehicleRequest {
             target.setUserUuid(resolvedUuid);
         }
 
+        applyVehicleFieldOverrides(target);
+        return target;
+    }
+
+    private void applyVehicleFieldOverrides(UserVehicle target) {
         if (StringUtils.isNotBlank(tenantId) && StringUtils.isBlank(target.getTenantId())) {
             target.setTenantId(tenantId.trim());
         }
@@ -245,7 +250,5 @@ public class VehicleRequest {
         if (additionalDetails != null && target.getAdditionalDetails() == null) {
             target.setAdditionalDetails(additionalDetails);
         }
-
-        return target;
     }
 }
