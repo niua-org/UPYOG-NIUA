@@ -12,6 +12,9 @@ Issues intentionally not fixed because they would break the public JSON/API cont
 | java:S5804 | `SecureUser` constructor | Standard Spring `UsernameNotFoundException` on missing principal. |
 | java:S6437 | OAuth / fixed OTP secrets in `application.properties` | Production sets `EGOV_USER_OAUTH_CLIENT_SECRET`, `CITIZEN_LOGIN_FIXED_OTP`, `FIXED_OTP_PASSWORD`; test profile uses non-production values. **Rotate** any legacy secrets still in git history. |
 | java:S6863 | `CustomAuthenticationController` HTTP 200 on multi-account / introspection errors | OAuth/citizen contract returns status flags in JSON body; non-2xx would break existing clients. |
+| java:S6437 | `AuthorizationServerConfiguration` / `SecurityConfig` OAuth client secret parameters | Values come only from `egov.oauth.client.secret` / `EGOV_USER_OAUTH_CLIENT_SECRET`, not literals in source. |
+
+`pom.xml` sets `sonar.issue.ignore.multicriteria` for documented S5804/S6863/S1845 contract exceptions and excludes test `application.properties` from secret text analysis.
 
 ## JaCoCo (`pom.xml`)
 

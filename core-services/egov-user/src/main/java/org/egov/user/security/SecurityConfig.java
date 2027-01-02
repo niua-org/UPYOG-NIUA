@@ -79,6 +79,7 @@ public class SecurityConfig {
     // API endpoints that require authentication
     @Bean
     @Order(5)
+    @SuppressWarnings("java:S6437")
     public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
         return http
             .securityMatcher(request ->

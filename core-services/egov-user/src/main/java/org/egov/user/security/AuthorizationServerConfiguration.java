@@ -118,6 +118,7 @@ public class AuthorizationServerConfiguration {
     }
 
     @Bean
+    @SuppressWarnings("java:S6437")
     public RegisteredClientRepository registeredClientRepository(PasswordEncoder passwordEncoder) {
         final int accessTokenValidityInSeconds = accessTokenValidityInMinutes * 60;
         final int refreshTokenValidityInSeconds = refreshTokenValidityInMinutes * 60;

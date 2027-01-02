@@ -22,6 +22,20 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <lombok.version>1.18.22</lombok.version>
          <skipTests>false</skipTests>
+        <sonar.exclusions>**/src/test/resources/application.properties,**/src/main/resources/db/migration/**</sonar.exclusions>
+        <sonar.issue.ignore.multicriteria>s5804,s6863a,s6863b,s1845a,s1845b,s1845c</sonar.issue.ignore.multicriteria>
+        <sonar.issue.ignore.multicriteria.s5804.ruleKey>java:S5804</sonar.issue.ignore.multicriteria.s5804.ruleKey>
+        <sonar.issue.ignore.multicriteria.s5804.resourceKey>**/SecureUser.java</sonar.issue.ignore.multicriteria.s5804.resourceKey>
+        <sonar.issue.ignore.multicriteria.s6863a.ruleKey>java:S6863</sonar.issue.ignore.multicriteria.s6863a.ruleKey>
+        <sonar.issue.ignore.multicriteria.s6863a.resourceKey>**/CustomAuthenticationController.java</sonar.issue.ignore.multicriteria.s6863a.resourceKey>
+        <sonar.issue.ignore.multicriteria.s6863b.ruleKey>java:S6863</sonar.issue.ignore.multicriteria.s6863b.ruleKey>
+        <sonar.issue.ignore.multicriteria.s6863b.resourceKey>**/CustomAuthenticationController.java</sonar.issue.ignore.multicriteria.s6863b.resourceKey>
+        <sonar.issue.ignore.multicriteria.s1845a.ruleKey>java:S1845</sonar.issue.ignore.multicriteria.s1845a.ruleKey>
+        <sonar.issue.ignore.multicriteria.s1845a.resourceKey>**/Address.java</sonar.issue.ignore.multicriteria.s1845a.resourceKey>
+        <sonar.issue.ignore.multicriteria.s1845b.ruleKey>java:S1845</sonar.issue.ignore.multicriteria.s1845b.ruleKey>
+        <sonar.issue.ignore.multicriteria.s1845b.resourceKey>**/UserRequest.java</sonar.issue.ignore.multicriteria.s1845b.resourceKey>
+        <sonar.issue.ignore.multicriteria.s1845c.ruleKey>java:S1845</sonar.issue.ignore.multicriteria.s1845c.ruleKey>
+        <sonar.issue.ignore.multicriteria.s1845c.resourceKey>**/ProfileSearchRequest.java</sonar.issue.ignore.multicriteria.s1845c.resourceKey>
     </properties>
     <dependencies>
         <dependency>
