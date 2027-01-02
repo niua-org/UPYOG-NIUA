@@ -79,9 +79,9 @@ public class RoleRepository {
 			batchValues.add(new MapSqlParameterSource("name", role.getName()).addValue("code", role.getCode())
 					.addValue(PARAM_DESCRIPTION, role.getDescription())
 					.addValue("createdby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("createddate", new java.sql.Date(new java.util.Date().getTime()))
+					.addValue("createddate", new java.sql.Date(System.currentTimeMillis()))
 					.addValue("lastmodifiedby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime())).getValues());
+					.addValue("lastmodifieddate", new java.sql.Date(System.currentTimeMillis())).getValues());
 		}
 
 		namedParameterJdbcTemplate.batchUpdate(roleInsert, batchValues.toArray(new Map[roles.size()]));
@@ -106,7 +106,7 @@ public class RoleRepository {
 			batchValues.add(new MapSqlParameterSource("name", role.getName()).addValue("code", role.getCode())
 					.addValue(PARAM_DESCRIPTION, role.getDescription())
 					.addValue("lastmodifiedby", Long.valueOf(roleRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime())).getValues());
+					.addValue("lastmodifieddate", new java.sql.Date(System.currentTimeMillis())).getValues());
 		}
 
 		namedParameterJdbcTemplate.batchUpdate(roleUpdate, batchValues.toArray(new Map[roles.size()]));

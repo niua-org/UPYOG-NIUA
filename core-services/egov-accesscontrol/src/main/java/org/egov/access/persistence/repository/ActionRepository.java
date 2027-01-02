@@ -150,8 +150,8 @@ public class ActionRepository {
 					.addValue("displayname", action.getDisplayName()).addValue(PARAM_ENABLED, action.isEnabled())
 					.addValue("createdby", Long.valueOf(actionRequest.getRequestInfo().getUserInfo().getId()))
 					.addValue("lastmodifiedby", Long.valueOf(actionRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("createddate", new java.sql.Date(new java.util.Date().getTime()))
-					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime())).getValues());
+					.addValue("createddate", new java.sql.Date(System.currentTimeMillis()))
+					.addValue("lastmodifieddate", new java.sql.Date(System.currentTimeMillis())).getValues());
 		}
 
 		namedParameterJdbcTemplate.batchUpdate(actionInsert, batchValues.toArray(new Map[actions.size()]));
@@ -172,7 +172,7 @@ public class ActionRepository {
 					.addValue("parentmodule", action.getParentModule()).addValue("ordernumber", action.getOrderNumber())
 					.addValue("displayname", action.getDisplayName()).addValue(PARAM_ENABLED, action.isEnabled())
 					.addValue("lastmodifiedby", Long.valueOf(actionRequest.getRequestInfo().getUserInfo().getId()))
-					.addValue("lastmodifieddate", new java.sql.Date(new java.util.Date().getTime()))
+					.addValue("lastmodifieddate", new java.sql.Date(System.currentTimeMillis()))
 					.addValue("name", action.getName()).getValues());
 		}
 
