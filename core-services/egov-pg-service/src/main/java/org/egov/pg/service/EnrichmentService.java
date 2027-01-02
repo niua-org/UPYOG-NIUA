@@ -4,8 +4,6 @@ import static java.util.Collections.singletonMap;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -22,11 +20,11 @@ import org.egov.pg.models.BankAccount;
 import org.egov.pg.models.CollectionPayment;
 import org.egov.pg.models.PaymentRefund;
 import org.egov.pg.models.Refund;
-import org.egov.pg.models.Refund.RefundStatusEnum;
 import org.egov.pg.models.RefundRequest;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.repository.BankAccountRepository;
 import org.egov.pg.repository.TransactionRepository;
+import org.egov.pg.config.NttdataPropertyKeys;
 import org.egov.pg.service.gateways.nttdata.AtomSignature;
 import org.egov.pg.service.gateways.nttdata.HeadDetails;
 import org.egov.pg.service.gateways.nttdata.MerchDetails;
@@ -38,19 +36,13 @@ import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.pg.web.models.TransactionRequest;
 import org.egov.tracer.model.CustomException;
 import org.egov.pg.web.models.User;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import jakarta.validation.Valid;
-
-import java.util.Collections;
-import java.util.Map;
-import java.util.Objects;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -63,14 +55,18 @@ public class EnrichmentService {
     private ObjectMapper objectMapper;
     private UserService userService;
     private TransactionRepository transactionRepository;
+    private final String nttdataMerchantApiCredential;
+    private final String nttdataRefundSignatureHashKey;
 
-    @Autowired
-    EnrichmentService(IdGenService idGenService, BankAccountRepository bankAccountRepository, ObjectMapper objectMapper, UserService userService,TransactionRepository transactionRepository) {
+    EnrichmentService(IdGenService idGenService, BankAccountRepository bankAccountRepository, ObjectMapper objectMapper,
+            UserService userService, TransactionRepository transactionRepository, Environment environment) {
         this.idGenService = idGenService;
         this.bankAccountRepository = bankAccountRepository;
         this.objectMapper = objectMapper;
         this.userService = userService;
-        this.transactionRepository=transactionRepository;
+        this.transactionRepository = transactionRepository;
+        this.nttdataMerchantApiCredential = environment.getRequiredProperty(NttdataPropertyKeys.MERCHANT_API_CREDENTIAL);
+        this.nttdataRefundSignatureHashKey = environment.getRequiredProperty(NttdataPropertyKeys.REFUND_SIGNATURE_HASH_KEY);
     }
 
     void enrichCreateTransaction(TransactionRequest transactionRequest) {
@@ -93,9 +89,10 @@ public class EnrichmentService {
                     objectMapper.valueToTree(transaction.getTaxAndPayments()));
         }
         else{
-            Map<String, Object> additionDetailsMap = objectMapper.convertValue(transaction.getAdditionalDetails(), Map.class);
-            additionDetailsMap.put("taxAndPayments",(Object) transaction.getTaxAndPayments());
-            transaction.setAdditionalDetails(objectMapper.convertValue(additionDetailsMap,Object.class));
+            Map<String, Object> additionDetailsMap = objectMapper.convertValue(transaction.getAdditionalDetails(),
+                    objectMapper.getTypeFactory().constructMapType(Map.class, String.class, Object.class));
+            additionDetailsMap.put("taxAndPayments", transaction.getTaxAndPayments());
+            transaction.setAdditionalDetails(objectMapper.valueToTree(additionDetailsMap));
         }
         
         String uri = UriComponentsBuilder
@@ -141,10 +138,6 @@ public class EnrichmentService {
 
 
 	private void setIdFromIdGen(RefundRequest refundRequest) {
-//		int min = 1000;
-//		int max = 10000;
-//		int randomNum = (int)(Math.random() * (max - min + 1) + min);
-//		String refundId = "PG_RF_"+randomNum+"_TEST";
 		String refundId = idGenService.generateRefundId(refundRequest);
 		refundRequest.getRefund().setRefundId(refundId);
 	}
@@ -158,7 +151,6 @@ public class EnrichmentService {
 		}
 
 		String atomTxnId = statuses.get(0).getAtomTxnId();
-		String consumerCode = statuses.get(0).getConsumerCode();
 		currentRefund.setAtomTxnId(atomTxnId);
 		
 	}
@@ -200,7 +192,7 @@ public class EnrichmentService {
 
 	
 	public RefundTransaction enrichRefundTransaction(Refund refundRequest,String merchantId) {
-	    String password = "Test@123";
+	    String merchantApiCredential = nttdataMerchantApiCredential;
 	    String currency = "INR";
 	    String api = "REFUNDINIT";
 	    String source = "OTS";
@@ -212,7 +204,7 @@ public class EnrichmentService {
 	    MerchDetails merchDetails = new MerchDetails();
 	    merchDetails.setMerchId(merchantId);
 	    merchDetails.setMerchTxnId(merchantTxnId);
-	    merchDetails.setPassword(password);
+	    merchDetails.setMerchantApiCredential(merchantApiCredential);
 
 	    // ProdDetails
 	    ProdDetails prodDetails = new ProdDetails();
@@ -220,7 +212,7 @@ public class EnrichmentService {
 	    prodDetails.setProdName("NSE");
 	    prodDetails.setProdRefundAmount(refundRequest.getRefundAmount().doubleValue());
 
-	    List<ProdDetails> prodDetailsList = new ArrayList();
+	    List<ProdDetails> prodDetailsList = new ArrayList<>();
 	    prodDetailsList.add(prodDetails);
 
 	    // PayDetails
@@ -235,7 +227,7 @@ public class EnrichmentService {
 	    // Signature 
 	    
 	    String refundAmount = formatAmountSmart(refundRequest.getRefundAmount());
-	    String signature = generateSignature(merchantId, password, merchantTxnId,
+	    String signature = generateSignature(merchantId, merchantApiCredential, merchantTxnId,
 	            refundAmount, currency, api);
 	    payDetails.setSignature(signature);
 
@@ -257,8 +249,6 @@ public class EnrichmentService {
 	}
 	
 	private String formatAmountSmart(BigDecimal bd) {
-	    //BigDecimal bd = new BigDecimal(amount);
-
 	    if (bd.scale() <= 0 || bd.stripTrailingZeros().scale() <= 0) {
 	        return bd.setScale(1, RoundingMode.UNNECESSARY).toPlainString();
 	    }
@@ -266,12 +256,10 @@ public class EnrichmentService {
 	    return bd.stripTrailingZeros().toPlainString();
 	}
 	
-	private String generateSignature(String merchantId, String password, String merchantTxnId, String amount,
+	private String generateSignature(String merchantId, String merchantApiCredential, String merchantTxnId, String amount,
 			String currency, String api) {
-		String reqHashKey = "KEY123657234";
-
-		String raw = merchantId + password + merchantTxnId + amount + currency + api;
-		return AtomSignature.generateSignature(reqHashKey, raw);
+		String raw = merchantId + merchantApiCredential + merchantTxnId + amount + currency + api;
+		return AtomSignature.generateSignature(nttdataRefundSignatureHashKey, raw);
 	}
 
 	private double calculateTotalRefundAmount(List<ProdDetails> prodDetailsList) {
@@ -293,13 +281,12 @@ public class EnrichmentService {
 
 	    String atomTxnId = refundRequest.getAtomTxnId();
 
-	    String password = "Test@123";
-	    String encodedPassword = generateBase64Password(password);
+	    String encodedMerchantApiCredential = encodeMerchantCredentialBase64(nttdataMerchantApiCredential);
 
 	    // MerchDetails
 	    MerchDetails merchDetails = new MerchDetails();
 	    merchDetails.setMerchId(merchantId);
-	    merchDetails.setPassword(encodedPassword);
+	    merchDetails.setMerchantApiCredential(encodedMerchantApiCredential);
 
 	    // ProdDetails
 	    ProdDetails prodDetails = new ProdDetails();
@@ -331,9 +318,9 @@ public class EnrichmentService {
 	    return refundTxn;
 	}
 	
-	private String generateBase64Password(String password) {
+	private String encodeMerchantCredentialBase64(String merchantApiCredential) {
 		return Base64.getEncoder()
-                .encodeToString(password.getBytes());
+                .encodeToString(merchantApiCredential.getBytes());
 	}
 
 	public void paymentRefundResponse(Refund initiateRefund, PaymentRefund paymentRefund, CollectionPayment collectionPayment) {

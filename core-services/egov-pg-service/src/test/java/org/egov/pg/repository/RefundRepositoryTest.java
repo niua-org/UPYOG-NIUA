@@ -33,7 +33,7 @@ class RefundRepositoryTest {
     @Test
     void fetchRefundTransactions_returnsRows() {
         RefundCriteria criteria = RefundCriteria.builder().tenantId("pb").build();
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of(Refund.builder().id("r1").build()));
 
         assertThat(repository.fetchRefundTransactions(criteria)).hasSize(1);
@@ -42,7 +42,7 @@ class RefundRepositoryTest {
     @Test
     void fetchRefundTransactionsByTimeRange_returnsRows() {
         RefundCriteria criteria = RefundCriteria.builder().tenantId("pb").build();
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of());
 
         assertThat(repository.fetchRefundTransactionsByTimeRange(criteria, 0L, 1L)).isEmpty();

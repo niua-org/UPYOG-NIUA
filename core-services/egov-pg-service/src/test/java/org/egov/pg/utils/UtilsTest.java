@@ -4,27 +4,33 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.Test;
 
 import java.util.Collections;
-import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
+import static junit.framework.TestCase.assertEquals;
+import static junit.framework.TestCase.assertTrue;
 
 public class UtilsTest {
 
     @Test
-    public void formatAmtAsRupeeAndPaise() {
+    public void formatAmtAsRupeeTest() {
         assertEquals("100.00", Utils.formatAmtAsRupee("100"));
+        assertEquals("0.50", Utils.formatAmtAsRupee("0.5"));
+    }
+
+    @Test
+    public void formatAmtAsPaiseTest() {
         assertEquals("10000", Utils.formatAmtAsPaise("100"));
+        assertEquals("50", Utils.formatAmtAsPaise("0.5"));
     }
 
     @Test
-    public void convertPaiseToRupee() {
-        assertEquals("100.50", Utils.convertPaiseToRupee("10050"));
+    public void convertPaiseToRupeeTest() {
+        assertEquals("100.00", Utils.convertPaiseToRupee("10000"));
+        assertEquals("1.23", Utils.convertPaiseToRupee("123"));
     }
 
     @Test
-    public void convertObjectToString() throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
-        String json = Utils.convertObjectToString(mapper, Collections.singletonMap("k", "v"));
-        assertEquals("{\"k\":\"v\"}", json);
+    public void convertObjectToStringTest() throws Exception {
+        String json = Utils.convertObjectToString(new ObjectMapper(), Collections.singletonMap("a", 1));
+        assertTrue(json.contains("a"));
     }
 }

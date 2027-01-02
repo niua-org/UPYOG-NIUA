@@ -1,6 +1,10 @@
 package org.egov.pg.models;
 
-public enum TransactionType {
-    Debit, Credit
+import com.fasterxml.jackson.annotation.JsonProperty;
 
+public enum TransactionType {
+    @JsonProperty("Debit")
+    DEBIT,
+    @JsonProperty("Credit")
+    CREDIT
 }

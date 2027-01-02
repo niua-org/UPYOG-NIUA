@@ -20,8 +20,7 @@ public class RefundTransactionQueryBuilder {
             RefundCriteria refundCriteria,
             List<Object> preparedStmtList) {
 
-        String query = buildQuery(refundCriteria,null,null, preparedStmtList);
-        return query;
+        return buildQuery(refundCriteria, null, null, preparedStmtList);
     }
 
     private static String buildQuery(

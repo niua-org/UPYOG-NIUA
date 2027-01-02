@@ -2,26 +2,20 @@ package org.egov.pg.service.gateways.paygov;
 
 import java.io.IOException;
 import java.net.URI;
-import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Collections;
-import java.util.Date;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
-import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.User;
 import org.egov.pg.constants.PgConstants;
-import org.egov.pg.models.PgDetail;
 import org.egov.pg.models.Refund;
 import org.egov.pg.models.Transaction;
-import org.egov.pg.repository.PgDetailRepository;
 import org.egov.pg.service.Gateway;
 import org.egov.pg.utils.Utils;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -39,8 +33,6 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
@@ -53,47 +45,46 @@ import lombok.extern.slf4j.Slf4j;
 public class PayGovGateway implements Gateway {
 
     private static final String UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY = "Unable to fetch status from PayGov gateway";
-    private static final String UNABLE_TO_FETCH_STATUS = "UNABLE_TO_FETCH_STATUS";
-    private static final String GATEWAY_NAME = "paygov";
-    private final String MESSAGE_TYPE;
+    private static final String UNABLE_TO_FETCH_STATUS_CODE = "UNABLE_TO_FETCH_STATUS";
+    private static final String PAY_GOV_GATEWAY_CODE = "paygov";
+    private static final String TX_INPUT_LOG_PREFIX = "tx input ";
+    private static final String FIELD_SEPARATOR = "|";
+    private static final String REDIRECT_REQUEST_DATE_TIME_PATTERN = "dd-MM-yyyyHH:mm:SSS";
 
-    private final String CURRENCY_CODE;
+    private static final String MESSAGE_TYPE_KEY = "messageType";
+    private static final String MERCHANT_ID_KEY = "merchantId";
+    private static final String SERVICE_ID_KEY = "serviceId";
+    private static final String ORDER_ID_KEY = "orderId";
+    private static final String CUSTOMER_ID_KEY = "customerId";
+    private static final String TRANSACTION_AMOUNT_KEY = "transactionAmount";
+    private static final String CURRENCY_CODE_KEY = "currencyCode";
+    private static final String REQUEST_DATE_TIME_KEY = "requestDateTime";
+    private static final String SUCCESS_URL_KEY = "successUrl";
+    private static final String FAIL_URL_KEY = "failUrl";
+    private static final String ADDITIONAL_FIELD_1_KEY = "additionalField1";
+    private static final String ADDITIONAL_FIELD_2_KEY = "additionalField2";
+    private static final String ADDITIONAL_FIELD_3_KEY = "additionalField3";
+    private static final String ADDITIONAL_FIELD_4_KEY = "additionalField4";
+    private static final String ADDITIONAL_FIELD_5_KEY = "additionalField5";
+    private static final String ADDITIONAL_FIELD_VALUE = "111111";
+    private static final String CHECKSUM_KEY = "checksum";
+    private static final String TX_URL_KEY = "txURL";
+    private static final String REQUEST_MSG_KEY = "requestMsg";
 
+    private final String messageType;
+    private final String currencyCode;
     private final RestTemplate restTemplate;
-
-    private final boolean ACTIVE;
-
-    private final String REDIRECT_URL;
-    private final String ORIGINAL_RETURN_URL_KEY;
-
-    private final String MESSAGE_TYPE_KEY = "messageType";
-    private final String MERCHANT_ID_KEY = "merchantId";
-
-    private final String SERVICE_ID_KEY = "serviceId";
-    private final String ORDER_ID_KEY = "orderId";
-    private final String CUSTOMER_ID_KEY = "customerId";
-    private final String TRANSACTION_AMOUNT_KEY = "transactionAmount";
-    private final String CURRENCY_CODE_KEY = "currencyCode";
-    private final String REQUEST_DATE_TIME_KEY = "requestDateTime";
-    private final String SUCCESS_URL_KEY = "successUrl";
-    private final String FAIL_URL_KEY = "failUrl";
-    private final String ADDITIONAL_FIELD1_KEY = "additionalField1";
-    private final String ADDITIONAL_FIELD2_KEY = "additionalField2";
-    private final String ADDITIONAL_FIELD3_KEY = "additionalField3";
-    private final String ADDITIONAL_FIELD4_KEY = "additionalField4";
-    private final String ADDITIONAL_FIELD5_KEY = "additionalField5";
-    private final String ADDITIONAL_FIELD_VALUE = "111111";
-    private final String GATEWAY_TRANSACTION_STATUS_URL;
-    private final String GATEWAY_URL;
-    private final String CITIZEN_URL;
-    private static final String SEPERATOR ="|";
-    private String TX_DATE_FORMAT;
-    private  final RequestInfo requestInfo;
-    private PgDetailRepository pgDetailRepository;
-    private final String PAYGOV_MERCHENT_ID;
-    private final String PAYGOV_MERCHENT_SECERET_KEY;
-    private final String PAYGOV_MERCHENT_USER;
-    private final String PAYGOV_MERCHENT_PASSWORD;
+    private final boolean active;
+    private final String redirectUrl;
+    private final String originalReturnUrlKey;
+    private final String gatewayTransactionStatusUrl;
+    private final String gatewayUrl;
+    private final String citizenUrl;
+    private final String txDateFormat;
+    private final String paygovMerchantId;
+    private final String paygovMerchantSecretKey;
+    private final String paygovMerchantUser;
+    private final String paygovMerchantPwd;
 
     /**
      * Initialize by populating all required config parameters
@@ -101,141 +92,58 @@ public class PayGovGateway implements Gateway {
      * @param restTemplate rest template instance to be used to make REST calls
      * @param environment containing all required config parameters
      */
-    @Autowired
-    public PayGovGateway(RestTemplate restTemplate, Environment environment, ObjectMapper objectMapper,PgDetailRepository pgDetailRepository) {
+    public PayGovGateway(RestTemplate restTemplate, Environment environment) {
         this.restTemplate = restTemplate;
-        ACTIVE = Boolean.valueOf(environment.getRequiredProperty("paygov.active"));
-        MESSAGE_TYPE = environment.getRequiredProperty("paygov.messagetype");
-        CURRENCY_CODE = environment.getRequiredProperty("paygov.currency");
-        PAYGOV_MERCHENT_ID = environment.getRequiredProperty("paygov.merchant.id");
-        PAYGOV_MERCHENT_SECERET_KEY = environment.getRequiredProperty("paygov.merchant.secret.key");
-        PAYGOV_MERCHENT_USER = environment.getRequiredProperty("paygov.merchant.user");
-        PAYGOV_MERCHENT_PASSWORD = environment.getRequiredProperty("paygov.merchant.pwd");
-
-        REDIRECT_URL = environment.getRequiredProperty("paygov.redirect.url");
-        ORIGINAL_RETURN_URL_KEY = environment.getRequiredProperty("paygov.original.return.url.key");
-        GATEWAY_TRANSACTION_STATUS_URL = environment.getRequiredProperty("paygov.gateway.status.url");
-        CITIZEN_URL = environment.getRequiredProperty("egov.default.citizen.url");
-        GATEWAY_URL = environment.getRequiredProperty("paygov.gateway.url");
-        TX_DATE_FORMAT =environment.getRequiredProperty("paygov.dateformat");
-        User userInfo = User.builder()
-                .uuid("PG_DETAIL_GET")
-                .type("SYSTEM")
-                .roles(Collections.emptyList()).id(0L).build();
-
-        requestInfo = new RequestInfo("", "", 0L, "", "", "", "", "", "", null, userInfo);
-        this.pgDetailRepository=pgDetailRepository;
+        active = Boolean.valueOf(environment.getRequiredProperty("paygov.active"));
+        messageType = environment.getRequiredProperty("paygov.messagetype");
+        currencyCode = environment.getRequiredProperty("paygov.currency");
+        paygovMerchantId = environment.getRequiredProperty("paygov.merchant.id");
+        paygovMerchantSecretKey = environment.getRequiredProperty("paygov.merchant.secret.key");
+        paygovMerchantUser = environment.getRequiredProperty("paygov.merchant.user");
+        paygovMerchantPwd = environment.getRequiredProperty("paygov.merchant.pwd");
+        redirectUrl = environment.getRequiredProperty("paygov.redirect.url");
+        originalReturnUrlKey = environment.getRequiredProperty("paygov.original.return.url.key");
+        gatewayTransactionStatusUrl = environment.getRequiredProperty("paygov.gateway.status.url");
+        citizenUrl = environment.getRequiredProperty("egov.default.citizen.url");
+        gatewayUrl = environment.getRequiredProperty("paygov.gateway.url");
+        txDateFormat = environment.getRequiredProperty("paygov.dateformat");
     }
 
     @Override
     public URI generateRedirectURI(Transaction transaction) {
-        //PgDetail pgDetail = pgDetailRepository.getPgDetailByTenantId(requestInfo, transaction.getTenantId());
-
-    	/*
-		 *
-		 messageType|merchantId|serviceId|orderId|customerId|transactionAmount|currencyCode|r
-		equestDateTime|successUrl|failUrl|additionalField1| additionalField2| additionalField3|
-		additionalField4| additionalField5
-		 */
-        String urlData =null;
         HashMap<String, String> queryMap = new HashMap<>();
-        queryMap.put(MESSAGE_TYPE_KEY, MESSAGE_TYPE);
-        queryMap.put(MERCHANT_ID_KEY, PAYGOV_MERCHENT_ID);
+        queryMap.put(MESSAGE_TYPE_KEY, messageType);
+        queryMap.put(MERCHANT_ID_KEY, paygovMerchantId);
         queryMap.put(ORDER_ID_KEY, transaction.getTxnId());
-        queryMap.put(CUSTOMER_ID_KEY, transaction.getUser().getUuid());
-        queryMap.put(TRANSACTION_AMOUNT_KEY, String.valueOf( transaction.getTxnAmount()));
-        queryMap.put(CURRENCY_CODE_KEY,CURRENCY_CODE);
-        SimpleDateFormat format = new SimpleDateFormat(TX_DATE_FORMAT);
-        Date currentDate = new Date();
-        queryMap.put(REQUEST_DATE_TIME_KEY, format.format(currentDate));
+        queryMap.put(CUSTOMER_ID_KEY, transaction.getUser() != null ? transaction.getUser().getUuid() : "");
+        queryMap.put(TRANSACTION_AMOUNT_KEY, String.valueOf(transaction.getTxnAmount()));
+        queryMap.put(CURRENCY_CODE_KEY, currencyCode);
+        LocalDateTime currentDateTime = LocalDateTime.now(ZoneId.systemDefault());
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(txDateFormat);
+        queryMap.put(REQUEST_DATE_TIME_KEY, format.format(currentDateTime));
         String returnUrl = transaction.getCallbackUrl();
 
         queryMap.put(SERVICE_ID_KEY, getModuleCode(transaction));
-        //String domainName =  returnUrl.replaceAll("http(s)?://|www\\.|/.*", "");
-        //String citizenReturnURL = returnUrl.split(domainName)[1];
-        log.info("returnUrl::::"+getReturnUrl(returnUrl, REDIRECT_URL));
-        queryMap.put(SUCCESS_URL_KEY, getReturnUrl(returnUrl, REDIRECT_URL));
-        queryMap.put(FAIL_URL_KEY, getReturnUrl(returnUrl,REDIRECT_URL));
-        StringBuffer userDetail = new StringBuffer();
-        if( transaction.getUser()!=null) {
-            if(!StringUtils.isEmpty(transaction.getUser().getMobileNumber())) {
-                userDetail.append(transaction.getUser().getMobileNumber());
-            }
-
-            /*
-             * if(!StringUtils.isEmpty(transaction.getUser().getEmailId())) { if(userDetail.length()>0) { userDetail.append("^");
-             * } userDetail.append(transaction.getUser().getEmailId()); }
-             */
-        }
-        if(userDetail.length() == 0) {
-            userDetail.append(ADDITIONAL_FIELD_VALUE);
-        }
-        queryMap.put(ADDITIONAL_FIELD1_KEY, userDetail.toString());
-        queryMap.put(ADDITIONAL_FIELD2_KEY, ADDITIONAL_FIELD_VALUE); //Not in use
-        queryMap.put(ADDITIONAL_FIELD3_KEY, ADDITIONAL_FIELD_VALUE); //Not in use
-        queryMap.put(ADDITIONAL_FIELD4_KEY, transaction.getConsumerCode());
-        queryMap.put(ADDITIONAL_FIELD5_KEY, getModuleCode(transaction));
-
-
-
-        //Generate Checksum for params
-        ArrayList<String> fields = new ArrayList<String>();
-        fields.add(queryMap.get(MESSAGE_TYPE_KEY));
-        fields.add(queryMap.get(MERCHANT_ID_KEY));
-        fields.add(queryMap.get(SERVICE_ID_KEY));
-        fields.add(queryMap.get(ORDER_ID_KEY));
-        fields.add(queryMap.get(CUSTOMER_ID_KEY));
-        fields.add(queryMap.get(TRANSACTION_AMOUNT_KEY));
-        fields.add(queryMap.get(CURRENCY_CODE_KEY));
-        fields.add(queryMap.get(REQUEST_DATE_TIME_KEY));
-        fields.add(queryMap.get(SUCCESS_URL_KEY));
-        fields.add(queryMap.get(FAIL_URL_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD1_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD2_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD3_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD4_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD5_KEY));
-
-        String message = String.join("|", fields);
-        queryMap.put("checksum", PayGovUtils.generateCRC32Checksum(message, PAYGOV_MERCHENT_SECERET_KEY));
-        queryMap.put("txURL",GATEWAY_URL);
-        SimpleDateFormat format1 = new SimpleDateFormat("dd-MM-yyyyHH:mm:SSS");
-        queryMap.put(REQUEST_DATE_TIME_KEY, format1.format(currentDate));
-        log.info("REQUEST_DATE_TIME_KEY::"+queryMap.get(REQUEST_DATE_TIME_KEY));
-        ObjectMapper mapper = new ObjectMapper();
-        try {
-            urlData= mapper.writeValueAsString(queryMap);
-        } catch (Exception e) {
-            // TODO Auto-generated catch block
-            log.error("PAYGOV URL generation failed", e);
-            throw new CustomException("URL_GEN_FAILED",
-                    "PAYGOV URL generation failed, gateway redirect URI cannot be generated");
-        }
-
+        log.info("returnUrl::::{}", getReturnUrl(returnUrl, redirectUrl));
+        queryMap.put(SUCCESS_URL_KEY, getReturnUrl(returnUrl, redirectUrl));
+        queryMap.put(FAIL_URL_KEY, getReturnUrl(returnUrl, redirectUrl));
+        putUserAdditionalFields(transaction, queryMap, getModuleCode(transaction));
+        putChecksumAndTxUrl(queryMap);
+        DateTimeFormatter redirectDateFormat = DateTimeFormatter.ofPattern(REDIRECT_REQUEST_DATE_TIME_PATTERN);
+        queryMap.put(REQUEST_DATE_TIME_KEY, redirectDateFormat.format(currentDateTime));
+        log.info("REQUEST_DATE_TIME_KEY::{}", queryMap.get(REQUEST_DATE_TIME_KEY));
 
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         queryMap.forEach(params::add);
-        UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(GATEWAY_URL).queryParams(params)
+        UriComponents uriComponents = UriComponentsBuilder.fromHttpUrl(gatewayUrl).queryParams(params)
                 .build();
 
         return uriComponents.toUri();
-
-        //return urlData;
     }
 
     private String getModuleCode(Transaction transaction) {
-        String moduleCode =transaction.getModule();
-        if(!StringUtils.isEmpty(moduleCode)) {
-            /*
-             * if(transaction.getModule().length() < 6) { moduleCode= transaction.getModule() +
-             * moduleCode.substring(transaction.getModule().length()-1); }else { moduleCode =transaction.getModule(); }
-             */
-            /*if (transaction.getModule().equals("BPAREG")) {
-                moduleCode = "BPA001";
-            } else {
-                moduleCode = transaction.getModule().concat("001").toUpperCase();
-            }*/
-            
+        String moduleCode = transaction.getModule();
+        if (StringUtils.hasLength(moduleCode)) {
             if (moduleCode.startsWith("PT"))
             {
                 moduleCode = "PT001";
@@ -275,31 +183,23 @@ public class PayGovGateway implements Gateway {
 
     @Override
     public String generateRedirectFormData(Transaction transaction) {
-        PgDetail pgDetail = pgDetailRepository.getPgDetailByTenantId(requestInfo, transaction.getTenantId());
-
-    	/*
-		 *
-		 messageType|merchantId|serviceId|orderId|customerId|transactionAmount|currencyCode|r
-		equestDateTime|successUrl|failUrl|additionalField1| additionalField2| additionalField3|
-		additionalField4| additionalField5
-		 */
-        String urlData =null;
+        String urlData;
         HashMap<String, String> queryMap = new HashMap<>();
-        queryMap.put(MESSAGE_TYPE_KEY, MESSAGE_TYPE);
-        queryMap.put(MERCHANT_ID_KEY, PAYGOV_MERCHENT_ID);
+        queryMap.put(MESSAGE_TYPE_KEY, messageType);
+        queryMap.put(MERCHANT_ID_KEY, paygovMerchantId);
         queryMap.put(SERVICE_ID_KEY, getModuleCode(transaction));
         queryMap.put(ORDER_ID_KEY, transaction.getTxnId());
-        queryMap.put(CUSTOMER_ID_KEY, transaction.getUser().getUuid());
-        queryMap.put(TRANSACTION_AMOUNT_KEY, String.valueOf( transaction.getTxnAmount()));
-        queryMap.put(CURRENCY_CODE_KEY,CURRENCY_CODE);
-        SimpleDateFormat format = new SimpleDateFormat(TX_DATE_FORMAT);
-        queryMap.put(REQUEST_DATE_TIME_KEY, format.format(new Date()));
-        String returnUrl = transaction.getCallbackUrl().replace(CITIZEN_URL, "");
+        queryMap.put(CUSTOMER_ID_KEY, transaction.getUser() != null ? transaction.getUser().getUuid() : "");
+        queryMap.put(TRANSACTION_AMOUNT_KEY, String.valueOf(transaction.getTxnAmount()));
+        queryMap.put(CURRENCY_CODE_KEY, currencyCode);
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(txDateFormat);
+        queryMap.put(REQUEST_DATE_TIME_KEY, format.format(LocalDateTime.now(ZoneId.systemDefault())));
+        String returnUrl = transaction.getCallbackUrl().replace(citizenUrl, "");
 
-        String domainName =  returnUrl.replaceAll("http(s)?://|www\\.|/.*", "");
+        String domainName = returnUrl.replaceAll("http(s)?://|www\\.|/.*", "");
         String citizenReturnURL = returnUrl.split(domainName)[1];
-        String moduleCode ="------";
-        if(!StringUtils.isEmpty(transaction.getModule())) {
+        String moduleCode = "------";
+        if (StringUtils.hasLength(transaction.getModule())) {
             if(transaction.getModule().length() < 6) {
                 moduleCode= transaction.getModule() + moduleCode.substring(transaction.getModule().length()-1);
             }else {
@@ -308,52 +208,11 @@ public class PayGovGateway implements Gateway {
         }
 
 
-        log.info("returnUrl::::"+getReturnUrl(citizenReturnURL, REDIRECT_URL));
-        queryMap.put(SUCCESS_URL_KEY, getReturnUrl(citizenReturnURL, REDIRECT_URL));
-        queryMap.put(FAIL_URL_KEY, getReturnUrl(citizenReturnURL, REDIRECT_URL));
-        StringBuffer userDetail = new StringBuffer();
-        if( transaction.getUser()!=null) {
-            if(!StringUtils.isEmpty(transaction.getUser().getMobileNumber())) {
-                userDetail.append(transaction.getUser().getMobileNumber());
-            }
-
-            /*
-             * if(!StringUtils.isEmpty(transaction.getUser().getEmailId())) { if(userDetail.length()>0) { userDetail.append("^");
-             * } userDetail.append(transaction.getUser().getEmailId()); }
-             */
-        }
-        if(userDetail.length() == 0) {
-            userDetail.append(ADDITIONAL_FIELD_VALUE);
-        }
-        queryMap.put(ADDITIONAL_FIELD1_KEY, userDetail.toString());
-        queryMap.put(ADDITIONAL_FIELD2_KEY, ADDITIONAL_FIELD_VALUE); //Not in use
-        queryMap.put(ADDITIONAL_FIELD3_KEY, ADDITIONAL_FIELD_VALUE); //Not in use
-        queryMap.put(ADDITIONAL_FIELD4_KEY, transaction.getConsumerCode());
-        queryMap.put(ADDITIONAL_FIELD5_KEY, moduleCode);
-
-
-
-        //Generate Checksum for params
-        ArrayList<String> fields = new ArrayList<String>();
-        fields.add(queryMap.get(MESSAGE_TYPE_KEY));
-        fields.add(queryMap.get(MERCHANT_ID_KEY));
-        fields.add(queryMap.get(SERVICE_ID_KEY));
-        fields.add(queryMap.get(ORDER_ID_KEY));
-        fields.add(queryMap.get(CUSTOMER_ID_KEY));
-        fields.add(queryMap.get(TRANSACTION_AMOUNT_KEY));
-        fields.add(queryMap.get(CURRENCY_CODE_KEY));
-        fields.add(queryMap.get(REQUEST_DATE_TIME_KEY));
-        fields.add(queryMap.get(SUCCESS_URL_KEY));
-        fields.add(queryMap.get(FAIL_URL_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD1_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD2_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD3_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD4_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD5_KEY));
-
-        String message = String.join("|", fields);
-        queryMap.put("checksum", PayGovUtils.generateCRC32Checksum(message, PAYGOV_MERCHENT_SECERET_KEY));
-        queryMap.put("txURL",GATEWAY_URL);
+        log.info("returnUrl::::"+getReturnUrl(citizenReturnURL, redirectUrl));
+        queryMap.put(SUCCESS_URL_KEY, getReturnUrl(citizenReturnURL, redirectUrl));
+        queryMap.put(FAIL_URL_KEY, getReturnUrl(citizenReturnURL, redirectUrl));
+        putUserAdditionalFields(transaction, queryMap, moduleCode);
+        putChecksumAndTxUrl(queryMap);
         ObjectMapper mapper = new ObjectMapper();
         try {
             urlData= mapper.writeValueAsString(queryMap);
@@ -367,59 +226,54 @@ public class PayGovGateway implements Gateway {
 
 
 
+    private void putUserAdditionalFields(Transaction transaction, Map<String, String> queryMap, String additionalField5) {
+        StringBuilder userDetail = new StringBuilder();
+        if (transaction.getUser() != null && StringUtils.hasLength(transaction.getUser().getMobileNumber())) {
+            userDetail.append(transaction.getUser().getMobileNumber());
+        }
+        if (userDetail.isEmpty()) {
+            userDetail.append(ADDITIONAL_FIELD_VALUE);
+        }
+        queryMap.put(ADDITIONAL_FIELD_1_KEY, userDetail.toString());
+        queryMap.put(ADDITIONAL_FIELD_2_KEY, ADDITIONAL_FIELD_VALUE);
+        queryMap.put(ADDITIONAL_FIELD_3_KEY, ADDITIONAL_FIELD_VALUE);
+        queryMap.put(ADDITIONAL_FIELD_4_KEY, transaction.getConsumerCode());
+        queryMap.put(ADDITIONAL_FIELD_5_KEY, additionalField5);
+    }
+
+    private void putChecksumAndTxUrl(HashMap<String, String> queryMap) {
+        ArrayList<String> fields = new ArrayList<>();
+        fields.add(queryMap.get(MESSAGE_TYPE_KEY));
+        fields.add(queryMap.get(MERCHANT_ID_KEY));
+        fields.add(queryMap.get(SERVICE_ID_KEY));
+        fields.add(queryMap.get(ORDER_ID_KEY));
+        fields.add(queryMap.get(CUSTOMER_ID_KEY));
+        fields.add(queryMap.get(TRANSACTION_AMOUNT_KEY));
+        fields.add(queryMap.get(CURRENCY_CODE_KEY));
+        fields.add(queryMap.get(REQUEST_DATE_TIME_KEY));
+        fields.add(queryMap.get(SUCCESS_URL_KEY));
+        fields.add(queryMap.get(FAIL_URL_KEY));
+        fields.add(queryMap.get(ADDITIONAL_FIELD_1_KEY));
+        fields.add(queryMap.get(ADDITIONAL_FIELD_2_KEY));
+        fields.add(queryMap.get(ADDITIONAL_FIELD_3_KEY));
+        fields.add(queryMap.get(ADDITIONAL_FIELD_4_KEY));
+        fields.add(queryMap.get(ADDITIONAL_FIELD_5_KEY));
+
+        String message = String.join(FIELD_SEPARATOR, fields);
+        queryMap.put(CHECKSUM_KEY, PayGovUtils.generateCRC32Checksum(message, paygovMerchantSecretKey));
+        queryMap.put(TX_URL_KEY, gatewayUrl);
+    }
+
     private String getReturnUrl(String callbackUrl, String baseurl) {
-        return UriComponentsBuilder.fromHttpUrl(baseurl).queryParam(ORIGINAL_RETURN_URL_KEY, callbackUrl).build().toUriString();
-    }
-
-    class RequestMsg{
-        private String requestMsg;
-        public RequestMsg() {
-
-        }
-        public RequestMsg(String msg) {
-            this.requestMsg= msg;
-        }
-        public String getRequestMsg() {
-            return requestMsg;
-        }
-        public void setRequestMsg(String requestMsg) {
-            this.requestMsg = requestMsg;
-        }
-        @Override
-        public String toString() {
-            return "RequestMsg [requestMsg=" + requestMsg + "]";
-        }
-
-
-    }
-
-
-    class QueryApiRequest{
-        List<RequestMsg> queryApiRequest= new ArrayList<RequestMsg>();
-
-        public List<RequestMsg> getQueryApiRequest() {
-            return queryApiRequest;
-        }
-
-        public void setQueryApiRequest(List<RequestMsg> queryApiRequest) {
-            this.queryApiRequest = queryApiRequest;
-        }
-
-        @Override
-        public String toString() {
-            return "QueryApiRequest [queryApiRequest=" + queryApiRequest + "]";
-        }
-
-
+        return UriComponentsBuilder.fromHttpUrl(baseurl).queryParam(originalReturnUrlKey, callbackUrl).build().toUriString();
     }
 
     @Override
     public Transaction fetchStatus(Transaction currentStatus, Map<String, String> param) {
-        //PgDetail pgDetail = pgDetailRepository.getPgDetailByTenantId(requestInfo, currentStatus.getTenantId());
-        log.debug("tx input "+ currentStatus);
+        log.debug("{}{}", TX_INPUT_LOG_PREFIX, currentStatus);
         try {
             // create auth credentials
-            String authStr = PAYGOV_MERCHENT_USER+":"+PAYGOV_MERCHENT_PASSWORD;
+            String authStr = paygovMerchantUser + ":" + paygovMerchantPwd;
             String base64Creds = Base64.getEncoder().encodeToString(authStr.getBytes());
 
             // create headers
@@ -428,25 +282,25 @@ public class PayGovGateway implements Gateway {
 
             // create request
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-            String requestmsg =SEPERATOR+ PAYGOV_MERCHENT_ID +SEPERATOR+currentStatus.getTxnId();
-            params.add("requestMsg", requestmsg);
+            String requestmsg =FIELD_SEPARATOR+ paygovMerchantId +FIELD_SEPARATOR+currentStatus.getTxnId();
+            params.add(REQUEST_MSG_KEY, requestmsg);
             HttpEntity<MultiValueMap<String, String>> entity = new HttpEntity<>(params, headers);
-            log.debug("Auth Info : "+ authStr);
+            log.debug("Calling PayGov status API for txnId={}", currentStatus.getTxnId());
             log.debug("requestmsg : "+ requestmsg);
             // make a request
-            ResponseEntity<String> response = restTemplate.exchange(GATEWAY_TRANSACTION_STATUS_URL, HttpMethod.POST, entity, String.class);
+            ResponseEntity<String> response = restTemplate.exchange(gatewayTransactionStatusUrl, HttpMethod.POST, entity, String.class);
             HttpStatusCode statusCode = response.getStatusCode();
             if(statusCode.equals(HttpStatus.OK)) {
-                Transaction resp = transformRawResponse(response.getBody(), currentStatus, PAYGOV_MERCHENT_SECERET_KEY);
+                Transaction resp = transformRawResponse(response.getBody(), currentStatus, paygovMerchantSecretKey);
                 log.debug("RESPONSE ON SUCCESS "+resp);
                 return resp;
             }else {
-                log.error("tx input "+ currentStatus);
-                log.error("NOT A SUCCESSFUL TX "+response);
-                throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+                log.error("{}{}", TX_INPUT_LOG_PREFIX, currentStatus);
+                log.error("NOT A SUCCESSFUL TX {}", response);
+                throw new CustomException(UNABLE_TO_FETCH_STATUS_CODE, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
             }
         }catch (HttpStatusCodeException ex) {
-            log.error("tx input "+ currentStatus);
+            log.error("{}{}", TX_INPUT_LOG_PREFIX, currentStatus);
             log.error("Error code "+ex.getStatusCode());
             log.error("Error getResponseBodyAsString code "+ex.getResponseBodyAsString());
             try {
@@ -464,10 +318,10 @@ public class PayGovGateway implements Gateway {
             }
 
             log.error("Unable to fetch status from PayGov gateway ", ex);
-            throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+            throw new CustomException(UNABLE_TO_FETCH_STATUS_CODE, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
         } catch (RestClientException e) {
             log.error("Unable to fetch status from PayGov gateway ", e);
-            throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+            throw new CustomException(UNABLE_TO_FETCH_STATUS_CODE, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
         } catch (Exception e) {
             log.error("PayGov Checksum validation failed ", e);
             throw new CustomException("CHECKSUM_GEN_FAILED","Checksum generation failed, gateway redirect URI cannot be generated");
@@ -476,12 +330,12 @@ public class PayGovGateway implements Gateway {
 
     @Override
     public boolean isActive() {
-        return ACTIVE;
+        return active;
     }
 
     @Override
     public String gatewayName() {
-        return GATEWAY_NAME;
+        return PAY_GOV_GATEWAY_CODE;
     }
 
     @Override
@@ -493,16 +347,9 @@ public class PayGovGateway implements Gateway {
 
     /**
      * Transform the Response string into PayGovGatewayStatusResponse object and return the transaction detail
-     * @param resp
-     * @param currentStatus
-     * @param secretKey
-     * @return
-     * @throws JsonParseException
-     * @throws JsonMappingException
-     * @throws IOException
      */
     private Transaction transformRawResponse(String resp, Transaction currentStatus, String secretKey)
-            throws JsonParseException, JsonMappingException, IOException {
+            throws IOException {
         log.debug("Response Data "+resp);
         if (resp!=null) {
 
@@ -611,10 +458,7 @@ public class PayGovGateway implements Gateway {
                     statusResponse.setOrderId(splitArray[++index]);
                     statusResponse.setServiceId(splitArray[++index]);
                     statusResponse.setPaymentMode(splitArray[++index]);
-                    //statusResponse.setBankTransactionNo(splitArray[++index]);
-                    //statusResponse.setErrorCode(splitArray[++index]);
                     statusResponse.setErrorMessage(splitArray[++index]);
-                    //statusResponse.setErrorDescription(splitArray[++index]);
                     statusResponse.setResponseDateTime(splitArray[++index]);
                     statusResponse.setCheckSum(splitArray[++index]);
                     //Build tx Response object
@@ -659,7 +503,7 @@ public class PayGovGateway implements Gateway {
                             .responseJson(resp).build();
                     break;
                 default :
-                    throw new CustomException(UNABLE_TO_FETCH_STATUS, "Unable to fetch Status of transaction");
+                    throw new CustomException(UNABLE_TO_FETCH_STATUS_CODE, "Unable to fetch Status of transaction");
             }
             log.info("Encoded value "+resp);
             log.info("PayGovGatewayStatusResponse --> "+statusResponse);
@@ -667,19 +511,17 @@ public class PayGovGateway implements Gateway {
             return txStatus;
         } else {
             log.error("Received error response from status call : " + resp);
-            throw new CustomException(UNABLE_TO_FETCH_STATUS, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
+            throw new CustomException(UNABLE_TO_FETCH_STATUS_CODE, UNABLE_TO_FETCH_STATUS_FROM_PAY_GOV_GATEWAY);
         }
     }
 
 	@Override
 	public Refund initiateRefund(Refund refundTxn) {
-		// TODO Auto-generated method stub
 		return null;
 	}
 
 	@Override
 	public Refund fetchRefundStatus(Refund refundRequest) {
-		// TODO Auto-generated method stub
 		return null;
 	}
 

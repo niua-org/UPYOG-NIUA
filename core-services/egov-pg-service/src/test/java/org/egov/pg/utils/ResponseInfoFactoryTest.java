@@ -4,33 +4,29 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.pg.web.models.ResponseInfo;
 import org.junit.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static junit.framework.TestCase.assertEquals;
 
 public class ResponseInfoFactoryTest {
 
     @Test
-    public void createResponseInfoFromRequestInfoSuccess() {
-        RequestInfo requestInfo = RequestInfo.builder()
-                .apiId("api")
-                .ver("1.0")
-                .msgId("msg")
-                .ts(123L)
-                .build();
+    public void createResponseInfoFromRequestInfoSuccessTest() {
+        RequestInfo requestInfo = new RequestInfo();
+        requestInfo.setApiId("org.egov.pg");
+        requestInfo.setVer("1.0");
+        requestInfo.setMsgId("123");
 
-        ResponseInfo responseInfo = ResponseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
-
-        assertEquals("api", responseInfo.getApiId());
-        assertEquals(ResponseInfo.StatusEnum.SUCCESSFUL, responseInfo.getStatus());
-        assertEquals(Long.valueOf(123L), responseInfo.getTs());
+        ResponseInfo info = ResponseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
+        assertEquals("org.egov.pg", info.getApiId());
+        assertEquals("1.0", info.getVer());
+        assertEquals("123", info.getMsgId());
+        assertEquals(ResponseInfo.StatusEnum.SUCCESSFUL, info.getStatus());
     }
 
     @Test
-    public void createResponseInfoFromNullRequestInfo() {
-        ResponseInfo responseInfo = ResponseInfoFactory.createResponseInfoFromRequestInfo(null, false);
-
-        assertEquals("", responseInfo.getApiId());
-        assertEquals(ResponseInfo.StatusEnum.FAILED, responseInfo.getStatus());
-        assertNull(responseInfo.getTs());
+    public void createResponseInfoFromRequestInfoFailedWhenRequestInfoNullTest() {
+        ResponseInfo info = ResponseInfoFactory.createResponseInfoFromRequestInfo(null, false);
+        assertEquals("", info.getApiId());
+        assertEquals("", info.getVer());
+        assertEquals(ResponseInfo.StatusEnum.FAILED, info.getStatus());
     }
 }

@@ -2,6 +2,7 @@ package org.egov.pg.service.gateways.icici;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Map;
@@ -11,6 +12,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.egov.pg.constants.PgConstants;
+import org.egov.tracer.model.CustomException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -30,9 +32,12 @@ class ICICIUtils {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
+    private ICICIUtils() {
+    }
+
     public static String getCurrentTxnDate() {
 
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        return LocalDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
     }
 
     /*============================================ GENERATE PLAIN HASH TEXT==============*/
@@ -46,9 +51,9 @@ class ICICIUtils {
      *
      * @param request the request object (or map) to be converted into plain hash text
      * @return the concatenated string of field values used for hash generation
-     * @throws RuntimeException if the request cannot be converted or processed
+     * @throws CustomException if the request cannot be converted or processed
      */
-    public static  String generatePlainHashText(Object request) {
+    public static String generatePlainHashText(Object request) {
 
         try {
 
@@ -69,9 +74,8 @@ class ICICIUtils {
 
             return plainHash.toString();
 
-        } catch (Exception ex) {
-
-            throw new RuntimeException("Failed to generate plain hash text", ex);
+        } catch (IllegalArgumentException ex) {
+            throw new CustomException("ICICI_HASH_FAILED", "Failed to generate plain hash text");
         }
     }
 
@@ -90,8 +94,7 @@ class ICICIUtils {
      * @param request   the request object (or map) for which the secure hash is to be generated
      * @param secretKey the merchant secret key used as the HMAC key
      * @return the hexadecimal string representation of the computed HMAC SHA256 hash
-     * @throws RuntimeException if hash generation fails due to an invalid algorithm,
-     *                           key, or any other processing error
+     * @throws CustomException if hash generation fails due to an invalid algorithm, key, or processing error
      */
     public static String generateSecureHash(Object request, String secretKey) {
 
@@ -132,11 +135,9 @@ class ICICIUtils {
 
             return secureHash;
 
-        } catch (Exception ex) {
-
+        } catch (IllegalArgumentException | java.security.NoSuchAlgorithmException | java.security.InvalidKeyException ex) {
             log.error("Failed to generate secure hash", ex);
-
-            throw new RuntimeException("Failed to generate secure hash", ex);
+            throw new CustomException("ICICI_HASH_FAILED", "Failed to generate secure hash");
         }
     }
 }

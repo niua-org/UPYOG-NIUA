@@ -48,11 +48,11 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 import org.egov.pg.models.enums.BankAccountType;
 
-//import javax.validation.constraints.NotNull;
 
 @Builder
 @Getter
 @Setter
+@EqualsAndHashCode(callSuper = true)
 @AllArgsConstructor
 @NoArgsConstructor
 
@@ -62,13 +62,13 @@ public class BankAccountContract extends AuditableContract implements java.io.Se
 
     private Long id;
 
-    private BankBranchContract bankBranch;
+    private transient BankBranchContract bankBranch;
 
     @JsonProperty(access = Access.WRITE_ONLY)
-    private ChartOfAccount chartOfAccount;
+    private transient ChartOfAccount chartOfAccount;
 
     @JsonProperty(access = Access.WRITE_ONLY)
-    private FundContract fund;
+    private transient FundContract fund;
 
     @NotNull
     @Size(max = 25)

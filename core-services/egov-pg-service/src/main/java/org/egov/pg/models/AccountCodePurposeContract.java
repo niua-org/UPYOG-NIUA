@@ -48,6 +48,7 @@ import jakarta.validation.constraints.NotNull;
 @Builder
 @Getter
 @Setter
+@EqualsAndHashCode(callSuper = true)
 @AllArgsConstructor
 @NoArgsConstructor
 

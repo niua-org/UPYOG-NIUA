@@ -3,7 +3,6 @@ package org.egov.pg.models;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -29,7 +28,7 @@ import org.springframework.util.CollectionUtils;
 @AllArgsConstructor
 @EqualsAndHashCode
 public class Bill {
-    // TODO some of the fields are mandatory in yml, lets discuss billdetail and billaccountdetail also for more clarity
+    // Bill YAML marks some fields mandatory; BillDetail and BillAccountDetail mapping is owned by the billing module.
 
 	  @JsonProperty("id")
 	  private String id = null;

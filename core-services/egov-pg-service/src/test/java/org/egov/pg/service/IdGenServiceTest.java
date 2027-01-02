@@ -18,7 +18,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 
 import java.util.Collections;
 
-import static org.junit.Assert.assertEquals;
+import static junit.framework.TestCase.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -37,36 +37,39 @@ public class IdGenServiceTest {
 
     @Before
     public void setUp() {
-        idGenService = new IdGenService(idGenRepository, transactionRepository, appProperties);
         when(appProperties.getIdGenName()).thenReturn("pg.txnid");
-        when(appProperties.getIdGenFormat()).thenReturn("PG_{seq}");
-        when(appProperties.getIdGenRefundName()).thenReturn("pg.refund");
-        when(appProperties.getIdGenRefundFormat()).thenReturn("RF_{seq}");
+        when(appProperties.getIdGenFormat()).thenReturn("PG_[SEQ]");
+        when(appProperties.getIdGenRefundName()).thenReturn("pg.refundid");
+        when(appProperties.getIdGenRefundFormat()).thenReturn("PG_RF_[SEQ]");
+        idGenService = new IdGenService(idGenRepository, transactionRepository, appProperties);
     }
 
     @Test
-    public void generateTxnIdReturnsIdFromRepository() {
-        RequestInfo requestInfo = new RequestInfo();
-        Transaction transaction = Transaction.builder().tenantId("pb").build();
-        TransactionRequest request = new TransactionRequest(requestInfo, transaction);
-        IdGenerationResponse response = new IdGenerationResponse(null,
-                Collections.singletonList(new IdResponse("TXN-ID-001")));
-        when(idGenRepository.getId(eq(requestInfo), eq("pb"), eq("pg.txnid"), eq("PG_{seq}"), eq(1)))
+    public void generateTxnIdTest() {
+        Transaction transaction = Transaction.builder().tenantId("pb.amritsar").build();
+        TransactionRequest request = TransactionRequest.builder()
+                .requestInfo(new RequestInfo())
+                .transaction(transaction)
+                .build();
+
+        IdResponse idResponse = new IdResponse("PG_TXN_99");
+        IdGenerationResponse response = new IdGenerationResponse(null, Collections.singletonList(idResponse));
+        when(idGenRepository.getId(any(RequestInfo.class), eq("pb.amritsar"), eq("pg.txnid"), eq("PG_[SEQ]"), eq(1)))
                 .thenReturn(response);
 
-        assertEquals("TXN-ID-001", idGenService.generateTxnId(request));
+        String txnId = idGenService.generateTxnId(request);
+        assertEquals("PG_TXN_99", txnId);
     }
 
     @Test
-    public void generateRefundIdReturnsIdFromRepository() {
-        RequestInfo requestInfo = new RequestInfo();
-        Refund refund = Refund.builder().tenantId("pb").build();
-        RefundRequest refundRequest = new RefundRequest(requestInfo, refund);
-        IdGenerationResponse response = new IdGenerationResponse(null,
-                Collections.singletonList(new IdResponse("RF-ID-001")));
-        when(idGenRepository.getId(eq(requestInfo), eq("pb"), eq("pg.refund"), eq("RF_{seq}"), eq(1)))
+    public void generateRefundIdTest() {
+        Refund refund = Refund.builder().tenantId("pb.amritsar").build();
+        RefundRequest refundRequest = new RefundRequest(new RequestInfo(), refund);
+        IdResponse idResponse = new IdResponse("PG_RF_99");
+        IdGenerationResponse response = new IdGenerationResponse(null, Collections.singletonList(idResponse));
+        when(idGenRepository.getId(any(RequestInfo.class), eq("pb.amritsar"), eq("pg.refundid"), eq("PG_RF_[SEQ]"), eq(1)))
                 .thenReturn(response);
 
-        assertEquals("RF-ID-001", idGenService.generateRefundId(refundRequest));
+        assertEquals("PG_RF_99", idGenService.generateRefundId(refundRequest));
     }
 }

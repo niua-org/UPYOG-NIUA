@@ -44,14 +44,13 @@ import com.fasterxml.jackson.annotation.JsonProperty.Access;
 import jakarta.validation.constraints.Max;
 import lombok.Data;
 
-//import javax.validation.constraints.Max;
 import java.util.List;
 
 @Data
 public class Pagination<T> {
 
-    public static int DEFAULT_PAGE_SIZE = 10;
-    public static int DEFAULT_PAGE_OFFSET = 0;
+    private static final int DEFAULT_PAGE_SIZE = 10;
+    private static final int DEFAULT_PAGE_OFFSET = 0;
     @JsonProperty(access = Access.WRITE_ONLY)
     List<T> pagedData;
     private Integer totalResults;

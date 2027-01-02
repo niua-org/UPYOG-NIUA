@@ -24,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -42,7 +43,7 @@ public class RefundController {
 		this.refundService=refundService;
 	}
 	
-	 @RequestMapping(value = "/_create", method = RequestMethod.POST)
+	 @PostMapping("/_create")
 	    public ResponseEntity<PaymentRefundResponse> refundV1Initiate(@Valid @RequestBody PaymentRequest paymentRequest) {
          
 		 PaymentRefund processRefund = refundService.processRefund(paymentRequest);
@@ -55,7 +56,7 @@ public class RefundController {
 	        return new ResponseEntity<>(response, HttpStatus.OK);
 	    }
 	 
-	  @RequestMapping(value = "/_search", method = RequestMethod.POST)
+	  @PostMapping("/_search")
 	    public ResponseEntity<RefundResponse> refundV1SearchPost(@Valid @RequestBody RequestInfoWrapper
 	                                                                                requestInfoWrapper, @Valid
 	                                                                        @ModelAttribute RefundCriteria refundCriteria) {

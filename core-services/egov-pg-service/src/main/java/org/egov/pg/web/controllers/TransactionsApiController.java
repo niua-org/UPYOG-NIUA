@@ -11,18 +11,11 @@ import org.egov.pg.models.Transaction;
 import org.egov.pg.service.GatewayService;
 import org.egov.pg.service.TransactionService;
 import org.egov.pg.utils.ResponseInfoFactory;
-import org.egov.pg.web.models.RequestInfoWrapper;
-import org.egov.pg.web.models.ResponseInfo;
-import org.egov.pg.web.models.TransactionCreateResponse;
-import org.egov.pg.web.models.TransactionCriteria;
-import org.egov.pg.web.models.TransactionRequest;
-import org.egov.pg.web.models.TransactionResponse;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -42,7 +35,6 @@ public class TransactionsApiController {
     private final GatewayService gatewayService;
 
 
-    @Autowired
     public TransactionsApiController(TransactionService transactionService, GatewayService
             gatewayService) {
         this.transactionService = transactionService;
@@ -56,7 +48,7 @@ public class TransactionsApiController {
      * @param transactionRequest Request containing all information necessary for initiating payment
      * @return Transaction that has been created
      */
-    @RequestMapping(value = "/transaction/v1/_create", method = RequestMethod.POST)
+    @PostMapping(value = "/transaction/v1/_create")
     public ResponseEntity<TransactionCreateResponse> transactionsV1CreatePost(@Valid @RequestBody TransactionRequest transactionRequest) {
 
         Transaction transaction = transactionService.initiateTransaction(transactionRequest);
@@ -75,7 +67,7 @@ public class TransactionsApiController {
      * @param transactionCriteria Search Conditions that should be matched
      * @return List of transactions matching the search criteria
      */
-    @RequestMapping(value = "/transaction/v1/_search", method = RequestMethod.POST)
+    @PostMapping(value = "/transaction/v1/_search")
     public ResponseEntity<TransactionResponse> transactionsV1SearchPost(@Valid @RequestBody RequestInfoWrapper
                                                                                 requestInfoWrapper, @Valid
                                                                         @ModelAttribute TransactionCriteria transactionCriteria) {
@@ -115,11 +107,11 @@ public class TransactionsApiController {
      *
      * @return list of active gateways that can be used for payments
      */
-    @RequestMapping(value = "/gateway/v1/_search", method = RequestMethod.POST)
+    @PostMapping(value = "/gateway/v1/_search")
     public ResponseEntity<Set<String>> transactionsV1AvailableGatewaysPost() {
 
         Set<String> gateways = gatewayService.getActiveGateways();
-        log.debug("Available gateways : " + gateways);
+        log.debug("Available gateways : {}", gateways);
         return new ResponseEntity<>(gateways, HttpStatus.OK);
     }
    

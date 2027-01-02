@@ -9,12 +9,13 @@ info:
     email: cdg-contact@niua.org
 schemes:
   - https
-basePath: /egov-pg-service
+# Service context path (`server.servlet.context-path` in application.properties).
+basePath: /pg-service
 x-common-path: >-
   https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml
 paths:
-######################################### 
-  /payments/v1/_search:
+#########################################
+  /transaction/v1/_search:
     post:
       summary: Retrieves the current status of a payment
       description: |
@@ -73,13 +74,13 @@ paths:
             $ref: >-
               https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes
       tags:
-        - Payment
+        - Transaction
 
 #########################################
-  /payments/v1/_create:
+  /transaction/v1/_create:
     post:
       summary: Initiates a new payment transaction.
-      description: Initiates a new payment transaction, on successful validation, a redirect is issued to the payment gateway.
+      description: Creates a pending transaction and returns gateway redirect metadata (`TransactionCreateResponse`).
       parameters:
         - name: TransactionRequest
           in: "body"
@@ -88,19 +89,21 @@ paths:
           schema:
             $ref: '#/definitions/TransactionRequest'
       responses:
-        '302':
-          description: Payment Initiated successfully, gateway redirection triggered.
+        '200':
+          description: Transaction created successfully.
+          schema:
+            $ref: '#/definitions/TransactionCreateResponse'
         '400':
-          description: Payment initiation failed.
+          description: Payment initiation failed (validation or downstream service error).
           schema:
             $ref: >-
               https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes
       tags:
-        - Payment
+        - Transaction
 
 #########################################
 
-  /payments/v1/_update:
+  /transaction/v1/_update:
     post:
       summary: Update an existing payment.
       description: Updates an existing payment transaction, to be used only by payment gateways to update status of payments. Verifies the authenticity of the request with the payment gateway. Forward all query params received from payment gateway
@@ -121,9 +124,104 @@ paths:
             $ref: >-
               https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes
       tags:
-        - Payment
+        - Transaction
+
+  /gateway/v1/_search:
+    post:
+      summary: Lists active payment gateways
+      description: Returns the set of gateway adapter names enabled in configuration.
+      responses:
+        '200':
+          description: Active gateway names
+          schema:
+            type: array
+            items:
+              type: string
+      tags:
+        - Gateway
+
+  /transaction/v1/_redirect:
+    post:
+      summary: Browser redirect from payment gateway
+      description: Form POST callback used by some gateways before the client returns to the module callback URL.
+      consumes:
+        - application/x-www-form-urlencoded
+      parameters:
+        - name: form
+          in: body
+          schema:
+            type: object
+      responses:
+        '302':
+          description: Redirect to module callback URL
+      tags:
+        - Transaction
+
+  /refund/v1/_create:
+    post:
+      summary: Initiate a refund against a collection payment
+      parameters:
+        - name: PaymentRequest
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/PaymentRequest'
+      responses:
+        '200':
+          description: Refund initiated
+          schema:
+            $ref: '#/definitions/PaymentRefundResponse'
+        '400':
+          description: Invalid refund request
+          schema:
+            $ref: >-
+              https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ErrorRes
+      tags:
+        - Refund
+
+  /refund/v1/_search:
+    post:
+      summary: Search refund transactions
+      parameters:
+        - name: RequestInfoWrapper
+          in: body
+          required: true
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+        - name: tenantId
+          in: query
+          type: string
+        - name: refundId
+          in: query
+          type: string
+      responses:
+        '200':
+          description: Matching refunds
+          schema:
+            $ref: '#/definitions/RefundResponse'
+      tags:
+        - Refund
+
+  /refund/v1/_update:
+    post:
+      summary: Gateway refund status callback
+      description: Accepts gateway query parameters to update refund status (also supports GET).
+      parameters:
+        - name: RequestInfoWrapper
+          in: body
+          schema:
+            $ref: '#/definitions/RequestInfoWrapper'
+      responses:
+        '200':
+          description: Updated refund rows
+          schema:
+            $ref: '#/definitions/RefundResponse'
+      tags:
+        - Refund
 
 #########################################
+# Common service error codes (CustomException) include INVALID_REQUEST, PAYMENT_REGISTRATION_FAILED,
+# CHECKSUM_GEN_FAILED, UNABLE_TO_FETCH_STATUS, REFUND_ERROR, REFUND_STATUS_ERROR, REFUND_ID_NOT_FOUND.
 definitions:
   Transaction:
     type: object
@@ -264,7 +362,7 @@ definitions:
 
   TransactionResponse:
     description: >-
-      The payment seatch response object, representing the status of the payment
+      The payment search response object, representing the status of the payment
     properties:
       responseInfo:
         $ref: >-
@@ -274,5 +372,41 @@ definitions:
           items:
            $ref: '#/definitions/Transaction'
 
-          
-#########################################        
+  TransactionCreateResponse:
+    properties:
+      responseInfo:
+        $ref: >-
+          https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ResponseInfo
+      Transaction:
+        $ref: '#/definitions/Transaction'
+
+  PaymentRequest:
+    type: object
+    properties:
+      requestInfo:
+        $ref: >-
+          https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/RequestInfo
+      payment:
+        type: object
+
+  PaymentRefundResponse:
+    type: object
+    properties:
+      responseInfo:
+        $ref: >-
+          https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ResponseInfo
+      paymentRefund:
+        type: object
+
+  RefundResponse:
+    type: object
+    properties:
+      responseInfo:
+        $ref: >-
+          https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-0-0.yml#/definitions/ResponseInfo
+      refunds:
+        type: array
+        items:
+          type: object
+
+#########################################

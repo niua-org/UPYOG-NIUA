@@ -18,30 +18,24 @@ import org.egov.pg.producer.Producer;
 import org.egov.pg.repository.ServiceCallRepository;
 import org.egov.pg.web.models.TransactionRequest;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class PaymentsService {
-	
-	@Autowired
-	private ServiceCallRepository repository;
-	
-	@Autowired
-	private AppProperties props;
-	
-	@Autowired
-	private ObjectMapper mapper;
-	
-	@Autowired
-	private Producer producer;
+
+	private final ServiceCallRepository repository;
+	private final AppProperties props;
+	private final ObjectMapper mapper;
+	private final Producer producer;
 	
 	public CollectionPayment registerPayment(TransactionRequest request) {
 		CollectionPayment payment = getPaymentFromTransaction(request);

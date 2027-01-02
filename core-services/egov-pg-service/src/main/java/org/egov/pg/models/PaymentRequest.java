@@ -1,7 +1,6 @@
 package org.egov.pg.models;
 
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.pg.web.models.TransactionRequest;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 

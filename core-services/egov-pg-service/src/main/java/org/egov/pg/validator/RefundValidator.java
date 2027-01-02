@@ -27,14 +27,18 @@ public class RefundValidator {
 	
 	public void validateTransaction(List<Transaction> transactions) {
 		Map<String, String> errorMap = new HashMap<>();
-		validateTxnId(transactions,errorMap);
-		validateRefundNotAlreadyInitiated(transactions.get(0),errorMap);
+		validateTxnId(transactions, errorMap);
+		if (transactions == null || transactions.isEmpty()) {
+			return;
+		}
+		validateRefundNotAlreadyInitiated(transactions.get(0), errorMap);
 	}
 
 	private void validateTxnId(List<Transaction> transactions, Map<String, String> errorMap) {
 		
 		if (transactions == null || transactions.isEmpty()) {
 			errorMap.put("TXN_NOT_FOUND", "No transaction found for given criteria");
+			return;
 		}
 		
 		Transaction txn = transactions.get(0);
@@ -61,38 +65,14 @@ public class RefundValidator {
 		List<Refund> refundTransactions = repository.fetchRefundTransactions(criteria);
 		if (!refundTransactions.isEmpty()) {
 			for (Refund refund : refundTransactions) {
-				if (refund.getStatus().equals(Refund.RefundStatusEnum.SUCCESS.toString())) {
+				if (Refund.RefundStatusEnum.SUCCESS.equals(refund.getStatus())) {
 					errorMap.put("REFUND_ALREADY_PAID", "Refund has already been paid");
-				} else if (refund.getStatus().equals(Refund.RefundStatusEnum.PENDING.toString())) {
+				} else if (Refund.RefundStatusEnum.PENDING.equals(refund.getStatus())) {
 					errorMap.put("REFUND_ALREADY_INITIATED", "Already applied for refund for this payment");
 				}
 			}
 		}
 	}
-
-//	private void validateRefundAmount(RefundRequest refundRequest, Map<String, String> errorMap) {
-//		Refund refund = refundRequest.getRefund();
-//		BigDecimal totalPaid = BigDecimal.ZERO;
-//		BigDecimal originalAmt = new BigDecimal(refund.getOriginalAmount());
-//		BigDecimal refundAmt = new BigDecimal(refund.getRefundAmount());
-//
-//		if (refund.getOriginalAmount() == null || refund.getRefundAmount() == null) {
-//			errorMap.put("REFUND_CREATE_INVALID_REFUND_AMT", "Refund amount or Original should not be Null");
-//		}
-//
-//		if (totalPaid.compareTo(new BigDecimal(refund.getOriginalAmount())) != 0)
-//			errorMap.put("REFUND_CREATE_INVALID_REFUND_AMT", "Refund amount should be greater than 0");
-//
-//		if (refundAmt.compareTo(originalAmt) > 0) {
-//			errorMap.put("REFUND_CREATE_INVALID_REFUND_AMT", "Refund Amount cannot be greater than originalAmount");
-//		}
-//
-//	}
-
-//	private void isGatewayActive(Refund refund, Map<String, String> errorMap) {
-//		if (!gatewayService.isGatewayActive(refund.getGateway()))
-//			errorMap.put("INVALID_PAYMENT_GATEWAY", "Invalid or inactive payment gateway provided");
-//	}
 
 	public Refund validateUpdateRefundTransaction(Map<String, String> params) {
 		String refundId = params.get("refundId");
