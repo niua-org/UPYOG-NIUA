@@ -145,13 +145,9 @@ public class IdGenerationService {
 		String idFormat = null;
 		try {
 			idFormat = loadIdFormat(idRequest, requestInfo);
+			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
 		} catch (CustomException ex) {
 			throw ex;
-		} catch (IllegalStateException ex) {
-			handleIdFormatResolveException(ex, idFormat);
-		}
-		try {
-			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
 		} catch (IllegalStateException ex) {
 			handleIdFormatResolveException(ex, idFormat);
 		}
