@@ -84,6 +84,21 @@ class RequestSpecFactoryTest {
     }
 
     @Test
+    void failureFilterSkipsLoggingWhenLoggerLevelOff(WireMockRuntimeInfo wm) {
+        stubFor(get(urlEqualTo("/fail")).willReturn(aResponse().withStatus(502).withBody("err")));
+        Logger moduleLogger = Logger.getLogger(RequestSpecFactory.class.getName());
+        Level previous = moduleLogger.getLevel();
+        moduleLogger.setLevel(Level.OFF);
+        try {
+            String logged = captureLog(moduleLogger, () -> getFail(minimalConfig(wm.getHttpBaseUrl())));
+            assertThat(logged).isEmpty();
+        } finally {
+            moduleLogger.setLevel(previous);
+            clearMinimalProps();
+        }
+    }
+
+    @Test
     void failureFilterLogs4xxResponses(WireMockRuntimeInfo wm) {
         stubFor(get(urlEqualTo("/fail")).willReturn(
                 aResponse().withStatus(502).withBody("{\"password\":\"leak\"}")));
@@ -142,14 +157,12 @@ class RequestSpecFactoryTest {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         Handler handler = new StreamHandler(buffer, new SimpleFormatter()) {
             @Override
-            public synchronized void publish(LogRecord record) {
-                super.publish(record);
+            public synchronized void publish(LogRecord logRecord) {
+                super.publish(logRecord);
                 flush();
             }
         };
         handler.setLevel(Level.ALL);
-        Level previousLevel = logger.getLevel();
-        logger.setLevel(Level.ALL);
         logger.addHandler(handler);
         try {
             action.run();
@@ -157,7 +170,6 @@ class RequestSpecFactoryTest {
             return buffer.toString(StandardCharsets.UTF_8);
         } finally {
             logger.removeHandler(handler);
-            logger.setLevel(previousLevel);
         }
     }
 }

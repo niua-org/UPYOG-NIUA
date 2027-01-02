@@ -84,7 +84,7 @@ class SmokeConfigTest {
 
     @Test
     void rejectsMissingCredentials() {
-        assertThatThrownBy(() -> loadEnv(baseEnv(), Map.of()))
+        assertThatThrownBy(SmokeConfigTest::loadEnvWithoutCredentials)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("credentials");
     }
@@ -246,5 +246,9 @@ class SmokeConfigTest {
 
     private static void loadEnv(Map<String, String> env, Map<String, String> props) {
         SmokeConfig.load(reader(env, props));
+    }
+
+    private static void loadEnvWithoutCredentials() {
+        loadEnv(baseEnv(), Map.of());
     }
 }

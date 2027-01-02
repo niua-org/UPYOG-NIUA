@@ -115,7 +115,7 @@ class CoreServicesSmokeTest {
         Assumptions.assumeTrue(service.has(service.tenantPath()),
                 "tenant-scoped path not confirmed; isolation skipped");
         TenantContext tenants = TenantContext.from(config);
-        assertThat(TenantContext.OTHER_TENANT_ID).isNotEqualTo(tenants.smokeTenant());
+        assertThat(tenants.smokeTenant()).isNotEqualTo(TenantContext.OTHER_TENANT_ID);
         String path = SmokeUrlBuilder.endpoint(service.basePath(), service.tenantPath());
         Response smoke = given().spec(spec).queryParam("tenantId", tenants.smokeTenant()).get(path);
         Response other = given().spec(spec).queryParam("tenantId", TenantContext.OTHER_TENANT_ID).get(path);

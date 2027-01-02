@@ -29,10 +29,12 @@
         <jacoco.version>0.8.11</jacoco.version>
         <jacoco.line.coverage.minimum>1.00</jacoco.line.coverage.minimum>
         <jacoco.branch.coverage.minimum>1.00</jacoco.branch.coverage.minimum>
+        <!-- Sonar CI runs package -DskipTests; bind Surefire to this flag instead of skipTests. Opt out with -Dcore.smoke.skipTests=true. -->
+        <core.smoke.skipTests>false</core.smoke.skipTests>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <!-- Default runs offline unit tests; @Tag("smoke") live checks need -Psmoke. -->
         <surefire.excludedGroups>smoke</surefire.excludedGroups>
         <surefire.groups></surefire.groups>
-        <skipTests>false</skipTests>
         <skipITs>true</skipITs>
         <!-- -Dservice=name filters one service; default all. -->
         <service>all</service>
@@ -107,7 +109,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
                 <configuration>
-                    <skipTests>${skipTests}</skipTests>
+                    <skipTests>${core.smoke.skipTests}</skipTests>
                     <groups>${surefire.groups}</groups>
                     <excludedGroups>${surefire.excludedGroups}</excludedGroups>
                     <systemPropertyVariables>
@@ -149,7 +151,7 @@
                     </execution>
                     <execution>
                         <id>report</id>
-                        <phase>test</phase>
+                        <phase>package</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>
@@ -189,7 +191,7 @@
         <profile>
             <id>unit</id>
             <properties>
-                <skipTests>false</skipTests>
+                <core.smoke.skipTests>false</core.smoke.skipTests>
                 <surefire.excludedGroups>smoke</surefire.excludedGroups>
                 <surefire.groups></surefire.groups>
             </properties>
@@ -197,7 +199,7 @@
         <profile>
             <id>smoke</id>
             <properties>
-                <skipTests>false</skipTests>
+                <core.smoke.skipTests>false</core.smoke.skipTests>
                 <skipITs>false</skipITs>
                 <surefire.groups>smoke</surefire.groups>
                 <surefire.excludedGroups></surefire.excludedGroups>
