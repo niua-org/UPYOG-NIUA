@@ -83,9 +83,8 @@ public class IdGenerationService {
 	 *
 	 * @param idGenerationRequest request wrapper with {@link RequestInfo} and id requests
 	 * @return generated ids and response metadata
-	 * @throws Exception when format resolution or placeholder substitution fails
 	 */
-	public IdGenerationResponse generateIdResponse(IdGenerationRequest idGenerationRequest) throws Exception {
+	public IdGenerationResponse generateIdResponse(IdGenerationRequest idGenerationRequest) {
 		RequestInfo requestInfo = idGenerationRequest.getRequestInfo();
 		List<IdRequest> idRequests = idGenerationRequest.getIdRequests();
 		List<IdResponse> idResponses = new LinkedList<>();
@@ -111,9 +110,8 @@ public class IdGenerationService {
 	 * @param idRequest   id generation input
 	 * @param requestInfo API request metadata
 	 * @return list of formatted id strings
-	 * @throws Exception propagated from format resolution or formatting
 	 */
-	private List<String> generateIdFromIdRequest(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+	private List<String> generateIdFromIdRequest(IdRequest idRequest, RequestInfo requestInfo) {
 		boolean autoCreateNewSeqFlag = false;
 		if (StringUtils.hasText(idRequest.getIdName())) {
 			String idFormat = getIdFormatFinal(idRequest, requestInfo);
@@ -211,10 +209,8 @@ public class IdGenerationService {
 	 * @param requestInfo          API request metadata
 	 * @param autoCreateNewSeqFlag whether missing DB sequences may be auto-created for named formats
 	 * @return list of formatted id strings (size = requested count)
-	 * @throws Exception propagated from placeholder resolution
 	 */
-	private List<String> getFormattedId(IdRequest idRequest, RequestInfo requestInfo, boolean autoCreateNewSeqFlag)
-			throws Exception {
+	private List<String> getFormattedId(IdRequest idRequest, RequestInfo requestInfo, boolean autoCreateNewSeqFlag) {
 		String idFormat = applyTenantPlaceholders(idRequest);
 		List<String> matchList = extractPlaceholders(idFormat);
 		Integer count = getCount(idRequest);
@@ -268,7 +264,7 @@ public class IdGenerationService {
 
 	/** Resolves one placeholder token (seq / fy / cy / city / random) in the format string. */
 	private String resolvePlaceholder(String idFormat, String attributeName, FormatBuildContext context,
-			RequestInfo requestInfo, IdRequest idRequest, boolean autoCreateNewSeqFlag, int index) throws Exception {
+			RequestInfo requestInfo, IdRequest idRequest, boolean autoCreateNewSeqFlag, int index) {
 		String token = "[" + attributeName + "]";
 		if (attributeName.length() >= 3 && attributeName.substring(0, 3).equalsIgnoreCase("seq")) {
 			if (!context.sequences.containsKey(attributeName)) {

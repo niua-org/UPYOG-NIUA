@@ -31,8 +31,7 @@ public class IdGenerationController {
 	 * @return IdGenerationResponse generated ids
 	 */
 	@PostMapping(path = "_generate")
-	public IdGenerationResponse generateIdResponse(
-			@RequestBody @Valid IdGenerationRequest idGenerationRequest) throws Exception {
+	public IdGenerationResponse generateIdResponse(@RequestBody @Valid IdGenerationRequest idGenerationRequest) {
 		return idGenerationService.generateIdResponse(idGenerationRequest);
 	}
 

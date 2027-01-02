@@ -22,7 +22,7 @@ final class ReflectiveTestInvoke {
 			if (cause instanceof Error error) {
 				throw error;
 			}
-			throw new RuntimeException(cause);
+			throw new IllegalStateException(cause);
 		} catch (IllegalAccessException ex) {
 			throw new IllegalStateException(ex);
 		}
