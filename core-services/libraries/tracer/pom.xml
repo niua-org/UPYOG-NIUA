@@ -26,6 +26,9 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <jacoco.line.coverage>1.00</jacoco.line.coverage>
     <jacoco.branch.coverage>1.00</jacoco.branch.coverage>
+    <!-- pull_request_target Sonar job on master still uses -DskipTests; point Sonar at a report
+         under ci/ so `mvn clean` in CI does not remove it (regenerate via `mvn clean verify`). -->
+    <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/ci/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
   </properties>
   <dependencies>
     <dependency>

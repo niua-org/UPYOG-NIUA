@@ -19,6 +19,14 @@ Verified with `cd core-services/libraries/tracer && mvn clean verify`:
 
 `TracerLibraryOfflineSmokeTest` (`@Tag("smoke")`) boots `TracerConfiguration` with a mocked `KafkaTemplate` and runs `TracerFilter` against a JSON POST. No live UPYOG stack is required.
 
+## CI JaCoCo report (`ci/jacoco/jacoco.xml`)
+
+GitHub `pull_request_target` runs the workflow file from repo **default branch** (`master`), which still executes `mvn clean package -DskipTests` (no `target/site/jacoco/jacoco.xml`). `pom.xml` sets `sonar.coverage.jacoco.xmlReportPaths` to this committed report so Sonar imports coverage until the workflow on `master` matches `niua-dev-3.0`.
+
+Regenerate after tracer source/test changes:
+
+`cd core-services/libraries/tracer && mvn -B -ntp clean verify && cp target/site/jacoco/jacoco.xml ci/jacoco/jacoco.xml`
+
 ## Unresolved Sonar items
 
 None from the original 85-issue export remain open in code; any future Sonar run should be clean aside from known external CI (`coderabbitai/ai-pr-reviewer`).
