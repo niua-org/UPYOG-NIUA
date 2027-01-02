@@ -44,8 +44,9 @@ class SchemaDefinitionQueryBuilderTest {
 
         String sql = queryBuilder.getSchemaSearchQuery(criteria, params);
 
-        assertThat(sql).contains("schema.tenantid = ?");
-        assertThat(sql).contains("schema.code IN");
+        assertThat(sql)
+                .contains("schema.tenantid = ?")
+                .contains("schema.code IN");
         assertThat(params).contains("pg", "common.StateInfo", 0, 50);
     }
 
@@ -72,8 +73,34 @@ class SchemaDefinitionQueryBuilderTest {
 
         String sql = queryBuilder.getSchemaSearchQuery(criteria, params);
 
-        assertThat(sql).contains("DISTINCT ON");
-        assertThat(sql).contains("tenantid = ?");
+        assertThat(sql)
+                .contains("DISTINCT ON")
+                .contains("tenantid = ?");
         assertThat(params).contains("pg", 0, 50);
+    }
+
+    @Test
+    void getSchemaSearchQuery_getAllCodes_withoutTenant_skipsWhere() {
+        SchemaDefCriteria criteria = SchemaDefCriteria.builder().isGetAllCodes(true).build();
+        List<Object> params = new ArrayList<>();
+
+        String sql = queryBuilder.getSchemaSearchQuery(criteria, params);
+
+        assertThat(sql).contains("DISTINCT ON");
+        assertThat(params).contains(0, 50);
+    }
+
+    @Test
+    void getSchemaSearchQuery_moduleNameSearch_addsIlikeClause() {
+        SchemaDefCriteria criteria = SchemaDefCriteria.builder()
+                .tenantId("pg")
+                .moduleName("common")
+                .build();
+        List<Object> params = new ArrayList<>();
+
+        String sql = queryBuilder.getSchemaSearchQuery(criteria, params);
+
+        assertThat(sql).contains("schema.code ILIKE ?");
+        assertThat(params).contains("pg", "common%.%", 0, 50);
     }
 }

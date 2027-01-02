@@ -18,8 +18,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
-
+import org.springframework.jdbc.core.PreparedStatementSetter;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -96,12 +96,8 @@ class MdmsDataRepositoryImplTest {
 
     @Test
     void getById_emptySearch_returnsNull() {
-        MdmsCriteriaV2 criteria = MdmsCriteriaV2.builder()
-                .tenantId("pg.citya")
-                .ids(Collections.singleton("id-1"))
-                .build();
         when(mdmsDataQueryBuilderV2.getMdmsDataSearchQuery(any(), any())).thenReturn("SELECT 1");
-        when(jdbcTemplate.query(eq("SELECT 1"), any(Object[].class), eq(mdmsDataRowMapperV2)))
+        when(jdbcTemplate.query(eq("SELECT 1"), any(PreparedStatementSetter.class), any(ResultSetExtractor.class)))
                 .thenReturn(Collections.emptyList());
 
         assertThat(repository.getById("pg.citya", "id-1")).isNull();
@@ -111,7 +107,7 @@ class MdmsDataRepositoryImplTest {
     void getById_found_returnsFirstRow() {
         Mdms mdms = Mdms.builder().id("id-1").tenantId("pg.citya").build();
         when(mdmsDataQueryBuilderV2.getMdmsDataSearchQuery(any(), any())).thenReturn("SELECT 1");
-        when(jdbcTemplate.query(eq("SELECT 1"), any(Object[].class), eq(mdmsDataRowMapperV2)))
+        when(jdbcTemplate.query(eq("SELECT 1"), any(PreparedStatementSetter.class), any(ResultSetExtractor.class)))
                 .thenReturn(List.of(mdms));
 
         assertThat(repository.getById("pg.citya", "id-1")).isSameAs(mdms);
@@ -121,7 +117,7 @@ class MdmsDataRepositoryImplTest {
     void searchV2_delegatesToJdbcTemplate() {
         MdmsCriteriaV2 criteria = MdmsCriteriaV2.builder().tenantId("pg.citya").build();
         when(mdmsDataQueryBuilderV2.getMdmsDataSearchQuery(eq(criteria), any())).thenReturn("SELECT v2");
-        when(jdbcTemplate.query(eq("SELECT v2"), any(Object[].class), eq(mdmsDataRowMapperV2)))
+        when(jdbcTemplate.query(eq("SELECT v2"), any(PreparedStatementSetter.class), any(ResultSetExtractor.class)))
                 .thenReturn(List.of(Mdms.builder().id("a").build()));
 
         List<Mdms> result = repository.searchV2(criteria);
@@ -137,7 +133,7 @@ class MdmsDataRepositoryImplTest {
         when(mdmsDataQueryBuilder.getMdmsDataSearchQuery(eq(criteria), paramCaptor.capture()))
                 .thenReturn("SELECT v1");
         Map<String, Map<String, JSONArray>> expected = new HashMap<>();
-        when(jdbcTemplate.query(eq("SELECT v1"), any(Object[].class), eq(mdmsDataRowMapper)))
+        when(jdbcTemplate.query(eq("SELECT v1"), any(PreparedStatementSetter.class), any(ResultSetExtractor.class)))
                 .thenReturn(expected);
 
         assertThat(repository.search(criteria)).isSameAs(expected);

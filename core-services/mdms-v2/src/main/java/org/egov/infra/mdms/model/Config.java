@@ -1,6 +1,7 @@
 package org.egov.infra.mdms.model;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -73,7 +74,8 @@ public class Config {
      * common
      * pages
      */
-    private Map<String, Object> config;
+    @JsonProperty("config")
+    private Map<String, Object> configData;
 
     /**
      * Indicates whether this configuration is active.

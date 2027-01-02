@@ -100,4 +100,25 @@ class MdmsDataEnricherTest {
         assertThat(mdms.getUniqueIdentifier()).isNotBlank();
         assertThat(mdms.getAuditDetails().getCreatedBy()).isEqualTo("u1");
     }
+
+    @Test
+    void enrichUpdateRequest_withAuditDetails_updatesLastModified() {
+        Mdms mdms = Mdms.builder()
+                .auditDetails(AuditDetails.builder()
+                        .createdBy("creator")
+                        .createdTime(10L)
+                        .lastModifiedBy("creator")
+                        .lastModifiedTime(10L)
+                        .build())
+                .build();
+        MdmsRequest request = MdmsRequest.builder()
+                .requestInfo(RequestInfo.builder().userInfo(User.builder().uuid("editor").build()).build())
+                .mdms(mdms)
+                .build();
+
+        enricher.enrichUpdateRequest(request);
+
+        assertThat(mdms.getAuditDetails().getLastModifiedBy()).isEqualTo("editor");
+        assertThat(mdms.getAuditDetails().getCreatedBy()).isEqualTo("creator");
+    }
 }

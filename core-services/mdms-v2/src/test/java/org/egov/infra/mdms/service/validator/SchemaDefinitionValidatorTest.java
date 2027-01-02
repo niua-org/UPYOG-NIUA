@@ -43,4 +43,58 @@ class SchemaDefinitionValidatorTest {
         assertThatThrownBy(() -> validator.validateCreateRequest(request))
                 .isInstanceOf(CustomException.class);
     }
+
+    @Test
+    void validateCreateRequest_uniqueNotSubsetOfRequired_throws() throws Exception {
+        SchemaDefinition definition = SchemaDefinition.builder()
+                .tenantId("pg")
+                .code("Department")
+                .definition(objectMapper.readTree(
+                        "{\"type\":\"object\",\"required\":[\"code\"],\"x-unique\":[\"code\",\"extra\"]}"))
+                .build();
+        SchemaDefinitionRequest request = SchemaDefinitionRequest.builder()
+                .requestInfo(RequestInfo.builder().build())
+                .schemaDefinition(definition)
+                .build();
+        when(schemaDefinitionRepository.search(any())).thenReturn(java.util.Collections.emptyList());
+
+        assertThatThrownBy(() -> validator.validateCreateRequest(request))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void validateCreateRequest_duplicateCode_throws() throws Exception {
+        SchemaDefinition definition = SchemaDefinition.builder()
+                .tenantId("pg")
+                .code("Department")
+                .definition(objectMapper.readTree(
+                        "{\"type\":\"object\",\"required\":[\"code\"],\"x-unique\":[\"code\"]}"))
+                .build();
+        SchemaDefinitionRequest request = SchemaDefinitionRequest.builder()
+                .requestInfo(RequestInfo.builder().build())
+                .schemaDefinition(definition)
+                .build();
+        when(schemaDefinitionRepository.search(any()))
+                .thenReturn(java.util.List.of(SchemaDefinition.builder().code("Department").build()));
+
+        assertThatThrownBy(() -> validator.validateCreateRequest(request))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void validateCreateRequest_validDefinition_succeeds() throws Exception {
+        SchemaDefinition definition = SchemaDefinition.builder()
+                .tenantId("pg")
+                .code("Department")
+                .definition(objectMapper.readTree(
+                        "{\"type\":\"object\",\"required\":[\"code\"],\"x-unique\":[\"code\"]}"))
+                .build();
+        SchemaDefinitionRequest request = SchemaDefinitionRequest.builder()
+                .requestInfo(RequestInfo.builder().build())
+                .schemaDefinition(definition)
+                .build();
+        when(schemaDefinitionRepository.search(any())).thenReturn(java.util.Collections.emptyList());
+
+        validator.validateCreateRequest(request);
+    }
 }

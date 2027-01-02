@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.constants.ConfigConstants;
@@ -252,80 +253,34 @@ public class ConfigRepositoryImpl implements ConfigRepository {
 
     /** {@inheritDoc} */
     @Override
-    public List<Config> search(
-            String id,
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit) {
-        return search(id, tenantId, configType, environment, themeType, businessService, module,
-                status, isActive, offset, limit, null);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public List<Config> searchByCreator(
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit,
-            String creator) {
-        return search(null, tenantId, configType, environment, themeType, businessService, module,
-                status, isActive, offset, limit, creator);
-    }
-
-    /** Builds optional filters before applying the database limit and offset. */
-    private List<Config> search(
-            String id,
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit,
-            String creator) {
+    public List<Config> search(ConfigCriteria criteria) {
         StringBuilder sql = new StringBuilder(SEARCH_BASE_QUERY);
         List<Object> parameters = new ArrayList<>();
-        parameters.add(tenantId);
-        parameters.add(configType);
+        parameters.add(criteria.getTenantId());
+        parameters.add(criteria.getConfigType());
 
         // The service omits this filter for exact IDs and cross-environment workflow listings.
+        String environment = criteria.getEnvironment();
         if (environment != null && !environment.isBlank()) {
             sql.append(" AND UPPER(environment) = UPPER(?)");
             parameters.add(environment);
         }
-        appendFilter(sql, parameters, "createdby", creator);
-        if (id != null && !id.isBlank()) {
+        appendFilter(sql, parameters, "createdby", criteria.getCreator());
+        if (criteria.getId() != null && !criteria.getId().isBlank()) {
             sql.append(" AND id = ?::uuid");
-            parameters.add(id);
+            parameters.add(criteria.getId());
         }
-        appendFilter(sql, parameters, "themetype", themeType);
-        appendFilter(sql, parameters, "businessservice", businessService);
-        appendFilter(sql, parameters, "module", module);
-        appendFilter(sql, parameters, "status", status);
-        if (isActive != null) {
+        appendFilter(sql, parameters, "themetype", criteria.getThemeType());
+        appendFilter(sql, parameters, "businessservice", criteria.getBusinessService());
+        appendFilter(sql, parameters, "module", criteria.getModule());
+        appendFilter(sql, parameters, "status", criteria.getStatus());
+        if (criteria.getIsActive() != null) {
             sql.append(" AND isactive = ?");
-            parameters.add(isActive);
+            parameters.add(criteria.getIsActive());
         }
         sql.append(" ORDER BY createdtime ASC LIMIT ? OFFSET ?");
-        parameters.add(limit);
-        parameters.add(offset);
+        parameters.add(criteria.getLimit());
+        parameters.add(criteria.getOffset());
 
         return jdbcTemplate.query(sql.toString(), configRowMapper(), parameters.toArray());
     }
@@ -381,7 +336,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         try {
             String json = rs.getString("config");
             if (json != null) {
-                config.setConfig(objectMapper.readValue(json, Map.class));
+                config.setConfigData(objectMapper.readValue(json, Map.class));
             }
             String additionalDetails = rs.getString("additionaldetails");
             if (additionalDetails != null) {

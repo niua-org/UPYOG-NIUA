@@ -135,7 +135,7 @@ class MDMSServiceV2Test {
         when(multiStateInstanceUtil.getStateLevelTenant("pg.citya")).thenReturn("pg");
         when(mdmsDataRepository.getById("pg", "id-1")).thenReturn(existing);
 
-        List<Mdms> deleted = mdmsServiceV2.delete(request, "schema.code");
+        List<Mdms> deleted = mdmsServiceV2.delete(request);
 
         assertThat(deleted).containsExactly(mdms);
         assertThat(mdms.getTenantId()).isEqualTo("pg");
@@ -150,7 +150,7 @@ class MDMSServiceV2Test {
         when(multiStateInstanceUtil.getStateLevelTenant("pg.citya")).thenReturn("pg");
         when(mdmsDataRepository.getById("pg", "missing")).thenReturn(null);
 
-        assertThatThrownBy(() -> mdmsServiceV2.delete(request, "schema.code"))
+        assertThatThrownBy(() -> mdmsServiceV2.delete(request))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessage("Master data not found");
         verify(mdmsDataRepository, never()).delete(any());

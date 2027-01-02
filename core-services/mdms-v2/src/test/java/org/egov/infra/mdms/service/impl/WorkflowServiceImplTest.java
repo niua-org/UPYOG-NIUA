@@ -45,6 +45,7 @@ class WorkflowServiceImplTest {
         when(applicationConfig.getWorkflowTransitionEndpoint()).thenReturn("/transition");
         when(applicationConfig.getConfigBusinessService()).thenReturn("THEME_CONFIG");
         when(applicationConfig.getConfigWorkflowModule()).thenReturn("MDMS");
+        when(applicationConfig.getLegacyThemeBusinessService()).thenReturn("THEME_CONFIG");
     }
 
     /** Verifies successful workflow creation returns the workflow identifier. */
@@ -112,6 +113,54 @@ class WorkflowServiceImplTest {
                         config(), RequestInfo.builder().build(), "REJECT"))
                 .isInstanceOf(org.egov.tracer.model.CustomException.class)
                 .hasMessageContaining("did not return a workflow identifier");
+    }
+
+    @Test
+    void createWorkflow_usesConfigBusinessServiceWhenPresent() {
+        Map<String, Object> response = Map.of(
+                "ProcessInstances", List.of(Map.of("id", "wf-456")));
+        when(restTemplate.postForObject(eq("http://workflow/transition"), any(), eq(Map.class)))
+                .thenReturn(response);
+        Config config = Config.builder()
+                .id("theme-1")
+                .tenantId("pg.citya")
+                .configType("FORM")
+                .businessService("THEME_CONFIG")
+                .build();
+
+        assertThat(workflowService.createWorkflow(config, RequestInfo.builder().build()))
+                .isEqualTo("wf-456");
+    }
+
+    @Test
+    void createWorkflow_invalidBusinessService_throws() {
+        Config config = Config.builder()
+                .id("theme-1")
+                .tenantId("pg.citya")
+                .configType("FORM")
+                .businessService("OTHER")
+                .build();
+        assertThatThrownBy(() ->
+                workflowService.createWorkflow(config, RequestInfo.builder().build()))
+                .isInstanceOf(org.egov.tracer.model.CustomException.class);
+    }
+
+    @Test
+    void transitionWorkflow_restFailure_throws() {
+        when(restTemplate.postForObject(any(), any(), eq(Map.class)))
+                .thenThrow(new RestClientException("down"));
+        assertThatThrownBy(() ->
+                workflowService.transitionWorkflow(config(), RequestInfo.builder().build(), "REJECT"))
+                .isInstanceOf(org.egov.tracer.model.CustomException.class);
+    }
+
+    @Test
+    void transitionWorkflow_emptyInstances_throws() {
+        when(restTemplate.postForObject(any(), any(), eq(Map.class)))
+                .thenReturn(Map.of("ProcessInstances", List.of()));
+        assertThatThrownBy(() ->
+                workflowService.transitionWorkflow(config(), RequestInfo.builder().build(), "APPROVE"))
+                .isInstanceOf(org.egov.tracer.model.CustomException.class);
     }
 
     private static Config config() {

@@ -21,6 +21,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
+        <!-- CI often passes -DskipTests; bind Surefire to this property so tests still run for Sonar/JaCoCo unless opted out (e.g. Docker image-only: -Dmdms.v2.skipTests=true). -->
+        <mdms.v2.skipTests>false</mdms.v2.skipTests>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- Mirror JaCoCo plugin excludes (single line): lines absent from jacoco.xml must not count as 0% covered in Sonar new_coverage. -->
+        <sonar.coverage.exclusions>**/src/test/**,**/model/**,**/config/**,**/rowmapper/**,**/constants/**,**/producer/**,**/errors/**,**/*Application*</sonar.coverage.exclusions>
     </properties>
     <dependencies>
         <dependency>
@@ -80,7 +85,6 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <!--<version>42.7.1</version>-->
         </dependency>
         <dependency>
             <groupId>org.egov.services</groupId>
@@ -111,6 +115,11 @@
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
             <version>3.24.2</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -150,6 +159,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <skipTests>${mdms.v2.skipTests}</skipTests>
                     <failIfNoTests>true</failIfNoTests>
                     <includes>
                         <include>**/*Test.java</include>
@@ -171,6 +181,7 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <skipTests>${mdms.v2.skipTests}</skipTests>
                     <includes>
                         <include>**/*IT.java</include>
                     </includes>
@@ -206,6 +217,13 @@
                         </goals>
                     </execution>
                     <execution>
+                        <id>report-package</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
                         <id>check</id>
                         <phase>verify</phase>
                         <goals>
@@ -219,12 +237,12 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.36</minimum>
+                                            <minimum>0.98</minimum>
                                         </limit>
                                         <limit>
                                             <counter>BRANCH</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.37</minimum>
+                                            <minimum>0.81</minimum>
                                         </limit>
                                     </limits>
                                 </rule>

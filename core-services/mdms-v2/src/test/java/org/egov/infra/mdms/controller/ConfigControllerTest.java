@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.model.ConfigResponse;
 import org.egov.infra.mdms.model.ConfigWorkflowRequest;
 import org.egov.infra.mdms.service.ConfigService;
@@ -23,6 +24,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /** Covers configuration controller response, validation, and search behavior. */
@@ -94,7 +98,15 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         Config result = Config.builder().id("theme-1").build();
         when(configService.search(
-                null, "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo(), null))
+                argThat(c -> "pg".equals(c.getTenantId())
+                        && "THEME".equals(c.getConfigType())
+                        && "PROD".equals(c.getEnvironment())
+                        && "LOGIN".equals(c.getThemeType())
+                        && Boolean.FALSE.equals(c.getIsActive())
+                        && c.getOffset() == 0
+                        && c.getLimit() == 100),
+                eq(request.getRequestInfo()),
+                eq(null)))
                 .thenReturn(List.of(result));
 
         ResponseEntity<?> response = controller.search(request, null, null);
@@ -105,6 +117,27 @@ class ConfigControllerTest {
         assertThat(body.getResponseInfo()).isNotNull();
     }
 
+    @Test
+    void search_missingConfig_throws() {
+        ConfigWorkflowRequest request = workflowRequest(null, RequestInfo.builder().build());
+        assertThatThrownBy(() -> controller.search(request, null, null))
+                .isInstanceOf(CustomException.class);
+    }
+
+    @Test
+    void search_customOffsetAndLimit_passedToService() {
+        Config criteria = Config.builder().tenantId("pg").configType("THEME").build();
+        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
+        request.setOffset(5);
+        request.setLimit(20);
+        when(configService.search(any(ConfigCriteria.class), any(), any())).thenReturn(List.of());
+        controller.search(request, null, null);
+        org.mockito.Mockito.verify(configService).search(
+                argThat(c -> c.getOffset() == 5 && c.getLimit() == 20),
+                any(),
+                eq(null));
+    }
+
     /** Verifies search forwards the ID, status and Origin header to the service. */
     @Test
     void search_forwardsIdStatusAndBrowserOrigin() {
@@ -113,8 +146,11 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         request.setOffset(0);
         request.setLimit(5);
-        when(configService.search("theme-1", "pg", "THEME", null, null, null, null, "PENDING", null,
-                0, 5, request.getRequestInfo(), "https://niuatt.niua.in")).thenReturn(List.of());
+        when(configService.search(
+                argThat(c -> "theme-1".equals(c.getId()) && "PENDING".equals(c.getStatus())
+                        && c.getOffset() == 0 && c.getLimit() == 5),
+                eq(request.getRequestInfo()),
+                eq("https://niuatt.niua.in"))).thenReturn(List.of());
 
         assertThat(controller.search(request, "https://niuatt.niua.in", "https://ignored.example").getStatusCode())
                 .isEqualTo(HttpStatus.OK);
@@ -127,8 +163,10 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         request.setOffset(0);
         request.setLimit(5);
-        when(configService.search("theme-1", "pg", "THEME", null, null, null, null, null, null,
-                0, 5, request.getRequestInfo(), "https://niuatt.niua.in/upyog-ui/employee")).thenReturn(List.of());
+        when(configService.search(
+                argThat(c -> "theme-1".equals(c.getId()) && c.getOffset() == 0 && c.getLimit() == 5),
+                eq(request.getRequestInfo()),
+                eq("https://niuatt.niua.in/upyog-ui/employee"))).thenReturn(List.of());
 
         assertThat(controller.search(request, null, "https://niuatt.niua.in/upyog-ui/employee").getStatusCode())
                 .isEqualTo(HttpStatus.OK);
@@ -144,6 +182,17 @@ class ConfigControllerTest {
         assertThat(origin.required()).isFalse();
         assertThat(referer.value()).isEqualTo("Referer");
         assertThat(referer.required()).isFalse();
+    }
+
+    @Test
+    void update_andWorkflowAction_returnOk() {
+        Config config = Config.builder().id("c1").tenantId("pg").build();
+        ConfigWorkflowRequest request = workflowRequest(config, RequestInfo.builder().build());
+        request.setAction("PUBLISH");
+        when(configService.update(any(), any(), any())).thenReturn(config);
+        when(configService.updateWorkflowStatus(any(), any(), any())).thenReturn(config);
+        assertThat(controller.update(request).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(controller.workflowUpdate(request).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
 }

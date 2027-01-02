@@ -46,11 +46,12 @@ class MdmsDataQueryBuilderV2Test {
 
         String sql = queryBuilder.getMdmsDataSearchQuery(criteria, params);
 
-        assertThat(sql).contains("data.tenantid = ?");
-        assertThat(sql).contains("data.schemacode = ?");
-        assertThat(sql).contains("data.isactive = ?");
-        assertThat(sql).contains("OFFSET ?");
-        assertThat(sql).contains("LIMIT ?");
+        assertThat(sql)
+                .contains("data.tenantid = ?")
+                .contains("data.schemacode = ?")
+                .contains("data.isactive = ?")
+                .contains("OFFSET ?")
+                .contains("LIMIT ?");
         assertThat(params).contains("pg.citya", "common.StateInfo", true, 0, 50);
     }
 
@@ -68,8 +69,26 @@ class MdmsDataQueryBuilderV2Test {
 
         String sql = queryBuilder.getMdmsDataSearchQuery(criteria, params);
 
-        assertThat(sql).contains("data.id IN");
-        assertThat(sql).contains("data.data @> CAST( ? AS jsonb )");
+        assertThat(sql)
+                .contains("data.id IN")
+                .contains("data.data @> CAST( ? AS jsonb )");
         assertThat(params).contains(5, 10);
+    }
+
+    @Test
+    void getMdmsDataSearchQuery_uniqueIdentifiersAndRefVerification() {
+        MdmsCriteriaV2 criteria = MdmsCriteriaV2.builder()
+                .uniqueIdentifiers(new java.util.LinkedHashSet<>(List.of("u1", "u2")))
+                .uniqueIdentifiersForRefVerification(new java.util.LinkedHashSet<>(List.of("ref-1")))
+                .filterMap(Map.of("nested.field", "v"))
+                .build();
+        List<Object> params = new ArrayList<>();
+
+        String sql = queryBuilder.getMdmsDataSearchQuery(criteria, params);
+
+        assertThat(sql)
+                .contains("data.uniqueidentifier IN")
+                .contains("data.data @> CAST( ? AS jsonb )");
+        assertThat(params).hasSizeGreaterThan(2);
     }
 }

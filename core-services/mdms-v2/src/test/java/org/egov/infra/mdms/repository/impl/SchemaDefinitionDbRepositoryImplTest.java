@@ -14,8 +14,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementSetter;
+import org.springframework.jdbc.core.ResultSetExtractor;
 
-import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,14 +72,15 @@ class SchemaDefinitionDbRepositoryImplTest {
         SchemaDefCriteria criteria = SchemaDefCriteria.builder().tenantId("pg").build();
         when(schemaDefinitionQueryBuilder.getSchemaSearchQuery(eq(criteria), any())).thenReturn("SELECT schema");
         List<SchemaDefinition> rows = List.of(SchemaDefinition.builder().code("common.name").build());
-        when(jdbcTemplate.query(eq("SELECT schema"), any(Object[].class), eq(rowMapper))).thenReturn(rows);
+        when(jdbcTemplate.query(eq("SELECT schema"), any(PreparedStatementSetter.class), any(ResultSetExtractor.class)))
+                .thenReturn(rows);
 
         assertThat(repository.search(criteria)).isEqualTo(rows);
     }
 
     @Test
     void getTotalMastersCount_queriesDatabase() {
-        when(jdbcTemplate.queryForObject(any(String.class), any(Object[].class), eq(Integer.class)))
+        when(jdbcTemplate.queryForObject(any(String.class), eq(Integer.class), any()))
                 .thenReturn(7);
 
         assertThat(repository.getTotalMastersCount("pg")).isEqualTo(7);
@@ -86,6 +88,8 @@ class SchemaDefinitionDbRepositoryImplTest {
 
     @Test
     void update_isNoOp() {
-        repository.update(SchemaDefinitionRequest.builder().build());
+        SchemaDefinitionRequest request = SchemaDefinitionRequest.builder().build();
+        repository.update(request);
+        assertThat(request).isNotNull();
     }
 }

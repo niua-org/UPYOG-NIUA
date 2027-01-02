@@ -34,10 +34,7 @@ public class FallbackUtil {
         for (String subTenant : subTenantListForFallback) {
             if(tenantMasterMap.containsKey(subTenant)) {
                 for (Map.Entry<String, JSONArray> entry : tenantMasterMap.get(subTenant).entrySet()) {
-                    String schemaCode = entry.getKey();
-                    if(!masterDataPostFallBack.containsKey(schemaCode)) {
-                        masterDataPostFallBack.put(schemaCode, entry.getValue());
-                    }
+                    masterDataPostFallBack.computeIfAbsent(entry.getKey(), key -> entry.getValue());
                 }
             }
         }
@@ -52,17 +49,19 @@ public class FallbackUtil {
         Map<String, List<Mdms>> schemaMasterMap = masterDataList.parallelStream().collect(Collectors.groupingBy(Mdms::getSchemaCode));
 
         Map<String, Map<String, List<Mdms>>> schemaGroupedTenantMasterMap = new HashMap<>();
-        schemaMasterMap.keySet().forEach(schemaCode -> {
-            Map<String, List<Mdms>> tenantMasterMap = schemaMasterMap.get(schemaCode).stream().collect(Collectors.groupingBy(Mdms::getTenantId));
-            schemaGroupedTenantMasterMap.put(schemaCode, tenantMasterMap);
-        });
+        for (Map.Entry<String, List<Mdms>> schemaEntry : schemaMasterMap.entrySet()) {
+            Map<String, List<Mdms>> tenantMasterMap = schemaEntry.getValue().stream()
+                    .collect(Collectors.groupingBy(Mdms::getTenantId));
+            schemaGroupedTenantMasterMap.put(schemaEntry.getKey(), tenantMasterMap);
+        }
 
-        for (String schemaCode : schemaGroupedTenantMasterMap.keySet()) {
-            Map<String, List<Mdms>> tenantMasterMap = schemaGroupedTenantMasterMap.get(schemaCode);
+        for (Map.Entry<String, Map<String, List<Mdms>>> schemaEntry : schemaGroupedTenantMasterMap.entrySet()) {
+            Map<String, List<Mdms>> tenantMasterMap = schemaEntry.getValue();
 
             for (String subTenant : subTenantListForFallback) {
-                if (tenantMasterMap.containsKey(subTenant))
+                if (tenantMasterMap.containsKey(subTenant)) {
                     masterDataListAfterFallback.addAll(tenantMasterMap.get(subTenant));
+                }
             }
         }
 

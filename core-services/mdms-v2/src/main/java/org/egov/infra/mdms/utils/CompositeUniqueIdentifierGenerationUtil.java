@@ -31,7 +31,7 @@ public class CompositeUniqueIdentifierGenerationUtil {
             String uniqueIdentifierChunk = data.at(getJsonPointerExpressionFromDotSeparatedPath(uniqueFieldPaths.getString(i))).asText();
 
             // Throw error in case value against unique identifier is empty
-            if(StringUtils.isEmpty(uniqueIdentifierChunk)) {
+            if(uniqueIdentifierChunk == null || uniqueIdentifierChunk.isBlank()) {
                 throw new CustomException("UNIQUE_IDENTIFIER_EMPTY_ERR", "Values defined against unique fields cannot be empty.");
             }
 

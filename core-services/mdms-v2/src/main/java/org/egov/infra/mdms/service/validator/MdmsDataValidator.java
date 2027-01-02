@@ -8,7 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import net.minidev.json.JSONArray;
 import org.egov.infra.mdms.model.*;
 import org.egov.infra.mdms.repository.MdmsDataRepository;
-import org.egov.infra.mdms.service.SchemaDefinitionService;
 import org.egov.infra.mdms.utils.CompositeUniqueIdentifierGenerationUtil;
 import org.egov.infra.mdms.utils.ErrorUtil;
 import org.egov.infra.mdms.utils.FallbackUtil;
@@ -31,13 +30,10 @@ import static org.egov.infra.mdms.utils.MDMSConstants.*;
 @Slf4j
 public class MdmsDataValidator {
 
-    private final SchemaDefinitionService schemaDefinitionService;
-
     private final MdmsDataRepository mdmsDataRepository;
 
     @Autowired
-    public MdmsDataValidator(SchemaDefinitionService schemaDefinitionService, MdmsDataRepository mdmsDataRepository) {
-        this.schemaDefinitionService = schemaDefinitionService;
+    public MdmsDataValidator(MdmsDataRepository mdmsDataRepository) {
         this.mdmsDataRepository = mdmsDataRepository;
     }
 
@@ -111,7 +107,7 @@ public class MdmsDataValidator {
                 .build());
 
         // Throw error if the provided master data already exists
-        if (masterData != null && masterData.size() != 0) {
+        if (masterData != null && !masterData.isEmpty()) {
             throw new CustomException("DUPLICATE_RECORD", "Duplicate record");
         }
 
@@ -124,11 +120,7 @@ public class MdmsDataValidator {
      * @return
      */
     private List<Mdms> fetchMasterData(MdmsCriteriaV2 mdmsCriteria) {
-        // Make a call to the repository to check if the provided master data already exists
-        List<Mdms> moduleMasterData = mdmsDataRepository.searchV2(mdmsCriteria);
-
-        return moduleMasterData;
-
+        return mdmsDataRepository.searchV2(mdmsCriteria);
     }
 
     /**
@@ -137,42 +129,50 @@ public class MdmsDataValidator {
      * @param mdms
      */
     private void validateReference(JSONObject schemaObject, Mdms mdms) {
-        if (schemaObject.has(X_REFERENCE_SCHEMA_KEY)) {
-            org.json.JSONArray referenceSchema = (org.json.JSONArray) schemaObject.get(X_REFERENCE_SCHEMA_KEY);
+        if (!schemaObject.has(X_REFERENCE_SCHEMA_KEY)) {
+            return;
+        }
+        org.json.JSONArray referenceSchema = (org.json.JSONArray) schemaObject.get(X_REFERENCE_SCHEMA_KEY);
+        if (referenceSchema == null || referenceSchema.length() == 0) {
+            return;
+        }
 
-            if (referenceSchema != null && referenceSchema.length() > 0) {
-                JsonNode mdmsData = mdms.getData();
+        JsonNode mdmsData = mdms.getData();
+        for (int i = 0; i < referenceSchema.length(); i++) {
+            validateReferenceEntry(referenceSchema.getJSONObject(i), mdmsData, mdms.getTenantId());
+        }
+    }
 
-                IntStream.range(0, referenceSchema.length()).forEach(i -> {
-                    Set<String> uniqueIdentifiersForRefVerification = new HashSet<>();
+    private void validateReferenceEntry(JSONObject jsonObject, JsonNode mdmsData, String tenantId) {
+        Set<String> uniqueIdentifiersForRefVerification = new HashSet<>();
+        String refFieldPath = jsonObject.getString(FIELD_PATH_KEY);
+        String schemaCode = jsonObject.getString(SCHEMA_CODE_KEY);
+        Object refResult = JsonPath.read(
+                mdmsData.toString(),
+                CompositeUniqueIdentifierGenerationUtil.getJsonPathExpressionFromDotSeparatedPath(refFieldPath));
 
-                    JSONObject jsonObject = referenceSchema.getJSONObject(i);
-                    String refFieldPath = jsonObject.getString(FIELD_PATH_KEY);
-                    String schemaCode = jsonObject.getString(SCHEMA_CODE_KEY);
-                    Object refResult = JsonPath.read(mdmsData.toString(), CompositeUniqueIdentifierGenerationUtil.getJsonPathExpressionFromDotSeparatedPath(refFieldPath));
+        addTypeCastedUniqueIdentifiersToVerificationSet(refResult, uniqueIdentifiersForRefVerification);
 
-                    addTypeCastedUniqueIdentifiersToVerificationSet(refResult, uniqueIdentifiersForRefVerification);
-                    List<String> subTenantListForFallback = FallbackUtil.getSubTenantListForFallBack(mdms.getTenantId());
+        if (!isReferenceDataPresent(tenantId, schemaCode, uniqueIdentifiersForRefVerification)) {
+            throw new CustomException(
+                    "REFERENCE_VALIDATION_ERR",
+                    "Provided reference value does not exist in database");
+        }
+    }
 
-                    Boolean isRefDataFound = Boolean.FALSE;
-
-                    for(String subTenant : subTenantListForFallback) {
-                        List<Mdms> moduleMasterData = mdmsDataRepository.searchV2(
-                                MdmsCriteriaV2.builder().tenantId(subTenant).uniqueIdentifiersForRefVerification(uniqueIdentifiersForRefVerification).schemaCode(schemaCode).build());
-
-                        if (moduleMasterData.size() == uniqueIdentifiersForRefVerification.size()) {
-                            isRefDataFound = Boolean.TRUE;
-                            break;
-                        }
-                    }
-
-                    if(!isRefDataFound) {
-                        throw new CustomException("REFERENCE_VALIDATION_ERR", "Provided reference value does not exist in database");
-                    }
-
-                });
+    private boolean isReferenceDataPresent(String tenantId, String schemaCode, Set<String> uniqueIdentifiers) {
+        for (String subTenant : FallbackUtil.getSubTenantListForFallBack(tenantId)) {
+            List<Mdms> moduleMasterData = mdmsDataRepository.searchV2(
+                    MdmsCriteriaV2.builder()
+                            .tenantId(subTenant)
+                            .uniqueIdentifiersForRefVerification(uniqueIdentifiers)
+                            .schemaCode(schemaCode)
+                            .build());
+            if (moduleMasterData.size() == uniqueIdentifiers.size()) {
+                return true;
             }
         }
+        return false;
     }
 
     /**
@@ -182,12 +182,12 @@ public class MdmsDataValidator {
      * @param uniqueIdentifiersForRefVerification
      */
     private void addTypeCastedUniqueIdentifiersToVerificationSet(Object refResult, Set<String> uniqueIdentifiersForRefVerification) {
-        if (refResult instanceof String) {
-            uniqueIdentifiersForRefVerification.add((String) refResult);
-        } else if(refResult instanceof Number){
-            uniqueIdentifiersForRefVerification.add(String.valueOf(refResult));
-        } else if (refResult instanceof List) {
-            uniqueIdentifiersForRefVerification.addAll((Collection<? extends String>) refResult);
+        if (refResult instanceof String stringValue) {
+            uniqueIdentifiersForRefVerification.add(stringValue);
+        } else if(refResult instanceof Number numberValue){
+            uniqueIdentifiersForRefVerification.add(String.valueOf(numberValue));
+        } else if (refResult instanceof List<?> refValues) {
+            refValues.forEach(value -> uniqueIdentifiersForRefVerification.add(String.valueOf(value)));
         } else {
             throw new CustomException("REFERENCE_VALIDATION_ERR", "Reference must only be of the type string, number or a list of strings/numbers");
         }
@@ -243,11 +243,9 @@ public class MdmsDataValidator {
                 .build());
 
         // Throw error if the provided master data does not exist
-        if (masterData == null || masterData.size() == 0) {
+        if (masterData == null || masterData.isEmpty()) {
             throw new CustomException("MASTER_DATA_NOT_FOUND", "Master data not found for update operation.");
-        } // Return unique identifier if the master data exists
-        else {
-            return masterData.get(0).getUniqueIdentifier();
         }
+        return masterData.get(0).getUniqueIdentifier();
     }
 }

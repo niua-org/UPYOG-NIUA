@@ -73,8 +73,6 @@ public class MDMSService {
 	 * @return
 	 */
 	public Map<String, Map<String, JSONArray>> search(MdmsCriteriaReq mdmsCriteriaReq) {
-		Map<String, Map<String, JSONArray>> tenantMasterMap = new HashMap<>();
-
 		/*
 		 * Set incoming tenantId as state level tenantId for fallback in case master data for
 		 * concrete tenantId does not exist.
@@ -85,16 +83,12 @@ public class MDMSService {
 		Map<String, String> schemaCodes = getSchemaCodes(mdmsCriteriaReq.getMdmsCriteria());
 		mdmsCriteriaReq.getMdmsCriteria().setSchemaCodeFilterMap(schemaCodes);
 
-		// Make a call to the repository layer to fetch data as per given criteria
-		tenantMasterMap = mdmsDataRepository.search(mdmsCriteriaReq.getMdmsCriteria());
+		Map<String, Map<String, JSONArray>> tenantMasterMap = applyFilterToData(
+				mdmsDataRepository.search(mdmsCriteriaReq.getMdmsCriteria()),
+				mdmsCriteriaReq.getMdmsCriteria().getSchemaCodeFilterMap());
 
-		// Apply filters to incoming data
-		tenantMasterMap = applyFilterToData(tenantMasterMap, mdmsCriteriaReq.getMdmsCriteria().getSchemaCodeFilterMap());
-
-		// Perform fallback
 		Map<String, JSONArray> masterDataMap = FallbackUtil.backTrackTenantMasterDataMap(tenantMasterMap, tenantId);
 
-		// Return response in MDMS v1 search response format for backward compatibility
 		return getModuleMasterMap(masterDataMap);
 	}
 
@@ -118,8 +112,7 @@ public class MDMSService {
 	}
 
 	private JSONArray filterMasters(JSONArray masters, String filterExp) {
-		JSONArray filteredMasters = JsonPath.read(masters, filterExp);
-		return filteredMasters;
+		return JsonPath.read(masters, filterExp);
 	}
 
 	private Map<String, Map<String, JSONArray>> getModuleMasterMap(Map<String, JSONArray> masterMap) {

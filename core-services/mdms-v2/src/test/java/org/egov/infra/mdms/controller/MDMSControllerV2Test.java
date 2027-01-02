@@ -56,7 +56,7 @@ class MDMSControllerV2Test {
         MdmsRequest request = MdmsRequest.builder()
                 .requestInfo(RequestInfo.builder().build())
                 .build();
-        when(mdmsServiceV2.delete(request, "common.StateInfo"))
+        when(mdmsServiceV2.delete(request))
                 .thenReturn(List.of(Mdms.builder().id("m1").build()));
 
         ResponseEntity<MdmsResponseV2> response = controller.delete(request, "common.StateInfo");

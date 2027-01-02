@@ -6,13 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Criteria class used for searching theme configuration.
- *
- * Theme configuration is maintained at state tenant level.
- * Configuration is separated based on theme type:
- *
- * EMPLOYEE
- * CITIZEN
+ * Criteria for searching generic MDMS configurations.
  */
 @Data
 @Builder
@@ -20,30 +14,29 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ConfigCriteria {
 
-    /**
-     * State level tenant identifier.
-     */
-    private String tenantId;
+  /** Optional exact configuration UUID. */
+  private String id;
 
+  private String tenantId;
 
-    /**
-     * Theme configuration type.
-     *
-     * Example:
-     * EMPLOYEE
-     * CITIZEN
-     */
-    private String themeType;
+  private String configType;
 
+  private String environment;
 
-    /**
-     * Status of staging configuration.
-     *
-     * Example:
-     * PENDING
-     * APPROVED
-     * REJECTED
-     */
-    private String status;
+  private String themeType;
 
+  private String businessService;
+
+  private String module;
+
+  private String status;
+
+  private Boolean isActive;
+
+  private Integer offset;
+
+  private Integer limit;
+
+  /** When set, restricts results to configurations created by this user UUID. */
+  private String creator;
 }

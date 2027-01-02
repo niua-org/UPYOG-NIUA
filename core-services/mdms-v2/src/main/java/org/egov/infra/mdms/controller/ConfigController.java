@@ -5,12 +5,13 @@ import lombok.RequiredArgsConstructor;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ResponseInfo;
 import org.egov.common.utils.ResponseInfoUtil;
+import org.egov.infra.mdms.config.ApplicationConfig;
+import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.model.ConfigResponse;
 import org.egov.infra.mdms.model.ConfigWorkflowRequest;
-import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.service.ConfigService;
-import org.egov.infra.mdms.constants.ConfigConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,7 +27,7 @@ import java.util.List;
  */
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/v1/config")
+@RequestMapping("${mdms.config.api.path:/v1/config}")
 public class ConfigController {
 
     private final ConfigService configService;
@@ -39,7 +40,7 @@ public class ConfigController {
      * @return configuration response
      */
     @PostMapping("/_create")
-    public ResponseEntity<?> create(
+    public ResponseEntity<ConfigResponse> create(
             @Valid @RequestBody ConfigWorkflowRequest request) {
         Config response = configService.create(
                 request.getConfig(),
@@ -59,7 +60,7 @@ public class ConfigController {
      * @return configuration response
      */
     @PostMapping("/_update")
-    public ResponseEntity<?> update(
+    public ResponseEntity<ConfigResponse> update(
             @Valid @RequestBody ConfigWorkflowRequest request) {
         Config response = configService.update(
                 request.getConfig(),
@@ -79,12 +80,12 @@ public class ConfigController {
      * @return paged configuration results
      */
     @PostMapping("/_search")
-    public ResponseEntity<?> search(
+    public ResponseEntity<ConfigResponse> search(
             @Valid @RequestBody ConfigWorkflowRequest request,
             @RequestHeader(value = "Origin", required = false) String origin,
             @RequestHeader(value = "Referer", required = false) String referer) {
-        Config criteria = request.getConfig();
-        if (criteria == null) {
+        Config configCriteria = request.getConfig();
+        if (configCriteria == null) {
             throw new CustomException(
                     ConfigConstants.CONFIG_SEARCH_CRITERIA_REQUIRED,
                     ConfigConstants.CONFIG_SEARCH_CRITERIA_REQUIRED_MESSAGE);
@@ -96,20 +97,23 @@ public class ConfigController {
         int limit = request.getLimit() == null
                 ? applicationConfig.getConfigSearchDefaultLimit()
                 : request.getLimit();
-        List<Config> response = configService.search(
-                criteria.getId(),
-                criteria.getTenantId(),
-                criteria.getConfigType(),
-                criteria.getEnvironment(),
-                criteria.getThemeType(),
-                criteria.getBusinessService(),
-                criteria.getModule(),
-                criteria.getStatus(),
-                criteria.getIsActive(),
-                offset,
-                limit,
-                request.getRequestInfo(),
-                origin == null || origin.isBlank() ? referer : origin);
+
+        ConfigCriteria criteria = ConfigCriteria.builder()
+                .id(configCriteria.getId())
+                .tenantId(configCriteria.getTenantId())
+                .configType(configCriteria.getConfigType())
+                .environment(configCriteria.getEnvironment())
+                .themeType(configCriteria.getThemeType())
+                .businessService(configCriteria.getBusinessService())
+                .module(configCriteria.getModule())
+                .status(configCriteria.getStatus())
+                .isActive(configCriteria.getIsActive())
+                .offset(offset)
+                .limit(limit)
+                .build();
+
+        String browserOrigin = origin == null || origin.isBlank() ? referer : origin;
+        List<Config> response = configService.search(criteria, request.getRequestInfo(), browserOrigin);
 
         return ResponseEntity.ok(ConfigResponse.builder()
                 .responseInfo(responseInfo(request.getRequestInfo()))
@@ -124,7 +128,7 @@ public class ConfigController {
      * @return updated configuration
      */
     @PostMapping("/_action")
-    public ResponseEntity<?> workflowUpdate(
+    public ResponseEntity<ConfigResponse> workflowUpdate(
             @Valid @RequestBody ConfigWorkflowRequest request) {
         Config response = configService.updateWorkflowStatus(
                 request.getConfig(),
@@ -147,5 +151,4 @@ public class ConfigController {
         RequestInfo safeRequestInfo = requestInfo == null ? RequestInfo.builder().build() : requestInfo;
         return ResponseInfoUtil.createResponseInfoFromRequestInfo(safeRequestInfo, Boolean.TRUE);
     }
-
 }

@@ -1,9 +1,9 @@
 package org.egov.infra.mdms.errors;
 
-import org.springframework.stereotype.Component;
+public final class ErrorCodes {
 
-@Component
-public class ErrorCodes {
+    private ErrorCodes() {
+    }
 
     public static final String DUPLICATE_SCHEMA_CODE = "DUPLICATE_SCHEMA_CODE";
 

@@ -1,7 +1,13 @@
 package org.egov.infra.mdms.utils;
 
 import com.google.gson.Gson;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementSetter;
+import org.springframework.jdbc.core.RowMapper;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,9 +61,42 @@ public class QueryUtil {
      * @param ids
      */
     public static void addToPreparedStatement(List<Object> preparedStmtList, Set<String> ids) {
-        ids.forEach(id -> {
-            preparedStmtList.add(id);
-        });
+        ids.forEach(preparedStmtList::add);
+    }
+
+    /**
+     * Reads a JDBC {@link ResultSet} without subclassing Spring's {@code ResultSetExtractor}
+     * (avoids Sonar java:S2638 on {@code extractData} nullability).
+     */
+    @FunctionalInterface
+    public interface ResultSetReader<T> {
+        T read(ResultSet resultSet) throws SQLException, DataAccessException;
+    }
+
+    public static <T> List<T> query(
+            JdbcTemplate jdbcTemplate, String sql, List<Object> args, RowMapper<T> rowMapper) {
+        return jdbcTemplate.query(sql, preparedStatementSetter(args), rowMapper);
+    }
+
+    public static <T> T query(
+            JdbcTemplate jdbcTemplate,
+            String sql,
+            List<Object> args,
+            ResultSetReader<T> reader) {
+        return jdbcTemplate.query(sql, preparedStatementSetter(args), reader::read);
+    }
+
+    public static <T> T queryForObject(
+            JdbcTemplate jdbcTemplate, String sql, List<Object> args, Class<T> requiredType) {
+        return jdbcTemplate.queryForObject(sql, requiredType, args.toArray());
+    }
+
+    private static PreparedStatementSetter preparedStatementSetter(List<Object> args) {
+        return ps -> {
+            for (int i = 0; i < args.size(); i++) {
+                ps.setObject(i + 1, args.get(i));
+            }
+        };
     }
 
     /**
@@ -89,9 +128,7 @@ public class QueryUtil {
             }
         });
 
-        String partialJsonQueryString = gson.toJson(queryMap);
-
-        return partialJsonQueryString;
+        return gson.toJson(queryMap);
     }
 
     /**

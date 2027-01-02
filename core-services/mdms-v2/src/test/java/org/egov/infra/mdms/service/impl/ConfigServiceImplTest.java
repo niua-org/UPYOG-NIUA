@@ -5,6 +5,7 @@ import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
+import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.service.ConfigAuthService;
 import org.egov.infra.mdms.service.WorkflowService;
@@ -22,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,16 +35,7 @@ class ConfigServiceImplTest {
 
     private static final String THEME_ID = "11111111-1111-4111-8111-111111111111";
     private static final String DRAFT_ID = "22222222-2222-4222-8222-222222222222";
-    private static final String TENANT_ID = "pg";
     private static final String TENANT_ID_CITY = "pg.citya";
-    private static final String ALLOWED_ORIGIN_STAGING = "https://niuatt.niua.in";
-    private static final String ALLOWED_ORIGIN_LOCAL = "http://localhost";
-    private static final String ALLOWED_ORIGINS_BOTH = ALLOWED_ORIGIN_LOCAL + "," + ALLOWED_ORIGIN_STAGING;
-    private static final String REQUEST_ORIGIN_LOCAL = "http://localhost:3001";
-    private static final String REQUEST_ORIGIN_STAGING = "https://niuatt.niua.in";
-    private static final String REQUEST_ORIGIN_STAGING_PATH = "https://niuatt.niua.in/upyog-ui/employee";
-    private static final String REQUEST_ORIGIN_PRODUCTION = "https://production.niua.in";
-    private static final String REQUEST_ORIGIN_EMPLOYEE = "https://niuatt.niua.in/upyog-ui/employee";
 
     @Mock
     private ConfigRepository configRepository;
@@ -108,7 +101,8 @@ class ConfigServiceImplTest {
         when(configRepository.existsConfigName(TENANT_ID_CITY, "THEME", "PROD", "LOGIN", "City Theme"))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(input, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.create(input, requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("Theme name already exists");
     }
@@ -133,7 +127,8 @@ class ConfigServiceImplTest {
                         .status("PENDING")
                         .build());
 
-        assertThatThrownBy(() -> service.update(request, RequestInfo.builder().build()))
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.update(request, requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("Only a DRAFT or APPROVED configuration can be updated");
         verify(workflowService, never()).createWorkflow(any(), any());
@@ -218,10 +213,9 @@ class ConfigServiceImplTest {
                         .status("APPROVED")
                         .build());
 
-        assertThatThrownBy(() -> service.updateWorkflowStatus(
-                Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build(),
-                "REJECT",
-                RequestInfo.builder().build()))
+        Config workflowConfig = Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build();
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.updateWorkflowStatus(workflowConfig, "REJECT", requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("Only a PENDING configuration");
         verify(workflowService, never()).transitionWorkflow(any(), any(), any());
@@ -238,10 +232,9 @@ class ConfigServiceImplTest {
                         .status("APPROVED")
                         .build());
 
-        assertThatThrownBy(() -> service.updateWorkflowStatus(
-                Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build(),
-                "DEPLOY",
-                RequestInfo.builder().build()))
+        Config workflowConfig = Config.builder().id(THEME_ID).tenantId(TENANT_ID_CITY).build();
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.updateWorkflowStatus(workflowConfig, "DEPLOY", requestInfo))
                 .isInstanceOf(CustomException.class)
                 .hasMessageContaining("CONFIG_ADMIN");
         verify(configRepository, never()).deployConfig(any());
@@ -250,138 +243,120 @@ class ConfigServiceImplTest {
     /** Verifies non-admin searches are restricted to deployed configurations. */
     @Test
     void search_appliesDeployedOnlyFilterForNonAdmins() {
-        service.search(
-                null, TENANT_ID_CITY, "FORM", "PROD", null, "CONFIG", "MDMS",
-                null, false, 0, 25, RequestInfo.builder().build());
+        service.search(ConfigCriteria.builder().id(null).tenantId(TENANT_ID_CITY).configType("FORM").environment("PROD").themeType(null).businessService("CONFIG").module("MDMS").status(null).isActive(false).offset(0).limit(25).build(), RequestInfo.builder().build());
 
-        verify(configRepository).search(
-                null, TENANT_ID_CITY, "FORM", "PROD", null, "CONFIG", "MDMS",
-                "DEPLOYED", false, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId(TENANT_ID_CITY).configType("FORM").environment("PROD").themeType(null).businessService("CONFIG").module("MDMS").status("DEPLOYED").isActive(false).offset(0).limit(25).build());
     }
 
     /** Verifies configuration administrators can search across all statuses. */
     @Test
     void search_allowsConfigAdminToSearchAllStatuses() {
-        service.search(
-                null, TENANT_ID_CITY, "FORM", "PROD", null, null, null,
-                null, null, 0, 25, adminRequestInfo());
+        service.search(ConfigCriteria.builder().id(null).tenantId(TENANT_ID_CITY).configType("FORM").environment("PROD").themeType(null).businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build(), adminRequestInfo());
 
-        verify(configRepository).search(
-                null, TENANT_ID_CITY, "FORM", "PROD", null, null, null,
-                null, null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId(TENANT_ID_CITY).configType("FORM").environment("PROD").themeType(null).businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build());
     }
 
     /** Verifies admins can list unpublished records across environments without an exact identifier. */
     @Test
     void search_adminCanListPendingWithoutAnId() {
-        service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "pending", null, 0, 25, adminRequestInfo());
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("pending").isActive(null).offset(0).limit(25).build(), adminRequestInfo());
 
-        verify(configRepository).search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
     }
 
     @Test
     void search_approvedRequiresAdminRole() {
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "approved",
-                null, 0, 25, userRequestInfo("caller"), null))
+        ConfigCriteria criteria = ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("approved").isActive(null).offset(0).limit(25).build();
+        RequestInfo caller = userRequestInfo("caller");
+        assertThatThrownBy(() -> service.search(criteria, caller, null))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
     }
 
     @Test
     void search_approvedIsAccessibleToAdmin() {
-        service.search(null, "pg", "THEME", "uat", "EMPLOYEE", null, null, "APPROVED", null,
-                0, 25, adminRequestInfo(), null);
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("uat").themeType("EMPLOYEE").businessService(null).module(null).status("APPROVED").isActive(null).offset(0).limit(25).build(), adminRequestInfo(), null);
 
-        verify(configRepository).search(null, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "APPROVED", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("UAT").themeType("EMPLOYEE").businessService(null).module(null).status("APPROVED").isActive(null).offset(0).limit(25).build());
     }
 
     @Test
     void search_draftListsOnlyCreatorAcrossEnvironmentsWithoutAnId() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost");
         Config draft = Config.builder().id(THEME_ID).createdBy("caller").environment("UAT").status("DRAFT").build();
-        when(configRepository.searchByCreator("pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25, "caller"))
+        when(configRepository.search(ConfigCriteria.builder().tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).creator("caller").build()))
                 .thenReturn(List.of(draft));
 
-        assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "draft", null,
-                0, 25, userRequestInfo("caller"), "http://localhost:3001")).containsExactly(draft);
-        verify(configRepository, never()).search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
+        assertThat(service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("draft").isActive(null).offset(0).limit(25).build(), userRequestInfo("caller"), "http://localhost:3001")).containsExactly(draft);
+        verify(configRepository, never()).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).build());
     }
 
     @Test
     void search_draftCanFilterEnvironmentOrFindExactIdAcrossEnvironments() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost");
-        service.search(null, "pg", "THEME", "uat", "EMPLOYEE", null, null, "DRAFT", null,
-                0, 25, userRequestInfo("caller"), "http://localhost:3001");
-        service.search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "DRAFT", null,
-                0, 25, userRequestInfo("caller"), "http://localhost:3001");
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("uat").themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).build(), userRequestInfo("caller"), "http://localhost:3001");
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("PROD").themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).build(), userRequestInfo("caller"), "http://localhost:3001");
 
-        verify(configRepository).searchByCreator("pg", "THEME", "UAT", "EMPLOYEE", null, null, "DRAFT", null, 0, 25, "caller");
-        verify(configRepository).search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().tenantId("pg").configType("THEME").environment("UAT").themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).creator("caller").build());
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("PROD").themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).build());
     }
 
     @Test
     void search_adminCanListDraftsFromAllCreators() {
-        service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null,
-                0, 25, adminRequestInfo());
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).build(), adminRequestInfo());
 
-        verify(configRepository).search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "DRAFT", null, 0, 25);
-        verify(configRepository, never()).searchByCreator(any(), any(), any(), any(), any(), any(), any(), any(),
-                any(Integer.class), any(Integer.class), any());
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DRAFT").isActive(null).offset(0).limit(25).build());
+        verify(configRepository, never()).search(argThat(c -> c.getCreator() != null));
     }
 
     @Test
     void search_previewCanReadPendingThemeByIdWithoutAnOwnerRestriction() {
         when(configRepository.findByIdAndTenantId(THEME_ID, "pg"))
                 .thenReturn(Config.builder().id(THEME_ID).status("PENDING").build());
-        when(configRepository.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build()))
                 .thenReturn(List.of(Config.builder().id(THEME_ID).status("PENDING").build()));
 
         // id only — status resolved from DB, no token needed.
-        assertThat(service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, null, null,
-                0, 25, RequestInfo.builder().build(), null))
+        assertThat(service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), null))
                 .extracting(Config::getStatus).containsOnly("PENDING");
 
         // id + status both given — no token needed.
-        when(configRepository.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build()))
                 .thenReturn(List.of(Config.builder().id(THEME_ID).status("PENDING").build()));
-        assertThat(service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null,
-                0, 25, RequestInfo.builder().build(), null))
+        assertThat(service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), null))
                 .extracting(Config::getStatus).containsOnly("PENDING");
     }
 
     /** Verifies an explicit pending ID can be requested by anyone when id is given. */
     @Test
     void search_previewAllowsExplicitPendingForNonCreatorById() {
-        when(configRepository.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build()))
                 .thenReturn(List.of(Config.builder().id(THEME_ID).createdBy("other").status("PENDING").build()));
 
         // id + status given — no token needed.
-        List<Config> results = service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "pending",
-                null, 0, 25, RequestInfo.builder().build(), null);
+        List<Config> results = service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("pending").isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), null);
         assertThat(results).extracting(Config::getCreatedBy).containsExactly("other");
     }
 
     /** Verifies ownerless legacy records are available by exact ID without auth. */
     @Test
     void search_previewAllowsLegacyPendingIdWithoutOwnership() {
-        when(configRepository.search(THEME_ID, "pg", "THEME", null, "CITIZEN", null, null, "PENDING", null, 0, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("CITIZEN").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build()))
                 .thenReturn(List.of(Config.builder().id(THEME_ID).createdBy("").lastModifiedBy("")
                         .status("PENDING").build()));
 
         // id + status — no token needed.
-        assertThat(service.search(THEME_ID, "pg", "THEME", null, "CITIZEN", null, null, "PENDING",
-                null, 0, 25, RequestInfo.builder().build(), null)).hasSize(1);
+        assertThat(service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("CITIZEN").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), null)).hasSize(1);
     }
 
     /** Verifies an exact ID is not limited by the creator or last modifier. */
     @Test
     void search_previewByExactIdDoesNotRequireMatchingLastModifier() {
-        when(configRepository.search(THEME_ID, "pg", "THEME", null, "CITIZEN", null, null, "PENDING", null, 0, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("CITIZEN").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build()))
                 .thenReturn(List.of(Config.builder().id(THEME_ID).lastModifiedBy("other").status("PENDING").build(),
                         Config.builder().id(THEME_ID).createdBy("other").status("PENDING").build()));
 
         // id + status — no token needed.
-        assertThat(service.search(THEME_ID, "pg", "THEME", null, "CITIZEN", null, null, "PENDING",
-                null, 0, 25, RequestInfo.builder().build(), null)).hasSize(2);
+        assertThat(service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("CITIZEN").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), null)).hasSize(2);
     }
 
     /** Verifies pending listings include all creators across environments when no ID is supplied. */
@@ -390,13 +365,11 @@ class ConfigServiceImplTest {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in");
         Config own = Config.builder().id(THEME_ID).createdBy("creator").status("PENDING").build();
         Config other = Config.builder().id(DRAFT_ID).createdBy("other").environment("UAT").status("PENDING").build();
-        when(configRepository.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 5, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(5).limit(25).build()))
                 .thenReturn(List.of(own, other));
 
-        assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "pending",
-                null, 5, 25, userRequestInfo("creator"), "https://niuatt.niua.in")).containsExactly(own, other);
-        verify(configRepository, never()).searchByCreator(any(), any(), any(), any(), any(), any(), any(), any(),
-                any(Integer.class), any(Integer.class), any());
+        assertThat(service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("pending").isActive(null).offset(5).limit(25).build(), userRequestInfo("creator"), "https://niuatt.niua.in")).containsExactly(own, other);
+        verify(configRepository, never()).search(argThat(c -> c.getCreator() != null));
     }
 
     @Test
@@ -404,21 +377,19 @@ class ConfigServiceImplTest {
         when(configRepository.findByIdAndTenantId(THEME_ID, "pg"))
                 .thenReturn(Config.builder().id(THEME_ID).status("PENDING").build());
         Config pending = Config.builder().id(THEME_ID).status("PENDING").build();
-        when(configRepository.search(THEME_ID, "pg", "THEME", "PROD", "CITIZEN", null, null, "PENDING", null, 0, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("PROD").themeType("CITIZEN").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build()))
                 .thenReturn(List.of(pending));
 
         // No token, no origin — id-based search, API is whitelisted.
-        assertThat(service.search(THEME_ID, "pg", "THEME", "PROD", "CITIZEN", null, null, null, null,
-                0, 25, RequestInfo.builder().build(), null)).containsExactly(pending);
+        assertThat(service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("PROD").themeType("CITIZEN").businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), null)).containsExactly(pending);
     }
 
     @Test
     void search_pendingCanStillFilterAnExplicitEnvironment() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost");
-        service.search(null, "pg", "THEME", "uat", "EMPLOYEE", null, null, "PENDING", null,
-                0, 25, userRequestInfo("caller"), "http://localhost:3001");
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("uat").themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("caller"), "http://localhost:3001");
 
-        verify(configRepository).search(null, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("UAT").themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
     }
 
     /** Verifies non-admin previews without id still reject disallowed origins and missing authentication. */
@@ -427,11 +398,12 @@ class ConfigServiceImplTest {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in");
 
         // No id — status=PENDING without id still requires auth.
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), "https://production.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
+        RequestInfo anonymous = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.search(pendingList, creator, "https://production.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, RequestInfo.builder().build(), "https://niuatt.niua.in"))
+        assertThatThrownBy(() -> service.search(pendingList, anonymous, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
     }
 
@@ -442,11 +414,10 @@ class ConfigServiceImplTest {
         RequestInfo invalid = RequestInfo.builder().authToken("invalid").userInfo(adminRequestInfo().getUserInfo()).build();
 
         // No id — status=PENDING without id still requires valid token.
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, forged, "https://niuatt.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        assertThatThrownBy(() -> service.search(pendingList, forged, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, invalid, "https://niuatt.niua.in"))
+        assertThatThrownBy(() -> service.search(pendingList, invalid, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("A valid login is required");
     }
 
@@ -458,10 +429,9 @@ class ConfigServiceImplTest {
         when(configRepository.findByIdAndTenantId(THEME_ID, "pg"))
                 .thenReturn(Config.builder().id(THEME_ID).status("DEPLOYED").build());
 
-        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, null, null,
-                0, 25, RequestInfo.builder().build(), "https://production.niua.in");
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build(), "https://production.niua.in");
 
-        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "DEPLOYED", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(null).offset(0).limit(25).build());
     }
 
     @Test
@@ -471,22 +441,22 @@ class ConfigServiceImplTest {
                 .userInfo(adminRequestInfo().getUserInfo()).build();
 
         // No id — status=PENDING without id still checks token role.
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, forged, "https://production.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        assertThatThrownBy(() -> service.search(pendingList, forged, "https://production.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
     }
 
     /** Verifies invalid IDs are rejected and explicit published IDs need no origin. */
     @Test
     void search_rejectsInvalidIdAndAllowsPublishedIdWithoutOrigin() {
-        assertThatThrownBy(() -> service.search("invalid", "pg", "THEME", null, "EMPLOYEE", null, null, null,
-                null, 0, 25, RequestInfo.builder().build()))
+        ConfigCriteria invalidId = ConfigCriteria.builder().id("invalid").tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build();
+        RequestInfo requestInfo = RequestInfo.builder().build();
+        assertThatThrownBy(() -> service.search(invalidId, requestInfo))
                 .isInstanceOf(CustomException.class).hasMessageContaining("must be a UUID");
 
-        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "DEPLOYED", true,
-                0, 25, RequestInfo.builder().build());
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build(), requestInfo);
 
-        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "DEPLOYED", true, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build());
     }
 
     /** Verifies an active published ID can be requested from any origin. */
@@ -495,26 +465,23 @@ class ConfigServiceImplTest {
         when(configRepository.findByIdAndTenantId(THEME_ID, "pg"))
                 .thenReturn(Config.builder().id(THEME_ID).status("DEPLOYED").build());
 
-        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, null, true,
-                0, 25, RequestInfo.builder().build(), "https://production.niua.in");
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status(null).isActive(true).offset(0).limit(25).build(), RequestInfo.builder().build(), "https://production.niua.in");
 
-        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "DEPLOYED", true, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build());
     }
 
     @Test
     void search_activeThemeWithoutIdOrEnvironmentDefaultsToProd() {
-        service.search(null, "pg", "THEME", null, "CITIZEN", null, null, null, true,
-                0, 25, RequestInfo.builder().build(), "https://niuatt.niua.in");
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("CITIZEN").businessService(null).module(null).status(null).isActive(true).offset(0).limit(25).build(), RequestInfo.builder().build(), "https://niuatt.niua.in");
 
-        verify(configRepository).search(null, "pg", "THEME", "PROD", "CITIZEN", null, null, "DEPLOYED", true, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("PROD").themeType("CITIZEN").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build());
     }
 
     @Test
     void search_activeThemeHonorsExplicitEnvironmentWithoutId() {
-        service.search(null, "pg", "THEME", "uat", "CITIZEN", null, null, null, true,
-                0, 25, RequestInfo.builder().build(), "https://niuatt.niua.in");
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("uat").themeType("CITIZEN").businessService(null).module(null).status(null).isActive(true).offset(0).limit(25).build(), RequestInfo.builder().build(), "https://niuatt.niua.in");
 
-        verify(configRepository).search(null, "pg", "THEME", "UAT", "CITIZEN", null, null, "DEPLOYED", true, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment("UAT").themeType("CITIZEN").businessService(null).module(null).status("DEPLOYED").isActive(true).offset(0).limit(25).build());
     }
 
     /** Verifies an ID without status or origin resolves status from DB and returns it publicly if DEPLOYED. */
@@ -523,24 +490,20 @@ class ConfigServiceImplTest {
         when(configRepository.findByIdAndTenantId(THEME_ID, "pg"))
                 .thenReturn(Config.builder().id(THEME_ID).status("DEPLOYED").build());
 
-        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, null, null,
-                0, 25, RequestInfo.builder().build());
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status(null).isActive(null).offset(0).limit(25).build(), RequestInfo.builder().build());
 
-        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "DEPLOYED", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("DEPLOYED").isActive(null).offset(0).limit(25).build());
     }
 
     @Test
     void search_exactIdHonorsExplicitEnvironmentAndSearchesAllWhenOmitted() {
-        service.search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "PENDING", null,
-                0, 25, adminRequestInfo());
-        service.search(THEME_ID, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "PENDING", null,
-                0, 25, adminRequestInfo());
-        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null,
-                0, 25, adminRequestInfo());
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("PROD").themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), adminRequestInfo());
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("UAT").themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), adminRequestInfo());
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), adminRequestInfo());
 
-        verify(configRepository).search(THEME_ID, "pg", "THEME", "PROD", "EMPLOYEE", null, null, "PENDING", null, 0, 25);
-        verify(configRepository).search(THEME_ID, "pg", "THEME", "UAT", "EMPLOYEE", null, null, "PENDING", null, 0, 25);
-        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("PROD").themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment("UAT").themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
     }
 
     /** Verifies configured external origins rules apply only when no id is given. */
@@ -549,21 +512,20 @@ class ConfigServiceImplTest {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("https://niuatt.niua.in/employee,https://niuatt.niua.in:8443");
 
         // No id — origin rules apply.
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), "https://niuatt.niua.in"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
+        assertThatThrownBy(() -> service.search(pendingList, creator, "https://niuatt.niua.in"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
-        service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), "https://niuatt.niua.in:8443/upyog-ui/employee");
-        verify(configRepository).search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "https://niuatt.niua.in:8443/upyog-ui/employee");
+        verify(configRepository).search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
     }
 
     /** Verifies admins may search a pending ID without an allowlisted origin. */
     @Test
     void search_adminCanReadPendingIdFromAnUnlistedOrigin() {
-        service.search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, adminRequestInfo(), "http://localhost:9000");
+        service.search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), adminRequestInfo(), "http://localhost:9000");
 
-        verify(configRepository).search(THEME_ID, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25);
+        verify(configRepository).search(ConfigCriteria.builder().id(THEME_ID).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build());
     }
 
     /** Verifies loopback origins accept arbitrary HTTP(S) ports when no id is given. */
@@ -571,16 +533,13 @@ class ConfigServiceImplTest {
     void search_creatorCanReadPendingIdFromLocalMdmsOrigin() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost");
         Config pending = Config.builder().id(THEME_ID).createdBy("creator").status("PENDING").build();
-        when(configRepository.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING", null, 0, 25))
+        when(configRepository.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build()))
                 .thenReturn(List.of(pending));
 
         // No id — origin + token required.
-        assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), "http://localhost:3001")).hasSize(1);
-        assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), "http://127.0.0.1:3001")).hasSize(1);
-        assertThat(service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), "http://localhost:9000")).hasSize(1);
+        assertThat(service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "http://localhost:3001")).hasSize(1);
+        assertThat(service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "http://127.0.0.1:3001")).hasSize(1);
+        assertThat(service.search(ConfigCriteria.builder().id(null).tenantId("pg").configType("THEME").environment(null).themeType("EMPLOYEE").businessService(null).module(null).status("PENDING").isActive(null).offset(0).limit(25).build(), userRequestInfo("creator"), "http://localhost:9000")).hasSize(1);
     }
 
     /** Verifies lookalike hosts and non-default external ports are rejected when no id is given. */
@@ -588,11 +547,12 @@ class ConfigServiceImplTest {
     void search_previewRejectsLookalikeHostsAndNonDefaultExternalPorts() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("http://localhost,https://niuatt.niua.in");
 
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
         for (String origin : List.of("http://localhost.example.com:3001", "https://niuatt.niua.in.evil.example",
                 "https://niuatt.niua.in:8443", "http://niuatt.niua.in", "http://localhost:99999",
                 "http://localhost:not-a-port")) {
-            assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                    null, 0, 25, userRequestInfo("creator"), origin))
+            assertThatThrownBy(() -> service.search(pendingList, creator, origin))
                     .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
         }
     }
@@ -602,9 +562,26 @@ class ConfigServiceImplTest {
     void search_previewRejectsNonHttpConfiguredOrigins() {
         when(applicationConfig.getThemePreviewAllowedOrigins()).thenReturn("ftp://localhost");
 
-        assertThatThrownBy(() -> service.search(null, "pg", "THEME", null, "EMPLOYEE", null, null, "PENDING",
-                null, 0, 25, userRequestInfo("creator"), "http://localhost:3001"))
+        ConfigCriteria pendingList = pendingEmployeeThemeCriteria("PENDING");
+        RequestInfo creator = userRequestInfo("creator");
+        assertThatThrownBy(() -> service.search(pendingList, creator, "http://localhost:3001"))
                 .isInstanceOf(CustomException.class).hasMessageContaining("CONFIG_ADMIN role is required");
+    }
+
+    private static ConfigCriteria pendingEmployeeThemeCriteria(String status) {
+        return ConfigCriteria.builder()
+                .id(null)
+                .tenantId("pg")
+                .configType("THEME")
+                .environment(null)
+                .themeType("EMPLOYEE")
+                .businessService(null)
+                .module(null)
+                .status(status)
+                .isActive(null)
+                .offset(0)
+                .limit(25)
+                .build();
     }
 
     private static RequestInfo userRequestInfo(String id) {
