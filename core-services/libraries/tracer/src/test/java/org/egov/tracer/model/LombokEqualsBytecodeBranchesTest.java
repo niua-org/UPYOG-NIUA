@@ -11,7 +11,9 @@ class LombokEqualsBytecodeBranchesTest {
 
     @Test
     void apiDetailsEqualsSpecialBranches() {
-        assertNotEquals("not-api", new ApiDetails());
+        ApiDetails apiDetails = new ApiDetails();
+        assertNotEquals("not-api", apiDetails);
+        assertEquals(false, apiDetails.equals("not-api"));
 
         assertNullAsymmetry(new ApiDetails(), a -> a.setId("id"));
         assertNullAsymmetry(new ApiDetails(), a -> a.setUrl("url"));
@@ -24,7 +26,9 @@ class LombokEqualsBytecodeBranchesTest {
 
     @Test
     void errorEntityEqualsSpecialBranches() {
-        assertNotEquals("x", new ErrorEntity());
+        ErrorEntity errorEntity = new ErrorEntity();
+        assertNotEquals("x", errorEntity);
+        assertEquals(false, errorEntity.equals("x"));
 
         assertNullAsymmetry(new ErrorEntity(), e -> e.setErrorCode("c"));
         assertNullAsymmetry(new ErrorEntity(), e -> e.setErrorMessage("m"));
@@ -35,7 +39,9 @@ class LombokEqualsBytecodeBranchesTest {
 
     @Test
     void errorDetailEqualsSpecialBranches() {
-        assertNotEquals("x", new ErrorDetail());
+        ErrorDetail errorDetail = new ErrorDetail();
+        assertNotEquals("x", errorDetail);
+        assertEquals(false, errorDetail.equals("x"));
 
         ErrorDetail left = new ErrorDetail();
         ErrorDetail right = new ErrorDetail();
@@ -50,7 +56,9 @@ class LombokEqualsBytecodeBranchesTest {
 
     @Test
     void tracerPropertiesEqualsSpecialBranches() {
-        assertNotEquals("x", new TracerProperties());
+        TracerProperties tracerProperties = new TracerProperties();
+        assertNotEquals("x", tracerProperties);
+        assertEquals(false, tracerProperties.equals("x"));
 
         assertNullAsymmetry(new TracerProperties(), p -> p.setErrorsTopic("t"));
         assertNullAsymmetry(new TracerProperties(), p -> p.setErrorDetailsTopic("d"));
