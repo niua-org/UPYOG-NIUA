@@ -17,7 +17,7 @@ import org.postgresql.util.PGobject;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.upyog.tp.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.AuditDetails;
 import org.upyog.tp.web.models.DocumentDetail;
@@ -117,7 +117,7 @@ public class GenericRowMapper<T> implements ResultSetExtractor<List<T>> {
             bookingDetail.setApplicantDetail(applicantDetail);
             bookingDetail.getApplicantDetail().setAuditDetails(auditDetails);
         }
-        Address address = extractAddressDetails(tp);
+        AddressV2 address = extractAddressDetails(tp);
         if (address != null) {
             bookingDetail.setAddress(address);
         }
@@ -223,22 +223,22 @@ public class GenericRowMapper<T> implements ResultSetExtractor<List<T>> {
      * Returns null if no address details are available.
      *
      * @param tp ResultSet containing address details
-     * @return Address object or null if not available
+     * @return AddressV2 object or null if not available
      */
-    private Address extractAddressDetails(ResultSet tp) throws SQLException {
+    private AddressV2 extractAddressDetails(ResultSet tp) throws SQLException {
         try {
-            Address address = new Address();
-            address.setApplicantId(tp.getString("applicant_id"));
-            address.setHouseNo(tp.getString("house_no"));
-            address.setAddressLine1(tp.getString("address_line_1"));
-            address.setAddressLine2(tp.getString("address_line_2"));
+            AddressV2 address = new AddressV2();
+            address.setUserUuid(tp.getString("applicant_id"));
+            address.setHouseNumber(tp.getString("house_no"));
+            address.setAddress(tp.getString("address_line_1"));
+            address.setAddress2(tp.getString("address_line_2"));
             address.setStreetName(tp.getString("street_name"));
             address.setLandmark(tp.getString("landmark"));
             address.setCity(tp.getString("city"));
-            address.setCityCode(tp.getString("city_code"));
+            address.setCity(tp.getString("city_code"));
             address.setLocality(tp.getString("locality"));
-            address.setLocalityCode(tp.getString("locality_code"));
-            address.setPincode(tp.getString("pincode"));
+            address.setLocality(tp.getString("locality_code"));
+            address.setPinCode(tp.getString("pincode"));
             return address;
         } catch (SQLException e) {
             return null;

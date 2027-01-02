@@ -10,6 +10,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/**
+ * Response payload returned by {@code egov-user} search and create APIs.
+ */
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

@@ -1,7 +1,15 @@
+/**
+ * @fileoverview Renders the WT service information page and navigation controls.
+ * @module wt/pageComponents/InfoPage
+ */
 import { Card, CardHeader, CardText, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import BookingPopup from "../components/BookingPopup";
 
+/**
+ * Renders the WT service information page and navigation controls.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const InfoPage = ({ t, onSelect, formData, config, userType }) => {
   const [existingDataSet, setExistingDataSet] = useState("");
   const [showModal, setShowModal] = useState(false);

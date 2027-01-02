@@ -9,6 +9,7 @@ import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
 import org.upyog.tp.config.TreePruningConfiguration;
+import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.ServiceRequestRepository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,6 +17,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import digit.models.coremodels.UserDetailResponse;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 
+/**
+ * Utility helper for {@code egov-user} HTTP lookups, role construction, and tenant parsing.
+ */
 @Component
 public class UserUtil {
 
@@ -26,6 +30,13 @@ public class UserUtil {
     private final ServiceRequestRepository serviceRequestRepository;
     private final TreePruningConfiguration config;
 
+    /**
+     * Constructs a {@link UserUtil} with required mapper, repository, and configuration.
+     *
+     * @param mapper                   the Jackson object mapper
+     * @param serviceRequestRepository the HTTP service request repository
+     * @param config                   the tree pruning configuration
+     */
     public UserUtil(ObjectMapper mapper, ServiceRequestRepository serviceRequestRepository,
                     TreePruningConfiguration config) {
         this.mapper = mapper;
@@ -53,7 +64,8 @@ public class UserUtil {
         }
         catch(IllegalArgumentException  e)
         {
-            throw new CustomException("IllegalArgumentException","ObjectMapper not able to convertValue in userCall");
+            throw new CustomException(TreePruningConstants.ILLEGAL_ARGUMENT_EXCEPTION,
+                    "ObjectMapper not able to convertValue in userCall");
         }
     }
 
@@ -91,7 +103,7 @@ public class UserUtil {
         try {
             return TreePruningUtil.dateTolong(date, format);
         } catch (Exception e) {
-            throw new CustomException("INVALID_DATE_FORMAT","Failed to parse date format in user");
+            throw new CustomException(TreePruningConstants.INVALID_DATE_FORMAT, "Failed to parse date format in user");
         }
     }
 
@@ -117,6 +129,12 @@ public class UserUtil {
         return role;
     }
 
+    /**
+     * Extracts the state-level tenant ID (first dot-delimited segment) from a tenant ID.
+     *
+     * @param tenantId the full tenant ID
+     * @return the state-level tenant ID
+     */
     public static String getStateLevelTenant(String tenantId){
         return tenantId.split("\\.")[0];
     }
@@ -128,8 +146,15 @@ public class UserUtil {
      * @return true if the mobile numbers match (case-insensitive), false otherwise.
      */
     public static boolean isCurrentUserApplicant(TreePruningBookingRequest treePruningRequest){
+        if (treePruningRequest == null
+                || treePruningRequest.getRequestInfo() == null
+                || treePruningRequest.getRequestInfo().getUserInfo() == null
+                || treePruningRequest.getTreePruningBookingDetail() == null
+                || treePruningRequest.getTreePruningBookingDetail().getApplicantDetail() == null) {
+            return false;
+        }
         String userMobileNumber = treePruningRequest.getRequestInfo().getUserInfo().getMobileNumber();
         String applicationMobileNumber = treePruningRequest.getTreePruningBookingDetail().getApplicantDetail().getMobileNumber();
-        return userMobileNumber.equals(applicationMobileNumber);
+        return userMobileNumber != null && userMobileNumber.equals(applicationMobileNumber);
     }
 }

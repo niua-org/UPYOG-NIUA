@@ -94,6 +94,15 @@ public class AddressRowMapperV2 implements RowMapper<Address> {
             if (status != null) address.setStatus(status.toLowerCase());
         }
 
+        if (hasColumn(rs, "createdby")) {
+            long createdBy = rs.getLong("createdby");
+            if (!rs.wasNull()) address.setCreatedBy(createdBy);
+        }
+
+        if (hasColumn(rs, "createddate")) {
+            address.setCreatedDate(rs.getTimestamp("createddate"));
+        }
+
         // Deserialize extensible JSONB metadata if present in the result set
         if (hasColumn(rs, "additional_info")) {
             address.setAdditionalInfo(deserializeJson(rs.getString("additional_info")));

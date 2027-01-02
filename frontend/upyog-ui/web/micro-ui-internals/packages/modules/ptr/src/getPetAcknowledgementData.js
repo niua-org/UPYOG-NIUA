@@ -104,13 +104,7 @@
         {
           // Location details section
           title: t("PTR_LOCATION_DETAILS"),
-          values: [
-            { title: t("PTR_PINCODE"), value: application?.address?.pincode },
-            { title: t("PTR_CITY"), value: application?.address?.city },
-            
-            { title: t("PTR_STREET_NAME"), value: application?.address?.street },
-            { title: t("PTR_HOUSE_NO"), value: application?.address?.doorNo },
-          ],
+          values: Digit.Utils.getAddressDisplayRows(application?.address, t).map(({ title, value }) => ({ title, value })),
         },
       
       ],

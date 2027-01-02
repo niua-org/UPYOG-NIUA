@@ -18,7 +18,7 @@
     "@nudmcdgnpm/digit-ui-libraries": "1.2.1",
     "@upyog/digit-ui-module-common": "3.10.0",
     "@upyog/digit-ui-module-core": "3.10.0",
-    "@nudmcdgnpm/digit-ui-react-components": "4.0.5",
+    "@nudmcdgnpm/digit-ui-react-components": "4.1.0",
     "@nudmcdgnpm/upyog-ui-module-cnd": "1.0.1",
     "qrcode": "^1.5.4",
     "react": "19.2.0",

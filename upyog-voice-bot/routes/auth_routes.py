@@ -7,6 +7,11 @@ from clients.upyog_client import (
     verify_otp_upyog,
     fetch_user_details_upyog
 )
+from services.constants import (
+    OTP_RATE_LIMIT_WINDOW_SEC,
+    OTP_RATE_LIMIT_MAX_ATTEMPTS,
+    MOBILE_NUMBER_LENGTH,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +26,7 @@ def api_send_otp():
     req_data = request.json or {}
     mobile = req_data.get("mobile")
     base_url = req_data.get("base_url")
-    if not mobile or len(mobile) != 10:
+    if not mobile or len(mobile) != MOBILE_NUMBER_LENGTH:
         return jsonify({"error": "Invalid mobile number"}), 400
 
     client_ip = request.remote_addr or "unknown"
@@ -30,8 +35,8 @@ def api_send_otp():
         from storage.redis_manager import r_client
         attempts = r_client.incr(rate_key)
         if attempts == 1:
-            r_client.expire(rate_key, 600)  # 10 minutes rate limit window
-        if attempts > 5:
+            r_client.expire(rate_key, OTP_RATE_LIMIT_WINDOW_SEC)
+        if attempts > OTP_RATE_LIMIT_MAX_ATTEMPTS:
             logger.warning(f"[RateLimit] Excessive OTP requests for mobile={mobile} from IP={client_ip}")
             return jsonify({"error": "Too many OTP requests. Please wait 10 minutes before requesting again."}), 429
     except Exception as rate_err:

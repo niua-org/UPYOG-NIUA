@@ -3,57 +3,27 @@ import {
   CardSubHeader,
   CardSectionHeader,
   Header,
-  LinkButton,
   Loader,
   Row,
   StatusTable,
   MultiLink,
-  PopUp,
   Toast,
-  SubmitBar,
-  CardHeader,
 } from "@nudmcdgnpm/digit-ui-react-components";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { format } from "date-fns";
 
-import { useParams, Link,  } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import CHBWFApplicationTimeline from "../../pageComponents/CHBWFApplicationTimeline";
 import CHBDocument from "../../pageComponents/CHBDocument";
 import ApplicationTable from "../../components/inbox/ApplicationTable";
-import { pdfDownloadLink, downloadCHBAcknowledgement } from "../../utils";
+import { downloadCHBAcknowledgement } from "../../utils";
 
 import get from "lodash/get";
-import { size } from "lodash";
 
 
 /**
-
- * This component is responsible for rendering a feedback popup for citizens in the CHB module.
- * It allows users to provide feedback on their application experience or service received.
- * 
- * Features:
- * - Displays a popup with a feedback form.
- * - Allows users to rate their experience and provide additional comments.
- * - Submits the feedback data to the backend for processing.
- * 
- * Props:
- * - `isOpen`: Boolean indicating whether the popup is open or closed.
- * - `onClose`: Callback function triggered when the popup is closed.
- * - `onSubmit`: Callback function triggered when the feedback form is submitted.
- * - `applicationId`: The ID of the application for which feedback is being provided.
- * 
- * Hooks:
- * - `useTranslation`: Provides the `t` function for internationalization.
- * 
- * Logic:
- * - Displays a rating component for users to rate their experience.
- * - Includes a text area for users to provide additional comments.
- * - Validates the feedback form before submission.
- * - Calls the `onSubmit` callback with the feedback data when the form is submitted.
- * 
- * Returns:
- * - A popup component containing the feedback form, with options to submit or close the popup.
+ * Displays a citizen's booking, documents, refund information, and workflow history.
+ * @returns {React.ReactElement} The booking details page or its loading state.
  */
 const CHBApplicationDetails = () => {
   const { t } = useTranslation();
@@ -61,9 +31,7 @@ const CHBApplicationDetails = () => {
   const { acknowledgementIds, tenantId } = useParams();
   const [acknowldgementData, setAcknowldgementData] = useState([]);
   const [showOptions, setShowOptions] = useState(false);
-  const [popup, setpopup] = useState(false);
   const [showToast, setShowToast] = useState(null);
-  // const tenantId = Digit.ULBService.getCurrentTenantId();
   const { data: storeData } = Digit.Hooks.useStore.getInitData();
   const { tenants } = storeData || {};
 
@@ -155,22 +123,6 @@ const CHBApplicationDetails = () => {
     : isRefundInProgress
       ? { backgroundColor: "#FFF3CD", border: "1px solid #FFEBAA", color: "#856404" }
       : { backgroundColor: "#E2E3E5", border: "1px solid #D6D8DB", color: "#383D41" };
-  //WorkFlow
-  // if (!chb_details.workflow) {
-  //   let workflow = {
-  //     id: null,
-  //     tenantId: tenantId,
-  //     businessService: "chb-services",
-  //     businessId: application?.bookingNo,
-  //     action: "",
-  //     moduleName: "chb-services",
-  //     state: null,
-  //     comment: null,
-  //     documents: null,
-  //     assignes: null,
-  //   };
-  //   chb_details.workflow = workflow;
-  // }
 
   let docs = [];
   docs = application?.documents;
@@ -228,12 +180,6 @@ const CHBApplicationDetails = () => {
     window.open(fileStore[fileStoreId], "_blank");
   }
 
-  const handleDownload = async (document, tenantid) => {
-    let tenantId = tenantid ? tenantid : tenantId;
-    const res = await Digit.UploadServices.Filefetch([document?.fileStoreId], tenantId);
-    let documentLink = pdfDownloadLink(res.data, document?.fileStoreId);
-    window.open(documentLink, "_blank");
-  };
 
   let dowloadOptions = [];
 
@@ -255,41 +201,6 @@ const CHBApplicationDetails = () => {
       onClick: () => getPermissionLetter({ tenantId: reciept_data?.Payments[0]?.tenantId, payments: reciept_data?.Payments[0] }),
     });
 
-  // if (reciept_data?.Payments[0]?.paymentStatus === "DEPOSITED")
-  //   dowloadOptions.push({
-  //     label: t("CHB_CERTIFICATE"),
-  //     onClick: () => printCertificate(),
-  //   });
-
-  //   const getBookingDateRange = (bookingSlotDetails) => {
-  //     if (!bookingSlotDetails || bookingSlotDetails.length === 0) {
-  //       return t("CS_NA");
-  //     }
-  //     const startDate = bookingSlotDetails[0]?.bookingDate;
-  //     const endDate = bookingSlotDetails[bookingSlotDetails.length - 1]?.bookingDate;
-  //     if (startDate === endDate) {
-  //       return startDate; // Return only the start date
-  //     } else {
-  //       // Format date range as needed, for example: "startDate - endDate"
-  //       return startDate && endDate ? `${endDate} - ${startDate} ` : t("CS_NA");
-  //     }
-  //   };
-  //  const getBookingTimeRange = (bookingSlotDetails) => {
-  //     if (!bookingSlotDetails || bookingSlotDetails.length === 0) {
-  //       return "10:00 - 11:59"; // Default time range if details are not present
-  //     }
-  //     const startTime = bookingSlotDetails[0]?.bookingFromTime;
-  //     // const endTime = bookingSlotDetails[bookingSlotDetails.length - 1]?.bookingToTime;
-  //     const length = bookingSlotDetails.length;
-  //     let defaultEndTime = "11:59"; // Default end time for length 1
-  //     if (length === 2) {
-  //       defaultEndTime = "23:59"; // End time for length 2
-  //     } else if (length === 3) {
-  //       defaultEndTime = "71:59"; // End time for length 3
-  //     }
-  //     // Return formatted time range
-  //     return startTime ? `${startTime} - ${defaultEndTime}` : t("CS_NA");
-  //   };
   const columns = [
     { Header: t("CHB_VENUE_NAME_LABEL"), accessor: "venueCode" },
     { Header: t("CHB_HALL_CODE_LABEL"), accessor: "unitCode" },
@@ -309,22 +220,23 @@ const CHBApplicationDetails = () => {
   )) || [];
   return (
     <React.Fragment>
-      <div>
-        <div className="cardHeaderWithOptions chb-card-header-max-width">
-          <Header className="chb-citizen-header">{t("CHB_BOOKING_DETAILS")}</Header>
+      <div className="chb-citizen-booking-details">
+        <div className="chb-booking-details-heading">
+          <div role="heading" aria-level={1}><Header>{t("CHB_BOOKING_DETAILS")}</Header></div>
           {dowloadOptions && dowloadOptions.length > 0 && (
             <MultiLink
-              className="multilinkWrapper"
+              className="chb-booking-details-download"
+              showOptions={setShowOptions}
               onHeadClick={() => setShowOptions(!showOptions)}
               displayOptions={showOptions}
               options={dowloadOptions}
             />
           )}
         </div>
-        <Card>
+        <Card className="chb-booking-details-card">
           {(isRefundInProgress || refundStatus || isRefunded) && (
             <div className="chb-refund-status-banner" style={refundBannerStyle}>
-              {t("CHB_REFUND_STATUS") || "Refund Status"} &mdash; {refundStatus || (isRefunded ? "REFUNDED" : "")}
+              {t("CHB_REFUND_STATUS")} &mdash; {refundStatus || (isRefunded ? t("CHB_REFUNDED") : "")}
             </div>
           )}
           <StatusTable>
@@ -346,12 +258,6 @@ const CHBApplicationDetails = () => {
             <Row className="border-none" label={t("CHB_PURPOSE_DESCRIPTION")} text={chb_details?.purposeDescription || t("CS_NA")} />
           </StatusTable>
 
-          {/* <CardSubHeader className="custom-style">{t("SLOT_DETAILS")}</CardSubHeader>
-            <StatusTable>
-            <Row className="border-none" label={t("CHB_COMMUNITY_HALL_NAME")} text={chb_details?.communityHallCode || t("CS_NA")} />
-            <Row className="border-none" label={t("CHB_BOOKING_DATE")} text={getBookingDateRange(chb_details?.bookingSlotDetails) || t("CS_NA")} />
-            <Row className="border-none" label={t("CHB_BOOKING_TIME")} text={getBookingTimeRange(chb_details?.bookingSlotDetails) || t("CS_NA")} />
-            </StatusTable> */}
           <CardSubHeader className="chb-subheader-lg">{t("CHB_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable>
             <Row className="border-none" label={t("CHB_PINCODE")} text={chb_details?.address?.pincode || t("CS_NA")} />
@@ -370,16 +276,18 @@ const CHBApplicationDetails = () => {
             <Row className="border-none" label={t("CHB_ACCOUNT_HOLDER_NAME")} text={chb_details?.applicantDetail?.accountHolderName || t("CS_NA")} />
           </StatusTable>
           <CardSubHeader className="chb-subheader-lg">{t("SLOT_DETAILS")}</CardSubHeader>
-          <ApplicationTable
-            t={t}
-            data={slotlistRows}
-            columns={columns}
-            getCellProps={(cellInfo) => ({
-              className: "chb-table-cell",
-            })}
-            isPaginationRequired={false}
-            totalRecords={slotlistRows.length}
-          />
+          <div className="chb-booking-details-slots">
+            <ApplicationTable
+              t={t}
+              data={slotlistRows}
+              columns={columns}
+              getCellProps={(cellInfo) => ({
+                className: "chb-table-cell",
+              })}
+              isPaginationRequired={false}
+              totalRecords={slotlistRows.length}
+            />
+          </div>
           <CardSubHeader className="chb-subheader-lg">{t("CHB_DOCUMENTS_DETAILS")}</CardSubHeader>
           <StatusTable>
             <Card className="chb-doc-card">
@@ -401,7 +309,6 @@ const CHBApplicationDetails = () => {
                 <Row className="border-none" label={t("CHB_REFUND_ID")} text={refund?.refundId || t("CS_NA")} />
                 <Row className="border-none" label={t("CHB_REFUND_AMOUNT")} text={refund?.refundAmount ? `₹${refund.refundAmount}` : t("CS_NA")} />
                 <Row className="border-none" label={t("CHB_REFUND_STATUS")} text={refundStatus || t("CS_NA")} />
-                {/* <Row className="border-none" label={t("CHB_REFUND_TXN_ID")} text={refund?.txnId || t("CS_NA")} /> */}
               </StatusTable>
             </React.Fragment>
           )}
@@ -419,7 +326,6 @@ const CHBApplicationDetails = () => {
           )}
         </Card>
 
-        {/* {popup && <PTCitizenFeedbackPopUp setpopup={setpopup} setShowToast={setShowToast} data={data} />} */}
       </div>
     </React.Fragment>
   );
