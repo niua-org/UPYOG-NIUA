@@ -11,7 +11,7 @@ import static org.junit.Assert.assertNotEquals;
 public class BillAccountDetailEqualsTest {
 
     @Test
-    public void equalsJsonNodeAndNestedPurposeTest() throws Exception {
+    public void equalsJsonNodeAndNestedPurposeTest() {
         ObjectMapper mapper = new ObjectMapper();
         BillAccountDetail left = BillAccountDetail.builder()
                 .id("1")

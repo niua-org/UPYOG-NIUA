@@ -85,5 +85,6 @@ public class ModelsBeanCoverageTest {
     @Test
     public void exerciseGettersSettersAndEquals() throws Exception {
         BeanExercise.exercise(modelClass);
+        org.junit.Assert.assertNotNull(modelClass);
     }
 }

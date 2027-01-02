@@ -23,7 +23,6 @@ import static junit.framework.TestCase.assertNotNull;
 import static junit.framework.TestCase.assertNull;
 import static junit.framework.TestCase.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
@@ -37,7 +36,7 @@ public class NttdataGatewayTest {
     @Before
     public void setUp() {
         Environment environment = GatewayTestFixtures.environmentWith(GatewayTestFixtures.nttdataEnv());
-        nttdataGateway = new NttdataGateway(mock(RestTemplate.class), new ObjectMapper(), environment,
+        nttdataGateway = new NttdataGateway(new ObjectMapper(), environment,
                 mock(EnrichmentService.class));
     }
 

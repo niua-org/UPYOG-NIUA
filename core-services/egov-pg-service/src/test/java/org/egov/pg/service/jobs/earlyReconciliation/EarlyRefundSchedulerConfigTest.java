@@ -15,8 +15,7 @@ public class EarlyRefundSchedulerConfigTest {
     @Test
     public void beansAreCreatedTest() throws Exception {
         AppProperties props = new AppProperties(AppPropertiesEnvironment.create());
-        EarlyRefundSchedulerConfig config = new EarlyRefundSchedulerConfig();
-        org.springframework.test.util.ReflectionTestUtils.setField(config, "appProperties", props);
+        EarlyRefundSchedulerConfig config = new EarlyRefundSchedulerConfig(props);
 
         JobDetailFactoryBean jobDetailFactoryBean = config.refundStatusJob();
         jobDetailFactoryBean.afterPropertiesSet();

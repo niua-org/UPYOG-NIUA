@@ -38,12 +38,11 @@ public class NttdataGatewayRefundTest {
     public void setUp() {
         objectMapper = new ObjectMapper();
         Environment environment = GatewayTestFixtures.environmentWith(GatewayTestFixtures.nttdataEnv());
-        gateway = new NttdataGateway(mock(org.springframework.web.client.RestTemplate.class), objectMapper,
-                environment, enrichmentService);
+        gateway = new NttdataGateway(objectMapper, environment, enrichmentService);
     }
 
     @Test
-    public void initiateRefundSuccessTest() throws Exception {
+    public void initiateRefundSuccessTest() {
         Refund request = Refund.builder()
                 .refundId("RF-1")
                 .originalTxnId("TXN-1")
@@ -65,7 +64,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void initiateRefundPendingAndFailureTest() throws Exception {
+    public void initiateRefundPendingAndFailureTest() {
         Refund request = Refund.builder().refundId("RF-2").originalTxnId("TXN-2").refundAmount(new BigDecimal("50")).build();
         when(enrichmentService.enrichRefundTransaction(any(), anyString())).thenReturn(new RefundTransaction());
 
@@ -87,7 +86,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void initiateRefundOts0001SuccessTest() throws Exception {
+    public void initiateRefundOts0001SuccessTest() {
         Refund request = Refund.builder().refundId("RF-OTS1").originalTxnId("TXN").refundAmount(new BigDecimal("1")).build();
         when(enrichmentService.enrichRefundTransaction(any(), anyString())).thenReturn(new RefundTransaction());
         String json = successRefundJson("OTS0001", 1.0);
@@ -106,7 +105,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void fetchRefundStatusPendingAndFailureTest() throws Exception {
+    public void fetchRefundStatusPendingAndFailureTest() {
         Refund current = Refund.builder().refundId("RF-ST").originalTxnId("TXN-ST").refundAmount(new BigDecimal("10")).build();
         when(enrichmentService.enrichRefundStatusTransaction(any(), anyString())).thenReturn(new RefundTransaction());
         try (MockedStatic<AipayService> mocked = mockStatic(AipayService.class)) {
@@ -179,7 +178,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void fetchRefundStatusWithEmptyRefundStatusListTest() throws Exception {
+    public void fetchRefundStatusWithEmptyRefundStatusListTest() {
         Refund current = Refund.builder().refundId("RF-EMPTY-ST").refundAmount(new BigDecimal("2")).build();
         when(enrichmentService.enrichRefundStatusTransaction(any(), anyString())).thenReturn(new RefundTransaction());
         String json = "{\n"
@@ -209,7 +208,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void fetchRefundStatusSuccessTest() throws Exception {
+    public void fetchRefundStatusSuccessTest() {
         Refund current = Refund.builder()
                 .id("id-1")
                 .refundId("RF-4")
@@ -233,7 +232,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void initiateRefundFailureWithoutPayDetailsAmountTest() throws Exception {
+    public void initiateRefundFailureWithoutPayDetailsAmountTest() {
         Refund request = Refund.builder().refundId("RF-NOAMT").originalTxnId("TXN").refundAmount(new BigDecimal("5")).build();
         when(enrichmentService.enrichRefundTransaction(any(), anyString())).thenReturn(new RefundTransaction());
         String json = "{\n"
@@ -252,7 +251,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void fetchRefundStatusWithoutNestedRefundDetailsTest() throws Exception {
+    public void fetchRefundStatusWithoutNestedRefundDetailsTest() {
         Refund current = Refund.builder().refundId("RF-BARE").originalTxnId("TXN").refundAmount(new BigDecimal("1")).build();
         when(enrichmentService.enrichRefundStatusTransaction(any(), anyString())).thenReturn(new RefundTransaction());
         String json = "{\n"
@@ -270,7 +269,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test(expected = CustomException.class)
-    public void initiateRefundNullParserResponseTest() throws Exception {
+    public void initiateRefundNullParserResponseTest() {
         Refund request = Refund.builder().refundId("RF-NULL").originalTxnId("TXN").build();
         when(enrichmentService.enrichRefundTransaction(any(), anyString())).thenReturn(new RefundTransaction());
         String json = "{}";
@@ -282,7 +281,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test(expected = CustomException.class)
-    public void fetchRefundStatusNullPayInstrumentTest() throws Exception {
+    public void fetchRefundStatusNullPayInstrumentTest() {
         Refund current = Refund.builder().refundId("RF-NULLPI").build();
         when(enrichmentService.enrichRefundStatusTransaction(any(), anyString())).thenReturn(new RefundTransaction());
         String json = "{}";
@@ -295,7 +294,7 @@ public class NttdataGatewayRefundTest {
     }
 
     @Test
-    public void fetchRefundStatusParsesNestedDetailsAndHandlesMissingPayDetailsTest() throws Exception {
+    public void fetchRefundStatusParsesNestedDetailsAndHandlesMissingPayDetailsTest() {
         Refund current = Refund.builder()
                 .id("id-pd")
                 .refundId("RF-PD")

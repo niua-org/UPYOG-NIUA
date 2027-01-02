@@ -11,7 +11,7 @@ import static org.junit.Assert.assertNotEquals;
 public class CollectionPaymentDetailEqualsTest {
 
     @Test
-    public void equalsJsonNodeBranchTest() throws Exception {
+    public void equalsJsonNodeBranchTest() {
         ObjectMapper mapper = new ObjectMapper();
         CollectionPaymentDetail left = CollectionPaymentDetail.builder()
                 .totalDue(BigDecimal.TEN)

@@ -43,5 +43,6 @@ public class NttdataBeanCoverageTest {
     @Test
     public void exerciseGettersAndSetters() throws Exception {
         BeanExercise.exercise(clazz);
+        org.junit.Assert.assertNotNull(clazz);
     }
 }

@@ -296,7 +296,7 @@ public class PayuGatewayTest {
     }
 
     @Test(expected = CustomException.class)
-    public void hashCalFailsWhenSha512UnavailableTest() throws Exception {
+    public void hashCalFailsWhenSha512UnavailableTest() {
         try (MockedStatic<MessageDigest> mocked = mockStatic(MessageDigest.class)) {
             mocked.when(() -> MessageDigest.getInstance("SHA-512")).thenThrow(new NoSuchAlgorithmException("none"));
             payuGateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction());

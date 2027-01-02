@@ -5,6 +5,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
@@ -225,7 +226,7 @@ public final class BeanExercise {
                 return void.class;
             }
         }
-        if (type.getName().equals("com.fasterxml.jackson.databind.JsonNode")) {
+        if (JsonNode.class.isAssignableFrom(type)) {
             return new ObjectMapper().createObjectNode().put("k", "v");
         }
         return void.class;

@@ -13,8 +13,10 @@ import static junit.framework.TestCase.assertTrue;
 public class ICICIUtilsTest {
 
     @Test
-    public void packagePrivateConstructorCoverageTest() {
-        assertNotNull(new ICICIUtils());
+    public void packagePrivateConstructorCoverageTest() throws Exception {
+        var ctor = ICICIUtils.class.getDeclaredConstructor();
+        ctor.setAccessible(true);
+        assertNotNull(ctor.newInstance());
     }
 
     @Test

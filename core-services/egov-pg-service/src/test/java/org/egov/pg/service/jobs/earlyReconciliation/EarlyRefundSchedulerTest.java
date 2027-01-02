@@ -39,10 +39,7 @@ public class EarlyRefundSchedulerTest {
     public void setUp() {
         when(appProperties.getEarlyReconcileJobRunIntervalRefund()).thenReturn(30);
         when(appProperties.getEgovPgReconciliationSystemUserUuid()).thenReturn("uuid-refund");
-        scheduler = new EarlyRefundScheduler();
-        org.springframework.test.util.ReflectionTestUtils.setField(scheduler, "appProperties", appProperties);
-        org.springframework.test.util.ReflectionTestUtils.setField(scheduler, "refundRepository", refundRepository);
-        org.springframework.test.util.ReflectionTestUtils.setField(scheduler, "refundService", refundService);
+        scheduler = new EarlyRefundScheduler(appProperties, refundRepository, refundService);
         scheduler.init();
     }
 

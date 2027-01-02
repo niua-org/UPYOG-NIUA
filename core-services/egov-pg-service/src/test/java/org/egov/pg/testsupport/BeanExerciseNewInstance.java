@@ -43,7 +43,11 @@ final class BeanExerciseNewInstance {
             for (int i = 0; i < types.length; i++) {
                 args[i] = sample(types[i]);
             }
-            return ctor.newInstance(args);
+            try {
+                return ctor.newInstance(args);
+            } catch (ReflectiveOperationException ignored) {
+                // try next constructor
+            }
         }
         return null;
     }

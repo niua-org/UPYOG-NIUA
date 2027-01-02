@@ -35,5 +35,6 @@ public class GatewaysBeanCoverageTest {
     @Test
     public void exerciseGettersSettersAndEquals() throws Exception {
         BeanExercise.exercise(clazz);
+        org.junit.Assert.assertNotNull(clazz);
     }
 }

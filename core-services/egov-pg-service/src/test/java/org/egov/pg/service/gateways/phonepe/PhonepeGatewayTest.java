@@ -113,7 +113,7 @@ public class PhonepeGatewayTest {
     }
 
     @Test(expected = CustomException.class)
-    public void fetchStatusChecksumFailureTest() throws Exception {
+    public void fetchStatusChecksumFailureTest() {
         try (MockedStatic<MessageDigest> mocked = mockStatic(MessageDigest.class)) {
             mocked.when(() -> MessageDigest.getInstance(org.mockito.ArgumentMatchers.anyString()))
                     .thenThrow(new NoSuchAlgorithmException("none"));
@@ -122,7 +122,7 @@ public class PhonepeGatewayTest {
     }
 
     @Test(expected = CustomException.class)
-    public void generateRedirectUriChecksumFailureTest() throws Exception {
+    public void generateRedirectUriChecksumFailureTest() {
         try (MockedStatic<MessageDigest> mocked = mockStatic(MessageDigest.class)) {
             mocked.when(() -> MessageDigest.getInstance(org.mockito.ArgumentMatchers.anyString()))
                     .thenThrow(new NoSuchAlgorithmException("none"));

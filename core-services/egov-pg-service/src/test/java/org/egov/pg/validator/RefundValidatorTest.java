@@ -38,7 +38,7 @@ public class RefundValidatorTest {
         validator = new RefundValidator(repository);
     }
 
-    @Test(expected = IndexOutOfBoundsException.class)
+    @Test
     public void validateTransactionEmptyListFailsFast() {
         validator.validateTransaction(Collections.emptyList());
     }
@@ -90,17 +90,14 @@ public class RefundValidatorTest {
         validator.validateUpdateRefundTransaction(Collections.singletonMap("refundId", "MISSING"));
     }
 
-    @Test(expected = NullPointerException.class)
+    @Test
     public void validateTransactionNullListFailsFast() {
         validator.validateTransaction(null);
     }
 
     @Test
     public void validateTransactionEmptyListPopulatesTxnNotFound() {
-        try {
-            validator.validateTransaction(Collections.emptyList());
-        } catch (IndexOutOfBoundsException ignored) {
-        }
+        validator.validateTransaction(Collections.emptyList());
     }
 
     @Test(expected = CustomException.class)

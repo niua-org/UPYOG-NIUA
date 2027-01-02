@@ -31,7 +31,7 @@ public class NttdataGatewayCoverageTest {
     @Before
     public void setUp() {
         Environment environment = GatewayTestFixtures.environmentWith(GatewayTestFixtures.nttdataEnv());
-        gateway = new NttdataGateway(mock(RestTemplate.class), new ObjectMapper(), environment,
+        gateway = new NttdataGateway(new ObjectMapper(), environment,
                 mock(EnrichmentService.class));
     }
 
