@@ -197,7 +197,7 @@ class FamilyEnhancementTest {
 
         FamilyMemberAssetService service = new FamilyMemberAssetService(
                 propRepo, incRepo, vehRepo, authSvc,
-                mock(IdGenRepository.class), mock(UrbanPropertyService.class), mock(UserClient.class), detailRepo);
+                mock(IdGenRepository.class), mock(UrbanPropertyService.class), detailRepo);
 
         FamilyDocument deathDoc = FamilyDocument.builder()
                 .id("doc-d1").ownerId("MEM-1").ownerType(FamilyConstants.DOC_OWNER_DEATH_CERT)
@@ -388,7 +388,6 @@ class FamilyEnhancementTest {
                 mock(AssetAuthorizationService.class),
                 mock(IdGenRepository.class),
                 mock(UrbanPropertyService.class),
-                mock(UserClient.class),
                 mock(FamilyMemberDetailRepository.class));
 
         FamilyMember memberWithoutId = FamilyMember.builder().userUuid("uuid-1").build();

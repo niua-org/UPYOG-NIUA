@@ -89,7 +89,6 @@ class FamilyMemberAssetServiceTest {
                 authService,
                 idGenRepository,
                 urbanPropertyService,
-                userClient,
                 memberDetailRepository
         );
         requestInfo = RequestInfo.builder()

@@ -25,11 +25,13 @@ class CitizenProfileEnricherTest {
 
   @Test
   void enrichFamilies_noOpWhenInputsMissing() {
-    CitizenProfileEnricher.enrichFamilies(null, mock(UserClient.class), "t", RequestInfo.builder().build(), true);
-    CitizenProfileEnricher.enrichFamilies(List.of(), mock(UserClient.class), "t", RequestInfo.builder().build(), true);
+    RequestInfo requestInfo = RequestInfo.builder().build();
+    CitizenProfileEnricher.enrichFamilies(null, mock(UserClient.class), "t", requestInfo, true);
+    CitizenProfileEnricher.enrichFamilies(List.of(), mock(UserClient.class), "t", requestInfo, true);
     List<Family> families = List.of(Family.builder().members(List.of()).build());
-    CitizenProfileEnricher.enrichFamilies(families, null, "t", RequestInfo.builder().build(), true);
+    CitizenProfileEnricher.enrichFamilies(families, null, "t", requestInfo, true);
     assertEquals(0, families.get(0).getMembers().size());
+    assertTrue(families.get(0).getHeadName() == null || families.get(0).getHeadName().isEmpty());
   }
 
   @Test

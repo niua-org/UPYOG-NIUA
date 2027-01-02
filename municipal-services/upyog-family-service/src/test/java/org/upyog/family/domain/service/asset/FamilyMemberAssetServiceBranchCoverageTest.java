@@ -94,7 +94,6 @@ class FamilyMemberAssetServiceBranchCoverageTest {
                 assetAuthorizationService,
                 idGenRepository,
                 urbanPropertyService,
-                userClient,
                 memberDetailRepository
         );
         requestInfo = RequestInfo.builder()
@@ -405,7 +404,7 @@ class FamilyMemberAssetServiceBranchCoverageTest {
     void hydrateReferencedDocuments_emptyDocIdsReturnsEmpty() {
         when(assetAuthorizationService.searchAssetDocumentsByIds(anyList())).thenReturn(Map.of());
         Map<?, ?> result = ReflectionTestUtils.invokeMethod(service, "hydrateReferencedDocuments",
-                Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), "pg", requestInfo);
+                Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap());
         assertEquals(0, result.size());
     }
 }

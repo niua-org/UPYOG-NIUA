@@ -310,8 +310,8 @@ class FamilyServiceImplBranchCoverageTest {
     @Test
     void getCachedWorkflowEnabled_cachesFlag() {
         when(configuration.getIsWorkflowEnabled()).thenReturn(true);
-        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "getCachedWorkflowEnabled")));
-        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "getCachedWorkflowEnabled")));
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "getCachedWorkflowEnabled", configuration)));
+        assertTrue(booleanResult(ReflectionTestUtils.invokeMethod(familyService, "getCachedWorkflowEnabled", configuration)));
         FamilyServiceImpl.resetCachedWorkflowEnabled();
     }
 }
