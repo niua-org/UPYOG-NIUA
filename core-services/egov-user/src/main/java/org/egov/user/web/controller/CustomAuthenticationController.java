@@ -149,6 +149,7 @@ public class CustomAuthenticationController {
         }
     }
 
+    @SuppressWarnings("java:S6863")
     private ResponseEntity<?> handlePasswordGrant(String username, String password,
                                                 String tenantId, String userType,
                                                 String scope, HttpServletRequest request) {
@@ -741,6 +742,7 @@ public class CustomAuthenticationController {
             @ApiResponse(responseCode = "200", description = "Token introspection result returned")
     })
     @PostMapping("/introspect")
+    @SuppressWarnings("java:S6863")
     public ResponseEntity<?> introspectToken(@RequestParam("token") String token,
                                            @RequestParam(value = "token_type_hint", required = false) String tokenTypeHint) {
         try {

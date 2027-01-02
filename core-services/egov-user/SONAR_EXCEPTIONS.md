@@ -10,7 +10,8 @@ Issues intentionally not fixed because they would break the public JSON/API cont
 | java:S1700 | `Address.address`, `Otp.otp` | API field names. |
 | java:S1845 | `Address.setFileStoreId` vs `setFilestoreId`, `UserRequest` alternate mobile getters | Dual aliases for backward-compatible deserialization. |
 | java:S5804 | `SecureUser` constructor | Standard Spring `UsernameNotFoundException` on missing principal. |
-| java:S6437 | Hardcoded passwords in security test configuration | Dev-only OAuth client fixtures; rotate via deployment secrets separately. |
+| java:S6437 | OAuth client secret default in `application.properties` | Production must set `EGOV_USER_OAUTH_CLIENT_SECRET`; default preserves bootstrap parity — **rotate** secrets exposed in git history. |
+| java:S6863 | `CustomAuthenticationController` HTTP 200 on multi-account / introspection errors | OAuth/citizen contract returns status flags in JSON body; non-2xx would break existing clients. |
 
 ## JaCoCo (`pom.xml`)
 

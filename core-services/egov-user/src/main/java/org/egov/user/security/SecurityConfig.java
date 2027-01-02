@@ -1,36 +1,31 @@
 package org.egov.user.security;
 
-import java.util.Arrays;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+
+import static org.egov.user.config.OAuthTokenConstants.CLIENT_ID;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
-	@Autowired
-    @Qualifier("customAuthProvider")
-    private AuthenticationProvider customAuthProvider;
+    private final String oauthClientId;
+    private final String oauthClientSecret;
+    private final String oauthIntrospectionUri;
 
-    @Autowired
-    @Qualifier("preAuthProvider")
-    private AuthenticationProvider preAuthProvider;
-
-    // REMOVED: Duplicate bean - CustomAuthenticationManager class already provides this bean
-    // @Bean("customAuthenticationManager")
-    // public AuthenticationManager customAuthenticationManager() {
-    //     return new ProviderManager(Arrays.asList(customAuthProvider, preAuthProvider));
-    // }
+    public SecurityConfig(
+            @Value("${egov.oauth.client.id:" + CLIENT_ID + "}") String oauthClientId,
+            @Value("${egov.oauth.client.secret}") String oauthClientSecret,
+            @Value("${egov.oauth.introspection.uri}") String oauthIntrospectionUri) {
+        this.oauthClientId = oauthClientId;
+        this.oauthClientSecret = oauthClientSecret;
+        this.oauthIntrospectionUri = oauthIntrospectionUri;
+    }
 
     @Bean
     @Order(1)
@@ -96,9 +91,8 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(oauth2 -> oauth2.opaqueToken(opaque -> {
-                // Configure opaque token introspection if needed
-                opaque.introspectionUri("http://localhost:8080/user/oauth/introspect");
-                opaque.introspectionClientCredentials("egov-user-client", "egov-user-secret");
+                opaque.introspectionUri(oauthIntrospectionUri);
+                opaque.introspectionClientCredentials(oauthClientId, oauthClientSecret);
             }))
             .build();
     }

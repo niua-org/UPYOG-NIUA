@@ -72,6 +72,9 @@ public class AuthorizationServerConfiguration {
     @Value("${oauth2.token.format}")
     private String tokenFormat;
 
+    @Value("${egov.oauth.client.secret}")
+    private String oauthClientSecret;
+
 
 
     @Bean
@@ -121,7 +124,7 @@ public class AuthorizationServerConfiguration {
         
         RegisteredClient userClient = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId(USER_CLIENT_ID)
-                .clientSecret(passwordEncoder.encode("egov-user-secret"))
+                .clientSecret(passwordEncoder.encode(oauthClientSecret))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
