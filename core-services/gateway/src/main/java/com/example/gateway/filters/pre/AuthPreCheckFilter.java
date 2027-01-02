@@ -12,11 +12,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.List;
 import java.util.Map;
 
 import static com.example.gateway.constants.GatewayConstants.*;
-import static com.example.gateway.constants.GatewayConstants.OPEN_ENDPOINT_MESSAGE;
 
 @Slf4j
 @Component
@@ -49,8 +47,8 @@ public class AuthPreCheckFilter implements GlobalFilter, Ordered {
 
             // Skip body modification for multipart/form-data and application/x-www-form-urlencoded
             // These content types cannot be parsed as Map and should pass through unchanged
-            if (contentType != null && (contentType.contains("multipart/form-data") ||
-                contentType.contains("application/x-www-form-urlencoded"))) {
+            if (contentType != null && (contentType.contains(FORM_DATA) ||
+                contentType.contains(X_WWW_FORM_URLENCODED_TYPE))) {
                 // Set auth flag to true but skip body parsing - auth token will come from header
                 exchange.getAttributes().put(AUTH_BOOLEAN_FLAG_NAME, Boolean.TRUE);
                 return chain.filter(exchange);

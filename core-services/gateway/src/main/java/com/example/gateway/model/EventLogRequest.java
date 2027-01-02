@@ -51,7 +51,6 @@ public class EventLogRequest {
     String tenantId;
 
     public static Object getResponseBody(Map body) {
-        System.out.println(body);
         return body;
     }
 

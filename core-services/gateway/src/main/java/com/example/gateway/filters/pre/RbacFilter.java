@@ -13,7 +13,9 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
+import static com.example.gateway.constants.GatewayConstants.FORM_DATA;
 import static com.example.gateway.constants.GatewayConstants.RBAC_BOOLEAN_FLAG_NAME;
+import static com.example.gateway.constants.GatewayConstants.X_WWW_FORM_URLENCODED_TYPE;
 
 @Slf4j
 @Component
@@ -37,8 +39,8 @@ public class RbacFilter implements GlobalFilter , Ordered {
 
             // Skip body modification for multipart/form-data and application/x-www-form-urlencoded
             // These content types cannot be parsed as Map and should pass through unchanged
-            if (contentType != null && (contentType.contains("multipart/form-data") ||
-                contentType.contains("application/x-www-form-urlencoded"))) {
+            if (contentType != null && (contentType.contains(FORM_DATA) ||
+                contentType.contains(X_WWW_FORM_URLENCODED_TYPE))) {
                 return chain.filter(exchange);
             }
 

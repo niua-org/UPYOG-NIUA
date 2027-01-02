@@ -77,7 +77,7 @@ class AuthPreCheckFilterHelperTest {
                 .isInstanceOfSatisfying(CustomException.class, exception -> {
                     assertThat(exception.getCode()).isEqualTo(HttpStatus.UNAUTHORIZED.toString());
                     assertThat(exception.getMessage())
-                            .isEqualTo(AuthPreCheckFilterHelper.UNAUTHORIZED_USER_MESSAGE);
+                            .isEqualTo("You are not authorized to access this resource");
                 });
     }
 

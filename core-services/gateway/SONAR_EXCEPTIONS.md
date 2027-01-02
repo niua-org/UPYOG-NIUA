@@ -17,6 +17,11 @@ Minimum ratios in `pom.xml` match the base branch (`0.57` line / `0.33` branch o
 - Remove commented-out dependency block in `pom.xml`.
 - `GatewayConstants`: `final` class + private constructor (S1118).
 - Remove unused imports / unused local (`RequestStartTimeFilter`, `AuthPreCheckFilter`).
+- Remove dead commented-out sources (`RedisConfig.java`, `RequestBodyInspector.java`) and other commented-out code blocks in helpers/utils.
+- Replace duplicate content-type / correlation header literals with `GatewayConstants` (S1192).
+- `ExceptionUtils`: `final` utility class, structured logging instead of `printStackTrace` (S1148), shared `InvalidAccessTokenException` literal.
+- Remove `System.out` debug noise in `EventLogRequest.getResponseBody` (S106).
+- Trim unused imports and redundant `@Slf4j` where a hand-rolled `Logger` is used (`ErrorFilter`, `ResponseEnhancementFilter`, `RequestEnrichmentFilterHelper`, filters/helpers batch).
 
 ## Deferred Sonar issues (fix would change behavior or risk)
 

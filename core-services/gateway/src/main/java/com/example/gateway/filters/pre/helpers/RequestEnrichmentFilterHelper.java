@@ -3,7 +3,6 @@ package com.example.gateway.filters.pre.helpers;
 import com.example.gateway.utils.CommonUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.egov.common.utils.MultiStateInstanceUtil;
@@ -11,7 +10,6 @@ import org.egov.tracer.model.CustomException;
 import org.reactivestreams.Publisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.factory.rewrite.RewriteFunction;
 import org.springframework.stereotype.Component;
@@ -27,7 +25,6 @@ import static com.example.gateway.constants.GatewayConstants.*;
 import static com.example.gateway.utils.CommonUtils.isCustomAsyncUri;
 import static com.example.gateway.utils.CommonUtils.isRequestBodyCompatible;
 
-@Slf4j
 @Component
 public class RequestEnrichmentFilterHelper implements RewriteFunction<Map,Map> {
 

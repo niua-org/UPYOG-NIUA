@@ -13,6 +13,9 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
+import static com.example.gateway.constants.GatewayConstants.FORM_DATA;
+import static com.example.gateway.constants.GatewayConstants.X_WWW_FORM_URLENCODED_TYPE;
+
 @Slf4j
 @Component
 public class RequestEnrichmentFilter implements GlobalFilter , Ordered {
@@ -30,7 +33,7 @@ public class RequestEnrichmentFilter implements GlobalFilter , Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String contentType = exchange.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE);
 
-        if (contentType != null && (contentType.contains("multipart/form-data") || contentType.contains("application/x-www-form-urlencoded"))) {
+        if (contentType != null && (contentType.contains(FORM_DATA) || contentType.contains(X_WWW_FORM_URLENCODED_TYPE))) {
             return chain.filter(exchange);
         } else {
             return modifyRequestBodyFilter.apply(new ModifyRequestBodyGatewayFilterFactory.Config()

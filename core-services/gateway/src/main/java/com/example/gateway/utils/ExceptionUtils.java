@@ -16,13 +16,14 @@ import reactor.core.publisher.Mono;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
-
-public class ExceptionUtils {
+public final class ExceptionUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(ExceptionUtils.class);
+    private static final String INVALID_ACCESS_TOKEN_EXCEPTION = "InvalidAccessTokenException";
+
+    private ExceptionUtils() {
+    }
 
     public static Mono<Void> raiseErrorFilterException(ServerWebExchange exchange , Throwable e) {
 
@@ -34,7 +35,7 @@ public class ExceptionUtils {
                             "The resource - " + exchange.getRequest().getPath() + " not found", null));
                 } else if (status == HttpStatus.BAD_REQUEST) {
                     String existingResponse = exchange.getResponse().toString();
-                    if (existingResponse != null && existingResponse.contains("InvalidAccessTokenException"))
+                    if (existingResponse != null && existingResponse.contains(INVALID_ACCESS_TOKEN_EXCEPTION))
                         return _setExceptionBody(exchange,HttpStatus.UNAUTHORIZED, existingResponse);
                 }
                 return null;
@@ -50,23 +51,21 @@ public class ExceptionUtils {
                     exceptionName.equalsIgnoreCase("ResourceAccessException")) {
                 return _setExceptionBody(exchange,HttpStatus.BAD_GATEWAY, getErrorInfoObject(exceptionName, "The backend service is unreachable", null));
             } else if (exceptionName.equalsIgnoreCase("NullPointerException")) {
-                e.printStackTrace();
+                logger.error("NullPointerException in error filter", e);
                 return _setExceptionBody(exchange,HttpStatus.INTERNAL_SERVER_ERROR, getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
             } else if (exceptionName.equalsIgnoreCase("HttpClientErrorException")) {
                 String existingResponse = ((HttpClientErrorException) e).getResponseBodyAsString();
-                if (existingResponse.contains("InvalidAccessTokenException"))
+                if (existingResponse.contains(INVALID_ACCESS_TOKEN_EXCEPTION))
                     return _setExceptionBody(exchange,HttpStatus.UNAUTHORIZED, existingResponse);
                 else
                     return _setExceptionBody(exchange,(HttpStatus) ((HttpClientErrorException) e).getStatusCode(), existingResponse);
-            } else if (exceptionName.equalsIgnoreCase("InvalidAccessTokenException")) {
+            } else if (exceptionName.equalsIgnoreCase(INVALID_ACCESS_TOKEN_EXCEPTION)) {
                 return _setExceptionBody(exchange,HttpStatus.UNAUTHORIZED, getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
             } else if (exceptionName.equalsIgnoreCase("RateLimitExceededException")) {
                 return _setExceptionBody(exchange,HttpStatus.TOO_MANY_REQUESTS, getErrorInfoObject(exceptionName, "Rate limit exceeded", null));
             } else if (exceptionName.equalsIgnoreCase("JsonParseException")) {
                 return _setExceptionBody(exchange,HttpStatus.BAD_REQUEST, getErrorInfoObject(exceptionName, "Bad request", null));
             } else if (exceptionName.equalsIgnoreCase("CustomException")) {
-                CustomException ce = (CustomException) e;
-//                HttpStatus.valueOf(ce.getCode());
                 return _setExceptionBody(exchange,HttpStatus.valueOf(401), getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));
             } else {
                 return _setExceptionBody(exchange,HttpStatus.INTERNAL_SERVER_ERROR, getErrorInfoObject(exceptionName, exceptionMessage, exceptionMessage));

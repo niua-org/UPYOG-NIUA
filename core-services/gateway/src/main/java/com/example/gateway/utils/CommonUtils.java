@@ -1,8 +1,6 @@
 package com.example.gateway.utils;
 
-import java.io.IOException;
 import java.util.*;
-import java.util.stream.Collectors;
 
 import org.egov.tracer.model.CustomException;
 import org.springframework.http.HttpHeaders;
@@ -175,7 +173,6 @@ public class CommonUtils {
             }
         } else {
         	tenantIds.add("pg");
-            //throw new CustomException("TENANT_ID_MANDATORY", "TenantId is mandatory in URL for non json requests");
         }
 
     }

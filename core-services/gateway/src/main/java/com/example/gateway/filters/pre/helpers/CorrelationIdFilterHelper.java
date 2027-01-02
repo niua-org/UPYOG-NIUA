@@ -142,7 +142,6 @@ public class CorrelationIdFilterHelper implements RewriteFunction<Map, Map> {
             }
         } else {
         	tenantIds.add("pg");
-            //throw new CustomException("TENANT_ID_MANDATORY", "TenantId is mandatory in URL for non json requests");
         }
 
     }
