@@ -75,6 +75,7 @@ import java.util.stream.Collectors;
 /**
  * Persists actions and assembles role-scoped action trees from JDBC and MDMS.
  */
+@SuppressWarnings("java:S2143") // JDBC java.sql.Date for column binding; see SONAR_EXCEPTIONS.md
 @Repository
 public class ActionRepository {
 

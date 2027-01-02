@@ -34,6 +34,7 @@ import com.jayway.jsonpath.JsonPath;
 /**
  * JDBC and MDMS persistence for access-control roles.
  */
+@SuppressWarnings("java:S2143") // JDBC java.sql.Date for column binding; see SONAR_EXCEPTIONS.md
 @Repository
 public class RoleRepository {
 

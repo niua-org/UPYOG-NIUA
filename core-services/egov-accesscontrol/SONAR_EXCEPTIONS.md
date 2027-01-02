@@ -6,6 +6,8 @@
 
 **Reason:** REST and persistence contracts expose legacy date fields consumed across UPYOG services. Migrating to `java.time` would change JSON serialization and Flyway-aligned column mapping without a coordinated platform migration.
 
+**Suppression:** `@SuppressWarnings("java:S2143")` on the five classes listed above (same pattern as other UPYOG modules).
+
 ## ActionRepository service-tree SQL (PostgreSQL)
 
 **Rule:** cognitive complexity / integration coverage on recursive CTE helpers.

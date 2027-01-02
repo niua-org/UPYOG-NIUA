@@ -11,6 +11,7 @@ import java.util.List;
 /**
  * ActionContract for the access-control (org.egov.access.web.contract.action).
  */
+@SuppressWarnings("java:S2143") // Legacy java.util.Date JSON contract; see SONAR_EXCEPTIONS.md
 @Getter
 @Builder
 @NoArgsConstructor

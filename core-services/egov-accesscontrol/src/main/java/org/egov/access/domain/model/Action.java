@@ -13,6 +13,7 @@ import java.util.Date;
 /**
  * Action for the access-control (org.egov.access.domain.model).
  */
+@SuppressWarnings("java:S2143") // Legacy java.util.Date; see SONAR_EXCEPTIONS.md
 @Getter
 @Setter
 @Builder
