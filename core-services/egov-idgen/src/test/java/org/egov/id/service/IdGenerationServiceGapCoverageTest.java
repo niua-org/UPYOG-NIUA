@@ -97,14 +97,14 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void handleIdFormatResolveException_logsWhenFormatWasResolved() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		RuntimeException downstream = new RuntimeException("downstream");
+		IllegalStateException downstream = new IllegalStateException("downstream");
 		assertThatCode(() -> service.handleIdFormatResolveException(downstream, "[seq_x]")).doesNotThrowAnyException();
 	}
 
 	@Test
 	void handleIdFormatResolveException_throwsWhenFormatMissing() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		RuntimeException cause = new RuntimeException("x");
+		IllegalStateException cause = new IllegalStateException("x");
 		assertThrows(CustomException.class, () -> service.handleIdFormatResolveException(cause, null));
 	}
 
@@ -201,7 +201,7 @@ class IdGenerationServiceGapCoverageTest {
 	void getIdFormatFinal_returnsFormatWhenResolveFailsAfterPartialResult() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(mdmsService.getIdFormat(any(), any())).thenAnswer(invocation -> {
-			throw new RuntimeException("after format");
+			throw new IllegalStateException("after format");
 		});
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);
 		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatFinal", IdRequest.class, RequestInfo.class);
@@ -240,7 +240,7 @@ class IdGenerationServiceGapCoverageTest {
 				IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false));
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_loaded]");
 		doAnswer(invocation -> {
-			throw new RuntimeException("post-load");
+			throw new IllegalStateException("post-load");
 		}).when(service).afterIdFormatLoaded(any(), any(), any());
 		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatFinal", IdRequest.class, RequestInfo.class);
 		method.setAccessible(true);
@@ -252,7 +252,7 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void getIdFormatFinal_invokesHandlerWhenMdmsFails() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(mdmsService.getIdFormat(any(), any())).thenThrow(new RuntimeException("mdms"));
+		when(mdmsService.getIdFormat(any(), any())).thenThrow(new IllegalStateException("mdms"));
 		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatFinal", IdRequest.class, RequestInfo.class);
 		method.setAccessible(true);
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);

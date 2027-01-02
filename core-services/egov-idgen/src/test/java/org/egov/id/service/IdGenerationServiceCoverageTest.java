@@ -210,7 +210,7 @@ class IdGenerationServiceCoverageTest {
 	@Test
 	void generateIdResponse_mdmsLookupFailureWithoutFormat() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(mdmsService.getIdFormat(any(), any())).thenThrow(new RuntimeException("mdms down"));
+		when(mdmsService.getIdFormat(any(), any())).thenThrow(new IllegalStateException("mdms down"));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);
 		IdGenerationRequest request = new IdGenerationRequest();
 		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());

@@ -145,10 +145,14 @@ public class IdGenerationService {
 		String idFormat = null;
 		try {
 			idFormat = loadIdFormat(idRequest, requestInfo);
-			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
 		} catch (CustomException ex) {
 			throw ex;
-		} catch (RuntimeException ex) {
+		} catch (IllegalStateException ex) {
+			handleIdFormatResolveException(ex, idFormat);
+		}
+		try {
+			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
+		} catch (IllegalStateException ex) {
 			handleIdFormatResolveException(ex, idFormat);
 		}
 		return idFormat;
@@ -174,7 +178,7 @@ public class IdGenerationService {
 	/**
 	 * Handles errors after a partial format result; throws when format is still blank.
 	 */
-	void handleIdFormatResolveException(RuntimeException ex, String resolvedFormat) {
+	void handleIdFormatResolveException(IllegalStateException ex, String resolvedFormat) {
 		if (!StringUtils.hasText(resolvedFormat)) {
 			throw new CustomException("ID_NOT_FOUND",
 					"No Format is available in the MDMS for the given name and tenant");
