@@ -24,6 +24,9 @@
         <java.version>17</java.version>
         <joda-time-version>2.9.6</joda-time-version>
         <cache2k-version>1.2.0.Final</cache2k-version>
+        <!-- Sonar CI uses package -DskipTests; bind Surefire to this flag instead of skipTests. -->
+        <egov.accesscontrol.skipTests>false</egov.accesscontrol.skipTests>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencies>
@@ -197,6 +200,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <skipTests>${egov.accesscontrol.skipTests}</skipTests>
                     <includes>
                         <include>**/*Test.java</include>
                         <include>**/*Tests.java</include>
