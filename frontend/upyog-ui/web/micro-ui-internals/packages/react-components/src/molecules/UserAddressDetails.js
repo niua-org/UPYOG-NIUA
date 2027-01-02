@@ -143,7 +143,7 @@ const normalizeInitialAddress = (data) => ({
  *
  * Fetches active saved addresses via `Digit.UserService.userProfileSearch` (`include: ["ADDRESS"]`)
  * and renders a segmented pill toggle between:
- * - **Saved Addresses** — selectable cards with pagination (`pageSize`, default `6`).
+ * - **Saved Addresses** — selectable cards with pagination (`pageSize`, default `5`).
  * - **Add Address** — inline 2-column form (`houseNo`, `houseName`, `streetName`, `addressLine1`,
  *   `addressLine2`, `city`, `locality`, `ward`, `pincode`, `landmark`).
  *
@@ -189,7 +189,7 @@ const normalizeInitialAddress = (data) => ({
  * @param {string} [props.userUuid] - Target citizen UUID for saved address lookup (defaults to logged-in `user.uuid`).
  * @param {string} [props.tenantId] - Tenant ID override for `userProfileSearch`.
  * @param {Array} [props.cities] - Custom cities list override (defaults to `Digit.Hooks.useTenants()`).
- * @param {number} [props.pageSize=6] - Number of saved address cards shown per Load More batch.
+ * @param {number} [props.pageSize=5] - Number of saved address cards shown per Load More batch.
  * @param {Function} [props.onAddressSelect] - Optional callback fired immediately when a saved card is clicked
  *   with `{ addressId, isExistingAddress: true, ...addressFields, rawAddress }`.
  *
@@ -262,7 +262,7 @@ const normalizeInitialAddress = (data) => ({
  *   disableFields={{ city: false }}
  *   requiredFields={{ landmark: false }}
  *   userUuid={selectedCitizen?.uuid}
- *   pageSize={4}
+ *   pageSize={5}
  *   onAddressSelect={(selected) => console.log("Picked saved address:", selected)}
  *   onSelect={(key, data) => setParams((prev) => ({ ...prev, [key]: data }))}
  * />
@@ -279,7 +279,7 @@ const UserAddressDetails = ({
   userUuid,
   tenantId: tenantIdProp,
   cities: citiesProp,
-  pageSize = 10,
+  pageSize = 5,
   onAddressSelect,
 }) => {
   const { control } = useForm();
@@ -307,7 +307,7 @@ const UserAddressDetails = ({
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [isLoadingAddresses, setIsLoadingAddresses] = useState(false);
   const [activeTab, setActiveTab] = useState(hasNewAddressData ? "new" : "saved");
-  const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     if (!addressData) return;
@@ -535,6 +535,8 @@ const UserAddressDetails = ({
   };
 
   const isNextDisabled = activeTab === "saved" ? !selectedAddressId || isFormDisabled : isFormDisabled;
+  const totalPages = Math.ceil(savedAddresses.length / pageSize);
+  const paginatedAddresses = savedAddresses.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={isNextDisabled}>
@@ -571,7 +573,7 @@ const UserAddressDetails = ({
         ) : (
           <div className="user-address-details-container">
             <div className="user-address-details-grid">
-              {savedAddresses.slice(0, visibleCount).map((addr) => {
+              {paginatedAddresses.map((addr) => {
                 const isSelected = selectedAddressId === addr.id;
                 return (
                   <div
@@ -580,9 +582,6 @@ const UserAddressDetails = ({
                     className={`user-address-details-card${isSelected ? " user-address-details-card--selected" : ""}`}
                   >
                     <div className="user-address-details-card-header">
-                      <span className="user-address-details-card-title">
-                        {[addr.houseNumber, addr.houseName, addr.streetName].filter(Boolean).join(", ")}
-                      </span>
                       <span className={`user-address-details-badge${isSelected ? " user-address-details-badge--active" : ""}`}>
                         {isSelected ? `✓ ${t(fieldLabels.selected)}` : t("COMMON_SELECT")}
                       </span>
@@ -612,12 +611,31 @@ const UserAddressDetails = ({
                 );
               })}
             </div>
-            {savedAddresses.length > visibleCount && (
-              <div className="user-address-details-load-more-wrap">
-                <CustomButton
-                  text={t(fieldLabels.loadMore)}
-                  onClick={() => setVisibleCount((prev) => prev + pageSize)}
-                />
+            {totalPages > 1 && (
+              <div className="user-address-details-pagination">
+                {currentPage > 1 && (
+                  <CustomButton
+                    text={t("CS_COMMON_PREV")}
+                    onClick={() => setCurrentPage((prev) => prev - 1)}
+                  />
+                )}
+                {Array.from({ length: totalPages }, (_, idx) => {
+                  const page = idx + 1;
+                  return (
+                    <CustomButton
+                      key={page}
+                      text={page}
+                      selected={currentPage === page}
+                      onClick={() => setCurrentPage(page)}
+                    />
+                  );
+                })}
+                {currentPage < totalPages && (
+                  <CustomButton
+                    text={t("CS_COMMON_NEXT")}
+                    onClick={() => setCurrentPage((prev) => prev + 1)}
+                  />
+                )}
               </div>
             )}
           </div>

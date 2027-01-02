@@ -13,7 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.adv.config.BookingConfiguration;
 import org.upyog.adv.repository.ServiceRequestRepository;
 import org.upyog.adv.user.model.AddressResponse;
-import org.upyog.adv.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.adv.util.UserUtil;
 
 import java.util.Collections;

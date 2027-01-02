@@ -52,6 +52,9 @@ import jakarta.validation.constraints.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Billing service request contract carrying {@code RequestInfo} and demands to create or update.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -1,5 +1,6 @@
 package org.upyog.cdwm.web.models.user;
 
+import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -17,7 +18,7 @@ import static org.springframework.util.ObjectUtils.isEmpty;
 @AllArgsConstructor
 @Getter
 @Setter
-@ToString
+@ToString(of = {"id", "uuid", "tenantId", "type"})
 @Builder(toBuilder = true)
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -50,7 +51,7 @@ public class User {
     private Boolean active;
     private List<Role> roles;
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
-    private Date dob;
+    private String dob;
     private String locale = "en_IN";
     private UserType type;
     private String identificationMark;
@@ -58,8 +59,8 @@ public class User {
     private String photo;
     private Boolean accountLocked;
     private Long accountLockedDate;
-    private Date lastModifiedDate;
-    private Date createdDate;
+    private String lastModifiedDate;
+    private String createdDate;
     private Long createdBy;
     private Long lastModifiedBy;
     private String alternatemobilenumber;

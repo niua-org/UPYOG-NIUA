@@ -214,6 +214,126 @@ class TestChatBargeInBackend(unittest.TestCase):
         self.assertEqual(resp.get_json(), {"text": "Tell me about"})
         mock_asr.assert_called_once()
 
+    @patch("services.voice_service.text_to_speech", return_value="LONG_AUDIO_B64")
+    def test_tts_endpoint_handles_long_text(self, mock_tts):
+        """Verifies /tts synthesizes responses longer than 2000 chars instead of returning 413."""
+        client = app.test_client()
+        long_text = "UPYOG provides civic services. " * 90  # > 2000 chars
+        resp = client.post("/tts", json={"text": long_text, "lang": "en", "session_id": "s_long", "chunked": False})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.get_json()
+        self.assertEqual(data.get("audio"), "LONG_AUDIO_B64")
+        mock_tts.assert_called_once()
+
+    @patch("services.voice_service.text_to_speech", side_effect=["CHUNK_A", "CHUNK_B"])
+    def test_tts_stream_ndjson_sentences(self, mock_tts):
+        """Verifies /tts with stream=True streams sentence NDJSON packets incrementally."""
+        import json
+        client = app.test_client()
+        resp = client.post(
+            "/tts",
+            json={
+                "text": "First sentence here. Second sentence here.",
+                "lang": "en",
+                "session_id": "s_stream",
+                "stream": True,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("application/x-ndjson", resp.content_type)
+        lines = [json.loads(line) for line in resp.get_data(as_text=True).strip().splitlines() if line.strip()]
+        audio_events = [item for item in lines if item.get("audio_base64")]
+        self.assertEqual(len(audio_events), 2)
+        self.assertEqual(audio_events[0]["sentence_index"], 0)
+        self.assertEqual(audio_events[0]["audio_base64"], "CHUNK_A")
+        self.assertFalse(audio_events[0]["is_last"])
+        self.assertEqual(audio_events[1]["sentence_index"], 1)
+        self.assertEqual(audio_events[1]["audio_base64"], "CHUNK_B")
+        self.assertTrue(audio_events[1]["is_last"])
+        self.assertEqual(lines[-1].get("event"), "done")
+        self.assertEqual(mock_tts.call_count, 2)
+
+    @patch("services.voice_service.text_to_speech", side_effect=lambda txt, lang, gender="female": f"AUDIO({txt[:12]})")
+    def test_tts_stream_ndjson_parallel_order_and_grouping(self, mock_tts):
+        """Verifies packet 0 streams first, tiny fragments coalesce, and chunk order is preserved."""
+        import json
+        client = app.test_client()
+        text = (
+            "Here are the services provided by UPYOG. "
+            "Property Tax. Pay online easily. "
+            "Trade License. Apply and renew anytime. "
+            "Water Charges. Check bills online. "
+            "Building Plan. Submit applications digitally."
+        )
+        resp = client.post(
+            "/tts",
+            json={"text": text, "lang": "en", "session_id": "s_par", "stream": True},
+        )
+        self.assertEqual(resp.status_code, 200)
+        lines = [json.loads(line) for line in resp.get_data(as_text=True).strip().splitlines() if line.strip()]
+        audio_events = [item for item in lines if item.get("audio_base64")]
+        self.assertGreaterEqual(len(audio_events), 2)
+        self.assertEqual([item["sentence_index"] for item in audio_events], list(range(len(audio_events))))
+        self.assertEqual(audio_events[0]["text"], "Here are the services provided by UPYOG.")
+        self.assertTrue(audio_events[-1]["is_last"])
+        self.assertEqual(lines[-1].get("event"), "done")
+
+    def test_tts_endpoint_rejects_oversized_text_and_enforces_rate_limit(self):
+        """Verifies /tts enforces configured max_chars (413) and rate limiting (429)."""
+        import routes.chat_routes as cr
+        cr._ENDPOINT_RATE_LIMITER._buckets.clear()
+        client = app.test_client()
+        with patch.dict(os.environ, {"TTS_MAX_CHARS": "50"}):
+            r_big = client.post("/tts", json={"text": "x" * 60, "lang": "en", "session_id": "s_tts_cap"})
+            self.assertEqual(r_big.status_code, 413)
+            self.assertEqual(r_big.get_json().get("error"), "TEXT_TOO_LONG")
+
+        with patch.dict(os.environ, {"TTS_RATE_LIMIT_PER_MIN": "1"}), \
+             patch("services.voice_service.text_to_speech", return_value="OK_B64"):
+            self.assertEqual(client.post("/tts", json={"text": "hi", "lang": "en", "session_id": "s_tts_rl"}).status_code, 200)
+            r_rl = client.post("/tts", json={"text": "hi", "lang": "en", "session_id": "s_tts_rl"})
+            self.assertEqual(r_rl.status_code, 429)
+            self.assertEqual(r_rl.get_json().get("error"), "RATE_LIMIT_EXCEEDED")
+
+    def test_tts_stream_emits_partial_and_error_on_chunk_failures(self):
+        """Verifies NDJSON stream emits partial event on partial failure and error event when all chunks fail."""
+        import json
+        import routes.chat_routes as cr
+        cr._ENDPOINT_RATE_LIMITER._buckets.clear()
+        client = app.test_client()
+
+        with patch("services.voice_service.text_to_speech", side_effect=["CHUNK_1", None]):
+            r_part = client.post(
+                "/tts",
+                json={
+                    "text": "First long sentence for testing. Second long sentence for testing.",
+                    "lang": "en",
+                    "session_id": "s_part",
+                    "stream": True,
+                },
+            )
+            self.assertEqual(r_part.status_code, 200)
+            events = [json.loads(line) for line in r_part.get_data(as_text=True).strip().splitlines() if line.strip()]
+            self.assertEqual(events[0]["audio_base64"], "CHUNK_1")
+            self.assertEqual(events[-2]["event"], "partial")
+            self.assertEqual(events[-2]["failed_chunks"], 1)
+            self.assertEqual(events[-1]["event"], "done")
+
+        with patch("services.voice_service.text_to_speech", side_effect=[None, None]):
+            r_err = client.post(
+                "/tts",
+                json={
+                    "text": "First long sentence for testing. Second long sentence for testing.",
+                    "lang": "en",
+                    "session_id": "s_allfail",
+                    "stream": True,
+                },
+            )
+            self.assertEqual(r_err.status_code, 200)
+            events = [json.loads(line) for line in r_err.get_data(as_text=True).strip().splitlines() if line.strip()]
+            self.assertEqual(events[-1]["event"], "error")
+            self.assertEqual(events[-1]["error"], "TTS_FAILED")
+
 
 class TestFrontendAudioEngineNode(unittest.TestCase):
     """Tests AudioQueue, BargeInController, and pre-roll helpers in Node.js."""
@@ -342,19 +462,45 @@ global.Audio = FakeAudio;
   ctrl.onConfirmTranscript('stop talking', 0.85);
   assert.strictEqual(hardCancels, 2);
 
-  // Auto-disable after 3 false pauses in 60s
+  // Auto-disable after BARGE_IN_V2.maxFalsePausesPerMinute false pauses in 60s
+  const maxFalse = ctrl.config.maxFalsePausesPerMinute;
   ctrl.monitoring = true;
   ctrl.ttsStartTime = 5000;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < maxFalse; i++) {
     const base = 6000 + i * 2000;
     nowMs = base; ctrl.processVadFrame(0.9, 0.08, nowMs);
     nowMs = base + 260; ctrl.processVadFrame(0.9, 0.08, nowMs);
     nowMs = base + 300; ctrl.processVadFrame(0.1, 0.005, nowMs);
     nowMs = base + 810; ctrl.processVadFrame(0.1, 0.005, nowMs);
   }
-  assert.strictEqual(resumes, 3);
+  assert.strictEqual(resumes, maxFalse);
   assert.strictEqual(ctrl.autoDisabled, true);
   assert.strictEqual(autoDisabledCount, 1);
+
+  // 1b. AudioQueue streaming mode: plays chunk 0, waits for delayed chunk 1, completes only after endStream()
+  let streamCompleted = false;
+  const sq = new AudioQueue({
+    onQueueComplete: () => { streamCompleted = true; }
+  });
+  sq.beginStream();
+  sq.pushChunk({ sentence_index: 0, text: 'Stream 1.', audio_base64: Buffer.from('s1').toString('base64'), is_last: false });
+  const sqPlayPromise = sq.play();
+  await new Promise(r => setTimeout(r, 10));
+  const firstStreamAudio = FakeAudio.instances[FakeAudio.instances.length - 1];
+  firstStreamAudio.ended = true;
+  firstStreamAudio.onended();
+  await new Promise(r => setTimeout(r, 15));
+  // Chunk 1 has not arrived yet and endStream() not called -> queue must stay open
+  assert.strictEqual(streamCompleted, false);
+
+  sq.pushChunk({ sentence_index: 1, text: 'Stream 2.', audio_base64: Buffer.from('s2').toString('base64'), is_last: true });
+  sq.endStream();
+  await new Promise(r => setTimeout(r, 10));
+  const secondStreamAudio = FakeAudio.instances[FakeAudio.instances.length - 1];
+  secondStreamAudio.ended = true;
+  secondStreamAudio.onended();
+  await sqPlayPromise;
+  assert.strictEqual(streamCompleted, true);
 
   // 3. Pre-roll WAV encoding & overlap-deduplicating transcript merge
   const wavB64 = encodeFloat32ToWavBase64(new Float32Array(1600), 16000);

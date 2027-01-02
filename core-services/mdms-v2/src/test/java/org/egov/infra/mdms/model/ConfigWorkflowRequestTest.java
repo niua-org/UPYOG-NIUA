@@ -31,4 +31,13 @@ class ConfigWorkflowRequestTest {
                 ConfigWorkflowRequest.class))
                 .isInstanceOf(UnrecognizedPropertyException.class);
     }
+
+    @Test
+    void themeIdIsAcceptedAsAnAliasForId() throws Exception {
+        ConfigWorkflowRequest request = objectMapper.readValue(
+                "{\"config\":{\"themeId\":\"theme-1\",\"status\":\"PENDING\"}}", ConfigWorkflowRequest.class);
+
+        assertThat(request.getConfig().getId()).isEqualTo("theme-1");
+        assertThat(request.getConfig().getStatus()).isEqualTo("PENDING");
+    }
 }

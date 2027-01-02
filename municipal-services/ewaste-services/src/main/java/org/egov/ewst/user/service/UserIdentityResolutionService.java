@@ -14,7 +14,7 @@ import org.egov.ewst.repository.ServiceRequestRepository;
 import org.egov.ewst.user.model.AddressRequest;
 import org.egov.ewst.user.model.AddressResponse;
 import org.egov.ewst.user.model.AddressSearchRequest;
-import org.egov.ewst.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.util.EwasteConstants;
 import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
@@ -265,8 +265,8 @@ public class UserIdentityResolutionService {
         if (StringUtils.isBlank(addressInput.getTenantId())) {
             addressInput.setTenantId(tenantId);
         }
-        if (StringUtils.isBlank(addressInput.getType())) {
-            addressInput.setType(EwasteConstants.ADDRESS_TYPE_OTHER);
+        if (StringUtils.isBlank(addressInput.getAddressType())) {
+            addressInput.setType(digit.models.coremodels.user.enums.AddressType.fromValue(EwasteConstants.ADDRESS_TYPE_OTHER));
         }
         if (StringUtils.isBlank(addressInput.getAddressType())) {
             addressInput.setAddressType(EwasteConstants.ADDRESS_TYPE_OTHER);
@@ -424,7 +424,7 @@ public class UserIdentityResolutionService {
             AddressResponse response = raw == null ? null : objectMapper.convertValue(raw, AddressResponse.class);
             return response != null && response.getAddress() != null ? response.getAddress() : Collections.emptyList();
         } catch (Exception ex) {
-            log.warn("Address search failed for addressId={}: {}", id, ex.getMessage());
+            log.warn("AddressV2 search failed for addressId={}: {}", id, ex.getMessage());
             return Collections.emptyList();
         }
     }

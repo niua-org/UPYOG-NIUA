@@ -48,9 +48,6 @@ export const PTRService = {
     params: { tenantId, ...filters },
   }),
 
- 
- 
-
   fetchPaymentDetails: ({ tenantId, consumerCodes ,auth=true}) =>
     Request({
       url: Urls.ptr.fetch_payment_details,
@@ -59,8 +56,17 @@ export const PTRService = {
       auth: auth === false ? auth : true,
       userService: auth === false ? auth : true,
       params: { tenantId, consumerCode: consumerCodes, businessService: "pet-services" },
-    }),
+  }),
     
+  detailSearch: ({ tenantId, filters, auth }) =>
+    Request({
+      url: Urls.ptr.detailSearch,
+      useCache: false,
+      method: "POST",
+      auth: auth === false ? auth : true,
+      userService: auth === false ? auth : true,
+      params: { tenantId, ...filters },
+  }),
 };
 
 

@@ -1,6 +1,7 @@
 // generated-by: generate_per_class_unit_tests.py
 package org.upyog.rs.web.models.user;
 
+import digit.models.coremodels.user.AddressV2;
     import org.junit.jupiter.api.Test;
 
     import static org.assertj.core.api.Assertions.assertThat;

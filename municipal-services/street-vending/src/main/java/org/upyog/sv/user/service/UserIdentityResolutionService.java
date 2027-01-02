@@ -19,7 +19,7 @@ import org.upyog.sv.repository.ServiceRequestRepository;
 import org.upyog.sv.user.model.AddressRequest;
 import org.upyog.sv.user.model.AddressResponse;
 import org.upyog.sv.user.model.AddressSearchRequest;
-import org.upyog.sv.user.model.AddressV2;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.sv.util.UserUtil;
 
 import java.util.ArrayList;
@@ -301,7 +301,7 @@ public class UserIdentityResolutionService {
             if (response != null && !CollectionUtils.isEmpty(response.getAddress())) {
                 for (AddressV2 existing : response.getAddress()) {
                     if (existing.getId() != null
-                            && matchesNormalized(existing.getType(), target.getType())
+                            && matchesNormalized(existing.getAddressType(), target.getAddressType())
                             && matchesNormalized(existing.getPinCode(), target.getPinCode())
                             && matchesNormalized(existing.getHouseNumber(), target.getHouseNumber())
                             && matchesNormalized(existing.getAddress(), target.getAddress())

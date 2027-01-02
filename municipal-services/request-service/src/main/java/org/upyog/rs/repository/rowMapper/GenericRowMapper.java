@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.jdbc.core.ResultSetExtractor;
-import org.upyog.rs.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.AuditDetails;
 import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingDetail;
@@ -97,7 +97,7 @@ public class GenericRowMapper<T> implements ResultSetExtractor<List<T>> {
                         bookingDetail.getApplicantDetail().setAuditDetails(auditDetails);
                     }
 
-                    Address address = extractAddressDetails(rs);
+                    AddressV2 address = extractAddressDetails(rs);
                     if (address != null) {
                         bookingDetail.setAddress(address);
                     }
@@ -120,7 +120,7 @@ public class GenericRowMapper<T> implements ResultSetExtractor<List<T>> {
                         bookingDetail.getApplicantDetail().setAuditDetails(auditDetails);
                     }
 
-                    Address address = extractAddressDetails(rs);
+                    AddressV2 address = extractAddressDetails(rs);
                     if (address != null) {
                         bookingDetail.setAddress(address);
                     }
@@ -210,22 +210,21 @@ public class GenericRowMapper<T> implements ResultSetExtractor<List<T>> {
      * Returns null if no address details are available.
      *
      * @param rs ResultSet containing address details
-     * @return Address object or null if not available
+     * @return AddressV2 object or null if not available
      */
-    private Address extractAddressDetails(ResultSet rs) throws SQLException {
+    private AddressV2 extractAddressDetails(ResultSet rs) throws SQLException {
         try {
-            Address address = new Address();
-            address.setApplicantId(rs.getString("applicant_id"));
-            address.setHouseNo(rs.getString("house_no"));
-            address.setAddressLine1(rs.getString("address_line_1"));
-            address.setAddressLine2(rs.getString("address_line_2"));
+            AddressV2 address = new AddressV2();
+            address.setHouseNumber(rs.getString("house_no"));
+            address.setAddress(rs.getString("address_line_1"));
+            address.setAddress2(rs.getString("address_line_2"));
             address.setStreetName(rs.getString("street_name"));
             address.setLandmark(rs.getString("landmark"));
             address.setCity(rs.getString("city"));
-            address.setCityCode(rs.getString("city_code"));
+            address.setCity(rs.getString("city_code"));
             address.setLocality(rs.getString("locality"));
-            address.setLocalityCode(rs.getString("locality_code"));
-            address.setPincode(rs.getString("pincode"));
+            address.setLocality(rs.getString("locality_code"));
+            address.setPinCode(rs.getString("pincode"));
             return address;
         } catch (SQLException e) {
             // Column not found, return null
