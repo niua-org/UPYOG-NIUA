@@ -71,12 +71,10 @@ class IdGenerationServiceBranchesTest {
 	}
 
 	@Test
-	void requireSafeSequenceName_rejectsBlankName() {
-		assertThrows(CustomException.class, () -> {
-			Method method = IdGenerationService.class.getDeclaredMethod("requireSafeSequenceName", String.class);
-			method.setAccessible(true);
-			ReflectiveTestInvoke.invoke(method, null, "  ");
-		});
+	void requireSafeSequenceName_rejectsBlankName() throws NoSuchMethodException {
+		Method method = IdGenerationService.class.getDeclaredMethod("requireSafeSequenceName", String.class);
+		method.setAccessible(true);
+		assertThrows(CustomException.class, () -> ReflectiveTestInvoke.invoke(method, null, "  "));
 	}
 
 	@Test

@@ -51,7 +51,7 @@ public class IdGenerationService {
 	private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\[(.*?)]");
 	private static final Pattern RANDOM_LENGTH_PATTERN = Pattern.compile("\\{(.*?)}");
 	/** Valid PostgreSQL identifier for sequence names coming from MDMS/DB format templates. */
-	private static final Pattern SAFE_SEQUENCE_NAME = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
+	private static final Pattern SAFE_SEQUENCE_NAME = Pattern.compile("^[a-zA-Z_]\\w*$");
 	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
 	private final PropertiesManager propertiesManager;

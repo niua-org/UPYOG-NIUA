@@ -132,7 +132,7 @@ class IdGenerationServiceGapCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_financialYearJanuaryBranch() throws Exception {
+	void generateIdResponse_financialYearJanuaryBranch() {
 		Clock januaryClock = Clock.fixed(Instant.parse("2025-01-15T00:00:00Z"), ZoneId.of("Asia/Kolkata"));
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true,
 				false, januaryClock);
@@ -142,7 +142,7 @@ class IdGenerationServiceGapCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_financialYearJuneBranch() throws Exception {
+	void generateIdResponse_financialYearJuneBranch() {
 		Clock juneClock = Clock.fixed(Instant.parse("2025-06-15T00:00:00Z"), ZoneId.of("Asia/Kolkata"));
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true,
 				false, juneClock);
@@ -152,7 +152,7 @@ class IdGenerationServiceGapCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_shortPlaceholderUsesRandomText() throws Exception {
+	void generateIdResponse_shortPlaceholderUsesRandomText() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		IdGenerationResponse response = service
 				.generateIdResponse(requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "X-[a]", 1)));
@@ -198,7 +198,7 @@ class IdGenerationServiceGapCoverageTest {
 	}
 
 	@Test
-	void getIdFormatFinal_returnsFormatWhenResolveFailsAfterPartialResult() throws Exception {
+	void getIdFormatFinal_returnsFormatWhenResolveFailsAfterPartialResult() throws NoSuchMethodException {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(mdmsService.getIdFormat(any(), any())).thenAnswer(invocation -> {
 			throw new IllegalStateException("after format");
@@ -206,9 +206,9 @@ class IdGenerationServiceGapCoverageTest {
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);
 		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatFinal", IdRequest.class, RequestInfo.class);
 		method.setAccessible(true);
+		RequestInfo requestInfo = IdGenerationServiceTestSupport.sampleRequestInfo();
 		assertThrows(CustomException.class,
-				() -> ReflectiveTestInvoke.invoke(method, service, idRequest,
-						IdGenerationServiceTestSupport.sampleRequestInfo()));
+				() -> ReflectiveTestInvoke.invoke(method, service, idRequest, requestInfo));
 	}
 
 	@Test
@@ -224,7 +224,7 @@ class IdGenerationServiceGapCoverageTest {
 	}
 
 	@Test
-	void publicConstructorDelegatesToClockDefault() throws Exception {
+	void publicConstructorDelegatesToClockDefault() {
 		PropertiesManager propertiesManager = org.mockito.Mockito.mock(PropertiesManager.class);
 		org.mockito.Mockito.lenient().when(propertiesManager.getTimeZone()).thenReturn("IST");
 		IdGenerationService service = new IdGenerationService(propertiesManager, new org.egov.id.model.ResponseInfoFactory(),
@@ -335,7 +335,7 @@ class IdGenerationServiceGapCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_reusesCityNameAcrossMultipleCityPlaceholders() throws Exception {
+	void generateIdResponse_reusesCityNameAcrossMultipleCityPlaceholders() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(mdmsService.getCity(any(), any())).thenReturn("Chandigarh");
 		IdGenerationResponse response = service.generateIdResponse(requestWith(
