@@ -1,10 +1,9 @@
-import { ArrowLeft, Button, Card, Header, ExternalLinkIcon, GenericFileIcon, Loader } from "@nudmcdgnpm/digit-ui-react-components";
+import { ArrowLeft, ExternalLinkIcon, GenericFileIcon, Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import ViewTimeline from "../../components/ViewTimeline";
 import { hasReviewValue, ReviewFacts } from "../../components/ReviewFacts";
-import SVDetailsDownload from "../../components/SVDetailsDownload";
 import getSVAcknowledgementData from "../../utils/getSVAcknowledgementData";
 
 
@@ -138,40 +137,48 @@ const SvApplicationDetails = () => {
 
   return (
     <div className="sv-citizen-surface sv-citizen-details sv-review">
-      <Button
-        className="sv-application-back"
-        onButtonClick={() => navigate(-1)}
-        label={t("CS_COMMON_BACK")}
-        icon={<span aria-hidden="true"><ArrowLeft /></span>}
-      />
-      <div className="sv-citizen-details-header">
-        <div role="heading" aria-level={1}><Header>{t("SV_APPLICATION_DETAILS")}</Header></div>
+      <button type="button" className="sv-application-back" onClick={() => navigate(-1)}>
+        <span aria-hidden="true"><ArrowLeft /></span>
+        {t("CS_COMMON_BACK")}
+      </button>
+      <header className="sv-citizen-details-header">
+        <h1>{t("SV_APPLICATION_DETAILS")}</h1>
         {application && (
-          <SVDetailsDownload options={downloadOptions} label={t("CS_COMMON_DOWNLOAD")} />
+          <details className="sv-details-download">
+            <summary>{t("CS_COMMON_DOWNLOAD")}</summary>
+            <ul>
+              {downloadOptions.map(({ label, onClick }) => (
+                <li key={label}><button type="button" onClick={(event) => {
+                  event.currentTarget.closest("details").open = false;
+                  onClick();
+                }}>{label}</button></li>
+              ))}
+            </ul>
+          </details>
         )}
-      </div>
+      </header>
       {isLoading ? <Loader /> : !application ? (
         <p className="sv-citizen-application-notice" role={error ? "alert" : undefined}>
           {t(error ? "CS_SOMETHING_WENT_WRONG" : "SV_NO_APPLICATION_FOUND")}
         </p>
       ) : (
         <>
-          <Card className="sv-review-card sv-review-body">
+          <div className="sv-review-card sv-review-body">
             <ReviewFacts t={t} fields={[
               ["SV_APPLICATION_NUMBER", application.applicationNo],
               ["SV_APPLICATION_STATUS", application.applicationStatus && t(application.applicationStatus)],
               ["SV_VALIDITY_DATE", application.validityDate || application.validTo],
               ["SV_CERTIFICATE_NUMBER", application.certificateNo],
             ]} />
-          </Card>
+          </div>
           {sections.filter(([, fields]) => fields.some(([, value]) => hasReviewValue(value))).map(([title, fields]) => (
-            <Card className="sv-review-card" key={title}>
+            <section className="sv-review-card" key={title}>
               <header><h2>{t(title)}</h2></header>
               <div className="sv-review-body"><ReviewFacts fields={fields} t={t} /></div>
-            </Card>
+            </section>
           ))}
           {schemes.length > 0 && (
-            <Card className="sv-review-card">
+            <section className="sv-review-card">
               <header><h2>{t("SV_ADDITIONAL_DETAILS")}</h2></header>
               <div className="sv-review-body sv-details-schemes">
                 {schemes.map((item, index) => <ReviewFacts key={index} t={t} fields={[
@@ -179,10 +186,10 @@ const SvApplicationDetails = () => {
                   ["SV_ENROLLMENT_APPLICATION_NUMBER", item.enrollmentId],
                 ]} />)}
               </div>
-            </Card>
+            </section>
           )}
           {getApplicationDocs.length > 0 && (
-            <Card role="region" className="sv-review-card" aria-labelledby="sv-application-documents">
+            <section className="sv-review-card" aria-labelledby="sv-application-documents">
               <header><h2 id="sv-application-documents">{t("SV_DOCUMENT_DETAILS_LABEL")}</h2></header>
               <div className="sv-review-body">
                 <ul className="sv-details-documents">
@@ -209,14 +216,14 @@ const SvApplicationDetails = () => {
                   })}
                 </ul>
               </div>
-            </Card>
+            </section>
           )}
-          <Card role="region" className="sv-review-card" aria-labelledby="sv-application-timeline">
+          <section className="sv-review-card" aria-labelledby="sv-application-timeline">
             <header><h2 id="sv-application-timeline">{t("CS_APPLICATION_DETAILS_APPLICATION_TIMELINE")}</h2></header>
             <div className="sv-review-body">
               <ViewTimeline application={workflowApplication} id={application.applicationNo} userType="citizen" hideHeading />
             </div>
-          </Card>
+          </section>
         </>
       )}
     </div>

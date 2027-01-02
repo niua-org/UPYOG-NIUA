@@ -50,13 +50,13 @@ class PetApplicationRowMapperTest {
 		List<PetRegistrationApplication> applications = subject.extractData(rs);
 
 		assertThat(applications).hasSize(2);
-		assertThat(applications.get(0).getAddress().getUuid()).isEqualTo("p-1");
+		assertThat(applications.get(0).getAddress().getRegistrationId()).isEqualTo("p-1");
 		assertThat(applications.get(0).getAddress().getLatitude()).isEqualTo(31.6);
 		assertThat(applications.get(0).getAddress().getLongitude()).isEqualTo(74.8);
-		assertThat(applications.get(1).getAddress().getUuid()).isEqualTo("p-2");
+		assertThat(applications.get(1).getAddress().getRegistrationId()).isEqualTo("p-2");
 		assertThat(applications.get(1).getAddress().getLatitude()).isNull();
 		assertThat(applications.get(1).getAddress().getLongitude()).isNull();
-		assertThat(applications.get(1).getAddress().getAddress()).isNull();
+		assertThat(applications.get(1).getAddress().getDetail()).isNull();
 	}
 
 	@Test

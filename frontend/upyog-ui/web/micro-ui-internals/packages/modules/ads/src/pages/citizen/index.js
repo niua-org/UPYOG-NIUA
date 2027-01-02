@@ -1,40 +1,28 @@
 import { AppContainer, BackButton, PrivateRoute } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
-import { Outlet, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { shouldHideBackButton } from "../../utils";
-
+import { useTranslation } from "react-i18next";
 const hideBackButtonConfig = [];
-
-/**
- * Shared citizen layout shell for non-wizard ADS routes (My Bookings and Application Details).
- *
- * @returns {React.ReactElement} Citizen layout wrapper.
- */
-function CitizenADSLayout() {
-  return (
-    <span className="ads-citizen ads-index-fullwidth">
-      <AppContainer>
-        {!shouldHideBackButton(hideBackButtonConfig) && <BackButton>Back</BackButton>}
-        <Outlet />
-      </AppContainer>
-    </span>
-  );
-}
-
 const App = () => {
+  // const { path, url, ...match } = Digit.Hooks.useModuleBasePath();
+  const { t } = useTranslation();
   const ADSCreate = Digit?.ComponentRegistryService?.getComponent("ADSCreate");
+  //  to show back button on top left of the page in order to go back to previous page
   const ADSMyApplications = Digit?.ComponentRegistryService?.getComponent("ADSMyApplications");
   const ADSApplicationDetails = Digit?.ComponentRegistryService?.getComponent("ADSApplicationDetails");
-
+  //this has been added in order show my bookings page
   return (
-    <Routes>
-      {/* The booking wizard supplies its own shared Back button and responsive layout. */}
-      <Route path="bookad/*" element={<PrivateRoute><ADSCreate /></PrivateRoute>} />
-      <Route element={<CitizenADSLayout />}>
-        <Route path="myBookings/*" element={<PrivateRoute><ADSMyApplications /></PrivateRoute>} />
-        <Route path="application/:acknowledgementIds/:tenantId" element={<PrivateRoute><ADSApplicationDetails /></PrivateRoute>} />
-      </Route>
-    </Routes>
+    <span className={`${"ads-citizen"} ads-index-fullwidth`}>
+      <AppContainer>
+        {!shouldHideBackButton(hideBackButtonConfig) ? <BackButton>Back</BackButton> : ""}
+        <Routes>
+          <Route path="bookad/*" element={<PrivateRoute><ADSCreate /></PrivateRoute>} />
+          <Route path="myBookings/*" element={<PrivateRoute><ADSMyApplications /></PrivateRoute>} />
+          <Route path="application/:acknowledgementIds/:tenantId" element={<PrivateRoute><ADSApplicationDetails /></PrivateRoute>} />
+        </Routes>
+      </AppContainer>
+    </span>
   );
 };
 export default App;

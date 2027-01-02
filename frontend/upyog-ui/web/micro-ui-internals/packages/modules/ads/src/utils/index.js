@@ -37,12 +37,34 @@ export const pdfDownloadLink = (documents = {}, fileStoreId = "", format = "") =
 };
 
 /**
- * Payload helper utilities for the advertisement booking application.
- *
- * `setApplicantDetails(data)`: Formats and sets applicant information.
- * `setDocumentDetails(data)`: Retains document details.
- * `ADSDataConvert(data)`: Combines all details into a structured bookingApplication object for submission.
+ * Payload create api data for the advertisement booking application.
+ * 
+ * setAddressDetails(data)`: Formats and sets address details.
+ * setApplicantDetails(data)`: Formats and sets applicant information.
+ * setDocumentDetails(data)`: Retains document details.
+ * ADSDataConvert(data)`: Combines all details into a structured bookingApplication object for submission.
  */
+
+export const setaddressDetails = (data) => {
+  let { address } = data;
+
+  let addressdetails = {
+    pincode: address?.pincode,
+    cityCode:address?.city?.city?.code,
+    localityCode: address?.locality?.code,
+    ward: address?.ward,
+    streetName: address?.streetName,
+    addressLine1:address?.addressline1,
+    addressLine2:address?.addressline2,
+    houseNo: address?.houseNo,
+    houseName: address?.houseName,
+    landmark: address?.landmark,
+  };
+
+  data.address = addressdetails;
+  return data;
+
+};
 export const setCartDetails = (data) => {
   let { adslist } = data;
 
@@ -92,14 +114,7 @@ export const setApplicantDetails = (data) => {
   };
 
 
-/**
- * Converts wizard session state into the `bookingApplication` payload expected by `advertisement-service` (`AddressV2`).
- *
- * @param {Object} data Booking wizard session data.
- * @param {Object} [options] Conversion options.
- * @param {boolean} [options.includeApplicantDetail=false] Whether to include `applicantDetail` when profile email changed without consent.
- * @returns {{ bookingApplication: Object }} Formatted create-booking request payload.
- */
+// ADSDataConvert(data)`: Combines all details into a structured bookingApplication object for submission.
 export const ADSDataConvert = (data, { includeApplicantDetail = false } = {}) => {
   data = { ...data };
   const addressId = data?.address?.addressId || null;
@@ -108,18 +123,18 @@ export const ADSDataConvert = (data, { includeApplicantDetail = false } = {}) =>
 
   data = setDocumentDetails(data);
   data = setApplicantDetails(data);
+  data=setaddressDetails(data);
   data=setCartDetails(data);
   const { applicantAlternateMobileNo, ...applicantDetail } = data?.applicant?.Applicant || {};
-  const draftId = data?.applicant?.draftId || data?.adslist?.existingDataSet?.draftId;
-  const formdata={
+const formdata={
   bookingApplication: {
     tenantId: data.tenantId,
-    draftId,
+    draftId:data.applicant.draftId,
     userUuid,
     addressId,
     alternateMobileNo,
     ...(includeApplicantDetail ? { applicantDetail } : {}),
-    ...(addressId ? {} : { address: Digit.Utils.getAddressPayload(data?.address) }),
+    ...(addressId ? {} : { address: data.address }),
     ...data.documents,
     bookingStatus:"BOOKING_CREATED",
     cartDetails:data.adslist.cartDetails,

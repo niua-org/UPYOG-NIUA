@@ -81,7 +81,6 @@ const ApplicationDetails = () => {
     {
       tenantId,
       filters: { applicationNumber: applicationNumber, audit: true },
-      isDetailSearch: true
     },
   );
 

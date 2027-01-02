@@ -1,7 +1,3 @@
-/**
- * @fileoverview Displays available WT service types and routes the selected request.
- * @module wt/pageComponents/ServiceTypes
- */
 import React, { useEffect, useState, useCallback } from "react";
 import { FormStep, CardLabel, Dropdown , Modal} from "@nudmcdgnpm/digit-ui-react-components";
 
@@ -25,10 +21,6 @@ import { FormStep, CardLabel, Dropdown , Modal} from "@nudmcdgnpm/digit-ui-react
     return <h1 className="heading-m">{props.t("SERVICE_TYPE")}</h1>;
 };
 
-/**
- * Displays available WT service types and routes the selected request.
- * @returns {JSX.Element} The rendered WT module UI.
- */
 const ServiceTypes = ({ t, config, onSelect, userType, formData }) => {
 const tenantId=Digit.ULBService.getStateId();
 //Fetching service type data from MDMS

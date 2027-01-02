@@ -1,29 +1,18 @@
 // assets/audio-barge-in.js — AudioQueue, BargeInController, Silero/Worklet VAD, and Pre-Roll Helpers
 
-const _biDeps = (typeof VOICE_CONFIG === 'undefined' && typeof require === 'function')
-  ? require('./constants.js')
-  : null;
-const _biVoiceCfg = () => (typeof VOICE_CONFIG !== 'undefined') ? VOICE_CONFIG : _biDeps.VOICE_CONFIG;
-const _biBargeInV2 = () => (typeof BARGE_IN_V2 !== 'undefined') ? BARGE_IN_V2 : _biDeps.BARGE_IN_V2;
-const _biBargeConst = () => (typeof BARGE_IN_CONSTANTS !== 'undefined') ? BARGE_IN_CONSTANTS : _biDeps.BARGE_IN_CONSTANTS;
-const _biAudioConst = () => (typeof AUDIO_CONSTANTS !== 'undefined') ? AUDIO_CONSTANTS : _biDeps.AUDIO_CONSTANTS;
-const _biEndpoints = () => (typeof API_ENDPOINTS !== 'undefined') ? API_ENDPOINTS : _biDeps.API_ENDPOINTS;
-const _biAssetPaths = () => (typeof ASSET_PATHS !== 'undefined') ? ASSET_PATHS : _biDeps.ASSET_PATHS;
-const _biStorageKeys = () => (typeof STORAGE_KEYS !== 'undefined') ? STORAGE_KEYS : _biDeps.STORAGE_KEYS;
-
 // ============== INLINE AUDIOWORKLET SOURCE (avoids Zuul 401 on extra fetches) ==============
 const VAD_WORKLET_CODE = `
 /**
  * AudioWorkletProcessor running on the Web Audio rendering thread: downsamples mic input
- * to targetSampleRate, frames it into frameSize chunks, computes RMS, and posts {frame, rms}.
+ * to 16 kHz, frames it into 512-sample chunks, computes RMS, and posts {frame, rms}.
  */
 class UpyogVadProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     const opts = (options && options.processorOptions) || {};
-    this.targetRate = opts.targetSampleRate || ${_biVoiceCfg().audio.sampleRate};
-    this.frameSize = opts.frameSize || ${_biVoiceCfg().audio.frameSize};
-    this.sourceRate = sampleRate || ${_biVoiceCfg().audio.sampleRate};
+    this.targetRate = opts.targetSampleRate || 16000;
+    this.frameSize = opts.frameSize || 512;
+    this.sourceRate = sampleRate || 16000;
     this.ratio = this.sourceRate / this.targetRate;
     this._accum = [];
     this._phase = 0;
@@ -34,7 +23,7 @@ class UpyogVadProcessor extends AudioWorkletProcessor {
     const input = inputs && inputs[0];
     if (!input || !input[0] || input[0].length === 0) return true;
     const channel = input[0];
-    if (Math.abs(this.ratio - 1) < ${_biBargeConst().workletRatioEpsilon}) {
+    if (Math.abs(this.ratio - 1) < 0.01) {
       for (let i = 0; i < channel.length; i++) {
         this._outBuffer[this._outIdx++] = channel[i];
         if (this._outIdx >= this.frameSize) this._emitFrame();
@@ -71,7 +60,7 @@ class UpyogVadProcessor extends AudioWorkletProcessor {
     this._outIdx = 0;
   }
 }
-registerProcessor('${_biAudioConst().vadProcessorName}', UpyogVadProcessor);
+registerProcessor('upyog-vad-processor', UpyogVadProcessor);
 `;
 
 
@@ -81,17 +70,17 @@ registerProcessor('${_biAudioConst().vadProcessorName}', UpyogVadProcessor);
  * @returns {boolean} True if BARGE_IN_V2 is defined and enabled; otherwise false.
  */
 function isBargeInV2Enabled() {
-  return Boolean(_biBargeInV2().enabled);
+  return Boolean(typeof BARGE_IN_V2 !== 'undefined' && BARGE_IN_V2.enabled);
 }
 
 /**
  * Checks whether verbose UI/barge-in debug logging & badges are enabled.
  *
- * @returns {boolean} True when localStorage debug flag is '1'.
+ * @returns {boolean} True when localStorage.getItem('upyog_debug') === '1'.
  */
 function isUpyogDebugEnabled() {
   try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(_biStorageKeys().debugFlag) === '1';
+    return typeof localStorage !== 'undefined' && localStorage.getItem('upyog_debug') === '1';
   } catch (_) {
     return false;
   }
@@ -178,7 +167,7 @@ function updateBargeDebugBadge(patch = {}) {
 function getSessionIdSafe() {
   if (typeof ensureSessionId === 'function') return ensureSessionId();
   if (typeof conversationSessionId !== 'undefined' && conversationSessionId) return conversationSessionId;
-  return _biAudioConst().defaultSessionId;
+  return 'default';
 }
 
 /**
@@ -190,7 +179,7 @@ function getSessionIdSafe() {
 function sendStopToBackend() {
   const sid = getSessionIdSafe();
   const base = (typeof API_URL !== 'undefined') ? API_URL : '';
-  return fetch(`${base}${_biEndpoints().stop}`, {
+  return fetch(`${base}/stop`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ session_id: sid })
@@ -204,8 +193,7 @@ function sendStopToBackend() {
  * @returns {string} Object URL suitable for HTMLAudioElement.src.
  */
 function base64ToAudioBlobUrl(base64) {
-  const ac = _biAudioConst();
-  const mimeType = base64.startsWith(ac.wavHeaderPrefix) ? ac.wavMimeType : ac.mp3MimeType;
+  const mimeType = base64.startsWith('UklGR') ? 'audio/wav' : 'audio/mp3';
   const byteCharacters = atob(base64);
   const byteNumbers = new Array(byteCharacters.length);
   for (let i = 0; i < byteCharacters.length; i++) {
@@ -238,8 +226,6 @@ class AudioQueue {
     this._stopped = false;
     this._playToken = 0;
     this._resolveWait = null;
-    this._streamOpen = false;
-    this._waitingForChunkResolve = null;
     this.callbacks = callbacks || {};
   }
 
@@ -305,110 +291,6 @@ class AudioQueue {
   }
 
   /**
-   * Opens the queue in streaming mode so playback begins on the first pushed chunk
-   * and waits for subsequent sentence chunks until endStream() is called.
-   *
-   * @returns {void}
-   */
-  beginStream() {
-    this._streamOpen = true;
-    this._stopped = false;
-    this._paused = false;
-  }
-
-  /**
-   * Pushes a single synthesized sentence chunk into the queue and wakes up playback
-   * if it was waiting for the next streamed packet.
-   *
-   * @param {{sentence_index?: number, text?: string, audio_base64: string, is_last?: boolean}} chunk - Sentence chunk from /tts stream.
-   * @returns {void}
-   */
-  pushChunk(chunk) {
-    if (this._stopped || !chunk || !chunk.audio_base64) return;
-    this.items.push({
-      sentence_index: typeof chunk.sentence_index === 'number' ? chunk.sentence_index : this.items.length,
-      text: chunk.text || '',
-      audio_base64: chunk.audio_base64,
-      is_last: Boolean(chunk.is_last)
-    });
-    if (this._playing) {
-      this._preloadAhead(this.currentSentenceIndex, _biBargeConst().preloadAheadCount);
-    }
-    this._resolveWaitingForChunk('chunk');
-  }
-
-  /**
-   * Pre-decodes base64 Blob URLs and warms HTMLAudioElement buffers for up to `count`
-   * upcoming sentences so transitions between sentences have minimal gap.
-   *
-   * @param {number} startIdx - Index currently playing or about to play.
-   * @param {number} [count] - Number of lookahead items to preload.
-   * @returns {void}
-   */
-  _preloadAhead(startIdx, count = _biBargeConst().preloadAheadCount) {
-    const end = Math.min(this.items.length, startIdx + count + 1);
-    const AudioCtor = (typeof window !== 'undefined' && window.Audio)
-      ? window.Audio
-      : (typeof Audio !== 'undefined' ? Audio : null);
-    for (let i = startIdx; i < end; i++) {
-      const item = this.items[i];
-      if (!item || item._preloadedAudio) continue;
-      try {
-        if (!item._preloadedUrl) {
-          item._preloadedUrl = this._createBlobUrl(item.audio_base64);
-        }
-        if (AudioCtor) {
-          const a = new AudioCtor(item._preloadedUrl);
-          a.preload = 'auto';
-          if (typeof a.load === 'function') {
-            try { a.load(); } catch (_) { }
-          }
-          item._preloadedAudio = a;
-        }
-      } catch (_) { }
-    }
-  }
-
-  /**
-   * Marks the streaming TTS response as complete and wakes playback if waiting.
-   *
-   * @returns {void}
-   */
-  endStream() {
-    this._streamOpen = false;
-    this._resolveWaitingForChunk('ended');
-  }
-
-  /**
-   * Suspends _playIndex until either a new chunk arrives or endStream()/clear()/pause() fires.
-   *
-   * @returns {Promise<string>} Wakeup reason.
-   */
-  _waitForNextChunkOrEnd() {
-    if (!this._streamOpen || this._stopped || this._paused) {
-      return Promise.resolve('closed');
-    }
-    this._resolveWaitingForChunk('superseded');
-    return new Promise((resolve) => {
-      this._waitingForChunkResolve = resolve;
-    });
-  }
-
-  /**
-   * Resolves any pending _waitForNextChunkOrEnd promise with the given reason.
-   *
-   * @param {string} [reason='updated'] - Wakeup reason.
-   * @returns {void}
-   */
-  _resolveWaitingForChunk(reason = 'updated') {
-    if (this._waitingForChunkResolve) {
-      const fn = this._waitingForChunkResolve;
-      this._waitingForChunkResolve = null;
-      fn(reason);
-    }
-  }
-
-  /**
    * Starts sequential sentence playback from currentSentenceIndex.
    *
    * @returns {Promise<void>} Resolves when the queue finishes, pauses, or is cleared.
@@ -416,7 +298,7 @@ class AudioQueue {
   async play() {
     if (this._stopped) this._stopped = false;
     this._paused = false;
-    if (this.currentSentenceIndex >= this.items.length && !this._streamOpen) {
+    if (this.currentSentenceIndex >= this.items.length) {
       this._playing = false;
       if (typeof this.callbacks.onQueueComplete === 'function') {
         this.callbacks.onQueueComplete();
@@ -439,11 +321,6 @@ class AudioQueue {
   async _playIndex(idx, token) {
     if (this._stopped || this._paused || token !== this._playToken) return;
     if (idx >= this.items.length) {
-      if (this._streamOpen && !this._stopped && !this._paused && token === this._playToken) {
-        await this._waitForNextChunkOrEnd();
-        if (this._stopped || this._paused || token !== this._playToken) return;
-        return this._playIndex(idx, token);
-      }
       this._playing = false;
       if (typeof this.callbacks.onQueueComplete === 'function') {
         this.callbacks.onQueueComplete();
@@ -459,13 +336,10 @@ class AudioQueue {
 
     try {
       this._cleanupActiveAudioOnly();
-      this._preloadAhead(idx, _biBargeConst().preloadAheadCount);
-      const url = item._preloadedUrl || this._createBlobUrl(item.audio_base64);
-      item._preloadedUrl = null;
+      const url = this._createBlobUrl(item.audio_base64);
       this._activeUrl = url;
       const AudioCtor = (typeof window !== 'undefined' && window.Audio) ? window.Audio : Audio;
-      const audio = item._preloadedAudio || new AudioCtor(url);
-      item._preloadedAudio = null;
+      const audio = new AudioCtor(url);
       this._activeAudio = audio;
       if (typeof currentAudio !== 'undefined') currentAudio = audio;
 
@@ -588,7 +462,6 @@ class AudioQueue {
     }
     bargeLog(`AudioQueue paused at sentence=${this.currentSentenceIndex}`);
     this._resolvePendingWait('paused');
-    this._resolveWaitingForChunk('paused');
   }
 
   /**
@@ -628,24 +501,11 @@ class AudioQueue {
    */
   clear() {
     this._stopped = true;
-    this._streamOpen = false;
     this._playing = false;
     this._paused = false;
     this._playToken++;
     this._resolvePendingWait('cleared');
-    this._resolveWaitingForChunk('cleared');
     this._cleanupActiveAudioOnly();
-    for (const item of this.items) {
-      if (item && item._preloadedAudio) {
-        try { item._preloadedAudio.pause(); } catch (_) { }
-        try { item._preloadedAudio.src = ''; } catch (_) { }
-        item._preloadedAudio = null;
-      }
-      if (item && item._preloadedUrl) {
-        try { URL.revokeObjectURL(item._preloadedUrl); } catch (_) { }
-        item._preloadedUrl = null;
-      }
-    }
     for (const u of this._blobUrls) {
       try { URL.revokeObjectURL(u); } catch (e) { }
     }
@@ -667,9 +527,17 @@ class BargeInController {
    * @param {Object} [options={}] - Configuration overrides, AudioQueue instance, and lifecycle callbacks.
    */
   constructor(options = {}) {
-    const cfg = _biBargeInV2();
-    const bc = _biBargeConst();
-    const vc = _biVoiceCfg();
+    const cfg = (typeof BARGE_IN_V2 !== 'undefined') ? BARGE_IN_V2 : {
+      calibrationMs: 1000,
+      graceMs: 400,
+      softPauseMs: 250,
+      hardConfirmMs: 500,
+      confirmWindowMs: 900,
+      vadThreshold: 0.6,
+      minSpeechMs: 300,
+      maxFalsePausesPerMinute: 3,
+      resumeTimeoutMs: 500
+    };
     this.config = Object.assign({}, cfg, options.config || {});
     this.audioQueue = options.audioQueue || null;
     this.callbacks = {
@@ -685,16 +553,14 @@ class BargeInController {
 
     // Session-level adaptive threshold & calibration
     this.calibrated = false;
-    this.noiseFloor = bc.defaultNoiseFloor;
-    this.dynamicThreshold = bc.defaultDynamicThreshold;
+    this.noiseFloor = 0.002;
+    this.dynamicThreshold = 0.012;
     this.autoDisabled = false;
     this.falsePauseTimestamps = [];
 
-    // Ring buffer: configured pre-roll duration at backend audio sampleRate
-    this.sampleRate = vc.audio.sampleRate;
-    this.channels = vc.audio.channels;
-    this.frameSize = vc.audio.frameSize;
-    this.ringCapacity = Math.floor((this.sampleRate * bc.prerollDurationMs) / 1000);
+    // Ring buffer: 1500ms at 16kHz = 24,000 samples
+    this.sampleRate = 16000;
+    this.ringCapacity = Math.floor(this.sampleRate * 1.5);
     this.ringBuffer = new Float32Array(this.ringCapacity);
     this.ringWritePos = 0;
     this.ringFilled = 0;
@@ -736,12 +602,12 @@ class BargeInController {
     // Silero ONNX & Fallback VAD state
     this._ortSession = null;
     this._sileroState = null;
-    this._sileroContext = new Float32Array(bc.sileroContextSize);
+    this._sileroContext = new Float32Array(64);
     this._vadLoadPromise = null;
     this._inferInFlight = false;
     this.useFallbackVad = false;
     this._fallbackVad = (typeof FallbackSpectralVAD !== 'undefined')
-      ? new FallbackSpectralVAD({ sampleRate: this.sampleRate })
+      ? new FallbackSpectralVAD({ sampleRate: 16000 })
       : null;
   }
 
@@ -756,21 +622,24 @@ class BargeInController {
 
   /**
    * Builds getUserMedia audio constraints with echoCancellation, noiseSuppression,
-   * autoGainControl disabled, mono channel, and configured sample rate.
+   * autoGainControl disabled, mono channel, and 16 kHz sample rate.
    *
    * @returns {MediaStreamConstraints} Constraints object for navigator.mediaDevices.getUserMedia.
    */
   getMicConstraints() {
     return {
-      audio: Object.assign({}, _biAudioConst().micConstraints, {
-        channelCount: this.channels,
-        sampleRate: this.sampleRate
-      })
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: false,
+        channelCount: 1,
+        sampleRate: 16000
+      }
     };
   }
 
   /**
-   * Appends a 16 kHz PCM frame into the rolling pre-roll ring buffer.
+   * Appends a 16 kHz PCM frame into the rolling ~1500 ms pre-roll ring buffer.
    *
    * @param {Float32Array} frame - Audio frame samples.
    * @returns {void}
@@ -787,10 +656,10 @@ class BargeInController {
   /**
    * Extracts the most recent durationMs of 16 kHz mic audio from the rolling ring buffer.
    *
-   * @param {number} [durationMs] - Duration in milliseconds to extract.
+   * @param {number} [durationMs=1500] - Duration in milliseconds to extract.
    * @returns {Float32Array} Contiguous Float32Array of recent PCM samples.
    */
-  getRecentAudio(durationMs = _biBargeConst().prerollDurationMs) {
+  getRecentAudio(durationMs = 1500) {
     const count = Math.min(this.ringFilled, Math.floor((this.sampleRate * durationMs) / 1000));
     const out = new Float32Array(count);
     const start = (this.ringWritePos - count + this.ringCapacity) % this.ringCapacity;
@@ -806,11 +675,10 @@ class BargeInController {
    * @returns {void}
    */
   resetSession() {
-    const bc = _biBargeConst();
     this.stopMonitoring();
     this.calibrated = false;
-    this.noiseFloor = bc.defaultNoiseFloor;
-    this.dynamicThreshold = bc.defaultDynamicThreshold;
+    this.noiseFloor = 0.002;
+    this.dynamicThreshold = 0.012;
     this.autoDisabled = false;
     this.falsePauseTimestamps = [];
     this.lowRmsHintShown = false;
@@ -839,18 +707,16 @@ class BargeInController {
 
     this._vadLoadPromise = (async () => {
       try {
-        const ap = _biAssetPaths();
-        const bc = _biBargeConst();
         const base = (typeof API_URL !== 'undefined' && API_URL) ? API_URL : '';
-        const vadBase = base ? `${base}${ap.vadBaseSuffix}` : ap.vadBaseRelative;
+        const vadBase = base ? `${base}/assets/vad/` : 'assets/vad/';
 
         if (typeof window !== 'undefined' && typeof window.ort === 'undefined') {
           await new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = `${vadBase}${ap.ortWasmScript}`;
+            script.src = `${vadBase}ort.wasm.min.js`;
             script.async = true;
             script.onload = resolve;
-            script.onerror = () => reject(new Error(`Failed to load ${ap.ortWasmScript}`));
+            script.onerror = () => reject(new Error('Failed to load ort.wasm.min.js'));
             document.head.appendChild(script);
           });
         }
@@ -860,10 +726,10 @@ class BargeInController {
         }
 
         window.ort.env.wasm.wasmPaths = vadBase;
-        window.ort.env.wasm.numThreads = bc.sileroWasmThreads;
+        window.ort.env.wasm.numThreads = 1;
 
-        const resp = await fetch(`${vadBase}${ap.sileroModel}`);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${ap.sileroModel}`);
+        const resp = await fetch(`${vadBase}silero_vad.onnx`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} loading silero_vad.onnx`);
         const modelBuf = await resp.arrayBuffer();
 
         this._ortSession = await window.ort.InferenceSession.create(modelBuf, {
@@ -871,12 +737,12 @@ class BargeInController {
         });
         this._resetSileroState();
         this.useFallbackVad = false;
-        bargeLog(`Silero loaded=true, fallback VAD active=false, model path=${vadBase}${ap.sileroModel}`);
+        bargeLog(`Silero loaded=true, fallback VAD active=false, model path=${vadBase}silero_vad.onnx`);
       } catch (err) {
         bargeLog(`Silero loaded=false, fallback VAD active=true, model path=none (${err && err.message ? err.message : err})`);
         this.useFallbackVad = true;
         if (!this._fallbackVad && typeof FallbackSpectralVAD !== 'undefined') {
-          this._fallbackVad = new FallbackSpectralVAD({ sampleRate: this.sampleRate });
+          this._fallbackVad = new FallbackSpectralVAD({ sampleRate: 16000 });
         }
       }
     })();
@@ -890,23 +756,19 @@ class BargeInController {
    * @returns {void}
    */
   _resetSileroState() {
-    const bc = _biBargeConst();
     if (typeof window !== 'undefined' && window.ort) {
-      const dims = bc.sileroStateShape;
-      const total = dims.reduce((a, b) => a * b, 1);
-      this._sileroState = new window.ort.Tensor('float32', new Float32Array(total), dims);
+      this._sileroState = new window.ort.Tensor('float32', new Float32Array(2 * 1 * 128), [2, 1, 128]);
     }
-    this._sileroContext = new Float32Array(bc.sileroContextSize);
+    this._sileroContext = new Float32Array(64);
   }
 
   /**
-   * Runs voice activity detection on a single audio frame.
+   * Runs voice activity detection on a single 512-sample 16 kHz frame.
    *
    * @param {Float32Array} frame - 16 kHz PCM audio frame.
    * @returns {Promise<number>} Speech probability in [0, 1].
    */
   async _inferVad(frame) {
-    const bc = _biBargeConst();
     let sumSq = 0;
     for (let i = 0; i < frame.length; i++) sumSq += frame[i] * frame[i];
     const rms = Math.sqrt(sumSq / Math.max(1, frame.length));
@@ -914,15 +776,14 @@ class BargeInController {
     if (!this.useFallbackVad && this._ortSession && typeof window !== 'undefined' && window.ort) {
       try {
         const ort = window.ort;
-        const ctxSize = bc.sileroContextSize;
-        const inputLen = frame.length + ctxSize;
+        const inputLen = frame.length + 64;
         const combined = new Float32Array(inputLen);
         combined.set(this._sileroContext, 0);
-        combined.set(frame, ctxSize);
-        this._sileroContext.set(frame.subarray(frame.length - ctxSize));
+        combined.set(frame, 64);
+        this._sileroContext.set(frame.subarray(frame.length - 64));
 
         const inputTensor = new ort.Tensor('float32', combined, [1, inputLen]);
-        const srTensor = new ort.Tensor('int64', BigInt64Array.from([BigInt(this.sampleRate)]), [1]);
+        const srTensor = new ort.Tensor('int64', BigInt64Array.from([16000n]), [1]);
         const out = await this._ortSession.run({
           input: inputTensor,
           state: this._sileroState,
@@ -935,7 +796,7 @@ class BargeInController {
         console.warn('[BARGE-IN v2] Silero inference failed, switching to fallback VAD:', err);
         this.useFallbackVad = true;
         if (!this._fallbackVad && typeof FallbackSpectralVAD !== 'undefined') {
-          this._fallbackVad = new FallbackSpectralVAD({ sampleRate: this.sampleRate });
+          this._fallbackVad = new FallbackSpectralVAD({ sampleRate: 16000 });
         }
       }
     }
@@ -943,7 +804,7 @@ class BargeInController {
     if (this._fallbackVad) {
       return this._fallbackVad.processFrame(frame, this.noiseFloor);
     }
-    return { probability: rms > this.dynamicThreshold ? bc.fallbackSpeechProb : 0.0, rms };
+    return { probability: rms > this.dynamicThreshold ? 0.75 : 0.0, rms };
   }
 
   /**
@@ -953,8 +814,7 @@ class BargeInController {
    * @returns {number} Dynamic RMS threshold.
    */
   computeThresholdFromNoiseFloor(noiseFloor) {
-    const bc = _biBargeConst();
-    return Math.max(bc.minDynamicThreshold, noiseFloor * bc.noiseFloorMultiplier + bc.noiseFloorOffset);
+    return Math.max(0.008, noiseFloor * 3 + 0.01);
   }
 
   /**
@@ -974,17 +834,16 @@ class BargeInController {
     let proc = null;
 
     try {
-      const bc = _biBargeConst();
       await this._ensureVadReady();
       stream = await navigator.mediaDevices.getUserMedia(this.getMicConstraints());
       const Ctx = window.AudioContext || window.webkitAudioContext;
-      ctx = new Ctx({ sampleRate: this.sampleRate });
+      ctx = new Ctx({ sampleRate: 16000 });
       source = ctx.createMediaStreamSource(stream);
       const samples = [];
 
-      // Collect ambient RMS for calibrationMs
+      // Collect ambient RMS for calibrationMs (1000ms)
       const analyserNode = ctx.createAnalyser();
-      analyserNode.fftSize = this.frameSize;
+      analyserNode.fftSize = 512;
       source.connect(analyserNode);
       const buf = new Float32Array(analyserNode.fftSize);
 
@@ -998,7 +857,7 @@ class BargeInController {
           if (this._now() - startedAt >= this.config.calibrationMs) {
             resolve();
           } else {
-            this.calibrationTimer = setTimeout(sampleTick, bc.calibrationTickMs);
+            this.calibrationTimer = setTimeout(sampleTick, 50);
           }
         };
         sampleTick();
@@ -1047,8 +906,6 @@ class BargeInController {
     if (this._fallbackVad) this._fallbackVad.reset();
 
     try {
-      const bc = _biBargeConst();
-      const ac = _biAudioConst();
       this._mediaStream = await navigator.mediaDevices.getUserMedia(this.getMicConstraints());
       const tracks = this._mediaStream.getAudioTracks();
       const t0 = tracks[0];
@@ -1056,9 +913,9 @@ class BargeInController {
 
       const Ctx = window.AudioContext || window.webkitAudioContext;
       try {
-        this._audioCtx = new Ctx({ sampleRate: this.sampleRate });
+        this._audioCtx = new Ctx({ sampleRate: 16000 });
       } catch (rateErr) {
-        bargeLog(`AudioContext(${this.sampleRate}) unsupported, falling back to default sampleRate:`, rateErr && rateErr.message ? rateErr.message : rateErr);
+        bargeLog('AudioContext(16000) unsupported, falling back to default sampleRate:', rateErr && rateErr.message ? rateErr.message : rateErr);
         this._audioCtx = new Ctx();
       }
       if (this._audioCtx.state === 'suspended') {
@@ -1100,11 +957,11 @@ class BargeInController {
       let workletAttached = false;
       if (this._audioCtx.audioWorklet && typeof this._audioCtx.audioWorklet.addModule === 'function') {
         try {
-          const blob = new Blob([VAD_WORKLET_CODE], { type: ac.workletBlobMimeType });
+          const blob = new Blob([VAD_WORKLET_CODE], { type: 'application/javascript' });
           this._workletBlobUrl = URL.createObjectURL(blob);
           await this._audioCtx.audioWorklet.addModule(this._workletBlobUrl);
-          this._workletNode = new AudioWorkletNode(this._audioCtx, ac.vadProcessorName, {
-            processorOptions: { targetSampleRate: this.sampleRate, frameSize: this.frameSize }
+          this._workletNode = new AudioWorkletNode(this._audioCtx, 'upyog-vad-processor', {
+            processorOptions: { targetSampleRate: 16000, frameSize: 512 }
           });
           this._workletNode.port.onmessage = (event) => {
             if (event.data && event.data.frame) {
@@ -1129,31 +986,30 @@ class BargeInController {
       }
 
       if (!workletAttached && typeof this._audioCtx.createScriptProcessor === 'function') {
-        const frameSize = this.frameSize;
-        this._scriptNode = this._audioCtx.createScriptProcessor(bc.scriptProcessorBufferSize, this.channels, this.channels);
-        const ratio = (this._audioCtx.sampleRate || this.sampleRate) / this.sampleRate;
+        this._scriptNode = this._audioCtx.createScriptProcessor(1024, 1, 1);
+        const ratio = (this._audioCtx.sampleRate || 16000) / 16000;
         let accum = [];
         let phase = 0;
         this._scriptNode.onaudioprocess = (ev) => {
           if (!this.monitoring) return;
           const ch = ev.inputBuffer.getChannelData(0);
           for (let i = 0; i < ch.length; i++) accum.push(ch[i]);
-          while (accum.length - phase >= frameSize * ratio) {
-            const frame = new Float32Array(frameSize);
+          while (accum.length - phase >= 512 * ratio) {
+            const frame = new Float32Array(512);
             let sumSq = 0;
-            for (let k = 0; k < frameSize; k++) {
+            for (let k = 0; k < 512; k++) {
               const idx = Math.floor(phase + k * ratio);
               const val = accum[idx] || 0;
               frame[k] = val;
               sumSq += val * val;
             }
-            phase += frameSize * ratio;
+            phase += 512 * ratio;
             const consumed = Math.floor(phase);
             if (consumed > 0) {
               accum.splice(0, consumed);
               phase -= consumed;
             }
-            handleFrame(frame, Math.sqrt(sumSq / frameSize));
+            handleFrame(frame, Math.sqrt(sumSq / 512));
           }
         };
         this._muteGainNode = this._audioCtx.createGain();
@@ -1181,7 +1037,6 @@ class BargeInController {
    * @returns {void}
    */
   _updateAmbientCalibration(rms, probability, now) {
-    const bc = _biBargeConst();
     // Only update ambient noise floor when NOT speech
     if (probability >= this.config.vadThreshold) {
       this.ambientRiseStart = 0;
@@ -1189,10 +1044,10 @@ class BargeInController {
       return;
     }
 
-    if (rms > this.noiseFloor * bc.ambientDriftMultiplier) {
+    if (rms > this.noiseFloor * 1.5) {
       if (!this.ambientRiseStart) this.ambientRiseStart = now;
       this.ambientSamples.push(rms);
-      if (now - this.ambientRiseStart >= bc.ambientDriftWindowMs && this.ambientSamples.length > 0) {
+      if (now - this.ambientRiseStart >= 2000 && this.ambientSamples.length > 0) {
         const newFloor = this.ambientSamples.reduce((a, b) => a + b, 0) / this.ambientSamples.length;
         this.noiseFloor = newFloor;
         this.dynamicThreshold = this.computeThresholdFromNoiseFloor(newFloor);
@@ -1208,7 +1063,7 @@ class BargeInController {
 
   /**
    * Core two-stage barge-in state machine: evaluates each VAD frame against grace period,
-   * dynamicThreshold, Stage 1 softPause, and Stage 2 hardCancel or resume.
+   * dynamicThreshold, Stage 1 softPause (250 ms), and Stage 2 hardCancel (500 ms) or resume.
    *
    * @param {number} probability - Speech probability in [0, 1].
    * @param {number} rms - Frame RMS loudness.
@@ -1217,20 +1072,19 @@ class BargeInController {
    */
   processVadFrame(probability, rms, nowOverride = null) {
     if (!this.monitoring || this.autoDisabled) return;
-    const bc = _biBargeConst();
     const now = (nowOverride !== null) ? nowOverride : this._now();
     this._lastProb = probability;
     this._lastRms = rms;
-    if ((now - this._lastLogAt) >= bc.debugLogThrottleMs) {
+    if ((now - this._lastLogAt) >= 200) {
       this._lastLogAt = now;
       bargeLog(`VAD prob=${Number(probability).toFixed(3)}, RMS=${Number(rms).toFixed(4)}, dynamicThreshold=${Number(this.dynamicThreshold).toFixed(4)}, pausedCheck=${this.isPausedCheck}`);
       updateBargeDebugBadge({ monitoring: this.monitoring, prob: probability, rms: rms, thresh: this.dynamicThreshold });
     }
 
-    // Very low mic RMS check -> gentle hint, never auto-stop
-    if (rms < bc.lowRmsThreshold) {
+    // Very low mic RMS check (5 seconds) -> gentle hint, never auto-stop
+    if (rms < 0.0015) {
       if (!this.lowRmsSince) this.lowRmsSince = now;
-      if (!this.lowRmsHintShown && (now - this.lowRmsSince >= bc.lowRmsHintDelayMs)) {
+      if (!this.lowRmsHintShown && (now - this.lowRmsSince >= 5000)) {
         this.lowRmsHintShown = true;
         if (typeof this.callbacks.onMoveCloserHint === 'function') {
           this.callbacks.onMoveCloserHint();
@@ -1241,7 +1095,7 @@ class BargeInController {
     }
 
     if (!this.isPausedCheck) {
-      // Grace period after TTS start to avoid onset click and echo
+      // Grace period after TTS start (400ms) to avoid onset click and echo
       if ((now - this.ttsStartTime) < this.config.graceMs) {
         this.speechActiveStartTime = 0;
         return;
@@ -1252,7 +1106,7 @@ class BargeInController {
       const isSpeech = (probability > this.config.vadThreshold) && (rms > this.dynamicThreshold);
       if (isSpeech) {
         // Echo reference check: ignore transient spike right at TTS sentence onset
-        if (!this.speechActiveStartTime && (now - this.lastSentenceStartTime) < bc.sentenceOnsetGuardMs) {
+        if (!this.speechActiveStartTime && (now - this.lastSentenceStartTime) < 80) {
           return;
         }
         if (!this.speechActiveStartTime) {
@@ -1262,8 +1116,8 @@ class BargeInController {
         if ((now - this.speechActiveStartTime) >= this.config.softPauseMs) {
           this.onVadSpeechStart(now);
         }
-      } else if (this.speechActiveStartTime && (now - this.lastSpeechFrameTime) > bc.interSyllableDipMs) {
-        // Allow brief inter-syllable dips without resetting the speech window
+      } else if (this.speechActiveStartTime && (now - this.lastSpeechFrameTime) > 90) {
+        // Allow brief (<90ms) inter-syllable dips without resetting the 250ms speech window
         this.speechActiveStartTime = 0;
       }
     } else {
@@ -1278,7 +1132,7 @@ class BargeInController {
           this.hardCancel();
         }
       } else {
-        if (this.pausedVadActiveSince && (now - this.lastPausedSpeechTime) > bc.interSyllableDipMs) {
+        if (this.pausedVadActiveSince && (now - this.lastPausedSpeechTime) > 90) {
           this.pausedVadActiveSince = 0;
         }
         if (!this.silenceSince) {
@@ -1308,9 +1162,8 @@ class BargeInController {
    */
   onVadSpeechEnd(nowOverride = null) {
     if (!this.isPausedCheck) return;
-    const bc = _biBargeConst();
     const now = (nowOverride !== null) ? nowOverride : this._now();
-    if (this.silenceSince && (now - this.silenceSince) >= this.config.resumeTimeoutMs && this.confirmTranscriptWords < bc.confirmMinWords) {
+    if (this.silenceSince && (now - this.silenceSince) >= this.config.resumeTimeoutMs && this.confirmTranscriptWords < 2) {
       this.resume();
     }
   }
@@ -1360,14 +1213,13 @@ class BargeInController {
    */
   onConfirmTranscript(transcript, confidence = 1.0) {
     if (!this.isPausedCheck) return;
-    const bc = _biBargeConst();
-    // Ignore low-confidence ASR transcripts when confidence score is supplied
-    if (typeof confidence === 'number' && confidence > 0 && confidence < bc.confirmMinConfidence) {
+    // Ignore low-confidence ASR transcripts (< 0.4) when confidence score is supplied
+    if (typeof confidence === 'number' && confidence > 0 && confidence < 0.4) {
       return;
     }
     const words = String(transcript || '').trim().split(/\s+/).filter(Boolean);
     this.confirmTranscriptWords = Math.max(this.confirmTranscriptWords, words.length);
-    if (this.confirmTranscriptWords >= bc.confirmMinWords) {
+    if (this.confirmTranscriptWords >= 2) {
       this.hardCancel();
     }
   }
@@ -1427,16 +1279,15 @@ class BargeInController {
   }
 
   /**
-   * Records a false pause timestamp within the sliding window and triggers
-   * autoDisable() if maxFalsePausesPerMinute is reached.
+   * Records a false pause timestamp within a 60s sliding window and triggers
+   * autoDisable() if maxFalsePausesPerMinute (3) is reached.
    *
    * @returns {void}
    */
   recordFalsePause() {
-    const bc = _biBargeConst();
     const now = this._now();
     this.falsePauseTimestamps.push(now);
-    this.falsePauseTimestamps = this.falsePauseTimestamps.filter(ts => (now - ts) <= bc.falsePauseWindowMs);
+    this.falsePauseTimestamps = this.falsePauseTimestamps.filter(ts => (now - ts) <= 60000);
     if (this.falsePauseTimestamps.length >= this.config.maxFalsePausesPerMinute) {
       this.autoDisable();
       return true;
@@ -1452,7 +1303,7 @@ class BargeInController {
   autoDisable() {
     if (this.autoDisabled) return;
     this.autoDisabled = true;
-    bargeLog(`autoDisable=true after ${this.config.maxFalsePausesPerMinute} false pauses in ${_biBargeConst().falsePauseWindowMs / 1000}s`);
+    bargeLog('autoDisable=true after 3 false pauses in 60s');
     console.warn('[BARGE-IN v2] Auto-disabled after too many false pauses in 60s; falling back to manual Tap to Interrupt.');
     this.stopMonitoring();
     if (typeof this.callbacks.onAutoDisable === 'function') {
@@ -1541,37 +1392,30 @@ let pendingPrerollPromise = null;
  * @param {number} [sampleRate=16000] - PCM sample rate in Hz.
  * @returns {string} Base64-encoded RIFF/WAVE audio string.
  */
-function encodeFloat32ToWavBase64(samples, sampleRate = _biVoiceCfg().audio.sampleRate) {
+function encodeFloat32ToWavBase64(samples, sampleRate = 16000) {
   if (!samples || samples.length === 0) return '';
-  const ac = _biAudioConst();
-  const channels = _biVoiceCfg().audio.channels;
   const numSamples = samples.length;
-  const byteDepth = ac.pcmBytesPerSample;
-  const blockAlign = channels * byteDepth;
-  const byteRate = sampleRate * blockAlign;
-  const dataSize = numSamples * byteDepth;
-  const headerSize = ac.wavHeaderBytes;
-  const buffer = new ArrayBuffer(headerSize + dataSize);
+  const buffer = new ArrayBuffer(44 + numSamples * 2);
   const view = new DataView(buffer);
   const writeStr = (offset, str) => {
     for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
   };
   writeStr(0, 'RIFF');
-  view.setUint32(4, (headerSize - 8) + dataSize, true);
+  view.setUint32(4, 36 + numSamples * 2, true);
   writeStr(8, 'WAVE');
   writeStr(12, 'fmt ');
-  view.setUint32(16, ac.wavFmtChunkSize, true);
-  view.setUint16(20, ac.wavPcmFormat, true);
-  view.setUint16(22, channels, true);
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, byteRate, true);
-  view.setUint16(32, blockAlign, true);
-  view.setUint16(34, ac.pcmBitsPerSample, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
   writeStr(36, 'data');
-  view.setUint32(40, dataSize, true);
+  view.setUint32(40, numSamples * 2, true);
   for (let i = 0; i < numSamples; i++) {
     const s = Math.max(-1, Math.min(1, samples[i]));
-    view.setInt16(headerSize + i * byteDepth, s < 0 ? s * ac.int16MinScale : s * ac.int16MaxScale, true);
+    view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
   }
   const bytes = new Uint8Array(buffer);
   let binary = '';
@@ -1581,7 +1425,7 @@ function encodeFloat32ToWavBase64(samples, sampleRate = _biVoiceCfg().audio.samp
 
 /**
  * Merges pre-roll Whisper transcript with live Web Speech API transcript,
- * deduplicating up to maxPrerollOverlapWords overlapping boundary words.
+ * deduplicating up to 5 overlapping boundary words.
  *
  * @param {string} prerollText - Transcript from the pre-roll buffer.
  * @param {string} liveText - Transcript from live Web Speech API.
@@ -1596,7 +1440,7 @@ function mergePrerollAndLiveTranscript(prerollText, liveText) {
   const cleanTok = (w) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const pWords = p.split(/\s+/).filter(Boolean);
   const lWords = l.split(/\s+/).filter(Boolean);
-  const maxOverlap = Math.min(_biBargeConst().maxPrerollOverlapWords, pWords.length, lWords.length);
+  const maxOverlap = Math.min(5, pWords.length, lWords.length);
 
   for (let k = maxOverlap; k >= 1; k--) {
     let match = true;
@@ -1616,28 +1460,25 @@ function mergePrerollAndLiveTranscript(prerollText, liveText) {
 }
 
 /**
- * Sends the pre-roll mic ring buffer captured before hard-cancel to /transcribe_preroll
+ * Sends the ~1.5s pre-roll mic ring buffer captured before hard-cancel to /transcribe_preroll
  * so the user's opening 1-2 words during barge-in are not lost while Web Speech API restarts.
  *
  * @param {Float32Array} samples - 16 kHz PCM samples extracted from the ring buffer.
  * @returns {void}
  */
 function startPrerollTranscription(samples) {
-  const bc = _biBargeConst();
-  const vc = _biVoiceCfg();
-  const ep = _biEndpoints();
   pendingPrerollText = '';
   pendingPrerollPromise = null;
-  if (!samples || samples.length < bc.minPrerollSamples || typeof fetch !== 'function') return;
+  if (!samples || samples.length < 1600 || typeof fetch !== 'function') return;
 
-  const wavB64 = encodeFloat32ToWavBase64(samples, vc.audio.sampleRate);
+  const wavB64 = encodeFloat32ToWavBase64(samples, 16000);
   if (!wavB64) return;
-  bargeLog(`sending preroll buffer (${samples.length} samples) to ${ep.transcribePreroll}`);
+  bargeLog(`sending preroll buffer (${samples.length} samples) to /transcribe_preroll`);
   const base = (typeof API_URL !== 'undefined') ? API_URL : '';
   const ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const timer = ac ? setTimeout(() => ac.abort(), bc.prerollTimeoutMs) : null;
+  const timer = ac ? setTimeout(() => ac.abort(), 1500) : null;
 
-  pendingPrerollPromise = fetch(`${base}${ep.transcribePreroll}`, {
+  pendingPrerollPromise = fetch(`${base}/transcribe_preroll`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ audio_wav_base64: wavB64, session_id: getSessionIdSafe() }),

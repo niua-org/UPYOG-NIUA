@@ -17,7 +17,6 @@ import CardLabelError from "./atoms/CardLabelError";
 import CardSectionHeader from "./atoms/CardSectionHeader";
 import CardSectionSubText from "./atoms/CardSectionSubText";
 import CardSubHeader from "./atoms/CardSubHeader";
-import Button from "./atoms/Button";
 import CardText from "./atoms/CardText";
 import CardTextButton from "./atoms/CardTextButton";
 import CheckBox from "./atoms/CheckBox";
@@ -251,7 +250,6 @@ export {
   Card,
   CardCaption,
   CardHeader,
-  Button,
   CardText,
   CardLabel,
   CardLabelDesc,

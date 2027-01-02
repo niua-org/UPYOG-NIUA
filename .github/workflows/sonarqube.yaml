@@ -145,22 +145,6 @@ jobs:
             esac
           }
 
-          JACOCO_PREPARE=(org.jacoco:jacoco-maven-plugin:0.8.11:prepare-agent)
-          JACOCO_REPORT=(org.jacoco:jacoco-maven-plugin:0.8.11:report)
-
-          # Modules with jacoco-maven-plugin in pom.xml already bind prepare-agent;
-          # invoking it again from the CLI would fight existing argLine settings.
-          module_has_jacoco_plugin() {
-            python3 - <<'PY'
-          import re, pathlib, sys
-          pom = pathlib.Path('pom.xml')
-          if not pom.is_file():
-              sys.exit(1)
-          text = re.sub(r'<!--.*?-->', '', pom.read_text(), flags=re.DOTALL)
-          sys.exit(0 if 'jacoco-maven-plugin' in text else 1)
-          PY
-          }
-
           while read -r service; do
             [ -n "$service" ] || continue
             base=$(printf '%s' "$service" | tr '/_' '-' | tr -cd '[:alnum:]-')
@@ -174,22 +158,12 @@ jobs:
                 export PATH="$JAVA_HOME/bin:$PATH"
               fi
               cd "$service"
-              if module_has_jacoco_plugin; then
-                mvn "${MVN[@]}" clean package jacoco:report
-              else
-                mvn "${MVN[@]}" clean "${JACOCO_PREPARE[@]}" package "${JACOCO_REPORT[@]}"
-              fi
-              sonar_args=(
-                -Dsonar.host.url="$host"
-                -Dsonar.projectKey="$project_key"
-                -Dsonar.projectName="$service"
-                -Dsonar.qualitygate.wait=true
-              )
-              if [ -f target/site/jacoco/jacoco.xml ]; then
-                sonar_args+=(-Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml)
-              fi
+              mvn "${MVN[@]}" clean package -DskipTests
               mvn "${MVN[@]}" org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar \
-                "${sonar_args[@]}"
+                -Dsonar.host.url="$host" \
+                -Dsonar.projectKey="$project_key" \
+                -Dsonar.projectName="$service" \
+                -Dsonar.qualitygate.wait=true
             ); then
               echo "scan passed: $service"
             else

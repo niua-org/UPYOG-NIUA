@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Header, CardText } from "@nudmcdgnpm/digit-ui-react-components";
+
 import SVDesktopInbox from "../../components/SVDesktopInbox";
 import MobileInbox from "../../components/MobileInbox";
 /**
@@ -131,13 +131,13 @@ const Inbox = ({
           {isInbox && (
             <header className="sv-inbox-title">
               <div>
-                <Header>{t("ES_COMMON_INBOX")}</Header>
-                <CardText>{t("SV_INBOX_DESCRIPTION")}</CardText>
+                <h1>{t("ES_COMMON_INBOX")}</h1>
+                <p>{t("SV_INBOX_DESCRIPTION")}</p>
               </div>
               {!hookLoading && data?.[0]?.totalCount != null && (
                 <div className="sv-inbox-total">
-                  <CardText className="strong">{data[0].totalCount}</CardText>
-                  <CardText className="span">{t("SV_INBOX_TOTAL_APPLICATIONS")}</CardText>
+                  <strong>{data[0].totalCount}</strong>
+                  <span>{t("SV_INBOX_TOTAL_APPLICATIONS")}</span>
                 </div>
               )}
             </header>

@@ -74,7 +74,7 @@ const GCTenantDetails = ({
 
   const effectiveFloorLimit =
     occupiedOwnerFloors.length > 0
-      ? (detectedFloorCount <= 1 ? (selectableFloorOptions.length > 0 ? 1 : 0) : Math.max(0, detectedFloorCount - occupiedOwnerFloors.length))
+      ? (detectedFloorCount <= 1 ? 1 : Math.max(0, detectedFloorCount - occupiedOwnerFloors.length))
       : Math.max(1, detectedFloorCount || 1);
 
   const maxAllowedTenants =

@@ -1,4 +1,3 @@
-import { useTranslation } from "react-i18next";
 import React, { useState, useEffect } from 'react';
 import { Modal, CardLabel, CardLabelDesc, CardSubHeader } from "@nudmcdgnpm/digit-ui-react-components";
 
@@ -53,7 +52,6 @@ const CloseBtn = (props) => {
  * - Includes a close button to hide the modal.
  */
 const ChbCommunityHallDetails = ({ hallId, setShowDetails }) => {
-  const { t } = useTranslation();
   const [selectedHall, setSelectedHall] = useState(null);
   const [showPopup, setShowPopup] = useState(false);
   const stateId = Digit.ULBService.getStateId();
@@ -96,38 +94,38 @@ const ChbCommunityHallDetails = ({ hallId, setShowDetails }) => {
     <div>
       {showPopup && selectedHall && (
         <Modal
-          headerBarMain={<CardSubHeader className="chb-chb-community-hall-details-header">{t("CHB_COMMUNITY_HALL_DETAILS")}</CardSubHeader>}
+          headerBarMain={<CardSubHeader className="chb-chb-community-hall-details-header">Community Hall Details</CardSubHeader>}
           headerBarEnd={<CloseBtn onClick={handleClosePopup} />}
           popupStyles={{ backgroundColor: "var(--white)", position: 'relative', width: '90%', maxWidth: '1200px', maxHeight: '90vh', overflowY: 'auto' }}
           children={
             <div className="chb-chb-community-hall-details-container-padding">
               <div className="chb-chb-community-hall-details-flex-container">
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_NAME")}</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">Name</CardLabel>
                   <CardLabelDesc>{selectedHall.name}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_GEO_LOCATION")}</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">Geo Location</CardLabel>
                   <CardLabelDesc>{selectedHall.geoLocation}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_ADDRESS")}</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">Address</CardLabel>
                   <CardLabelDesc>{selectedHall.address}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_CONTACT_DETAILS")}</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">Contact Details</CardLabel>
                   <CardLabelDesc>{selectedHall.contactDetails}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_DESCRIPTION")}</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">Description</CardLabel>
                   <CardLabelDesc>{selectedHall.hallDescription}</CardLabelDesc>
                 </div>
                 <div className="chb-chb-community-hall-details-wrapper">
-                  <CardLabel className="chb-chb-cancellation-policy-card">{t("CHB_HALL_TYPE")}</CardLabel>
+                  <CardLabel className="chb-chb-cancellation-policy-card">Type</CardLabel>
                   <CardLabelDesc>{selectedHall.type}</CardLabelDesc>
                 </div>
               </div>
-              <CardLabel className="chb-chb-community-hall-details-card">{t("CHB_HALL_TERMS_AND_CONDITIONS")}</CardLabel>
+              <CardLabel className="chb-chb-community-hall-details-card">Terms and Conditions</CardLabel>
               <CardLabelDesc>
                 <ul>{renderList(selectedHall.termsAndCondition)}</ul>
               </CardLabelDesc>

@@ -1,6 +1,5 @@
 package org.upyog.tp.util;
 
-import digit.models.coremodels.user.AddressV2;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.upyog.tp.web.models.*;
@@ -46,11 +45,11 @@ public class TestRequestBuilder {
                         .emailId("john.doe@example.com")
                         .mobileNumber("9876543210")
                         .build())
-                .address(AddressV2.builder()
-                        .houseNumber("123")
+                .address(Address.builder()
+                        .doorNo("123")
                         .streetName("Main Street")
                         .city("Amritsar")
-                        .pinCode("143001")
+                        .pincode("143001")
                         .build())
                 .workflow(Workflow.builder()
                         .action("APPLY")

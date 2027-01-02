@@ -1,4 +1,3 @@
-import SVApplicationStatus from "../components/SVApplicationStatus";
   import React from "react";
   import { Link } from "react-router-dom";
 
@@ -59,11 +58,17 @@ import SVApplicationStatus from "../components/SVApplicationStatus";
           Header: t("SV_APPLICATION_STATUS"),
           Cell: ({ row }) => {
             const status = row.original?.workflowData?.state?.applicationStatus || row.original?.searchData?.applicationStatus;
-            return <SVApplicationStatus status={status} t={t} />;
+            if (!status) return "—";
+            const label = t(status);
+            return (
+              <span className="sv-inbox-status" data-status={status} title={label}>
+                <span className="sv-inbox-status-label">{label}</span>
+              </span>
+            );
           },
           mobileCell: (original) => {
             const status = original?.workflowData?.state?.applicationStatus || original?.searchData?.applicationStatus;
-            return <SVApplicationStatus status={status} t={t} />;
+            return status ? <span className="sv-inbox-status" data-status={status}>{t(status)}</span> : "—";
           },
         },
         

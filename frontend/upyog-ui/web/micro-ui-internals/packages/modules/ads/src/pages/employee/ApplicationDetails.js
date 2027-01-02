@@ -140,9 +140,13 @@ const ApplicationDetails = () => {
       payments: reciept_data?.Payments[0]
     })
   });
-  return <div className="ads-employee-details-root">
+  return <div>
     <div className={"employee-application-details ads-application-details-mb-md"}>
-      <Header>{t("ADS_BOOKING_DETAILS")}</Header>
+      <Header styles={{
+        marginLeft: "0px",
+        paddingTop: "10px",
+        fontSize: "32px"
+      }}>{t("ADS_BOOKING_DETAILS")}</Header>
       <div className="ads-application-details-row-reverse-row-center">
         <div className="ads-application-details-relative-layered">
           {dowloadOptions && dowloadOptions.length > 0 && <MultiLink className="multilinkWrapper" onHeadClick={() => setShowOptions(!showOptions)} displayOptions={showOptions} options={dowloadOptions} downloadBtnClassName={"employee-download-btn-className"} optionsClassName={"employee-options-btn-className"}
@@ -151,7 +155,10 @@ const ApplicationDetails = () => {
         </div>
       </div>
     </div>
-    <ApplicationDetailsTemplate applicationDetails={appDetailsToShow?.applicationData} isLoading={isLoading} isDataLoading={isLoading} applicationData={appDetailsToShow?.applicationData?.applicationData} showToast={showToast} setShowToast={setShowToast} closeToast={closeToast} />
+    <ApplicationDetailsTemplate applicationDetails={appDetailsToShow?.applicationData} isLoading={isLoading} isDataLoading={isLoading} applicationData={appDetailsToShow?.applicationData?.applicationData} showToast={showToast} setShowToast={setShowToast} closeToast={closeToast} MenuStyle={{
+      color: "var(--white)",
+      fontSize: "18px"
+    }} />
 
 
   </div>;

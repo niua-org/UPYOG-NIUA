@@ -29,6 +29,7 @@ import React, { useState,useEffect} from "react";
 import { FormStep, TextInput, CardLabel, Dropdown, TextArea, SearchIcon, Toast} from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation, useParams } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
+import Timeline from "../components/PTRTimeline";
 
 const PTRSelectAddress = ({ t, config, onSelect, formData, renewApplication }) => {
   const convertToObject = (String) => String ? { i18nKey: String, code: String, value: String } : null;
@@ -155,6 +156,7 @@ const PTRSelectAddress = ({ t, config, onSelect, formData, renewApplication }) =
 
   return (
     <React.Fragment>
+      {<Timeline currentStep={3} />}
       <FormStep
         config={config}
         onSelect={goNext}

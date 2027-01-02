@@ -1,6 +1,5 @@
 package org.upyog.rs.web.models.user;
 
-import digit.models.coremodels.user.AddressV2;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

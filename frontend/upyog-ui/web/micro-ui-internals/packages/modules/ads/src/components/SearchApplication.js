@@ -395,9 +395,15 @@ const ADSSearchApplication = ({tenantId, isLoading, t, onSubmit, onClear, data, 
                 {t(data.display).split("\\n").map((text, index) => <p key={index} className="ads-search-application-card-center-text">
                         {text}
                     </p>)}
-            </Card> : !isLoading && data !== "" ? <Table t={t} data={data} totalRecords={count} columns={columns} getCellProps={cellInfo => ({
-        className: cellInfo.column.Header === t("ADS_INBOX_APPLICATION_NO") ? "ads-inbox-cell ads-inbox-cell--appno" : "ads-inbox-cell"
-      })} onPageSizeChange={onPageSizeChange} currentPage={getValues("offset") / getValues("limit")} onNextPage={nextPage} onPrevPage={previousPage} pageSizeLimit={getValues("limit")} onSort={onSort} disableSort={false} sortParams={[{
+            </Card> : !isLoading && data !== "" ? <Table t={t} data={data} totalRecords={count} columns={columns} getCellProps={cellInfo => {
+        return {
+          style: {
+            minWidth: cellInfo.column.Header === t("ADS_INBOX_APPLICATION_NO") ? "240px" : "",
+            padding: "20px 18px",
+            fontSize: "16px"
+          }
+        };
+      }} onPageSizeChange={onPageSizeChange} currentPage={getValues("offset") / getValues("limit")} onNextPage={nextPage} onPrevPage={previousPage} pageSizeLimit={getValues("limit")} onSort={onSort} disableSort={false} sortParams={[{
         id: getValues("sortBy"),
         desc: getValues("sortOrder") === "DESC" ? true : false
       }]} /> : data !== "" || isLoading && <Loader />}

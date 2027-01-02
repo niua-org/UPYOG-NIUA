@@ -8,12 +8,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.ewst.config.EwasteConfiguration;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ewst.models.Address;
 import org.egov.ewst.models.Applicant;
 import org.egov.ewst.models.user.User;
 import org.egov.ewst.repository.EwasteBackfillRepository;
 import org.egov.ewst.user.mapper.UserAddressMapper;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ewst.user.model.AddressV2;
 import org.egov.ewst.user.service.UserIdentityResolutionService;
 import org.springframework.stereotype.Service;
 
@@ -99,14 +99,14 @@ public class EwasteBackfillService {
                             .mobileNumber(mobileNumber)
                             .emailId((String) row.get("emailid"))
                             .build();
-                    AddressV2 addr = AddressV2.builder()
-                            .houseName((String) row.get("buildingname"))
-                            .streetName((String) row.get("street"))
-                            .address((String) row.get("addressline1"))
-                            .address2((String) row.get("addressline2"))
+                    Address addr = Address.builder()
+                            .buildingName((String) row.get("buildingname"))
+                            .street((String) row.get("street"))
+                            .addressLine1((String) row.get("addressline1"))
+                            .addressLine2((String) row.get("addressline2"))
                             .landmark((String) row.get("landmark"))
                             .city((String) row.get("city"))
-                            .pinCode((String) row.get("pincode"))
+                            .pincode((String) row.get("pincode"))
                             .build();
                     User userInput = userAddressMapper.toUserInput(applicant);
                     AddressV2 addrInput = userAddressMapper.toAddressV2Input(addr, tenantId);

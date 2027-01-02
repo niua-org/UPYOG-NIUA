@@ -89,17 +89,6 @@ class TestVoiceServiceStop(unittest.TestCase):
         self.assertEqual(resp_ok.get_json(), {"ok": True, "session_id": "sess_route"})
         self.assertTrue(is_stop_requested("sess_route"))
 
-    def test_clear_stop_respects_expected_event_token(self):
-        """Verifies delayed clear_stop(sid, expected_event=old) does not clear a newer turn's stop signal."""
-        old_ev = register_stop_event("s1")
-        new_ev = register_stop_event("s1")
-        self.assertIsNot(old_ev, new_ev)
-        request_stop("s1")
-        clear_stop("s1", expected_event=old_ev)
-        self.assertTrue(is_stop_requested("s1"))
-        clear_stop("s1", expected_event=new_ev)
-        self.assertFalse(is_stop_requested("s1"))
-
 
 if __name__ == "__main__":
     unittest.main()

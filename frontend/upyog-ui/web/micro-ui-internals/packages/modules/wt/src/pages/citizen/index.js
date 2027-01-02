@@ -1,7 +1,3 @@
-/**
- * @fileoverview Defines the WT application routes and component wiring.
- * @module wt/pages/citizen/index
- */
 import { AppContainer, BackButton, PrivateRoute } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
@@ -10,10 +6,6 @@ import SearchApp from "../employee/SearchApp";
 
 // Main Routing Page used for routing accorss the Water Tanker Module
 
-/**
- * Renders the WT citizen routes and wires registered WT components into the application.
- * @returns {JSX.Element} Citizen WT routes and inbox UI.
- */
 const App = () => {
   const { path, url, ...match } = Digit.Hooks.useModuleBasePath();
   const WTCreate = Digit?.ComponentRegistryService?.getComponent("WTCreate");

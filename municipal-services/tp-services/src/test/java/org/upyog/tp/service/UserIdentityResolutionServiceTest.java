@@ -8,12 +8,12 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.Test;
 import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.repository.ServiceRequestRepository;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.user.AddressRequestV2;
 import org.upyog.tp.web.models.user.AddressResponseV2;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.user.AddressV2;
 import org.upyog.tp.web.models.user.UserDetailResponse;
 
 import java.math.BigDecimal;
@@ -104,7 +104,7 @@ class UserIdentityResolutionServiceTest {
                 .tenantId("pg.citya")
                 .latitude(new BigDecimal("28.6139"))
                 .longitude(new BigDecimal("77.2090"))
-                .address(AddressV2.builder().locality("LOC-1").city("CityA").pinCode("110001").build())
+                .address(Address.builder().localityCode("LOC-1").city("CityA").pincode("110001").build())
                 .build();
 
         service.resolveAndAuthorize(requestInfo, detail);
@@ -326,7 +326,7 @@ class UserIdentityResolutionServiceTest {
                 .build();
         TreePruningBookingDetail detail = TreePruningBookingDetail.builder()
                 .tenantId("pg.citya")
-                .address(AddressV2.builder().houseNumber("46").locality("LOC-1").pinCode("143004").build())
+                .address(Address.builder().houseNo("46").localityCode("LOC-1").pincode("143004").build())
                 .build();
 
         service.resolveAndAuthorize(citizen, detail);

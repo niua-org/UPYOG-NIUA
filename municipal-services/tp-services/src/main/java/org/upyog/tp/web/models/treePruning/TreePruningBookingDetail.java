@@ -12,7 +12,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.AuditDetails;
 import org.upyog.tp.web.models.DocumentDetail;
@@ -77,7 +77,7 @@ public class TreePruningBookingDetail {
 	private ApplicantDetail applicantDetail;
 
 	@Valid
-	private AddressV2 address;
+	private Address address;
 
 	@Valid
 	@NotNull

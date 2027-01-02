@@ -17,13 +17,14 @@ import { cndStyles } from "../../../utils/cndStyles";
 
 const EditCreate = () => {
   const tenantId = Digit.ULBService.getCurrentTenantId();
+  const isUserDetailRequired=true;
   const queryClient = useQueryClient();
   const { id: applicationNumber } = useParams();
   const { t } = useTranslation();
   const [canSubmit, setSubmitValve] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = Digit.Hooks.useCustomNavigate();
-  const { data: applicationDetails } = Digit.Hooks.cnd.useCndApplicationDetails(t, tenantId, applicationNumber);
+  const { data: applicationDetails } = Digit.Hooks.cnd.useCndApplicationDetails(t, tenantId, applicationNumber,isUserDetailRequired);
    const [_formData, setFormData,_clear] = Digit.Hooks.useSessionStorage("store-data",null);
    const [mutationHappened, setMutationHappened, clear] = Digit.Hooks.useSessionStorage("EMPLOYEE_MUTATION_HAPPENED", false);
   const [successData, setsuccessData, clearSuccessData] = Digit.Hooks.useSessionStorage("EMPLOYEE_MUTATION_SUCCESS_DATA", { });

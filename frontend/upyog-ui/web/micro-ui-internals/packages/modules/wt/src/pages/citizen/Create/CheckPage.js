@@ -1,7 +1,3 @@
-/**
- * @fileoverview Displays the WT request review page before submission.
- * @module wt/pages/citizen/Create/CheckPage
- */
 import {
   Card,
   CardHeader,
@@ -11,7 +7,6 @@ import {
   Row,
   StatusTable,
   SubmitBar,
-  ProfileUpdateConsentModal,
   EditIcon,
   GenericFileIcon,
 } from "@nudmcdgnpm/digit-ui-react-components";
@@ -56,14 +51,9 @@ const openFilePDF = fileId => {
     console.error('Error fetching file:', error);
   });
 };
-/**
- * Displays the WT request review page before submission.
- * @returns {JSX.Element} The rendered WT module UI.
- */
 const WTCheckPage = ({
   onSubmit,
-  value = {},
-  isSubmitting = false
+  value = {}
 }) => {
   const {
     t
@@ -76,33 +66,10 @@ const WTCheckPage = ({
     toiletRequestDetails,
     treePruningRequestDetails
   } = value;
-  const userInfo = Digit.UserService.getUser()?.info;
-  const isCitizenUser = userInfo?.type === "CITIZEN";
-  const isApplicantModified = isCitizenUser && Digit.Utils.isApplicantDetailsModified(owner, userInfo);
   const [agree, setAgree] = useState(false);
-  const [showConsentModal, setShowConsentModal] = useState(false);
-  const [submitError, setSubmitError] = useState(null);
   const immediateRequired = requestDetails?.extraCharge ? "YES" : "NO";
   const setdeclarationhandler = () => {
     setAgree(!agree);
-  };
-  const submitRequest = async (updateProfileConsent) => {
-    setSubmitError(null);
-    try {
-      await onSubmit({
-        updateProfileConsent,
-      });
-    } catch (error) {
-      console.error("WT application submission failed", error);
-      setSubmitError(error?.message || t("WT_APPLICATION_FAILED"));
-    }
-  };
-  const handleSubmitClick = () => {
-    if (isApplicantModified) {
-      setShowConsentModal(true);
-    } else {
-      submitRequest(false);
-    }
   };
   return <React.Fragment>
       <Card>
@@ -118,14 +85,14 @@ const WTCheckPage = ({
 
           <CardSubHeader>{t("ES_TITLE_ADDRESS_DETAILS")}</CardSubHeader>
           <StatusTable className="wt-check-page-link">
-            {Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ key, title, value }, index) => (
-              <Row
-                key={key}
-                label={title}
-                text={value}
-                actionButton={index === 0 ? <ActionButton jumpTo={`${APPLICATION_PATH}/citizen/wt/request-service/address-details`} /> : undefined}
-              />
-            ))}
+            <Row label={t("HOUSE_NO")} text={`${t(checkForNA(address?.houseNo))}`} actionButton={<ActionButton jumpTo={`${APPLICATION_PATH}/citizen/wt/request-service/address-details`} />} />
+            <Row label={t("ADDRESS_LINE1")} text={`${t(checkForNA(address?.addressLine1))}`} />
+            <Row label={t("ADDRESS_LINE2")} text={`${t(checkForNA(address?.addressLine2))}`} />
+            <Row label={t("CITY")} text={`${t(checkForNA(address?.city?.city?.name))}`} />
+            <Row label={t("LOCALITY")} text={`${t(checkForNA(address?.locality?.i18nKey))}`} />
+            <Row label={t("PINCODE")} text={`${t(checkForNA(address?.pincode))}`} />
+            <Row label={t("LANDMARK")} text={`${t(checkForNA(address?.landmark))}`} />
+            <Row label={t("STREET_NAME")} text={`${t(checkForNA(address?.streetName))}`} />
           </StatusTable>
           {serviceType?.serviceType?.code === "WT" && <>
               <CardSubHeader>{t("WT_REQUEST_DETAILS")}</CardSubHeader>
@@ -173,25 +140,8 @@ const WTCheckPage = ({
           marginTop: "10px"
         }} />
         </div>
-        {submitError && <p className="error-message" role="alert">{submitError}</p>}
-        <SubmitBar label={t("COMMON_BUTTON_SUBMIT")} onSubmit={handleSubmitClick} disabled={!agree || isSubmitting} />
+        <SubmitBar label={t("COMMON_BUTTON_SUBMIT")} onSubmit={onSubmit} disabled={!agree} />
       </Card>
-      <ProfileUpdateConsentModal
-        t={t}
-        open={showConsentModal}
-        header="ES_TITILE_OWNER_DETAILS"
-        message="CORE_COMMON_UPDATE_PROFILE_CONFIRM"
-        isDisabled={isSubmitting}
-        onClose={() => setShowConsentModal(false)}
-        onDecline={() => {
-          setShowConsentModal(false);
-          submitRequest(false);
-        }}
-        onConfirm={() => {
-          setShowConsentModal(false);
-          submitRequest(true);
-        }}
-      />
     </React.Fragment>;
 };
 export default WTCheckPage;

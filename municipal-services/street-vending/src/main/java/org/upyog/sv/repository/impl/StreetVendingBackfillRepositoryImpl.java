@@ -6,7 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.upyog.sv.repository.StreetVendingBackfillRepository;
 import org.upyog.sv.repository.querybuilder.StreetVendingBackfillQueryBuilder;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.StreetVendingDetail;
 
 import lombok.RequiredArgsConstructor;
@@ -53,35 +53,22 @@ public class StreetVendingBackfillRepositoryImpl implements StreetVendingBackfil
 
 	/** {@inheritDoc} */
 	@Override
-	public List<AddressV2> findArchiveAddressesByVendorId(String vendorRowId) {
+	public List<Address> findArchiveAddressesByVendorId(String vendorRowId) {
 		return jdbcTemplate.query(StreetVendingBackfillQueryBuilder.ARCHIVE_ADDRESSES_BY_VENDOR_ID_QUERY,
-				new Object[] { vendorRowId }, (rs, rowNum) -> {
-					String rawId = rs.getString("address_id");
-					Long parsedId = null;
-					if (rawId != null) {
-						try {
-							parsedId = Long.valueOf(rawId);
-						} catch (NumberFormatException ignored) {
-							parsedId = null;
-						}
-					}
-					String cityCode = rs.getString("city_code");
-					String city = org.apache.commons.lang3.StringUtils.isNotBlank(cityCode) ? cityCode : rs.getString("city");
-					String localityCode = rs.getString("locality_code");
-					String locality = org.apache.commons.lang3.StringUtils.isNotBlank(localityCode) ? localityCode : rs.getString("locality");
-					return AddressV2.builder()
-							.id(parsedId)
-							.addressType(rs.getString("address_type"))
-							.uuid(rs.getString("vendor_id"))
-							.houseNumber(rs.getString("house_no"))
-							.address(rs.getString("address_line_1"))
-							.address2(rs.getString("address_line_2"))
-							.landmark(rs.getString("landmark"))
-							.city(city)
-							.locality(locality)
-							.pinCode(rs.getString("pincode"))
-							.build();
-				});
+				new Object[] { vendorRowId }, (rs, rowNum) -> Address.builder()
+						.addressId(rs.getString("address_id"))
+						.addressType(rs.getString("address_type"))
+						.vendorId(rs.getString("vendor_id"))
+						.houseNo(rs.getString("house_no"))
+						.addressLine1(rs.getString("address_line_1"))
+						.addressLine2(rs.getString("address_line_2"))
+						.landmark(rs.getString("landmark"))
+						.city(rs.getString("city"))
+						.cityCode(rs.getString("city_code"))
+						.locality(rs.getString("locality"))
+						.localityCode(rs.getString("locality_code"))
+						.pincode(rs.getString("pincode"))
+						.build());
 	}
 
 	/** {@inheritDoc} */

@@ -14,7 +14,6 @@ export const apiPaths = [
     "/pg-service",
     "/cnd-service/v1/_create",
     "/cnd-service/v1/_search",
-    "/cnd-service/v1/_detailsearch",
     "/inbox/v1/_search",
     "/egov-hrms/employees/_search",
     "/cnd-service/v1/_update",

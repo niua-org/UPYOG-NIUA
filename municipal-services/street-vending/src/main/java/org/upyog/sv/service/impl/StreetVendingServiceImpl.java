@@ -31,12 +31,12 @@ import org.upyog.sv.service.StreetVendingEncryptionService;
 import org.upyog.sv.service.StreetVendingService;
 import org.upyog.sv.service.WorkflowService;
 import org.upyog.sv.user.mapper.UserAddressMapper;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.user.model.AddressV2;
 import org.upyog.sv.user.service.UserIdentityResolutionService;
 import org.upyog.sv.util.MdmsUtil;
 import org.upyog.sv.util.StreetVendingUtil;
 import org.upyog.sv.validator.StreetVendingValidator;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.BankDetail;
 import org.upyog.sv.web.models.PaymentScheduleStatus;
 import org.upyog.sv.web.models.RenewalStatus;
@@ -666,7 +666,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 
 		validateAddressOwnership(requestInfo, detail, vendorUuid, tenantId);
 
-		List<AddressV2> addresses = detail.getAddressDetails();
+		List<Address> addresses = detail.getAddressDetails();
 		if (CollectionUtils.isEmpty(addresses)
 				&& (detail.getPermanentAddressId() == null || detail.getCorrespondenceAddressId() == null)) {
 			throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
@@ -675,11 +675,11 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 		if (!CollectionUtils.isEmpty(addresses) && !config.isAutoCreateAddressDefault()
 				&& (detail.getPermanentAddressId() == null || detail.getCorrespondenceAddressId() == null)) {
 			throw new CustomException(StreetVendingConstants.ADDRESS_CREATION_FAILED,
-					"AddressV2 auto-creation is disabled; provide permanentAddressId and correspondenceAddressId");
+					"Address auto-creation is disabled; provide permanentAddressId and correspondenceAddressId");
 		}
 		if (config.isAutoCreateAddressDefault() && !CollectionUtils.isEmpty(addresses)) {
 			boolean sameAsPermanent = isAddressSameInAdditionalInfo(detail.getAdditionalInfo());
-			for (AddressV2 addr : addresses) {
+			for (Address addr : addresses) {
 				if (addr == null) {
 					continue;
 				}
@@ -791,7 +791,7 @@ public class StreetVendingServiceImpl implements StreetVendingService {
 			AddressV2 addr = fetched.get(id);
 			if (addr == null || StringUtils.isBlank(addr.getUuid()) || !addr.getUuid().equals(vendorUuid)) {
 				throw new CustomException(StreetVendingConstants.ADDRESS_OWNERSHIP_FAILED,
-						"AddressV2 ID " + id + " does not belong to the vendor user");
+						"Address ID " + id + " does not belong to the vendor user");
 			}
 		}
 	}

@@ -13,12 +13,12 @@ import org.upyog.tp.config.TreePruningConfiguration;
 import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.ServiceRequestRepository;
 import org.upyog.tp.util.UserUtil;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.user.AddressRequestV2;
 import org.upyog.tp.web.models.user.AddressResponseV2;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.user.AddressV2;
 import org.upyog.tp.web.models.user.CreateUserRequest;
 import org.upyog.tp.web.models.user.User;
 import org.upyog.tp.web.models.user.UserDetailResponse;
@@ -202,12 +202,12 @@ public class UserIdentityResolutionService {
     }
 
     /**
-     * Converts an {@link AddressV2} to a Tree Pruning {@link AddressV2}.
+     * Converts an {@link AddressV2} to a Tree Pruning {@link Address}.
      *
      * @param addressV2 the egov-user address
-     * @return the mapped {@link AddressV2}, or {@code null} if input is {@code null}
+     * @return the mapped {@link Address}, or {@code null} if input is {@code null}
      */
-    public AddressV2 toAddress(AddressV2 addressV2) {
+    public Address toAddress(AddressV2 addressV2) {
         return userAddressMapper.toAddress(addressV2);
     }
 
@@ -230,13 +230,13 @@ public class UserIdentityResolutionService {
      * @param userUuid    the user UUID
      * @param addressId   the address ID
      * @param tenantId    the tenant ID
-     * @return the mapped {@link AddressV2}, or {@code null} if not found
+     * @return the mapped {@link Address}, or {@code null} if not found
      */
-    public AddressV2 fetchAddressById(RequestInfo requestInfo, String userUuid, Long addressId, String tenantId) {
+    public Address fetchAddressById(RequestInfo requestInfo, String userUuid, Long addressId, String tenantId) {
         if (!StringUtils.hasText(userUuid) || addressId == null) {
             return null;
         }
-        Optional<AddressV2> activeMatch = searchAddresses(requestInfo, userUuid, tenantId).stream()
+        Optional<Address> activeMatch = searchAddresses(requestInfo, userUuid, tenantId).stream()
                 .filter(a -> Objects.equals(a.getId(), addressId))
                 .findFirst()
                 .map(userAddressMapper::toAddress);

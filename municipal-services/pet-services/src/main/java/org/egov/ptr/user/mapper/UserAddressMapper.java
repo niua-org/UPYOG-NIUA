@@ -1,11 +1,10 @@
 package org.egov.ptr.user.mapper;
 
-import java.util.Map;
-import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.User;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ptr.models.Address;
 import org.egov.ptr.models.Boundary;
 import org.egov.ptr.models.PetRegistrationApplication;
+import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.util.PTRConstants;
 import org.springframework.stereotype.Component;
 
@@ -38,21 +37,19 @@ public class UserAddressMapper {
 	 * @param tenantId application tenant
 	 * @return address payload, or {@code null} when {@code addr} is null
 	 */
-	public AddressV2 toAddressV2Input(AddressV2 addr, String tenantId) {
+	public AddressV2 toAddressV2Input(Address addr, String tenantId) {
 		if (addr == null) {
 			return null;
 		}
 		String locality = addr.getLocality() == null ? null
-				: addr.getLocality();
-		return AddressV2.builder().addressType(PTRConstants.ADDRESS_TYPE_OTHER).addressType(PTRConstants.ADDRESS_TYPE_OTHER)
-				.houseNumber(addr.getHouseNumber()).houseName(addr.getHouseName())
-				.streetName(addr.getStreetName()).address(addr.getAddress())
-				.address2(addr.getAddress2()).landmark(addr.getLandmark()).locality(locality)
-				.city(addr.getCity()).pinCode(addr.getPinCode()).tenantId(tenantId)
+				: addr.getLocality().getCode() != null ? addr.getLocality().getCode() : addr.getLocality().getName();
+		return AddressV2.builder().type(PTRConstants.ADDRESS_TYPE_OTHER).addressType(PTRConstants.ADDRESS_TYPE_OTHER)
+				.houseNumber(addr.getHouseNo()).houseName(addr.getBuildingName())
+				.streetName(addr.getStreet()).address(addr.getAddressLine1())
+				.address2(addr.getAddressLine2()).landmark(addr.getLandmark()).locality(locality)
+				.city(addr.getCity()).pinCode(addr.getPincode()).tenantId(tenantId)
 				.latitude(addr.getLatitude()).longitude(addr.getLongitude())
-				.additionalInfo(addr.getAdditionalInfo() != null ? addr.getAdditionalInfo()
-						: (addr.getHouseNumber() == null ? null : Map.of("doorNo", addr.getHouseNumber())))
-				.build();
+				.additionalInfo(addr.getDoorNo() == null ? null : Map.of("doorNo", addr.getDoorNo())).build();
 	}
 
 	/**
@@ -63,37 +60,27 @@ public class UserAddressMapper {
 	 * @param target   address of the application, created when null
 	 * @return the address to set on the application
 	 */
-	public AddressV2 overlay(AddressV2 resolved, AddressV2 target) {
-		AddressV2 address = target != null ? target : new AddressV2();
-		if (resolved == null) {
-			return address;
+	public Address overlay(AddressV2 resolved, Address target) {
+		Address address = target != null ? target : new Address();
+		address.setHouseNo(resolved.getHouseNumber());
+		address.setBuildingName(resolved.getHouseName());
+		address.setStreet(resolved.getStreetName());
+		address.setAddressLine1(resolved.getAddress());
+		address.setAddressLine2(resolved.getAddress2());
+		address.setLandmark(resolved.getLandmark());
+		address.setCity(resolved.getCity());
+		address.setPincode(resolved.getPinCode());
+		if (resolved.getLatitude() != null) {
+			address.setLatitude(resolved.getLatitude());
 		}
-		if (resolved.getId() != null) address.setId(resolved.getId());
-		if (resolved.getUuid() != null) address.setUuid(resolved.getUuid());
-		if (resolved.getTenantId() != null) address.setTenantId(resolved.getTenantId());
-		if (resolved.getHouseNumber() != null) address.setHouseNumber(resolved.getHouseNumber());
-		if (resolved.getHouseName() != null) address.setHouseName(resolved.getHouseName());
-		if (resolved.getStreetName() != null) address.setStreetName(resolved.getStreetName());
-		if (resolved.getAddress() != null) address.setAddress(resolved.getAddress());
-		if (resolved.getAddress2() != null) address.setAddress2(resolved.getAddress2());
-		if (resolved.getLandmark() != null) address.setLandmark(resolved.getLandmark());
-		if (resolved.getCity() != null) address.setCity(resolved.getCity());
-		if (resolved.getPinCode() != null) address.setPinCode(resolved.getPinCode());
-		if (resolved.getLocality() != null) address.setLocality(resolved.getLocality());
-		if (resolved.getWard() != null) address.setWard(resolved.getWard());
-		if (resolved.getType() != null) address.setType(resolved.getType());
-		if (resolved.getAddressType() != null) address.setAddressType(resolved.getAddressType());
-		if (resolved.getStatus() != null) address.setStatus(resolved.getStatus());
-		if (resolved.getVersion() != null) address.setVersion(resolved.getVersion());
-		if (resolved.getFilestoreId() != null) address.setFilestoreId(resolved.getFilestoreId());
-		if (resolved.getAdditionalInfo() != null) address.setAdditionalInfo(resolved.getAdditionalInfo());
-		if (resolved.getLatitude() != null) address.setLatitude(resolved.getLatitude());
-		if (resolved.getLongitude() != null) address.setLongitude(resolved.getLongitude());
-		if (StringUtils.isBlank(address.getHouseNumber())
-				&& resolved.getAdditionalInfo() instanceof Map<?, ?> additionalMap
-				&& additionalMap.get("doorNo") instanceof String doorNo) {
-			address.setHouseNumber(doorNo);
+		if (resolved.getLongitude() != null) {
+			address.setLongitude(resolved.getLongitude());
 		}
+		if (resolved.getAdditionalInfo() != null && resolved.getAdditionalInfo().get("doorNo") instanceof String doorNo) {
+			address.setDoorNo(doorNo);
+		}
+		address.setLocality(resolved.getLocality() == null ? null
+				: Boundary.builder().code(resolved.getLocality()).name(resolved.getLocality()).build());
 		return address;
 	}
 }

@@ -24,7 +24,7 @@ import lombok.extern.slf4j.Slf4j;
  * 
  * <p>
  * Expected message format is a {@code Map<String, Object>} representing the 
- * serialized {@code PaymentRequest}.
+ * serialized {@link org.upyog.cdwm.model.PaymentRequest}.
  * </p>
  *
  * @author Neha

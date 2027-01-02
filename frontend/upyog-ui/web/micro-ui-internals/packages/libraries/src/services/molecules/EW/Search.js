@@ -1,5 +1,4 @@
 import { EwService } from "../../elements/EW";
-import { getAddressDisplayRows } from "../../../utils/address";
 
 /**
  * Service module for E-Waste application search operations.
@@ -94,7 +93,18 @@ export const EWSearch = {
       {
         title: "EW_ADDRESS_DETAILS",
         asSectionHeader: true,
-        values: getAddressDisplayRows(response?.address, t).map(({ title, value }) => ({ title, value })),
+        values: [
+          { title: "EWASTE_HOUSE_NO", value: response?.address?.doorNo },
+          { title: "EWASTE_HOUSE_NAME", value: response?.address?.buildingName },
+          { title: "EWASTE_STREET_NAME", value: response?.address?.street },
+          { title: "EWASTE_ADDRESS_LINE1", value: response?.address?.addressLine1 },
+          { title: "EWASTE_ADDRESS_LINE2", value: response?.address?.addressLine2 },
+          { title: "EW_CITY", value: response?.address?.city ? t(response.address.city) : null },
+          { title: "EWASTE_LOCALITY", value: response?.address?.locality?.code ? t(response.address.locality.code) : null },
+          { title: "COMMON_WARD", value: response?.address?.ward },
+          { title: "EW_PINCODE", value: response?.address?.pincode },
+          { title: "EWASTE_LANDMARK", value: response?.address?.landmark },
+        ],
       },
       {
         title: "EW_PRODUCT_DETAILS",

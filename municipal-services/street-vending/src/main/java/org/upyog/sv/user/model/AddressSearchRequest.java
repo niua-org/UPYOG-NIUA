@@ -26,6 +26,6 @@ public class AddressSearchRequest {
     private String uuid;
     /** Tenant identifier filter. */
     private String tenantId;
-    /** AddressV2 status filter ({@code active} or {@code inactive}). */
+    /** Address status filter ({@code active} or {@code inactive}). */
     private String status;
 }

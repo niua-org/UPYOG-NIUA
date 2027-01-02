@@ -1,7 +1,5 @@
 package org.upyog.cdwm.utils;
 
-import digit.models.coremodels.user.AddressV2;
-
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.Role;
 import org.egov.common.contract.request.User;
@@ -80,11 +78,12 @@ public class TestRequestObjectBuilder {
                 .mobileNumber("9999009991")
                 .emailId("master@gmail.com")
                 .build());
-        cndApplicationDetail.setAddressDetail(AddressV2.builder()
+        cndApplicationDetail.setAddressDetail(CNDAddressDetail.builder()
                 .houseNumber("Core 5")
-                .address("Lodhi Gali")
-                .address2("Habitat Centre")
+                .addressLine1("Lodhi Gali")
+                .addressLine2("Habitat Centre")
                 .landmark("lodhi hotel rd")
+                .floorNumber("Floor 2")
                 .city("new delhi")
                 .pinCode("123456")
                 .build());

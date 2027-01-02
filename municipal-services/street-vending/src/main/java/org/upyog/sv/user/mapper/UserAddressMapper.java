@@ -8,7 +8,8 @@ import java.util.Date;
 import org.egov.common.contract.request.User;
 import org.springframework.stereotype.Component;
 import org.upyog.sv.constants.StreetVendingConstants;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.user.model.AddressV2;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.VendorDetail;
 
 /**
@@ -99,58 +100,58 @@ public class UserAddressMapper {
     }
 
     /**
-     * Maps a street-vending {@link AddressV2} input into an {@code egov-user} {@link AddressV2} payload.
+     * Maps a street-vending {@link Address} input into an {@code egov-user} {@link AddressV2} payload.
      *
      * @param addr        address details from the vendor request
      * @param addressType address type ({@code PERMANENT} or {@code CORRESPONDENCE})
      * @param tenantId    tenant identifier for the address
      * @return {@link AddressV2} payload for {@code /address/_create}, or {@code null} if {@code addr} is {@code null}
      */
-    public AddressV2 toAddressV2Input(AddressV2 addr, String addressType, String tenantId) {
+    public AddressV2 toAddressV2Input(Address addr, String addressType, String tenantId) {
         if (addr == null) {
             return null;
         }
         String resolvedType = addressType != null ? addressType : addr.getAddressType();
         return AddressV2.builder()
+                .type(resolvedType)
                 .addressType(resolvedType)
-                .addressType(resolvedType)
-                .houseNumber(addr.getHouseNumber())
+                .houseNumber(addr.getHouseNo())
                 .streetName(addr.getStreetName())
-                .address(addr.getAddress())
-                .address2(addr.getAddress2())
+                .address(addr.getAddressLine1())
+                .address2(addr.getAddressLine2())
                 .landmark(addr.getLandmark())
-                .locality(addr.getLocality())
-                .city(addr.getCity())
-                .pinCode(addr.getPinCode())
+                .locality(addr.getLocalityCode() != null ? addr.getLocalityCode() : addr.getLocality())
+                .city(addr.getCityCode() != null ? addr.getCityCode() : addr.getCity())
+                .pinCode(addr.getPincode())
                 .tenantId(tenantId)
                 .build();
     }
 
     /**
-     * Maps an {@code egov-user} {@link AddressV2} record into a street-vending {@link AddressV2} response DTO.
+     * Maps an {@code egov-user} {@link AddressV2} record into a street-vending {@link Address} response DTO.
      *
      * @param addr     {@link AddressV2} record returned by {@code egov-user}
      * @param vendorId vendor identifier to associate with the address
-     * @return mapped {@link AddressV2}, or {@code null} if {@code addr} is {@code null}
+     * @return mapped {@link Address}, or {@code null} if {@code addr} is {@code null}
      */
-    public AddressV2 toSvAddress(AddressV2 addr, String vendorId) {
+    public Address toSvAddress(AddressV2 addr, String vendorId) {
         if (addr == null) {
             return null;
         }
-        String resolvedType = addr.getAddressType();
-        return AddressV2.builder()
-                .id(addr.getId())
-                .uuid(vendorId)
-                .houseNumber(addr.getHouseNumber())
+        String resolvedType = addr.getAddressType() != null ? addr.getAddressType() : addr.getType();
+        return Address.builder()
+                .addressId(addr.getId() != null ? String.valueOf(addr.getId()) : null)
+                .vendorId(vendorId)
+                .houseNo(addr.getHouseNumber())
                 .streetName(addr.getStreetName())
-                .address(addr.getAddress())
-                .address2(addr.getAddress2())
+                .addressLine1(addr.getAddress())
+                .addressLine2(addr.getAddress2())
                 .landmark(addr.getLandmark())
                 .locality(addr.getLocality())
-                .locality(addr.getLocality())
+                .localityCode(addr.getLocality())
                 .city(addr.getCity())
-                .city(addr.getCity())
-                .pinCode(addr.getPinCode())
+                .cityCode(addr.getCity())
+                .pincode(addr.getPinCode())
                 .addressType(resolvedType)
                 .build();
     }

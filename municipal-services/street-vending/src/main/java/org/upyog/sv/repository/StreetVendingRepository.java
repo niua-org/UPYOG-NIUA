@@ -6,7 +6,7 @@ import java.util.List;
 import jakarta.validation.Valid;
 
 import org.egov.common.contract.request.RequestInfo;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.PaymentScheduleStatus;
 import org.upyog.sv.web.models.StreetVendingDetail;
 import org.upyog.sv.web.models.StreetVendingRequest;

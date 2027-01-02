@@ -257,7 +257,6 @@ class TestServiceSpecificDraftRetrieval(unittest.TestCase):
             handled, result = handle_pending_initiation_draft_choice(
                 "Start New Application", "en", "test-phone", "test-session",
                 {"adv_booking": graph, "grievance": MagicMock()},
-                skip_tts=True,
             )
 
         self.assertTrue(handled)
@@ -269,7 +268,6 @@ class TestServiceSpecificDraftRetrieval(unittest.TestCase):
         )
         start_workflow.assert_called_once_with(
             "adv_booking", "start", "en", "test-phone", "test-session", True,
-            skip_tts=True,
         )
         clear_pending.assert_called_once_with("test-phone")
 

@@ -6,31 +6,15 @@
 // Step 2: Theme Colors -> Primary Colors
 /**
  * Primary colour selects (step 2: Theme Colors -> Primary Colors).
- * Each entry: `label` shown in the builder, `path` of the theme token, `defaultToken` palette colour,
- * and an optional `hint` shown under the field saying where the colour appears in the UI.
+ * Each entry: `label` shown in the builder, `path` of the theme token, `defaultToken` palette colour.
  *
- * @type {Array<{label: string, path: string, defaultToken: string, hint?: string}>}
+ * @type {Array<{label: string, path: string, defaultToken: string}>}
  */
 export const PRIMARY_COLOR_FIELDS = [
-  {
-    label: "Primary Main",
-    path: "colors.primary.main",
-    defaultToken: "Color01",
-    hint: "WBH_HINT_PRIMARY_MAIN",
-  },
-  {
-    label: "Tertiary",
-    path: "colors.tertiary.main",
-    defaultToken: "Color02",
-    hint: "WBH_HINT_TERTIARY_MAIN",
-  },
+  { label: "Primary Main", path: "colors.primary.main", defaultToken: "Color01" },
+  { label: "Primary Light", path: "colors.primary.light", defaultToken: "Color02" },
   { label: "Primary Dark", path: "colors.primary.dark", defaultToken: "Color03" },
-  {
-    label: "Secondary",
-    path: "colors.secondary",
-    defaultToken: "Color04",
-    hint: "WBH_HINT_SECONDARY",
-  },
+  { label: "Secondary", path: "colors.secondary", defaultToken: "Color04" },
 ];
 
 // Step 2: Theme Colors -> Text & Links

@@ -1,6 +1,5 @@
 package org.upyog.adv.user.model;
 
-import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -23,6 +22,6 @@ public class AddressRequest {
 
     /** Citizen UUID for whom the address is being created. */
     private String uuid;
-    /** AddressV2 payload to persist in {@code egov-user}. */
+    /** Address payload to persist in {@code egov-user}. */
     private AddressV2 address;
 }

@@ -1,15 +1,8 @@
-import { Card, CardHeader, CardSubHeader, CardText, Header, Loader, SubmitBar, CardLabel } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardHeader, CardSubHeader, CardText, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React from "react";
 import { stringReplaceAll } from "../utils";
 
-/**
- * Lists the required documents before the street vending form begins.
- * @param {Object} props Document step props.
- * @param {function(string): string} props.t Translates the requirements and controls.
- * @param {Function} props.onSelect Advances to the application form.
- * @param {boolean} [props.applicationWizard] Uses the new application layout.
- * @returns {React.ReactElement} The document requirements screen.
- */
+// First page which will render and shows the Pre-requistes to fill the application Form
 const SVRequiredDoc = ({ t, onSelect, applicationWizard }) => {
   const stateId = Digit.ULBService.getStateId();
   sessionStorage.removeItem("docReqScreenByBack");
@@ -22,18 +15,20 @@ const SVRequiredDoc = ({ t, onSelect, applicationWizard }) => {
     return (
       <section className="sv-application-documents" aria-labelledby="sv-required-documents-title">
         <div className="sv-application-documents-heading">
-          <Header id="sv-required-documents-title">{t("SV_REQ_SCREEN_LABEL")}</Header>
+          <h1 id="sv-required-documents-title">{t("SV_REQ_SCREEN_LABEL")}</h1>
         </div>
         <div className="sv-application-documents-panel">
-          <CardText className="p">{t("SV_DOC_REQ_SCREEN_LABEL_TEXT")}</CardText>
-          <CardText className="sv-application-documents-format">{t("SV_DOCUMENT_ACCEPTED_PDF_JPG_PNG")}</CardText>
-          <CardText className="sv-application-documents-format">{t("SV_DOCUMENT_MAX_FILE_SIZE")}</CardText>
+          <p>{t("SV_DOC_REQ_SCREEN_LABEL_TEXT")}</p>
+          <p className="sv-application-documents-format">{t("SV_DOCUMENT_ACCEPTED_PDF_JPG_PNG")}</p>
+          <p className="sv-application-documents-format">
+            {t("SV_DOCUMENT_MAX_FILE_SIZE")}
+          </p>
           {isLoading && <Loader />}
           {Array.isArray(docs) && (
             <div className="sv-application-document-groups">
               {docs.map(({ code, dropdownData }) => (
                 <section key={code}>
-                  <CardLabel>{t(stringReplaceAll(code, ".", "_"))}</CardLabel>
+                  <h2>{t(stringReplaceAll(code, ".", "_"))}</h2>
                   <ul>
                     {dropdownData?.map(({ code: documentCode }) => (
                       <li key={documentCode}>{t(stringReplaceAll(documentCode, ".", "_"))}</li>
@@ -44,8 +39,8 @@ const SVRequiredDoc = ({ t, onSelect, applicationWizard }) => {
             </div>
           )}
           <div className="sv-application-documents-actions">
-            <CardText className="small">{t("SV_DOC_REQ_SCREEN_SUB_TEXT")}</CardText>
-            <SubmitBar label={t("COMMON_NEXT")} onSubmit={onSelect} />
+            <small>{t("SV_DOC_REQ_SCREEN_SUB_TEXT")}</small>
+            <button type="button" onClick={onSelect}>{t("COMMON_NEXT")}</button>
           </div>
         </div>
       </section>

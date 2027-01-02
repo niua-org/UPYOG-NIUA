@@ -14,8 +14,7 @@ import org.upyog.cdwm.util.CNDServiceUtil;
 import org.upyog.cdwm.web.models.*;
 
 import lombok.extern.slf4j.Slf4j;
-import digit.models.coremodels.user.AddressV2;
-import digit.models.coremodels.user.enums.AddressType;
+import org.upyog.cdwm.web.models.user.enums.AddressType;
 
 /**
  * RowMapper class to extract data from the ResultSet and map it to a list of
@@ -113,8 +112,6 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
                         ? rs.getTimestamp("completed_on").toLocalDateTime()
                         : null)
                 .applicantMobileNumber(rs.getString("applicant_mobile_number"))
-                .userUuid(rs.getString("applicant_detail_id"))
-                .addressId(parseLongSafely(rs.getString("address_detail_id")))
                 .wasteTypeDetails(new ArrayList<>())
                 .documentDetails(new ArrayList<>())
                 .auditDetails(CNDServiceUtil.getAuditDetails(rs))
@@ -130,11 +127,13 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
         applicantDetail.setEmailId(rs.getString("email_id"));
         applicantDetail.setAlternateMobileNumber(rs.getString("alternate_mobile_number"));
 
-        AddressV2 addressDetail = new AddressV2();
+        CNDAddressDetail addressDetail = new CNDAddressDetail();
+        addressDetail.setApplicationId(applicationId);
         addressDetail.setHouseNumber(rs.getString("house_number"));
-        addressDetail.setAddress(rs.getString("address_line_1"));
-        addressDetail.setAddress2(rs.getString("address_line_2"));
-        addressDetail.setType(AddressType.fromValue(rs.getString("address_type")));
+        addressDetail.setAddressLine1(rs.getString("address_line_1"));
+        addressDetail.setAddressLine2(rs.getString("address_line_2"));
+        addressDetail.setFloorNumber(rs.getString("floor_number"));
+        addressDetail.setAddressType(AddressType.fromValue(rs.getString("address_type")));
         addressDetail.setLandmark(rs.getString("landmark"));
         addressDetail.setCity(rs.getString("city"));
         addressDetail.setLocality(rs.getString("locality"));
@@ -143,23 +142,6 @@ public class CNDApplicationDetailRowmapper implements ResultSetExtractor<List<CN
         currentApplication.setApplicantDetail(applicantDetail);
         currentApplication.getApplicantDetail().setAuditDetails(CNDServiceUtil.getAuditDetails(rs));
         currentApplication.setAddressDetail(addressDetail);
-    }
-
-    /**
-     * Parses a string to {@link Long}, returning {@code null} for blank or non-numeric values.
-     *
-     * @param value string value to parse
-     * @return parsed {@link Long}, or {@code null} if blank or invalid
-     */
-    private Long parseLongSafely(String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException ex) {
-            return null;
-        }
     }
     
 }

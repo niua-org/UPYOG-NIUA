@@ -1,7 +1,5 @@
 package org.egov.user.persistence.repository;
 
-import org.egov.user.domain.service.utils.UserUtils;
-
 import static org.springframework.util.CollectionUtils.isEmpty;
 
 import java.util.*;
@@ -79,9 +77,8 @@ public class AddressRepository {
         addressInputs.put("pincode", address.getPinCode());
         addressInputs.put("userid", userId);
         addressInputs.put("tenantid", tenantId);
-        Date now = UserUtils.currentDate();
-        addressInputs.put("createddate", now);
-        addressInputs.put("lastmodifieddate", now);
+        addressInputs.put("createddate", new Date());
+        addressInputs.put("lastmodifieddate", new Date());
         addressInputs.put("createdby", userId);
         addressInputs.put("lastmodifiedby", address.getUserId());
         String status = StringUtils.isNotBlank(address.getStatus())
@@ -286,9 +283,8 @@ public class AddressRepository {
         addressInputs.put("userid", userId);
         addressInputs.put("user_uuid", userUuid);
         addressInputs.put("tenantid", tenantId);
-        Date now = UserUtils.currentDate();
-        addressInputs.put("createddate", now);
-        addressInputs.put("lastmodifieddate", now);
+        addressInputs.put("createddate", new Date());
+        addressInputs.put("lastmodifieddate", new Date());
         addressInputs.put("createdby", userId);
         addressInputs.put("lastmodifiedby", address.getLastModifiedBy() != null ? address.getLastModifiedBy() : userId);
         // New fields for v2 insert: additional address details

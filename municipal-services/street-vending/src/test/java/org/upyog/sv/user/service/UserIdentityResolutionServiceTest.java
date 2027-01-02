@@ -24,7 +24,7 @@ import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.repository.ServiceRequestRepository;
 import org.upyog.sv.util.UserUtil;
 import org.upyog.sv.user.model.AddressResponse;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.user.model.AddressV2;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -84,8 +84,8 @@ class UserIdentityResolutionServiceTest {
 		when(properties.getUserAddressCreateEndpoint()).thenReturn("/user/address/_create");
 		when(properties.getUserAddressSearchEndpoint()).thenReturn("/user/address/_search");
 
-		AddressV2 target = AddressV2.builder().addressType("PERMANENT").pinCode("110002").tenantId("pg.citya").build();
-		AddressV2 existing = AddressV2.builder().id(42L).addressType("PERMANENT").pinCode("110002").build();
+		AddressV2 target = AddressV2.builder().type("PERMANENT").pinCode("110002").tenantId("pg.citya").build();
+		AddressV2 existing = AddressV2.builder().id(42L).type("PERMANENT").pinCode("110002").build();
 		AddressResponse searchResponse = AddressResponse.builder().address(List.of(existing)).build();
 
 		ServiceCallException dupEx = mock(ServiceCallException.class);
@@ -105,7 +105,7 @@ class UserIdentityResolutionServiceTest {
 		when(properties.getUserHost()).thenReturn("http://localhost:8082");
 		when(properties.getUserAddressCreateEndpoint()).thenReturn("/user/address/_create");
 
-		AddressV2 target = AddressV2.builder().addressType("PERMANENT").pinCode("110002").tenantId("pg.citya").build();
+		AddressV2 target = AddressV2.builder().type("PERMANENT").pinCode("110002").tenantId("pg.citya").build();
 		when(serviceRequestRepository.fetchResult(any(), any()))
 				.thenThrow(new ServiceCallException("500 Internal Server Error"));
 
@@ -120,8 +120,8 @@ class UserIdentityResolutionServiceTest {
 		when(properties.getUserAddressCreateEndpoint()).thenReturn("/user/address/_create");
 		when(properties.getUserAddressSearchEndpoint()).thenReturn("/user/address/_search");
 
-		AddressV2 target = AddressV2.builder().addressType("PERMANENT").pinCode("110002").tenantId("pg.citya").build();
-		AddressV2 nonMatching = AddressV2.builder().id(99L).addressType("CORRESPONDENCE").pinCode("999999").build();
+		AddressV2 target = AddressV2.builder().type("PERMANENT").pinCode("110002").tenantId("pg.citya").build();
+		AddressV2 nonMatching = AddressV2.builder().id(99L).type("CORRESPONDENCE").pinCode("999999").build();
 		AddressResponse searchResponse = AddressResponse.builder().address(List.of(nonMatching)).build();
 
 		ServiceCallException dupEx = mock(ServiceCallException.class);
@@ -144,7 +144,7 @@ class UserIdentityResolutionServiceTest {
 		when(properties.getUserHost()).thenReturn("http://localhost:8082");
 		when(properties.getUserAddressSearchEndpoint()).thenReturn("/user/address/_search");
 
-		AddressV2 activeAddr = AddressV2.builder().id(101L).addressType("PERMANENT").pinCode("110001").build();
+		AddressV2 activeAddr = AddressV2.builder().id(101L).type("PERMANENT").pinCode("110001").build();
 		AddressResponse activeResponse = AddressResponse.builder().address(List.of(activeAddr)).build();
 		AddressResponse emptyResponse = AddressResponse.builder().address(List.of()).build();
 

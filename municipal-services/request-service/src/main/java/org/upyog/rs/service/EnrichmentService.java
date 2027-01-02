@@ -17,7 +17,7 @@ import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.AuditDetails;
 import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingDetail;
 import org.upyog.rs.web.models.mobileToilet.MobileToiletBookingRequest;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.rs.web.models.user.AddressV2;
 import org.upyog.rs.web.models.user.User;
 import org.upyog.rs.web.models.waterTanker.WaterTankerBookingDetail;
 import org.upyog.rs.web.models.waterTanker.WaterTankerBookingRequest;
@@ -90,7 +90,7 @@ public class EnrichmentService {
 			waterTankerDetail.setMobileNumber(requestInfo.getUserInfo().getMobileNumber());
 		}
 		if (waterTankerDetail.getAddress() != null) {
-			waterTankerDetail.setLocalityCode(waterTankerDetail.getAddress().getLocality());
+			waterTankerDetail.setLocalityCode(waterTankerDetail.getAddress().getLocalityCode());
 		}
 		String roles = waterTankerRequest.getRequestInfo().getUserInfo().getRoles()
                 .stream()
@@ -103,10 +103,11 @@ public class EnrichmentService {
 			waterTankerDetail.getApplicantDetail().setApplicantId(RequestServiceUtil.getRandonUUID());
 			waterTankerDetail.getApplicantDetail().setAuditDetails(auditDetails);
 			if (waterTankerDetail.getAddress() != null) {
-				waterTankerDetail.getAddress().setUserUuid(waterTankerDetail.getApplicantDetail().getApplicantId());
+				waterTankerDetail.getAddress().setApplicantId(waterTankerDetail.getApplicantDetail().getApplicantId());
 			}
 		}
 		if (waterTankerDetail.getAddress() != null) {
+			waterTankerDetail.getAddress().setAddressId(RequestServiceUtil.getRandonUUID());
 		}
 		
 		log.info("Enriched application request data :" + waterTankerDetail);
@@ -174,7 +175,7 @@ public class EnrichmentService {
 		if (address != null) {
 			// Set the address detail ID in the booking detail
 			waterTankerDetail.setAddressDetailId(String.valueOf(address.getId()));
-			log.info("AddressV2 successfully enriched with ID: {}", address.getId());
+			log.info("Address successfully enriched with ID: {}", address.getId());
 		} else {
 			throw new CustomException("ADDRESS_CREATION_FAILED", "Failed to create address for the given applicant UUID");
 		}
@@ -217,7 +218,7 @@ public class EnrichmentService {
 			mobileToiletDetail.setMobileNumber(requestInfo.getUserInfo().getMobileNumber());
 		}
 		if (mobileToiletDetail.getAddress() != null) {
-			mobileToiletDetail.setLocalityCode(mobileToiletDetail.getAddress().getLocality());
+			mobileToiletDetail.setLocalityCode(mobileToiletDetail.getAddress().getLocalityCode());
 		}
 		List<String> customIds = getIdList(requestInfo, mobileToiletDetail.getTenantId(),
 				config.getMobileToiletApplicationKey(), config.getMobileToiletApplicationFormat(), 1);
@@ -244,10 +245,11 @@ public class EnrichmentService {
 			mobileToiletDetail.getApplicantDetail().setApplicantId(RequestServiceUtil.getRandonUUID());
 			mobileToiletDetail.getApplicantDetail().setAuditDetails(auditDetails);
 			if (mobileToiletDetail.getAddress() != null) {
-				mobileToiletDetail.getAddress().setUserUuid(mobileToiletDetail.getApplicantDetail().getApplicantId());
+				mobileToiletDetail.getAddress().setApplicantId(mobileToiletDetail.getApplicantDetail().getApplicantId());
 			}
 		}
 		if (mobileToiletDetail.getAddress() != null) {
+			mobileToiletDetail.getAddress().setAddressId(RequestServiceUtil.getRandonUUID());
 		}
 
 		log.info("Enriched application request data :" + mobileToiletDetail);
@@ -315,7 +317,7 @@ public class EnrichmentService {
 			if (address != null) {
 				// Set the address detail ID in the application details object
 				mobileToiletDetail.setAddressDetailId(String.valueOf(address.getId()));
-				log.info("AddressV2 details successfully enriched with ID: {}", address.getId());
+				log.info("Address details successfully enriched with ID: {}", address.getId());
 			} else {
 				throw new CustomException("ADDRESS_CREATION_FAILED", "Failed to create address for the given applicant UUID");
 			}

@@ -19,7 +19,7 @@ import org.egov.ptr.repository.ServiceRequestRepository;
 import org.egov.ptr.user.model.AddressRequest;
 import org.egov.ptr.user.model.AddressResponse;
 import org.egov.ptr.user.model.AddressSearchRequest;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.user.model.CitizenSearchResponse;
 import org.egov.ptr.user.model.CitizenUser;
 import org.egov.ptr.util.PTRConstants;
@@ -298,8 +298,8 @@ public class UserIdentityResolutionService {
 	 * @return whether both addresses have the same door number
 	 */
 	private boolean addressDoorMatches(AddressV2 existing, AddressV2 input) {
-		Object door = input.getAdditionalInfo() instanceof java.util.Map<?, ?> inputMap ? inputMap.get("doorNo") : null;
-		Object existingDoor = existing.getAdditionalInfo() instanceof java.util.Map<?, ?> existingMap ? existingMap.get("doorNo") : null;
+		Object door = input.getAdditionalInfo() == null ? null : input.getAdditionalInfo().get("doorNo");
+		Object existingDoor = existing.getAdditionalInfo() == null ? null : existing.getAdditionalInfo().get("doorNo");
 		return door == null ? existingDoor == null : door.equals(existingDoor);
 	}
 

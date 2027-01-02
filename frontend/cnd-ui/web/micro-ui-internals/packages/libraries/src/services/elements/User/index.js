@@ -138,22 +138,4 @@ export const UserService = {
       data: data.pageSize ? { tenantId, ...data } : { tenantId, ...data, pageSize: "100" },
     });
   },
-  /**
-   * Fetches a user's profile from the `/user/profile/_search` endpoint.
-   *
-   * @param {string} tenantId Tenant identifier.
-   * @param {Object} data Request body fields (e.g., `uuid`, `include`, `pageSize`).
-   * @param {Object} [filters] Optional query parameters.
-   * @returns {Promise<Object>} User profile search response containing matching user records.
-   */
-  userProfileSearch: async (tenantId, data, filters) => {
-    return Request({
-      url: Urls.profile.userSearch,
-      params: { ...filters },
-      method: "POST",
-      auth: true,
-      userService: true,
-      data: data.pageSize ? { tenantId, ...data } : { tenantId, ...data, pageSize: "100" },
-    });
-  },
 };

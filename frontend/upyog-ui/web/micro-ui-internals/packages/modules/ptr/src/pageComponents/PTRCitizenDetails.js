@@ -25,6 +25,7 @@
 
 import React, { useEffect, useState } from "react";
 import { FormStep, TextInput, CardLabel, MobileNumber } from "@nudmcdgnpm/digit-ui-react-components";
+import Timeline from "../components/PTRTimeline";
 
 const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewApplication }) => {
   const user = Digit.UserService.getUser()?.info || {}; // service to fetch user information
@@ -75,6 +76,7 @@ const PTRCitizenDetails = ({ t, config, onSelect, userType, formData, renewAppli
 
   return (
     <React.Fragment>
+      <Timeline currentStep={1} />
 
       <FormStep
         config={config}

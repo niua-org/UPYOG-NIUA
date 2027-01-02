@@ -32,10 +32,6 @@ public class Role   {
 
                 private String id = null;
 
-        @JsonProperty("code")
-
-                private String code = null;
-
         @JsonProperty("name")
 
         @Size(max=64)         private String name = null;

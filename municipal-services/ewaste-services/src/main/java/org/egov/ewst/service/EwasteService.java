@@ -23,7 +23,7 @@ import org.egov.ewst.models.user.User;
 import org.egov.ewst.producer.Producer;
 import org.egov.ewst.repository.EwasteApplicationRepository;
 import org.egov.ewst.user.mapper.UserAddressMapper;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ewst.user.model.AddressV2;
 import org.egov.ewst.user.service.UserIdentityResolutionService;
 import org.egov.ewst.util.EwasteConstants;
 import org.egov.ewst.validator.EwasteRequestValidator;
@@ -171,7 +171,7 @@ public class EwasteService {
 				applications = applications.stream()
 						.filter(app -> app.getAddress() != null
 								&& app.getAddress().getLocality() != null
-								&& targetLocalities.contains(app.getAddress().getLocality()))
+								&& targetLocalities.contains(app.getAddress().getLocality().getCode()))
 						.collect(Collectors.toList());
 			}
 		}

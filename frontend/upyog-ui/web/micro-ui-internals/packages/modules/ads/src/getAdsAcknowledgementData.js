@@ -59,7 +59,18 @@ const getAdsAcknowledgementData = async (application, tenantInfo, t) => {
       },
       {
         title: t("ADS_ADDRESS_DETAILS"),
-        values: Digit.Utils.getAddressDisplayRows(application?.address, t).map(({ title, value }) => ({ title, value })),
+        values: [
+          { title: t("ADS_HOUSE_NO"), value: application?.address?.houseNo || t("CS_NA") },
+          { title: t("ADS_HOUSE_NAME"), value: application?.address?.houseName || t("CS_NA") },
+          { title: t("ADS_STREET_NAME"), value: application?.address?.streetName || t("CS_NA") },
+          { title: t("ADS_ADDRESS_LINE1"), value: application?.address?.addressLine1 || t("CS_NA") },
+          { title: t("ADS_ADDRESS_LINE2"), value: application?.address?.addressLine2 || t("CS_NA") },
+          { title: t("ADS_LANDMARK"), value: application?.address?.landmark  || t("CS_NA") },
+          { title: t("ADS_CITY"), value: application?.address?.cityCode || t("CS_NA") },
+          { title: t("ADS_LOCALITY"), value: application?.address?.localityCode || t("CS_NA") },
+          { title: t("ADS_WARD"), value: application?.address?.ward || t("CS_NA") },
+          { title: t("ADS_ADDRESS_PINCODE"), value: application?.address?.pincode || t("CS_NA") },
+        ],
       },
     ],
   };
