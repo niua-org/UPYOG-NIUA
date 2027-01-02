@@ -31,6 +31,9 @@ final class UserUpdateInputsBuilder {
     }
 
     static Map<String, Object> build(User user, User oldUser, long userId, boolean includeDigilockerId) {
+        if (user == null || oldUser == null) {
+            throw new IllegalArgumentException("user and oldUser are required");
+        }
         Map<String, Object> inputs = new HashMap<>();
         Long targetId = resolveTargetId(user, oldUser);
         String targetUuid = resolveTargetUuid(user, oldUser);

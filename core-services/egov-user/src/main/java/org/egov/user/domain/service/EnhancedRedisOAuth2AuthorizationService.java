@@ -39,8 +39,9 @@ public class EnhancedRedisOAuth2AuthorizationService implements OAuth2Authorizat
         }
         
         // Index by refresh token
-        if (authorization.getRefreshToken() != null) {
-            String refreshTokenKey = TOKEN_KEY_PREFIX + authorization.getRefreshToken().getToken().getTokenValue();
+        var refreshToken = authorization.getRefreshToken();
+        if (refreshToken != null && refreshToken.getToken() != null) {
+            String refreshTokenKey = TOKEN_KEY_PREFIX + refreshToken.getToken().getTokenValue();
             redisTemplate.opsForValue().set(refreshTokenKey, authorization.getId(), Duration.ofHours(24));
         }
     }
@@ -56,8 +57,9 @@ public class EnhancedRedisOAuth2AuthorizationService implements OAuth2Authorizat
             redisTemplate.delete(accessTokenKey);
         }
         
-        if (authorization.getRefreshToken() != null) {
-            String refreshTokenKey = TOKEN_KEY_PREFIX + authorization.getRefreshToken().getToken().getTokenValue();
+        var refreshToken = authorization.getRefreshToken();
+        if (refreshToken != null && refreshToken.getToken() != null) {
+            String refreshTokenKey = TOKEN_KEY_PREFIX + refreshToken.getToken().getTokenValue();
             redisTemplate.delete(refreshTokenKey);
         }
         

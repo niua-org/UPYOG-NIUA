@@ -3,7 +3,6 @@ package org.egov.user.domain.service.utils;
 import com.jayway.jsonpath.JsonPath;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
@@ -12,25 +11,31 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-// import static org.reflections.Reflections.log;
-
 @Component
 @Slf4j
-
 public class LocalizationUtil {
 
-    @Value("${egov.localization.host}")
-    private String localizationServiceHost;
-    @Value("${egov.localization.search.endpoint}")
-    private String localizationServiceSearchPath;
-    @Value("${state.level.tenant.id}")
-    private String tenantId;
-    @Value("${egov.localization.module}")
-    private String module;
-    @Value("${egov.localization.default.locale}")
-    private String defaultLocale;
-    @Autowired
-    private RestTemplate restTemplate;
+    private final RestTemplate restTemplate;
+    private final String localizationServiceHost;
+    private final String localizationServiceSearchPath;
+    private final String tenantId;
+    private final String module;
+    private final String defaultLocale;
+
+    public LocalizationUtil(
+            RestTemplate restTemplate,
+            @Value("${egov.localization.host}") String localizationServiceHost,
+            @Value("${egov.localization.search.endpoint}") String localizationServiceSearchPath,
+            @Value("${state.level.tenant.id}") String tenantId,
+            @Value("${egov.localization.module}") String module,
+            @Value("${egov.localization.default.locale}") String defaultLocale) {
+        this.restTemplate = restTemplate;
+        this.localizationServiceHost = localizationServiceHost;
+        this.localizationServiceSearchPath = localizationServiceSearchPath;
+        this.tenantId = tenantId;
+        this.module = module;
+        this.defaultLocale = defaultLocale;
+    }
 
     public String getLocalizedMessage(String code, String locale, RequestInfo requestInfo) {
         if(locale == null)

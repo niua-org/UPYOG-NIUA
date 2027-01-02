@@ -1,6 +1,5 @@
 package org.egov.user.domain.service.profile;
 
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
@@ -105,9 +104,7 @@ public class ProfileServiceImpl implements ProfileService {
     private final AddressMasterDataService addressMasterDataService;
     private final AddressService addressService;
     private final UserDocumentService userDocumentService;
-    @Autowired(required = false)
-    @Setter
-    private UserConfiguration userConfiguration;
+    private final UserConfiguration userConfiguration;
 
     /**
      * Primary Spring-managed constructor injecting core repositories, validators, and modular address/document services.
@@ -131,25 +128,8 @@ public class ProfileServiceImpl implements ProfileService {
                               UserDocumentRepository userDocumentRepository,
                               @Autowired(required = false) AddressMasterDataService addressMasterDataService,
                               @Autowired(required = false) AddressService addressService,
-                              @Autowired(required = false) UserDocumentService userDocumentService) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil,
-                addressRepository, userDocumentRepository, addressMasterDataService, addressService,
-                userDocumentService, null);
-    }
-
-    /**
-     * Full constructor including optional userConfiguration for configurable state tenant resolution.
-     */
-    public ProfileServiceImpl(UserRepository userRepository,
-                              ProfileValidator profileValidator,
-                              IdentityVerificationService identityVerificationService,
-                              EncryptionDecryptionUtil encryptionDecryptionUtil,
-                              AddressRepository addressRepository,
-                              UserDocumentRepository userDocumentRepository,
-                              AddressMasterDataService addressMasterDataService,
-                              AddressService addressService,
-                              UserDocumentService userDocumentService,
-                              UserConfiguration userConfiguration) {
+                              @Autowired(required = false) UserDocumentService userDocumentService,
+                              @Autowired(required = false) UserConfiguration userConfiguration) {
         this.userRepository = userRepository;
         this.profileValidator = profileValidator;
         this.identityVerificationService = identityVerificationService;
@@ -180,7 +160,7 @@ public class ProfileServiceImpl implements ProfileService {
                               AddressRepository addressRepository,
                               UserDocumentRepository userDocumentRepository,
                               AddressMasterDataService addressMasterDataService) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, addressMasterDataService, null, null);
+        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, addressMasterDataService, null, null, null);
     }
 
     /**
@@ -199,7 +179,7 @@ public class ProfileServiceImpl implements ProfileService {
                               EncryptionDecryptionUtil encryptionDecryptionUtil,
                               AddressRepository addressRepository,
                               UserDocumentRepository userDocumentRepository) {
-        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, null, null, null);
+        this(userRepository, profileValidator, identityVerificationService, encryptionDecryptionUtil, addressRepository, userDocumentRepository, null, null, null, null);
     }
 
     /**

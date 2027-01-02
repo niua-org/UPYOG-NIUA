@@ -5,7 +5,6 @@ import org.egov.user.web.contract.factory.ResponseInfoFactory;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.response.ErrorField;
 import org.egov.common.contract.response.ResponseInfo;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -14,8 +13,11 @@ import org.springframework.validation.FieldError;
 
 @Component
 public class ErrorHandler {
-    @Autowired
-    private ResponseInfoFactory responseInfoFactory;
+    private final ResponseInfoFactory responseInfoFactory;
+
+    public ErrorHandler(ResponseInfoFactory responseInfoFactory) {
+        this.responseInfoFactory = responseInfoFactory;
+    }
 
     public ResponseEntity<org.egov.common.contract.response.ErrorResponse> getErrorResponseEntityForMissingRequestInfo(BindingResult bindingResult,
                                                                                                                        RequestInfo requestInfo) {

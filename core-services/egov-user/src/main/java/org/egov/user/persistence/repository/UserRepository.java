@@ -225,9 +225,9 @@ public class UserRepository {
         parametersMap.put("tenantId", tenantId);
         parametersMap.put("userType", userType.toString());
 
-        int count = namedParameterJdbcTemplate.queryForObject(query, parametersMap, Integer.class);
+        Integer count = namedParameterJdbcTemplate.queryForObject(query, parametersMap, Integer.class);
 
-        return count > 0;
+        return count != null && count > 0;
     }
 
     /**

@@ -1269,8 +1269,8 @@ public class UserService {
     public void validatePassword(String password) {
         Map<String, String> errorMap = new HashMap<>();
         if (!StringUtils.isEmpty(password)) {
-            int minLen = getPwdMinLength();
-            int maxLen = getPwdMaxLength();
+            int minLen = getPwdMinLength() != null ? getPwdMinLength() : 8;
+            int maxLen = getPwdMaxLength() != null ? getPwdMaxLength() : 15;
             if (password.length() < minLen || password.length() > maxLen)
                 errorMap.put("INVALID_PWD_LENGTH", "Password must be of minimum: " + minLen + " and maximum: " + maxLen + " characters.");
             Pattern p = Pattern.compile(getPwdRegex());

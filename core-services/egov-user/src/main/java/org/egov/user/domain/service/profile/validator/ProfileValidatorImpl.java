@@ -27,9 +27,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
-import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
-import lombok.RequiredArgsConstructor;
 /**
  * Implementation of {@link ProfileValidator} enforcing Section 8 mandatory field requirements
  * and non-editable field restrictions across profile workflows.
@@ -39,12 +36,13 @@ import lombok.RequiredArgsConstructor;
  */
 @Component
 @Slf4j
-@NoArgsConstructor
-@AllArgsConstructor
 public class ProfileValidatorImpl implements ProfileValidator {
 
-    @Autowired(required = false)
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+
+    public ProfileValidatorImpl(@Autowired(required = false) UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     /**
      * Determines whether the authenticated caller is a CITIZEN as per the database record.

@@ -55,6 +55,9 @@ public class ActionRestRepository {
                 .build();
 
         final ActionResponse actionResponse = restTemplate.postForObject(url, actionRequest, ActionResponse.class);
+        if (actionResponse == null) {
+            throw new IllegalStateException("Access control action search returned no response body");
+        }
         return actionResponse.toDomainActions();
     }
 
