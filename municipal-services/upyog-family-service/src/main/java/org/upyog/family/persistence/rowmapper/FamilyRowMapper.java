@@ -11,7 +11,6 @@ import org.upyog.family.web.contract.Family;
 import org.upyog.family.web.contract.FamilyMember;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
@@ -31,7 +30,7 @@ import java.util.Set;
  */
 @Component
 @Slf4j
-public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
+public class FamilyRowMapper {
 
     private final ObjectMapper objectMapper;
 
@@ -57,7 +56,6 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
      * @throws SQLException in case of SQL errors
      * @throws DataAccessException in case of Spring JDBC data access errors
      */
-    @Override
     public List<Family> extractData(ResultSet rs) throws SQLException, DataAccessException {
         Map<String, Family> familyMap = new LinkedHashMap<>();
         Map<String, Set<String>> memberIdMap = new LinkedHashMap<>();

@@ -196,7 +196,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         List<Object> preparedStmtList = new ArrayList<>();
         String sql = queryBuilder.getFamilySearchQuery(criteria, preparedStmtList);
         log.debug("[UPYOG-FAMILY-REPO] Executing search SQL: {} with params: {}", sql, preparedStmtList);
-        List<Family> families = JdbcClientSupport.query(jdbcTemplate, sql, rowMapper, preparedStmtList.toArray());
+        List<Family> families = JdbcClientSupport.query(jdbcTemplate, sql, rowMapper::extractData, preparedStmtList.toArray());
         hydrateAddressesAndDocuments(families);
         return families;
     }
@@ -475,14 +475,18 @@ public class FamilyRepositoryImpl implements FamilyRepository {
             if (m == null) {
                 continue;
             }
-            List<FamilyDocument> mDocs = memberDocsMap.get(resolveMemberOwnerId(m));
-            if (mDocs == null) {
-                continue;
-            }
-            m.setDocuments(mDocs);
-            for (FamilyDocument md : mDocs) {
-                applyProofFilestore(m, md);
-            }
+            applyDocumentsToMember(m, memberDocsMap);
+        }
+    }
+
+    private void applyDocumentsToMember(FamilyMember member, Map<String, List<FamilyDocument>> memberDocsMap) {
+        List<FamilyDocument> mDocs = memberDocsMap.get(resolveMemberOwnerId(member));
+        if (mDocs == null) {
+            return;
+        }
+        member.setDocuments(mDocs);
+        for (FamilyDocument md : mDocs) {
+            applyProofFilestore(member, md);
         }
     }
 
