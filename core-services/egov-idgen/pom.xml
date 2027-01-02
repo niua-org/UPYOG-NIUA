@@ -19,6 +19,7 @@
     <java.version>17</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <lombok.version>1.18.34</lombok.version>
+    <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
   </properties>
   <dependencies>
     <dependency>
@@ -124,6 +125,13 @@
             </goals>
           </execution>
           <execution>
+            <id>sonar-coverage-report</id>
+            <phase>package</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+          <execution>
             <id>check</id>
             <phase>verify</phase>
             <goals>
@@ -157,6 +165,20 @@
         <configuration>
           <forkCount>1</forkCount>
         </configuration>
+        <executions>
+          <!-- Sonar workflow on master still uses package -DskipTests; run tests once for JaCoCo. -->
+          <execution>
+            <id>sonar-coverage-tests</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <skipTests>false</skipTests>
+              <skip>false</skip>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
