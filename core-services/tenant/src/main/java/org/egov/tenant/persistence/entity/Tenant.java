@@ -4,8 +4,6 @@ import lombok.Builder;
 import lombok.Getter;
 import org.egov.tenant.domain.model.TenantType;
 
-import java.util.Date;
-
 @Getter
 @Builder
 public class Tenant {
@@ -19,9 +17,9 @@ public class Tenant {
     private String domainUrl;
     private TenantType type;
     private Long createdBy;
-    private Date createdDate;
+    private java.util.Date createdDate;
     private Long lastModifiedBy;
-    private Date lastModifiedDate;
+    private java.util.Date lastModifiedDate;
     private String twitterUrl;
     private String facebookUrl;
     private String emailId;

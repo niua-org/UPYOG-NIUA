@@ -19,6 +19,9 @@
     <joda-time-version>2.12.5</joda-time-version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <lombok.version>1.18.32</lombok.version>
+    <!-- CI/Docker often pass -DskipTests; Surefire uses tenant.skipTests so tests still run unless opted out with -Dtenant.skipTests=true -->
+    <tenant.skipTests>false</tenant.skipTests>
+    <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
   </properties>
   <dependencies>
     <dependency>
@@ -126,6 +129,7 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
+          <skipTests>${tenant.skipTests}</skipTests>
           <excludes>
             <exclude>**/*IT.java</exclude>
           </excludes>
@@ -160,7 +164,7 @@
           </execution>
           <execution>
             <id>default-report</id>
-            <phase>prepare-package</phase>
+            <phase>package</phase>
             <goals>
               <goal>report</goal>
             </goals>

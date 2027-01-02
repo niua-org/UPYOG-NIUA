@@ -2,8 +2,6 @@ package org.egov.tenant.domain.model;
 
 import lombok.*;
 
-import java.util.Date;
-
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 @Getter
@@ -23,9 +21,9 @@ public class City {
     private String tenantCode;
     private String ulbGrade;
     private Long createdBy;
-    private Date createdDate;
+    private java.util.Date createdDate;
     private Long lastModifiedBy;
-    private Date lastModifiedDate;
+    private java.util.Date lastModifiedDate;
     private String shapeFileLocation;
     private String captcha;
     private String code;

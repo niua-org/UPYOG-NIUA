@@ -11,7 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
@@ -33,7 +33,7 @@ import static org.mockito.Mockito.when;
 class TenantRepositoryTest {
     private static final List<String> TENANT_CODES = asList("AP.KURNOOL");
 
-    @MockBean
+    @MockitoBean
     private CityRepository cityRepository;
 
     @Autowired

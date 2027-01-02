@@ -3,8 +3,6 @@ package org.egov.tenant.persistence.entity;
 import lombok.Builder;
 import lombok.Getter;
 
-import java.util.Date;
-
 @Getter
 @Builder
 public class City {
@@ -20,9 +18,9 @@ public class City {
     private String tenantCode;
     private String ulbGrade;
     private Long createdBy;
-    private Date createdDate;
+    private java.util.Date createdDate;
     private Long lastModifiedBy;
-    private Date lastModifiedDate;
+    private java.util.Date lastModifiedDate;
     private String shapeFileLocation;
     private String captcha;
     private String code;
