@@ -12,8 +12,11 @@ import static junit.framework.TestCase.assertNotNull;
 public class AipayServiceTest {
 
     @Test
-    public void defaultConstructorCoverageTest() {
-        assertNotNull(new AipayService());
+    public void privateConstructorCoverageTest() throws Exception {
+        var constructor = AipayService.class.getDeclaredConstructor();
+        assertNotNull(constructor);
+        constructor.setAccessible(true);
+        assertNotNull(constructor.newInstance());
     }
 
     @Test

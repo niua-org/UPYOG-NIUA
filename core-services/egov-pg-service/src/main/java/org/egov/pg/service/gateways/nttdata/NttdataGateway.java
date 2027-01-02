@@ -99,16 +99,16 @@ public class NttdataGateway implements Gateway {
     	String encryptedData = "";
 		String decryptedData = "";
 
-		System.out.println("############################ NTT DATA AUTH Controller Post #########################");
+		log.debug("############################ NTT DATA AUTH Controller Post #########################");
 
 		String merchantId = MERCHANT_ID;
 
 		String merchantTxnId = transaction.getTxnId();
 
 
-		System.out.println("MerchantId------: " + merchantId);
-		System.out.println("Amount----------: " + transaction.getTxnAmount());
-		System.out.println("MerchantTxnId---: " + merchantTxnId);
+		log.debug("MerchantId------: " + merchantId);
+		log.debug("Amount----------: " + transaction.getTxnAmount());
+		log.debug("MerchantTxnId---: " + merchantTxnId);
 
 		MerchDetails merchDetails = new MerchDetails();
 		merchDetails.setMerchId(merchantId);
@@ -154,38 +154,38 @@ public class NttdataGateway implements Gateway {
 
 		Gson gson = new Gson();
 		String json = gson.toJson(otsTxn);
-		System.out.println("Final JsonOutput----: " + json);
+		log.debug("Final JsonOutput----: " + json);
 
 		String serverResp = "";
 		String decryptResponse = "";
 		String atomTokenId="";
 		try {
 			encryptedData = AuthEncryption.getAuthEncrypted(json, AUTH_ENCRYPT_KEY);
-			System.out.println("EncryptedData------: " + encryptedData);
+			log.debug("EncryptedData------: " + encryptedData);
 			try {
 			serverResp = AipayService.getAtomTokenId(merchantId, encryptedData,MERCHANT_PATH_ATOM);
-			System.out.println(LOG_SERVER_RESP + serverResp);
+			log.debug(LOG_SERVER_RESP + serverResp);
 			if (serverResp != null) {
-				System.out.println("serverResp Length------: " + serverResp.length());
-				System.out.println("serverResp Condition---: " + serverResp.startsWith(PREFIX_MERCH_ID));
+				log.debug("serverResp Length------: " + serverResp.length());
+				log.debug("serverResp Condition---: " + serverResp.startsWith(PREFIX_MERCH_ID));
 			}
 
 			if ((serverResp != null) && (serverResp.startsWith(PREFIX_MERCH_ID))) {
 				decryptResponse = serverResp.split("\\&encData=")[1];
-				System.out.println("serrResp---: " + decryptResponse);
+				log.debug("serrResp---: " + decryptResponse);
 
 				decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
-				System.out.println(LOG_DECRYPTED_DATA + decryptedData);
+				log.debug(LOG_DECRYPTED_DATA + decryptedData);
 
 				ServerResponse serverResponse = new ServerResponse();
 				serverResponse = (ServerResponse) gson.fromJson(decryptedData, ServerResponse.class);
 
 				atomTokenId = serverResponse.getAtomTokenId();
-				System.out.println("serverResponse-----: " + serverResponse);
-				System.out.println("TokenId------------: " + atomTokenId);
+				log.debug("serverResponse-----: " + serverResponse);
+				log.debug("TokenId------------: " + atomTokenId);
 				
 			} else {
-				System.out.println("Something Went Wrong!");
+				log.debug("Something Went Wrong!");
 	            throw new CustomException(null, "Auth API response is not Valid!! ");
 
 				
@@ -220,9 +220,9 @@ public class NttdataGateway implements Gateway {
         
 		String merchantId = MERCHANT_ID;
 		String merchantTxnId = currentStatus.getTxnId();
-		System.out.println("MerchantId------: " + merchantId);
-		System.out.println("Amount----------: " + currentStatus.getTxnAmount());
-		System.out.println("MerchantTxnId---: " + merchantTxnId);
+		log.debug("MerchantId------: " + merchantId);
+		log.debug("Amount----------: " + currentStatus.getTxnAmount());
+		log.debug("MerchantTxnId---: " + merchantTxnId);
 
 		MerchDetails merchDetails = new MerchDetails();
 		merchDetails.setMerchId(merchantId);
@@ -254,7 +254,7 @@ public class NttdataGateway implements Gateway {
 
 		Gson gson = new Gson();
 		String json = gson.toJson(otsTxn);
-		System.out.println("Final JsonOutput----: " + json);
+		log.debug("Final JsonOutput----: " + json);
 
 		String encryptedData="",decryptedData="";
 		String serverResp = "";
@@ -262,30 +262,30 @@ public class NttdataGateway implements Gateway {
 		try {
 		
 			encryptedData = AuthEncryption.getAuthEncrypted(json, AUTH_ENCRYPT_KEY);
-			System.out.println("EncryptedData------: " + encryptedData);
+			log.debug("EncryptedData------: " + encryptedData);
 			try {
 				serverResp = AipayService.getTransactionStatus(merchantId, encryptedData,MERCHANT_PATH_STATUS);
-				System.out.println(LOG_SERVER_RESP + serverResp);
+				log.debug(LOG_SERVER_RESP + serverResp);
 				if (serverResp != null) {
-					System.out.println("serverResp Length------: " + serverResp.length());
-					System.out.println("serverResp Condition---: " + serverResp.startsWith(PREFIX_ENC_DATA));
+					log.debug("serverResp Length------: " + serverResp.length());
+					log.debug("serverResp Condition---: " + serverResp.startsWith(PREFIX_ENC_DATA));
 				}
 
 				if ((serverResp != null) && (serverResp.startsWith(PREFIX_ENC_DATA))) {
 					decryptResponsee = serverResp.split(SPLIT_AMP_MERCH_ID)[0];
 					String decryptResponse = decryptResponsee.split(ENC_DATA_EQUALS)[1];
 
-					System.out.println("serrResp---: " + decryptResponse);
+					log.debug("serrResp---: " + decryptResponse);
 
 					decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
-					System.out.println(LOG_DECRYPTED_DATA + decryptedData);
+					log.debug(LOG_DECRYPTED_DATA + decryptedData);
 					if(!decryptedData.contains(STATUS_OTS0000))
 						throw new CustomException(null, "Response from Fetch API is "+decryptedData);
 					ResponseParser resp = objectMapper.readValue(decryptedData, ResponseParser.class);
 		           return transformRawResponse(resp, currentStatus);
 	
 				} else {
-					System.out.println("Something Went Wrong!");
+					log.debug("Something Went Wrong!");
 		            throw new CustomException(null, "Auth API response is not Valid!! ");
 
 					
@@ -375,8 +375,8 @@ public class NttdataGateway implements Gateway {
 			RefundTransaction refundTxn = enrichmentService.enrichRefundTransaction(refundRequest,merchantId);
 			String refundJson = gson.toJson(refundTxn);
 			log.info("Request json : {}",refundTxn);
-			System.out.println("Request json string:" + refundJson);
-			System.out.println("Request json :" + refundTxn.toString());
+			log.debug("Request json string:" + refundJson);
+			log.debug("Request json :" + refundTxn.toString());
 			String encryptedData, decryptedData = "";
 			String decryptResponsee = "";
 			String serverResp = "";
@@ -386,15 +386,15 @@ public class NttdataGateway implements Gateway {
 				decryptResponsee = serverResp.split(SPLIT_AMP_MERCH_ID)[0];
 				String decryptResponse = decryptResponsee.split(ENC_DATA_EQUALS)[1];
 
-				System.out.println("serrResp---: " + decryptResponse);
+				log.debug("serrResp---: " + decryptResponse);
 
 				decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
-				System.out.println(LOG_DECRYPTED_DATA + decryptedData);
+				log.debug(LOG_DECRYPTED_DATA + decryptedData);
 				RefundResponseParser resp = objectMapper.readValue(decryptedData, RefundResponseParser.class);
 				return transformRawRefundResponse(resp, refundRequest);
 
 			} else {
-				System.out.println("Something Went Wrong!");
+				log.debug("Something Went Wrong!");
 				throw new CustomException(null, "Auth API response is not Valid!! ");
 
 			}
