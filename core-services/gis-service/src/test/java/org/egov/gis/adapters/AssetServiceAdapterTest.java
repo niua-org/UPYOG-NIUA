@@ -9,6 +9,8 @@ import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -18,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -445,20 +448,20 @@ class AssetServiceAdapterTest {
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
-    /** Verifies transformToGenericEntity latitudeZeroAfterParse omitsPointGeometry. */
-    @Test
-    void transformToGenericEntity_latitudeZeroAfterParse_omitsPointGeometry() {
-        Map<String, Object> asset = Map.of("location", "0.0,75.0");
+    /**
+     * Verifies transformToGenericEntity omits point geometry when parsed latitude or longitude is zero,
+     * or when the location string does not form a valid lat/long pair.
+     */
+    @ParameterizedTest
+    @MethodSource("locationStringsOmittingPointGeometry")
+    void transformToGenericEntity_invalidLocationStrings_omitPointGeometry(String location) {
+        Map<String, Object> asset = Map.of("location", location);
 
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
-    /** Verifies transformToGenericEntity longitudeZeroAfterParse omitsPointGeometry. */
-    @Test
-    void transformToGenericEntity_longitudeZeroAfterParse_omitsPointGeometry() {
-        Map<String, Object> asset = Map.of("location", "31.0,0.0");
-
-        assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
+    private static Stream<String> locationStringsOmittingPointGeometry() {
+        return Stream.of("0.0,75.0", "31.0,0.0", "1,2,3", "0.0,0.0");
     }
 
     /** Verifies transformToGenericEntity incompletePolygonWrapper omitsPolygonGeometry. */
@@ -470,22 +473,6 @@ class AssetServiceAdapterTest {
                 "additionalDetails", Map.of("geometry", geometryWrapper));
 
         assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("polygonGeometry");
-    }
-
-    /** Verifies transformToGenericEntity locationWithThreeParts omitsPointGeometry. */
-    @Test
-    void transformToGenericEntity_locationWithThreeParts_omitsPointGeometry() {
-        Map<String, Object> asset = Map.of("location", "1,2,3");
-
-        assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
-    }
-
-    /** Verifies transformToGenericEntity zeroParsedLocation omitsPointGeometry. */
-    @Test
-    void transformToGenericEntity_zeroParsedLocation_omitsPointGeometry() {
-        Map<String, Object> asset = Map.of("location", "0.0,0.0");
-
-        assertThat(adapter.transformToGenericEntity(asset).getAttributes()).doesNotContainKey("pointGeometry");
     }
 
     /** Verifies transformToGenericEntity doubleValueFromInteger parsesCoordinates. */

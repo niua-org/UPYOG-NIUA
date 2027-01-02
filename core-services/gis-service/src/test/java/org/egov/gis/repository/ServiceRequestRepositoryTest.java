@@ -46,7 +46,7 @@ class ServiceRequestRepositoryTest {
         Map<String, Object> request = Map.of("RequestInfo", Map.of());
         Map<String, Object> response = Map.of("Properties", java.util.List.of());
 
-        when(restTemplate.postForObject(eq(uri.toString()), eq(request), eq(Map.class))).thenReturn(response);
+        when(restTemplate.postForObject(uri.toString(), request, Map.class)).thenReturn(response);
 
         Optional<Object> result = repository.fetchResult(uri, request);
 
@@ -57,7 +57,7 @@ class ServiceRequestRepositoryTest {
     @Test
     void fetchResult_nullBody_returnsEmptyOptional() {
         StringBuilder uri = new StringBuilder("http://localhost/property/_search");
-        when(restTemplate.postForObject(eq(uri.toString()), eq(Map.of()), eq(Map.class))).thenReturn(null);
+        when(restTemplate.postForObject(uri.toString(), Map.of(), Map.class)).thenReturn(null);
 
         assertThat(repository.fetchResult(uri, Map.of())).isEmpty();
     }
@@ -72,7 +72,7 @@ class ServiceRequestRepositoryTest {
                 null,
                 "{\"Errors\":[{\"message\":\"invalid\"}]}".getBytes(StandardCharsets.UTF_8),
                 StandardCharsets.UTF_8);
-        when(restTemplate.postForObject(eq(uri.toString()), eq(Map.of()), eq(Map.class))).thenThrow(clientError);
+        when(restTemplate.postForObject(uri.toString(), Map.of(), Map.class)).thenThrow(clientError);
 
         assertThatThrownBy(() -> repository.fetchResult(uri, Map.of()))
                 .isInstanceOf(ServiceCallException.class);
@@ -82,7 +82,7 @@ class ServiceRequestRepositoryTest {
     @Test
     void fetchResult_genericException_wrapsAsCustomException() {
         StringBuilder uri = new StringBuilder("http://localhost/property/_search");
-        when(restTemplate.postForObject(eq(uri.toString()), eq(Map.of()), eq(Map.class)))
+        when(restTemplate.postForObject(uri.toString(), Map.of(), Map.class))
                 .thenThrow(new IllegalStateException("connection reset"));
 
         assertThatThrownBy(() -> repository.fetchResult(uri, Map.of()))
