@@ -395,7 +395,7 @@ public class IdGenerationService {
 		String query = "CREATE SEQUENCE " + safeName;
 		try {
 			jdbcTemplate.execute(query);
-		} catch (Exception ex) {
+		} catch (RuntimeException ex) {
 			log.error("Error creating new sequence", ex);
 		}
 	}
@@ -416,28 +416,28 @@ public class IdGenerationService {
 
 	private List<String> fetchRawSequenceValues(String sequenceName, boolean autoCreateNewSeqFlag, int count) {
 		String safeName = requireSafeSequenceName(sequenceName);
-		String sequenceSql = "SELECT NEXTVAL ('" + safeName + "') FROM GENERATE_SERIES(1,?)";
+		String sequenceSql = "SELECT nextval(?::regclass) FROM GENERATE_SERIES(1,?)";
 		try {
-			return jdbcTemplate.queryForList(sequenceSql, String.class, count);
+			return jdbcTemplate.queryForList(sequenceSql, String.class, safeName, count);
 		} catch (BadSqlGrammarException ex) {
-			return recoverSequenceValuesOnMissingRelation(sequenceName, autoCreateNewSeqFlag, sequenceSql, count, ex);
+			return recoverSequenceValuesOnMissingRelation(safeName, autoCreateNewSeqFlag, sequenceSql, count, ex);
 		} catch (CustomException ex) {
 			throw ex;
-		} catch (Exception ex) {
+		} catch (RuntimeException ex) {
 			log.error("Error retrieving seq number from DB", ex);
 			throw new CustomException("SEQ_NUMBER_ERROR", "Error retrieving seq number from existing seq in DB");
 		}
 	}
 
-	private List<String> recoverSequenceValuesOnMissingRelation(String sequenceName, boolean autoCreateNewSeqFlag,
+	private List<String> recoverSequenceValuesOnMissingRelation(String safeSequenceName, boolean autoCreateNewSeqFlag,
 			String sequenceSql, int count, BadSqlGrammarException ex) {
 		if (!"42P01".equals(ex.getSQLException().getSQLState())) {
 			throw new CustomException("SEQ_NUMBER_ERROR", "Error in retrieving seq number from DB");
 		}
 		try {
 			if (shouldAutoCreateMissingSequence(true, autoCreateNewSeqFlag, autoCreateNewSeq)) {
-				createSequenceInDb(sequenceName);
-				return jdbcTemplate.queryForList(sequenceSql, String.class, count);
+				createSequenceInDb(safeSequenceName);
+				return jdbcTemplate.queryForList(sequenceSql, String.class, safeSequenceName, count);
 			}
 			if (isDisallowedMissingSequence(true, autoCreateNewSeqFlag)) {
 				throw new CustomException("SEQ_DOES_NOT_EXIST", "auto creation of seq is not allowed in DB");
@@ -445,7 +445,7 @@ public class IdGenerationService {
 			return List.of();
 		} catch (CustomException e) {
 			throw e;
-		} catch (Exception e) {
+		} catch (RuntimeException e) {
 			throw new CustomException("ERROR_CREATING_SEQ", "Error occurred while auto creating seq in DB");
 		}
 	}

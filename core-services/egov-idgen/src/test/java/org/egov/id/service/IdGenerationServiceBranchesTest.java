@@ -49,7 +49,7 @@ class IdGenerationServiceBranchesTest {
 	@Test
 	void generateIdResponse_seqDoesNotExistWhenAutoCreateDisallowed() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01")));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_missing]", 1);
 		IdGenerationRequest request = new IdGenerationRequest();
@@ -71,10 +71,12 @@ class IdGenerationServiceBranchesTest {
 	}
 
 	@Test
-	void requireSafeSequenceName_rejectsBlankName() throws Exception {
-		Method method = IdGenerationService.class.getDeclaredMethod("requireSafeSequenceName", String.class);
-		method.setAccessible(true);
-		assertThrows(CustomException.class, () -> ReflectiveTestInvoke.invoke(method, null, "  "));
+	void requireSafeSequenceName_rejectsBlankName() {
+		assertThrows(CustomException.class, () -> {
+			Method method = IdGenerationService.class.getDeclaredMethod("requireSafeSequenceName", String.class);
+			method.setAccessible(true);
+			ReflectiveTestInvoke.invoke(method, null, "  ");
+		});
 	}
 
 	@Test

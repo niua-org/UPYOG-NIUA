@@ -159,7 +159,7 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateIdResponse_sequenceCustomExceptionRethrown() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01")));
 		IdGenerationRequest request = requestWith(
 				IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_blocked]", 1));
@@ -173,7 +173,7 @@ class IdGenerationServiceGapCoverageTest {
 		when(jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_AND_TENANT_QUERY, String.class, "tax.ack", "pb"))
 				.thenReturn("   ");
 		when(jdbcTemplate.queryForObject(ID_FORMAT_BY_NAME_QUERY, String.class, "tax.ack")).thenReturn("[seq_fb2]");
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("4"));
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1))).thenReturn(List.of("4"));
 		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
 		IdGenerationResponse response = service.generateIdResponse(request);
 		assertThat(response.getIdResponses().get(0).getId()).isEqualTo("000004");
@@ -213,7 +213,7 @@ class IdGenerationServiceGapCoverageTest {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, true);
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_log]");
 		BadSqlGrammarException missingSeq = new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01"));
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenThrow(missingSeq);
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1))).thenThrow(missingSeq);
 		doThrow(new RuntimeException("ddl failed")).when(jdbcTemplate).execute(anyString());
 		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
 		assertThrows(CustomException.class, () -> service.generateIdResponse(request));
@@ -269,7 +269,7 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateIdResponse_reusesSequenceCacheForCountGreaterThanOne() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(2))).thenReturn(List.of("1", "2"));
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(2))).thenReturn(List.of("1", "2"));
 		IdGenerationResponse response = service.generateIdResponse(
 				requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_cached]", 2)));
 		assertThat(response.getIdResponses()).hasSize(2);
@@ -280,7 +280,7 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateSequenceNumber_42P01_whenMdmsAllowsAutoCreateButPropertyDisabled_returnsEmpty() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01")));
 		Method method = IdGenerationService.class.getDeclaredMethod("generateSequenceNumber", String.class,
 				IdRequest.class, boolean.class);
@@ -294,7 +294,7 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateSequenceNumber_42P01_autoCreateRetryFailureThrowsErrorCreatingSeq() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, true);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01")))
 				.thenThrow(new RuntimeException("retry failed"));
 		Method method = IdGenerationService.class.getDeclaredMethod("generateSequenceNumber", String.class,
@@ -343,7 +343,7 @@ class IdGenerationServiceGapCoverageTest {
 	void generateIdResponse_propagatesCustomExceptionFromSequenceQuery() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		CustomException fromJdbc = new CustomException("SEQ_CUSTOM", "from jdbc");
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenThrow(fromJdbc);
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1))).thenThrow(fromJdbc);
 		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_custom]", 1));
 		CustomException thrown = assertThrows(CustomException.class, () -> service.generateIdResponse(request));
 		assertThat(thrown).isSameAs(fromJdbc);
@@ -352,7 +352,7 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateIdResponse_nonMissingTableSqlGrammarThrowsSeqNumberError() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("syntax", "42601")));
 		IdGenerationRequest badGrammarRequest = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1));
 		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(badGrammarRequest));
@@ -363,7 +363,7 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void generateIdResponse_genericJdbcErrorUsesExistingSeqMessage() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(new RuntimeException("connection reset"));
 		IdGenerationRequest jdbcErrorRequest = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1));
 		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(jdbcErrorRequest));
@@ -375,7 +375,7 @@ class IdGenerationServiceGapCoverageTest {
 	void generateIdResponse_autoCreateDisabledWithMdmsFormatStillAllowed() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_mdms]");
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenReturn(List.of("2"));
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1))).thenReturn(List.of("2"));
 		IdGenerationResponse response = service.generateIdResponse(
 				requestWith(IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1)));
 		assertThat(response.getIdResponses().get(0).getId()).isEqualTo("000002");
