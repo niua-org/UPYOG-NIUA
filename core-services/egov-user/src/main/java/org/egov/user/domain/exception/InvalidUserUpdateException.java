@@ -7,7 +7,7 @@ public class InvalidUserUpdateException extends RuntimeException {
 
     private static final long serialVersionUID = 580361940613077431L;
     @Getter
-    private transient User user;
+    private final transient User user;
 
     public InvalidUserUpdateException(User user) {
         this.user = user;

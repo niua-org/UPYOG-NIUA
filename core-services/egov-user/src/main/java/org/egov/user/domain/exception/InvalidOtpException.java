@@ -7,7 +7,7 @@ public class InvalidOtpException extends RuntimeException {
 
     private static final long serialVersionUID = -6903761146294214595L;
     @Getter
-    private String errorMessage;
+    private final String errorMessage;
 
     public InvalidOtpException(String errorMessage) {
         this.errorMessage = errorMessage;

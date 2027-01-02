@@ -5,15 +5,21 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import jakarta.annotation.PostConstruct;
+import java.text.SimpleDateFormat;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.encryption.config.EncryptionConfiguration;
 import org.egov.tracer.config.TracerConfiguration;
-import org.egov.user.domain.model.enums.*;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.SpringApplication;
 import org.egov.user.config.EgovOauthClientProperties;
 import org.egov.user.config.EgovOauthIntrospectionProperties;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -25,19 +31,9 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.servlet.config.annotation.ContentNegotiationConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-
-import jakarta.annotation.PostConstruct;
-import java.text.SimpleDateFormat;
-import java.util.*;
-import java.util.Locale;
-import java.util.TimeZone;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
-import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 @SpringBootApplication(exclude = {FlywayAutoConfiguration.class})
 @EnableConfigurationProperties({EgovOauthClientProperties.class, EgovOauthIntrospectionProperties.class})
@@ -53,10 +49,6 @@ public class EgovUserApplication {
     @Value("${spring.redis.host}")
     private String host;
 
-    // REMOVE THIS DEPRECATED DEPENDENCY:
-    // @Autowired
-    // private CustomAuthenticationKeyGenerator customAuthenticationKeyGenerator;
-
     @PostConstruct
     public void initialize() {
         TimeZone.setDefault(TimeZone.getTimeZone(timeZone));
@@ -67,7 +59,7 @@ public class EgovUserApplication {
         return new WebMvcConfigurer() {
             @Override
             public void configureContentNegotiation(ContentNegotiationConfigurer configurer) {
-                configurer.defaultContentType(MediaType.APPLICATION_JSON_UTF8);
+                configurer.defaultContentType(MediaType.APPLICATION_JSON);
             }
         };
     }
@@ -77,14 +69,13 @@ public class EgovUserApplication {
         MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
         ObjectMapper mapper = new ObjectMapper();
         mapper.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-        mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true);
+        mapper.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES);
         mapper.setDateFormat(new SimpleDateFormat(DATE_FORMAT, Locale.ENGLISH));
         mapper.setTimeZone(TimeZone.getTimeZone(timeZone));
-        
-        // ADD JAVA 8 TIME SUPPORT:
+
         mapper.registerModule(new JavaTimeModule());
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        
+
         converter.setObjectMapper(mapper);
         return converter;
     }
@@ -93,12 +84,11 @@ public class EgovUserApplication {
     public ObjectMapper objectMapper() {
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.setTimeZone(TimeZone.getTimeZone(timeZone));
-        
-        // ADD JAVA 8 TIME SUPPORT:
+
         objectMapper.registerModule(new JavaTimeModule());
         objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        
+
         return objectMapper;
     }
 
@@ -106,7 +96,7 @@ public class EgovUserApplication {
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
-    
+
     // v2 bulk-create dedicated pool for parallel BCrypt hashing.
     // Runs alongside v1 code paths without touching them.
     @Bean(name = "bcryptPool")
@@ -119,11 +109,8 @@ public class EgovUserApplication {
         });
     }
 
-    // REPLACE DEPRECATED TOKEN STORE WITH REDIS CONFIGURATION:
-    
     @Bean
     public RedisConnectionFactory redisConnectionFactory() {
-        // Use Lettuce (recommended for Spring Boot 3.x)
         return new LettuceConnectionFactory(host, 6379);
     }
 
@@ -132,35 +119,20 @@ public class EgovUserApplication {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
         template.setKeySerializer(new StringRedisSerializer());
-        
+
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.registerModule(new JavaTimeModule());
         objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        
+
         GenericJackson2JsonRedisSerializer serializer = new GenericJackson2JsonRedisSerializer(objectMapper);
-        
+
         template.setValueSerializer(serializer);
         template.setHashKeySerializer(new StringRedisSerializer());
         template.setHashValueSerializer(serializer);
         template.afterPropertiesSet();
         return template;
     }
-
-    // REMOVE THESE DEPRECATED BEANS:
-    /*
-    @Bean
-    public TokenStore tokenStore() {
-        RedisTokenStore redisTokenStore = new RedisTokenStore(connectionFactory());
-        redisTokenStore.setAuthenticationKeyGenerator(customAuthenticationKeyGenerator);
-        return redisTokenStore;
-    }
-
-    @Bean
-    public JedisConnectionFactory connectionFactory() {
-        return new JedisConnectionFactory(new JedisShardInfo(host));
-    }
-    */
 
     public static void main(String[] args) {
         SpringApplication.run(EgovUserApplication.class, args);

@@ -44,6 +44,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class UserServiceConstants {
 
+    private UserServiceConstants() {
+    }
+
     public static final String EMAIL_UPDATION_CODE = "EMAIL_UPDATED";
 
     public static final String INVALID_USER_REQUEST = "UserRequest is Invalid";
