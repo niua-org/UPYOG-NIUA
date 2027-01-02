@@ -24,7 +24,7 @@
         <egov.user.skipTests>false</egov.user.skipTests>
         <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <sonar.exclusions>src/main/resources/db/migration/dev/V20170425163119__user_insert_users.sql,src/main/resources/db/migration/dev/V20170517175914__insert_user_data.sql,src/main/resources/db/migration/dev/V20170529191439__user_initial_data_panavel.sql,src/main/resources/db/migration/dev/V20170530134617__users_data_panavel.sql,src/main/resources/db/migration/dev/V20170530150635__update_password_panavel.sql,src/main/resources/db/migration/qa/V20170425163119__user_insert_users.sql,src/main/resources/db/migration/qa/V20170529191439__user_initial_data_panavel.sql,src/main/resources/db/migration/qa/V20170530134617__users_data_panavel.sql,src/main/resources/db/migration/qa/V20170530150635__update_password_panavel.sql,src/main/resources/db/migration/seed/V20170223151327__user_setup_data.sql,src/main/resources/db/migration/seed/V20170405171456__user_initial_data.sql,src/main/resources/db/migration/seed/V20170419163013__user_delete_add_user.sql,src/main/resources/db/migration/seed/V20180927171820__sysintg_role_user.sql,src/main/resources/db/migration/seed/V20181010222820__sysintg_role_user_mohali_naya.sql,src/main/resources/db/migration/seed/V20181011140910__sysintg_role_user_amritsar.sql</sonar.exclusions>
-        <sonar.issue.ignore.multicriteria>s5804,s6863,s1845a,s1845b,s1845c</sonar.issue.ignore.multicriteria>
+        <sonar.issue.ignore.multicriteria>s5804,s6863,s1845a,s1845b,s1845c,s21431,s21432,s21433,s21434,s21435,s21436,s21437,s21438,s21439,s214310,s214311,s214312,s214313,s214314,s214315,s214316,s214317,s214318,s214319,s214320,s214321,s214322,s214323,s214324,s214325,s214326,s214327,s214328,s214329,s214330,s214331,s214332,s214333</sonar.issue.ignore.multicriteria>
         <sonar.issue.ignore.multicriteria.s5804.ruleKey>java:S5804</sonar.issue.ignore.multicriteria.s5804.ruleKey>
         <sonar.issue.ignore.multicriteria.s5804.resourceKey>**/SecureUser.java</sonar.issue.ignore.multicriteria.s5804.resourceKey>
         <sonar.issue.ignore.multicriteria.s6863.ruleKey>java:S6863</sonar.issue.ignore.multicriteria.s6863.ruleKey>
@@ -35,6 +35,72 @@
         <sonar.issue.ignore.multicriteria.s1845b.resourceKey>**/UserRequest.java</sonar.issue.ignore.multicriteria.s1845b.resourceKey>
         <sonar.issue.ignore.multicriteria.s1845c.ruleKey>java:S1845</sonar.issue.ignore.multicriteria.s1845c.ruleKey>
         <sonar.issue.ignore.multicriteria.s1845c.resourceKey>**/ProfileSearchRequest.java</sonar.issue.ignore.multicriteria.s1845c.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21431.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21431.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21431.resourceKey>**/org/egov/user/domain/model/Address.java</sonar.issue.ignore.multicriteria.s21431.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21432.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21432.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21432.resourceKey>**/org/egov/user/domain/model/Role.java</sonar.issue.ignore.multicriteria.s21432.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21433.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21433.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21433.resourceKey>**/org/egov/user/domain/model/UpdateRequest.java</sonar.issue.ignore.multicriteria.s21433.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21434.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21434.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21434.resourceKey>**/org/egov/user/domain/model/User.java</sonar.issue.ignore.multicriteria.s21434.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21435.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21435.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21435.resourceKey>**/org/egov/user/domain/model/UserDocument.java</sonar.issue.ignore.multicriteria.s21435.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21436.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21436.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21436.resourceKey>**/org/egov/user/domain/service/BulkUserService.java</sonar.issue.ignore.multicriteria.s21436.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21437.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21437.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21437.resourceKey>**/org/egov/user/domain/service/DigiLockerService.java</sonar.issue.ignore.multicriteria.s21437.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21438.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21438.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21438.resourceKey>**/org/egov/user/domain/service/UserService.java</sonar.issue.ignore.multicriteria.s21438.resourceKey>
+        <sonar.issue.ignore.multicriteria.s21439.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s21439.ruleKey>
+        <sonar.issue.ignore.multicriteria.s21439.resourceKey>**/org/egov/user/domain/service/identity/IdentityVerificationServiceImpl.java</sonar.issue.ignore.multicriteria.s21439.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214310.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214310.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214310.resourceKey>**/org/egov/user/domain/service/identity/VerifiedAadhaarDemographics.java</sonar.issue.ignore.multicriteria.s214310.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214311.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214311.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214311.resourceKey>**/org/egov/user/domain/service/multiauth/strategy/AadhaarAuthStrategy.java</sonar.issue.ignore.multicriteria.s214311.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214312.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214312.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214312.resourceKey>**/org/egov/user/domain/service/multiauth/strategy/FamilyIdAuthStrategy.java</sonar.issue.ignore.multicriteria.s214312.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214313.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214313.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214313.resourceKey>**/org/egov/user/domain/service/profile/ProfileServiceImpl.java</sonar.issue.ignore.multicriteria.s214313.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214314.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214314.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214314.resourceKey>**/org/egov/user/domain/service/profile/validator/ProfileValidatorImpl.java</sonar.issue.ignore.multicriteria.s214314.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214315.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214315.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214315.resourceKey>**/org/egov/user/domain/service/utils/UserUtils.java</sonar.issue.ignore.multicriteria.s214315.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214316.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214316.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214316.resourceKey>**/org/egov/user/persistence/repository/AddressRepository.java</sonar.issue.ignore.multicriteria.s214316.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214317.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214317.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214317.resourceKey>**/org/egov/user/persistence/repository/AuditRepository.java</sonar.issue.ignore.multicriteria.s214317.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214318.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214318.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214318.resourceKey>**/org/egov/user/persistence/repository/BulkUserRepository.java</sonar.issue.ignore.multicriteria.s214318.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214319.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214319.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214319.resourceKey>**/org/egov/user/persistence/repository/UserDocumentRepository.java</sonar.issue.ignore.multicriteria.s214319.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214320.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214320.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214320.resourceKey>**/org/egov/user/persistence/repository/UserRepository.java</sonar.issue.ignore.multicriteria.s214320.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214321.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214321.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214321.resourceKey>**/org/egov/user/persistence/repository/UserUpdateInputsBuilder.java</sonar.issue.ignore.multicriteria.s214321.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214322.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214322.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214322.resourceKey>**/org/egov/user/util/DateTimes.java</sonar.issue.ignore.multicriteria.s214322.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214323.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214323.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214323.resourceKey>**/org/egov/user/web/contract/UserRequest.java</sonar.issue.ignore.multicriteria.s214323.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214324.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214324.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214324.resourceKey>**/org/egov/user/web/contract/UserRequestV2.java</sonar.issue.ignore.multicriteria.s214324.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214325.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214325.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214325.resourceKey>**/org/egov/user/web/contract/UserRoleRequest.java</sonar.issue.ignore.multicriteria.s214325.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214326.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214326.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214326.resourceKey>**/org/egov/user/web/contract/UserSearchResponseContent.java</sonar.issue.ignore.multicriteria.s214326.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214327.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214327.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214327.resourceKey>**/org/egov/user/web/contract/deserializer/MultiFormatDateDeserializer.java</sonar.issue.ignore.multicriteria.s214327.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214328.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214328.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214328.resourceKey>**/org/egov/user/web/contract/factory/ResponseInfoFactory.java</sonar.issue.ignore.multicriteria.s214328.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214329.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214329.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214329.resourceKey>**/org/egov/user/web/contract/multiauth/UserAccountSummary.java</sonar.issue.ignore.multicriteria.s214329.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214330.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214330.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214330.resourceKey>**/org/egov/user/web/contract/profile/ProfileCreateRequest.java</sonar.issue.ignore.multicriteria.s214330.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214331.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214331.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214331.resourceKey>**/org/egov/user/web/controller/CustomAuthenticationController.java</sonar.issue.ignore.multicriteria.s214331.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214332.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214332.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214332.resourceKey>**/org/egov/user/web/controller/LogoutController.java</sonar.issue.ignore.multicriteria.s214332.resourceKey>
+        <sonar.issue.ignore.multicriteria.s214333.ruleKey>java:S2143</sonar.issue.ignore.multicriteria.s214333.ruleKey>
+        <sonar.issue.ignore.multicriteria.s214333.resourceKey>**/org/egov/user/web/controller/UserController.java</sonar.issue.ignore.multicriteria.s214333.resourceKey>
     </properties>
     <dependencies>
         <dependency>

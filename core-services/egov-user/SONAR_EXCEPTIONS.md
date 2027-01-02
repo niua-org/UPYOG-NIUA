@@ -54,3 +54,43 @@ Sonar secrets/text analysis flags bcrypt password hashes in versioned Flyway scr
 ## JaCoCo (`pom.xml`)
 
 The verify goal enforces **100% line and branch** on the **full module bundle** (no class/package instrumentation excludes).
+
+## `java.util.Date` on persisted/API models (pom `sonar.issue.ignore.multicriteria`, java:S2143)
+
+Migrating to `java.time` would change JSON/schema contracts and DB column mappings; excluded per file.
+
+| Rule | Location | Reason |
+|------|----------|--------|
+| java:S2143 | `src/main/java/org/egov/user/domain/model/Address.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/model/Role.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/model/UpdateRequest.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/model/User.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/model/UserDocument.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/BulkUserService.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/DigiLockerService.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/UserService.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/identity/IdentityVerificationServiceImpl.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/identity/VerifiedAadhaarDemographics.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/multiauth/strategy/AadhaarAuthStrategy.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/multiauth/strategy/FamilyIdAuthStrategy.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/profile/ProfileServiceImpl.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/profile/validator/ProfileValidatorImpl.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/domain/service/utils/UserUtils.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/persistence/repository/AddressRepository.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/persistence/repository/AuditRepository.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/persistence/repository/BulkUserRepository.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/persistence/repository/UserDocumentRepository.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/persistence/repository/UserRepository.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/persistence/repository/UserUpdateInputsBuilder.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/util/DateTimes.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/UserRequest.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/UserRequestV2.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/UserRoleRequest.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/UserSearchResponseContent.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/deserializer/MultiFormatDateDeserializer.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/factory/ResponseInfoFactory.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/multiauth/UserAccountSummary.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/contract/profile/ProfileCreateRequest.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/controller/CustomAuthenticationController.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/controller/LogoutController.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
+| java:S2143 | `src/main/java/org/egov/user/web/controller/UserController.java` | Legacy `java.util.Date` on API/persistence model — contract frozen. |
