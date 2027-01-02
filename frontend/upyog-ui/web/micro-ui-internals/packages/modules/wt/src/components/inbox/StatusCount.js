@@ -1,7 +1,15 @@
+/**
+ * @fileoverview Displays the count for a WT workflow status.
+ * @module wt/components/inbox/StatusCount
+ */
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { CheckBox } from "@nudmcdgnpm/digit-ui-react-components";
 
+/**
+ * Displays the count for a WT workflow status.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const StatusCount = ({ status, searchParams, onAssignmentChange, statusMap, businessServices }) => {
   const { t } = useTranslation();
 

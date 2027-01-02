@@ -14,7 +14,7 @@ import {
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { checkForNA, getFixedFilename, isApplicantDetailsModified } from "../../../utils";
+import { checkForNA, getFixedFilename } from "../../../utils";
 import Timeline from "../../../components/EWASTETimeline";
 import ApplicationTable from "../../../components/inbox/ApplicationTable";
 
@@ -81,7 +81,7 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
   };
 
   const userInfo = Digit.UserService.getUser()?.info || {};
-  const isApplicantModified = isApplicantDetailsModified(owner, userInfo);
+  const isApplicantModified = Digit.Utils.isApplicantDetailsModified(owner, userInfo);
 
   const handleSubmitClick = () => {
     if (isApplicantModified) {
@@ -159,56 +159,14 @@ const CheckPage = ({ onSubmit, value = {}, isSubmitting = false }) => {
           <CardSubHeader>{t("EWASTE_TITLE_ADDRESS_DETAILS")}</CardSubHeader>
           <br />
           <StatusTable>
-            <Row
-              label={t("EWASTE_SEARCH_HOUSE_NO")}
-              text={`${t(checkForNA(address?.houseNo))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_HOUSE_NAME")}
-              text={`${t(checkForNA(address?.houseName))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_STREET_NAME")}
-              text={`${t(checkForNA(address?.streetName))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_ADDRESS_LINE1")}
-              text={`${t(checkForNA(address?.addressLine1))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_ADDRESS_LINE2")}
-              text={`${t(checkForNA(address?.addressLine2))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_CITY")}
-              text={`${t(checkForNA(address?.city?.city?.name))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_LOCALITY")}
-              text={`${t(checkForNA(address?.locality?.code))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("COMMON_WARD")}
-              text={`${t(checkForNA(address?.ward))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_PINCODE")}
-              text={`${t(checkForNA(address?.pincode))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
-            <Row
-              label={t("EWASTE_SEARCH_LANDMARK")}
-              text={`${t(checkForNA(address?.landmark))}`}
-              actionButton={<ActionButton jumpTo={`${`/upyog-ui/citizen/ew/raiseRequest/address`}`} />}
-            />
+            {Digit.Utils.getAddressDisplayRows(Digit.Utils.getAddressPayload(address), t).map(({ key, title, value }) => (
+              <Row
+                key={key}
+                label={title}
+                text={value}
+                actionButton={<ActionButton jumpTo={`/upyog-ui/citizen/ew/raiseRequest/address`} />}
+              />
+            ))}
           </StatusTable>
           <br />
 

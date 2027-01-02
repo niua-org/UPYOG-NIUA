@@ -237,12 +237,12 @@ const ApplicationDetails = () => {
         setShowToast({
           key: "warning",
           error: {
-            message: `${t("CHB_CANCELLATION_SUCCESS_BUT_REFUND_FAILED") || "Booking cancelled, but refund initiation failed"}${refundErrorMessage ? `: ${refundErrorMessage}` : ""}`
+            message: `${t("CHB_CANCELLATION_SUCCESS_BUT_REFUND_FAILED")}${refundErrorMessage ? `: ${refundErrorMessage}` : ""}`
           }
         });
       }
     } catch (error) {
-      setShowToast({ key: "error", error: { message: error?.response?.data?.Errors?.[0]?.message || error?.message || "Something went wrong" } });
+      setShowToast({ key: "error", error: { message: error?.response?.data?.Errors?.[0]?.message || error?.message || t("CS_SOMETHING_WENT_WRONG") } });
     }
   };
 
@@ -285,7 +285,7 @@ const ApplicationDetails = () => {
       </div>
       {(isRefundInProgress || refundStatus || isRefunded) && (
         <div className="chb-refund-status-banner" style={refundBannerStyle}>
-          {t("CHB_REFUND_STATUS") || "Refund Status"} &mdash; {refundStatus || (isRefunded ? "REFUNDED" : "")}
+          {t("CHB_REFUND_STATUS")} &mdash; {refundStatus || (isRefunded ? t("CHB_REFUNDED") : "")}
         </div>
       )}
       <ApplicationDetailsTemplate

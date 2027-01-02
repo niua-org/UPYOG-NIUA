@@ -60,7 +60,8 @@ const WTApplicationDetails = () => {
     tenantId,
     filters: {
       bookingNo: acknowledgementIds
-    }
+    },
+    isDetailSearch: true
   });
   const waterTankerBookingDetail = get(data, "waterTankerBookingDetail", []);
   const wtId = get(data, "waterTankerBookingDetail[0].bookingNo", []);
@@ -180,15 +181,9 @@ const WTApplicationDetails = () => {
 
         <CardSubHeader className="wt-application-details-title-lg">{t("WT_ADDRESS_DETAILS")}</CardSubHeader>
         <StatusTable>
-          <Row className="border-none" label={t("WT_PINCODE")} text={wt_details?.address?.pincode || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_CITY")} text={wt_details?.address?.city || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_LOCALITY")} text={wt_details?.address?.locality || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_STREET_NAME")} text={wt_details?.address?.streetName || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_DOOR_NO")} text={wt_details?.address?.doorNo || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_HOUSE_NO")} text={wt_details?.address?.houseNo || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_ADDRESS_LINE1")} text={wt_details?.address?.addressLine1 || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_ADDRESS_LINE2")} text={wt_details?.address?.addressLine2 || t("CS_NA")} />
-          <Row className="border-none" label={t("WT_LANDMARK")} text={wt_details?.address?.landmark || t("CS_NA")} />
+          {Digit.Utils.getAddressDisplayRows(wt_details?.address, t).map(({ key, title, value }) => (
+            <Row key={key} className="border-none" label={title} text={value} />
+          ))}
         </StatusTable>
 
         <CardSubHeader className="wt-application-details-title-lg">{t("ES_REQUEST_DETAILS")}</CardSubHeader>
