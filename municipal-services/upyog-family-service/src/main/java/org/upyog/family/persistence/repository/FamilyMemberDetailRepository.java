@@ -143,7 +143,7 @@ public class FamilyMemberDetailRepository {
         }
         String sql = queryBuilder.buildBatchSelectByMemberIdsQuery(selectFromSql, distinctIds.size());
         try {
-            List<T> rows = jdbcTemplate.query(sql, distinctIds.toArray(), rowMapper);
+            List<T> rows = jdbcTemplate.query(sql, rowMapper, distinctIds.toArray());
             Map<String, List<T>> grouped = new HashMap<>();
             if (rows != null) {
                 for (T row : rows) {

@@ -250,7 +250,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         List<Object> preparedStmtList = new ArrayList<>();
         String sql = queryBuilder.getFamilySearchQuery(criteria, preparedStmtList);
         log.debug("[UPYOG-FAMILY-REPO] Executing search SQL: {} with params: {}", sql, preparedStmtList);
-        List<Family> families = jdbcTemplate.query(sql, preparedStmtList.toArray(), rowMapper);
+        List<Family> families = jdbcTemplate.query(sql, rowMapper, preparedStmtList.toArray());
         hydrateAddressesAndDocuments(families);
         return families;
     }
@@ -385,7 +385,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         String addrSql = queryBuilder.buildBatchInQuery(
                 FamilyQueryBuilder.SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX, familyIds.size(), "ORDER BY created_time ASC");
         try {
-            List<FamilyAddressDetail> addrRows = jdbcTemplate.query(addrSql, familyIds.toArray(), (rs, rowNum) -> mapAddressRow(rs));
+            List<FamilyAddressDetail> addrRows = jdbcTemplate.query(addrSql, (rs, rowNum) -> mapAddressRow(rs), familyIds.toArray());
             if (addrRows != null && !addrRows.isEmpty()) {
                 Map<String, List<FamilyAddressDetail>> byFamily = addrRows.stream()
                         .filter(a -> StringUtils.isNotBlank(a.getFamilyId()))
@@ -416,7 +416,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         String docSql = queryBuilder.buildBatchInQuery(
                 FamilyQueryBuilder.SELECT_DOCS_BY_OWNER_IDS_PREFIX, ownerIds.size(), "ORDER BY created_time ASC");
         try {
-            List<FamilyDocument> docRows = jdbcTemplate.query(docSql, ownerIds.toArray(), (rs, rowNum) -> mapDocumentRow(rs));
+            List<FamilyDocument> docRows = jdbcTemplate.query(docSql, (rs, rowNum) -> mapDocumentRow(rs), ownerIds.toArray());
             if (docRows == null || docRows.isEmpty()) {
                 return;
             }

@@ -69,7 +69,7 @@ public class FamilyDocumentRepository {
         String sql = queryBuilder.buildBatchInQuery(
                 FamilyQueryBuilder.SELECT_DOCS_BY_IDS_PREFIX, uniqueIds.size(), FamilyQueryBuilder.ACTIVE_DOC_SUFFIX);
         try {
-            List<UserDocument> rows = jdbcTemplate.query(sql, uniqueIds.toArray(), rowMapper);
+            List<UserDocument> rows = jdbcTemplate.query(sql, rowMapper, uniqueIds.toArray());
             Map<String, UserDocument> result = new LinkedHashMap<>();
             if (rows != null) {
                 for (UserDocument row : rows) {
