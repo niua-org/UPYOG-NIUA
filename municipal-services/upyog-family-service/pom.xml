@@ -31,6 +31,8 @@
         <jacoco.line.minimum>1.00</jacoco.line.minimum>
         <jacoco.branch.minimum>1.00</jacoco.branch.minimum>
         <sonar.coverage.jacoco.xmlReportPaths>${project.reporting.outputDirectory}/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- Docker/production: -Dupyog.family.skipTests=true skips unit tests and Sonar JaCoCo prep (default: run tests). -->
+        <upyog.family.skipTests>false</upyog.family.skipTests>
     </properties>
 
     <dependencies>
@@ -231,6 +233,13 @@
                 </executions>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <skipTests>${upyog.family.skipTests}</skipTests>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
@@ -246,7 +255,7 @@
     </build>
 
     <profiles>
-        <!-- Sonar CI uses `mvn package -DskipTests`; run tests + JaCoCo report before package for coverage import. -->
+        <!-- Sonar CI uses `mvn package -DskipTests`; unless upyog.family.skipTests=true, run tests + JaCoCo before package. -->
         <profile>
             <id>sonar-jacoco-on-skipped-tests</id>
             <activation>
@@ -269,6 +278,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>${upyog.family.skipTests}</skip>
                                     <target>
                                         <exec executable="mvn" dir="${project.basedir}" failonerror="true">
                                             <arg value="-B"/>
