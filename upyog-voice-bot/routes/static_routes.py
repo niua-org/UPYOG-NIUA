@@ -3,41 +3,34 @@ import base64
 import json
 import logging
 import mimetypes
-import yaml
-from flask import Blueprint, send_from_directory, Response
+from flask import Blueprint, send_from_directory, Response, jsonify
+from services.constants import (
+    BASE_DIR,
+    NO_CACHE_ASSET_FILES as _NO_CACHE_ASSET_FILES,
+    BUNDLED_JS_FILES as _BUNDLED_JS_FILES,
+    AVATAR_EMOTIONS as _AVATAR_EMOTIONS,
+)
+from services.voice_service import load_config_yaml, get_voice_config
 
 logger = logging.getLogger(__name__)
 
 static_bp = Blueprint("static_routes", __name__)
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 _cached_avatar_b64 = None
 _cached_bundled_html = None
 _cached_bundled_sig = None
 
-# Files that must never be cached indefinitely (HTML bundler + /assets/* route)
-_NO_CACHE_ASSET_FILES = {
-    "audio.js",
-    "audio-barge-in.js",
-    "audio-vad-fallback.js",
-    "constants.js",
-    "chat.js",
-}
-
 
 def _get_barge_in_v2_enabled() -> bool:
     """Reads barge_in_v2.enabled flag from config.yml (default False)."""
-    cfg_path = os.path.join(BASE_DIR, "config.yml")
-    if not os.path.exists(cfg_path):
-        return False
-    try:
-        with open(cfg_path, "r", encoding="utf-8") as f:
-            cfg = yaml.safe_load(f) or {}
-        return bool((cfg.get("barge_in_v2") or {}).get("enabled", False))
-    except Exception as err:
-        logger.warning("Failed to read barge_in_v2 flag from config.yml: %s", err)
-        return False
+    cfg = load_config_yaml()
+    return bool((cfg.get("barge_in_v2") or {}).get("enabled", False))
+
+
+def _get_bhashini_asr_enabled() -> bool:
+    """Reads bhashini_asr.enabled flag from config.yml (default False)."""
+    cfg = load_config_yaml()
+    return bool((cfg.get("bhashini_asr") or {}).get("enabled", False))
 
 
 def _get_avatar_b64_data() -> dict:
@@ -49,7 +42,7 @@ def _get_avatar_b64_data() -> dict:
     avatar_dir = os.path.join(BASE_DIR, "assets", "avatar")
     avatar_video_data = {}
     if os.path.exists(avatar_dir):
-        for emotion in ["idle", "listening", "thinking", "talking"]:
+        for emotion in _AVATAR_EMOTIONS:
             v_path = os.path.join(avatar_dir, f"{emotion}.mp4")
             if os.path.exists(v_path):
                 try:
@@ -69,13 +62,7 @@ def _compute_bundle_signature() -> tuple:
         os.path.join(BASE_DIR, "index.html"),
         os.path.join(BASE_DIR, "config.yml"),
         os.path.join(assets_dir, "styles.css"),
-        os.path.join(assets_dir, "constants.js"),
-        os.path.join(assets_dir, "icons.js"),
-        os.path.join(assets_dir, "chat.js"),
-        os.path.join(assets_dir, "avatar.js"),
-        os.path.join(assets_dir, "audio-vad-fallback.js"),
-        os.path.join(assets_dir, "audio-barge-in.js"),
-        os.path.join(assets_dir, "audio.js"),
+        *[os.path.join(assets_dir, js_file) for js_file in _BUNDLED_JS_FILES],
     ]
     mtimes = []
     for p in watched:
@@ -119,12 +106,20 @@ def get_bundled_index():
     if avatar_video_data:
         avatar_b64_script = f"<script>\nwindow.AVATAR_VIDEO_BASE64 = {json.dumps(avatar_video_data)};\n</script>\n"
 
-    # Inject feature flag before constants.js runs
+    # Inject feature flags & backend voice config before constants.js runs
     barge_in_v2_enabled = _get_barge_in_v2_enabled()
-    flag_script = f"<script>\nwindow.BARGE_IN_V2_ENABLED = {json.dumps(barge_in_v2_enabled)};\n</script>\n"
+    bhashini_asr_enabled = _get_bhashini_asr_enabled()
+    voice_config = get_voice_config()
+    flag_script = (
+        f"<script>\n"
+        f"window.BARGE_IN_V2_ENABLED = {json.dumps(barge_in_v2_enabled)};\n"
+        f"window.BHASHINI_ASR_ENABLED = {json.dumps(bhashini_asr_enabled)};\n"
+        f"window.VOICE_CONFIG = {json.dumps(voice_config)};\n"
+        f"</script>\n"
+    )
 
     # Inline JS files in exact required dependency order
-    for js_file in ["constants.js", "icons.js", "chat.js", "avatar.js", "audio-vad-fallback.js", "audio-barge-in.js", "audio.js"]:
+    for js_file in _BUNDLED_JS_FILES:
         js_path = os.path.join(assets_dir, js_file)
         if os.path.exists(js_path):
             with open(js_path, "r", encoding="utf-8") as f:
@@ -169,6 +164,16 @@ def index_page():
     except Exception as e:
         logger.error("Error generating bundled index.html: %s", e)
         return send_from_directory(BASE_DIR, "index.html")
+
+
+@static_bp.route("/voice/config", methods=["GET"])
+@static_bp.route("/upyog-voice-bot/voice/config", methods=["GET"])
+@static_bp.route("/upyog-voice/voice/config", methods=["GET"])
+def voice_config_endpoint():
+    """Returns backend-configured audio capture and VAD thresholds for frontend recorders."""
+    resp = jsonify(get_voice_config())
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return resp, 200
 
 
 @static_bp.route("/assets/vad/<path:filename>")

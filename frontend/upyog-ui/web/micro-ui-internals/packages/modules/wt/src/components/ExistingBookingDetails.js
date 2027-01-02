@@ -1,8 +1,16 @@
+/**
+ * @fileoverview Displays existing WT booking details and supports updating application data.
+ * @module wt/components/ExistingBookingDetails
+ */
 import React, { useState, useEffect } from "react";
 import { Loader, Card, KeyNote } from "@nudmcdgnpm/digit-ui-react-components";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 
+/**
+ * Displays existing WT booking details and supports updating application data.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 export const ExistingBookingDetails = ({ onSubmit,setExistingDataSet,moduleKey }) => {
   const { t } = useTranslation();
   const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
@@ -16,11 +24,13 @@ export const ExistingBookingDetails = ({ onSubmit,setExistingDataSet,moduleKey }
   const setwtData = application => {
     const newSessionData = {
       address: {
-        addressType: {name: "Other", code: "OTHER", i18nKey: "COMMON_ADDRESS_TYPE_OTHER"},
+        addressId: application?.addressId || application?.addressDetailId,
+        addressDetailId: application?.addressDetailId || application?.addressId,
+        addressType: { name: "Other", code: "OTHER", i18nKey: "COMMON_ADDRESS_TYPE_OTHER" },
         houseNo: application?.address?.houseNo,
         streetName: application?.address?.streetName,
-        addressline1: application?.address?.addressLine1,
-        addressline2: application?.address?.addressLine2,
+        addressLine1: application?.address?.addressLine1,
+        addressLine2: application?.address?.addressLine2,
         landmark: application?.address?.landmark,
         pincode: application?.address?.pincode,
         cityValue: {
@@ -29,7 +39,11 @@ export const ExistingBookingDetails = ({ onSubmit,setExistingDataSet,moduleKey }
           i18nKey: application?.address?.city,
           city: {
             name: application?.address?.city,
-            code: application?.address?.cityCode
+            code: application?.address?.cityCode,
+            city: {
+              name: application?.address?.city,
+              code: application?.address?.cityCode
+            }
           }
         },
         locality: {
@@ -74,12 +88,12 @@ export const ExistingBookingDetails = ({ onSubmit,setExistingDataSet,moduleKey }
   const getSearchHook = () => {
     switch(moduleKey) {
       case "MT_MODULE":
-        return Digit.Hooks.wt.useMobileToiletSearchAPI({ filters });
+        return Digit.Hooks.wt.useMobileToiletSearchAPI({ filters, isDetailSearch: true });
       case "TREE_PRUNING":
-        return Digit.Hooks.wt.useTreePruningSearchAPI({ filters });
+        return Digit.Hooks.wt.useTreePruningSearchAPI({ filters, isDetailSearch: true });
       case "WT_MODULE":
       default:
-        return Digit.Hooks.wt.useTankerSearchAPI({ filters });
+        return Digit.Hooks.wt.useTankerSearchAPI({ filters, isDetailSearch: true });
     }
   };
   

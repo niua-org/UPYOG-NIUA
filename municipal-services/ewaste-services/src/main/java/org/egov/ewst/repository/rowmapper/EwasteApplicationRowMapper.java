@@ -7,7 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.egov.ewst.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.models.Applicant;
 import org.egov.ewst.models.AuditDetails;
 import org.egov.ewst.models.Document;
