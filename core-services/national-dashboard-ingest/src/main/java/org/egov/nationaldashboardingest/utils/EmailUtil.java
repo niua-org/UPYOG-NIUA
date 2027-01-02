@@ -1,37 +1,39 @@
 package org.egov.nationaldashboardingest.utils;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
+import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.producer.Producer;
 import org.egov.nationaldashboardingest.web.models.Attachments;
 import org.egov.nationaldashboardingest.web.models.Email;
 import org.egov.nationaldashboardingest.web.models.EmailRequest;
-import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.*;
-
-import org.springframework.beans.factory.annotation.Autowired;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class EmailUtil {
 
-    @Autowired
-    private Producer producer;
+    private static final ZoneId EMAIL_ZONE = ZoneId.of("Asia/Kolkata");
 
-    @Autowired
-    private ApplicationProperties appProp;
+    private final Producer producer;
+    private final ApplicationProperties appProp;
+    private final ExcelUtil excelUtil;
 
-    @Autowired
-    private ExcelUtil excelUtil;
+    public List<EmailRequest> createEmailRequest(RequestInfo requestInfo, Map<String, Map<String, Object>> stateList)
+            throws IOException {
 
-    public List<EmailRequest> createEmailRequest(RequestInfo requestInfo, Map<String, Map<String, Object>> stateList) throws IOException {
-
-        LocalDate yesterday = LocalDate.now().minusDays(1);
+        LocalDate yesterday = LocalDate.now(EMAIL_ZONE).minusDays(1);
         String formattedDate = yesterday.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
 
         List<Attachments> attachmentsList = excelUtil.generateExcelFiles(stateList);
@@ -50,28 +52,26 @@ public class EmailUtil {
 
             String subject = stateName + " : Data Ingestion Issue on UMEED National Dashboard";
             String body = String.format(
-                    "<p>Dear %s,<br><br></p>" +
-                            "<p>We have observed that data from %s has not been ingested onto the UMEED National Dashboard on %s.</p>" +
-                            "<p>This data gap is hindering our ability to monitor urban performance and make informed decisions. " +
-                            "We kindly request you to take immediate action to resolve the issue and ensure timely data ingestion.</p>" +
-                            "<p>Please coordinate with your technical team to identify/rectify the root cause of the problem." +
-                            "If you need technical assistance or support, please contact the NUDM-NIUA technical team.</p>" +
-                            "<p>We appreciate your prompt attention to this matter.<br><br></p>" +
-                            "<p>Warm Regards,<br>" +
-                            "National Urban Digital Mission, Centre for Digital Governance<br>" +
-                            "National Institute of Urban Affairs (NIUA)<br>" +
-                            "Email: cdg-contact@niua.org | niua.in/cdg/Home<br>" +
-                            "Core 4B, 1st and 2nd Floor, India Habitat Centre, Lodhi Road | New Delhi - 110003</p>",
-                    nodalOfficer, stateName, formattedDate
-            );
-
+                    "<p>Dear %s,<br><br></p>"
+                            + "<p>We have observed that data from %s has not been ingested onto the UMEED National Dashboard on %s.</p>"
+                            + "<p>This data gap is hindering our ability to monitor urban performance and make informed decisions. "
+                            + "We kindly request you to take immediate action to resolve the issue and ensure timely data ingestion.</p>"
+                            + "<p>Please coordinate with your technical team to identify/rectify the root cause of the problem."
+                            + "If you need technical assistance or support, please contact the NUDM-NIUA technical team.</p>"
+                            + "<p>We appreciate your prompt attention to this matter.<br><br></p>"
+                            + "<p>Warm Regards,<br>"
+                            + "National Urban Digital Mission, Centre for Digital Governance<br>"
+                            + "National Institute of Urban Affairs (NIUA)<br>"
+                            + "Email: cdg-contact@niua.org | niua.in/cdg/Home<br>"
+                            + "Core 4B, 1st and 2nd Floor, India Habitat Centre, Lodhi Road | New Delhi - 110003</p>",
+                    nodalOfficer, stateName, formattedDate);
 
             Email emailObj = new Email();
             emailObj.setEmailTo(Collections.singleton(email));
             emailObj.setHTML(true);
             emailObj.setBody(body);
             emailObj.setSubject(subject);
-            if(stateExcel != null) {
+            if (stateExcel != null) {
                 emailObj.setAttachments(stateExcel);
             }
 
@@ -82,7 +82,6 @@ public class EmailUtil {
         return emailRequestList;
     }
 
-
     public void sendEmail(RequestInfo requestInfo, Map<String, Map<String, Object>> stateList) throws IOException {
         List<EmailRequest> emailRequestList = createEmailRequest(requestInfo, stateList);
 
@@ -92,5 +91,4 @@ public class EmailUtil {
             log.info("EMAIL notification sent!");
         }
     }
-
 }

@@ -22,11 +22,14 @@ import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.web.models.Data;
 import org.egov.nationaldashboardingest.web.models.IngestRequest;
 import org.egov.nationaldashboardingest.web.models.IngestRowData;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
+
+import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -47,13 +50,11 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class ExcelStreamingBatchReader {
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private ApplicationProperties applicationProperties;
+    private final ObjectMapper objectMapper;
+    private final ApplicationProperties applicationProperties;
 
     /**
      * Reads an Excel spreadsheet file row-by-row in memory-efficient batches of 100 rows,
@@ -86,15 +87,13 @@ public class ExcelStreamingBatchReader {
                 }
 
                 List<IngestRowData> dataRows = parseDataRowsFromRow(row, commonRequestInfoHolder);
-                if (dataRows != null && !dataRows.isEmpty()) {
+                if (!dataRows.isEmpty()) {
                     for (IngestRowData rowData : dataRows) {
-                        if (rowData.getRequestInfo() == null && commonRequestInfoHolder.get() != null) {
-                            rowData.setRequestInfo(commonRequestInfoHolder.get());
-                        }
                         currentBatch.add(rowData);
                         totalRowsProcessed++;
 
                         if (currentBatch.size() == applicationProperties.getBatchSize()) {
+                            applyRequestInfoBackfill(currentBatch, commonRequestInfoHolder);
                             batchProcessor.accept(new ArrayList<>(currentBatch));
                             currentBatch.clear();
                         }
@@ -104,13 +103,7 @@ public class ExcelStreamingBatchReader {
 
             // Process final remaining batch
             if (!currentBatch.isEmpty()) {
-                if (commonRequestInfoHolder.get() != null) {
-                    for (IngestRowData r : currentBatch) {
-                        if (r.getRequestInfo() == null) {
-                            r.setRequestInfo(commonRequestInfoHolder.get());
-                        }
-                    }
-                }
+                applyRequestInfoBackfill(currentBatch, commonRequestInfoHolder);
                 batchProcessor.accept(new ArrayList<>(currentBatch));
                 currentBatch.clear();
             }
@@ -119,7 +112,8 @@ public class ExcelStreamingBatchReader {
 
         } catch (Exception e) {
             log.error("Error while reading Excel file in batches", e);
-            throw new RuntimeException("Failed to read Excel file rows: " + e.getMessage(), e);
+            throw new CustomException("EG_DS_FLATTEN_ERR",
+                    "Failed to read Excel file rows: " + e.getMessage());
         }
 
         return totalRowsProcessed;
@@ -144,95 +138,119 @@ public class ExcelStreamingBatchReader {
      */
     private List<IngestRowData> parseDataRowsFromRow(Row row, java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder) {
         try {
-            // STEP 1: Scan row cells for raw JSON payload string (e.g. payload_json in Column G or Column A)
-            for (int i = 0; i < row.getLastCellNum(); i++) {
-                Cell cell = row.getCell(i);
-                if (cell == null) continue;
-
-                String cellValue = getCellValueAsString(cell).trim();
-                if (cellValue.startsWith("{") && cellValue.endsWith("}")) {
-                    if (cellValue.contains("\"Data\"") || cellValue.contains("\"data\"") || cellValue.contains("\"RequestInfo\"")) {
-                        try {
-                            IngestRequest ingestRequest = objectMapper.readValue(cellValue, IngestRequest.class);
-                            if (ingestRequest != null && ingestRequest.getIngestData() != null && !ingestRequest.getIngestData().isEmpty()) {
-
-                                // Pick common RequestInfo from the 1st row object of the Excel file
-                                if (ingestRequest.getRequestInfo() != null && commonRequestInfoHolder.get() == null) {
-                                    commonRequestInfoHolder.set(ingestRequest.getRequestInfo());
-                                    log.info("Extracted common RequestInfo from 1st row object of Excel: apiId={}, msgId={}",
-                                            ingestRequest.getRequestInfo().getApiId(), ingestRequest.getRequestInfo().getMsgId());
-                                }
-
-                                org.egov.common.contract.request.RequestInfo rowReqInfo = ingestRequest.getRequestInfo() != null
-                                        ? ingestRequest.getRequestInfo()
-                                        : commonRequestInfoHolder.get();
-
-                                List<IngestRowData> rowDataList = new ArrayList<>();
-                                for (Data d : ingestRequest.getIngestData()) {
-                                    rowDataList.add(IngestRowData.builder()
-                                            .requestInfo(rowReqInfo)
-                                            .data(d)
-                                            .build());
-                                }
-                                return rowDataList;
-                            }
-                        } catch (Exception e) {
-                            log.debug("Cell {} is not a valid IngestRequest JSON: {}", i, e.getMessage());
-                        }
-                    }
-
-                    try {
-                        Data dataObj = objectMapper.readValue(cellValue, Data.class);
-                        if (dataObj != null && (dataObj.getDate() != null || dataObj.getUlb() != null)) {
-                            return Collections.singletonList(IngestRowData.builder()
-                                    .requestInfo(commonRequestInfoHolder.get())
-                                    .data(dataObj)
-                                    .build());
-                        }
-                    } catch (Exception e) {
-                        log.debug("Cell {} is not a valid Data JSON: {}", i, e.getMessage());
-                    }
-                }
+            Optional<List<IngestRowData>> fromJson = parseJsonCellsFromRow(row, commonRequestInfoHolder);
+            if (fromJson.isPresent()) {
+                return fromJson.get();
             }
-
-            // STEP 2: Fallback to individual column parsing (date, module, state, Tenant/ulb, ward, region, metrics)
-            String date = getCellValueAsString(row.getCell(0)).trim();
-            if (StringUtils.isBlank(date) || "date".equalsIgnoreCase(date) || "payload_json".equalsIgnoreCase(date)) {
-                // Header row or blank
-                return Collections.emptyList();
-            }
-
-            String module = getCellValueAsString(row.getCell(1)).trim();
-            String state = getCellValueAsString(row.getCell(2)).trim();
-            String ulb = getCellValueAsString(row.getCell(3)).trim();
-            String ward = getCellValueAsString(row.getCell(4)).trim();
-            String region = getCellValueAsString(row.getCell(5)).trim();
-            String metricsJson = getCellValueAsString(row.getCell(6)).trim();
-
-            HashMap<String, Object> metricsMap = new HashMap<>();
-            if (StringUtils.isNotBlank(metricsJson) && metricsJson.startsWith("{")) {
-                metricsMap = objectMapper.readValue(metricsJson, HashMap.class);
-            }
-
-            Data dataRow = Data.builder()
-                    .date(date)
-                    .module(module)
-                    .state(state)
-                    .ulb(ulb)
-                    .ward(ward)
-                    .region(region)
-                    .metrics(metricsMap)
-                    .build();
-
-            return Collections.singletonList(IngestRowData.builder()
-                    .requestInfo(commonRequestInfoHolder.get())
-                    .data(dataRow)
-                    .build());
-
+            return parseTabularRow(row, commonRequestInfoHolder);
         } catch (Exception e) {
             log.warn("Skipping row {}: unable to parse data - {}", row.getRowNum(), e.getMessage());
             return Collections.emptyList();
         }
+    }
+
+    private Optional<List<IngestRowData>> parseJsonCellsFromRow(Row row,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder) {
+        for (int i = 0; i < row.getLastCellNum(); i++) {
+            Optional<List<IngestRowData>> parsed = parseJsonFromCell(row.getCell(i), commonRequestInfoHolder);
+            if (parsed.isPresent()) {
+                return parsed;
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<List<IngestRowData>> parseJsonFromCell(Cell cell,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder) {
+        if (cell == null) {
+            return Optional.empty();
+        }
+        String cellValue = getCellValueAsString(cell).trim();
+        if (!cellValue.startsWith("{") || !cellValue.endsWith("}")) {
+            return Optional.empty();
+        }
+        Optional<List<IngestRowData>> ingestRows = tryParseIngestRequestCell(cellValue, commonRequestInfoHolder);
+        if (ingestRows.isPresent()) {
+            return ingestRows;
+        }
+        return tryParseDataJsonCell(cellValue, commonRequestInfoHolder);
+    }
+
+    private Optional<List<IngestRowData>> tryParseIngestRequestCell(String cellValue,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder) {
+        if (!cellValue.contains("\"Data\"") && !cellValue.contains("\"data\"") && !cellValue.contains("\"RequestInfo\"")) {
+            return Optional.empty();
+        }
+        try {
+            IngestRequest ingestRequest = objectMapper.readValue(cellValue, IngestRequest.class);
+            if (ingestRequest.getIngestData() == null || ingestRequest.getIngestData().isEmpty()) {
+                return Optional.empty();
+            }
+            if (ingestRequest.getRequestInfo() != null && commonRequestInfoHolder.get() == null) {
+                commonRequestInfoHolder.set(ingestRequest.getRequestInfo());
+                log.info("Extracted common RequestInfo from 1st row object of Excel: apiId={}, msgId={}",
+                        ingestRequest.getRequestInfo().getApiId(), ingestRequest.getRequestInfo().getMsgId());
+            }
+            org.egov.common.contract.request.RequestInfo rowReqInfo = ingestRequest.getRequestInfo() != null
+                    ? ingestRequest.getRequestInfo()
+                    : commonRequestInfoHolder.get();
+            List<IngestRowData> rowDataList = new ArrayList<>();
+            for (Data d : ingestRequest.getIngestData()) {
+                rowDataList.add(IngestRowData.builder().requestInfo(rowReqInfo).data(d).build());
+            }
+            return Optional.of(rowDataList);
+        } catch (Exception ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private Optional<List<IngestRowData>> tryParseDataJsonCell(String cellValue,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder) {
+        try {
+            Data dataObj = objectMapper.readValue(cellValue, Data.class);
+            if (dataObj.getDate() == null && dataObj.getUlb() == null) {
+                return Optional.empty();
+            }
+            return Optional.of(Collections.singletonList(IngestRowData.builder()
+                    .requestInfo(commonRequestInfoHolder.get())
+                    .data(dataObj)
+                    .build()));
+        } catch (Exception ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private List<IngestRowData> parseTabularRow(Row row,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> commonRequestInfoHolder)
+            throws com.fasterxml.jackson.core.JsonProcessingException {
+        String date = getCellValueAsString(row.getCell(0)).trim();
+        if (StringUtils.isBlank(date) || "date".equalsIgnoreCase(date) || "payload_json".equalsIgnoreCase(date)) {
+            return Collections.emptyList();
+        }
+        String module = getCellValueAsString(row.getCell(1)).trim();
+        String state = getCellValueAsString(row.getCell(2)).trim();
+        String ulb = getCellValueAsString(row.getCell(3)).trim();
+        String ward = getCellValueAsString(row.getCell(4)).trim();
+        String region = getCellValueAsString(row.getCell(5)).trim();
+        String metricsJson = getCellValueAsString(row.getCell(6)).trim();
+
+        HashMap<String, Object> metricsMap = new HashMap<>();
+        if (StringUtils.isNotBlank(metricsJson) && metricsJson.startsWith("{")) {
+            metricsMap = objectMapper.readValue(metricsJson, HashMap.class);
+        }
+        Data dataRow = Data.builder()
+                .date(date)
+                .module(module)
+                .state(state)
+                .ulb(ulb)
+                .ward(ward)
+                .region(region)
+                .metrics(metricsMap)
+                .build();
+        return Collections.singletonList(IngestRowData.builder()
+                .requestInfo(commonRequestInfoHolder.get())
+                .data(dataRow)
+                .build());
     }
 
     /**
@@ -268,6 +286,18 @@ public class ExcelStreamingBatchReader {
      * @param row the Apache POI {@link Row} to check
      * @return {@code true} if row is null or contains only blank cells; {@code false} if non-blank data exists
      */
+    void applyRequestInfoBackfill(List<IngestRowData> batch,
+            java.util.concurrent.atomic.AtomicReference<org.egov.common.contract.request.RequestInfo> holder) {
+        if (holder.get() == null) {
+            return;
+        }
+        for (IngestRowData rowData : batch) {
+            if (rowData.getRequestInfo() == null) {
+                rowData.setRequestInfo(holder.get());
+            }
+        }
+    }
+
     private boolean isRowEmpty(Row row) {
         if (row == null) {
             return true;

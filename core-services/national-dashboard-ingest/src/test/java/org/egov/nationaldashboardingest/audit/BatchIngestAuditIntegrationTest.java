@@ -11,7 +11,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -46,11 +45,7 @@ class BatchIngestAuditIntegrationTest {
     void setUp() {
         harness.truncate();
         ingestService = mock(IngestService.class);
-        processor = new BatchIngestionProcessorImpl();
-        ReflectionTestUtils.setField(processor, "ingestService", ingestService);
-        ReflectionTestUtils.setField(processor, "integrationAuditLogger",
-                harness.newLogger(true));
-        ReflectionTestUtils.setField(processor, "applicationProperties", new ApplicationProperties());
+        processor = new BatchIngestionProcessorImpl(ingestService, harness.newLogger(true), new ApplicationProperties());
     }
 
     @Test

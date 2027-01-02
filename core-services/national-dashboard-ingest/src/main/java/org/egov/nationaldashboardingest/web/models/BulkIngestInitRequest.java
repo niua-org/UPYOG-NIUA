@@ -3,12 +3,9 @@ package org.egov.nationaldashboardingest.web.models;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import org.egov.common.contract.request.RequestInfo;
-
-import java.util.List;
 
 /**
  * Standard UPYOG request model wrapper for the bulk data ingestion initialization endpoint ({@code POST /bulk/v1/_init}).

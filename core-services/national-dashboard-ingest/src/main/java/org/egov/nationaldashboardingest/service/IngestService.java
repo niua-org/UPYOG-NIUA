@@ -1,7 +1,7 @@
 package org.egov.nationaldashboardingest.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.producer.Producer;
@@ -12,7 +12,6 @@ import org.egov.nationaldashboardingest.web.models.IngestAckData;
 import org.egov.nationaldashboardingest.web.models.IngestRequest;
 import org.egov.nationaldashboardingest.web.models.MasterDataRequest;
 import org.egov.tracer.model.CustomException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -23,25 +22,16 @@ import java.util.Set;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class IngestService {
 
-    @Autowired
-    CustomIndexRequestDecorator customIndexRequestDecorator;
+    private static final String MODULE_COMMON = "COMMON";
 
-    @Autowired
-    ElasticSearchRepository repository;
-
-    @Autowired
-    ApplicationProperties applicationProperties;
-
-    @Autowired
-    IngestValidator ingestValidator;
-
-    @Autowired
-    AsyncHandler asyncHandler;
-
-    @Autowired
-    private Producer producer;
+    private final CustomIndexRequestDecorator customIndexRequestDecorator;
+    private final ElasticSearchRepository repository;
+    private final ApplicationProperties applicationProperties;
+    private final IngestValidator ingestValidator;
+    private final Producer producer;
 
     public List<Integer> ingestData(IngestRequest ingestRequest) {
 
@@ -51,104 +41,87 @@ public class IngestService {
 
         Map<String, List<JsonNode>> indexNameVsDocumentsToBeIndexed = new HashMap<>();
 
-        //Validate if data id for migrated tenant
         String uuid = ingestRequest.getRequestInfo().getUserInfo().getUuid();
-        
-        Map<String,String> userUUID=applicationProperties.getNationalDashboardUser();
+
+        Map<String, String> userUUID = applicationProperties.getNationalDashboardUser();
         log.info("Configured SUPERUUID: {}", userUUID.get("SUPERUUID"));
         log.info("Incoming UUID: {}", uuid);
-        if(!userUUID.get("SUPERUUID").equalsIgnoreCase(uuid)) {
-        Boolean isUlbValid=ingestValidator.verifyTenant(ingestRequest.getRequestInfo(),ingestRequest.getIngestData());
-        if(!isUlbValid)
-            throw new CustomException("EG_DS_SAME_RECORD_ERR", "State/ ULB name in request is not in sync with migrated tenant!!");
-    }
+        if (!userUUID.get("SUPERUUID").equalsIgnoreCase(uuid)) {
+            boolean isUlbValid = ingestValidator.verifyTenant(ingestRequest.getRequestInfo(),
+                    ingestRequest.getIngestData());
+            if (!isUlbValid) {
+                throw new CustomException("EG_DS_SAME_RECORD_ERR",
+                        "State/ ULB name in request is not in sync with migrated tenant!!");
+            }
+        }
 
-         Set<String> usageList = ingestValidator.verifyPropertyType(ingestRequest.getRequestInfo(),ingestRequest.getIngestData());
-         Set<String> paymentChannelList = ingestValidator.verifyPaymentChannel(ingestRequest.getRequestInfo(),ingestRequest.getIngestData());
+        Set<String> usageList = ingestValidator.verifyPropertyType(ingestRequest.getRequestInfo());
+        Set<String> paymentChannelList = ingestValidator.verifyPaymentChannel(ingestRequest.getRequestInfo());
 
-//       
-        
-        // Validate if record for the day is already present
         IngestAckData dataToDb = ingestValidator.verifyIfDataAlreadyIngested(ingestRequest.getIngestData());
-        // IngestAckData dataToDb =null;
-        
+
         ingestRequest.getIngestData().forEach(data -> {
-
-            // Validates that no cross state data is being ingested, i.e. employee of state X cannot insert data for state Y
             ingestValidator.verifyCrossStateRequest(data, ingestRequest.getRequestInfo());
-            Boolean isUsageCategoryInvalid = ingestValidator.verifyUsage(data, usageList);
-            Boolean isPaymentChannelInvalid = ingestValidator.verifyPayment(data, paymentChannelList);
-            if(!isUsageCategoryInvalid)
+            boolean isUsageCategoryInvalid = ingestValidator.verifyUsage(data, usageList);
+            boolean isPaymentChannelInvalid = ingestValidator.verifyPayment(data, paymentChannelList);
+            if (!isUsageCategoryInvalid) {
                 throw new CustomException("EG_DS_INVALID_USAGE_ERR", "Invalid Usage Category!!");
-            if(!isPaymentChannelInvalid)
+            }
+            if (!isPaymentChannelInvalid) {
                 throw new CustomException("EG_DS_INVALID_PAYMENT_ERR", "Invalid Payment Channel!!");
+            }
 
-            // Validates whether the fields configured for a given module are present in payload
             ingestValidator.verifyDataStructure(data);
 
             String moduleCode = data.getModule();
 
-            // Enrich audit details
             enrichAuditDetails(ingestRequest);
 
-            // Flattens incoming ingest payload
-         	List<JsonNode> flattenedIndexPayload =new ArrayList<JsonNode>();
-                     
-            if(data.getModule().equalsIgnoreCase("COMMON"))
-              	flattenedIndexPayload=customIndexRequestDecorator.createFlattenedIndexRequestForCommon(data);
-            else 
-             	flattenedIndexPayload=customIndexRequestDecorator.createFlattenedIndexRequest(data);
-            // Repository layer call for performing bulk indexing
-            if(indexNameVsDocumentsToBeIndexed.containsKey(applicationProperties.getModuleIndexMapping().get(moduleCode)))
-                indexNameVsDocumentsToBeIndexed.get(applicationProperties.getModuleIndexMapping().get(moduleCode)).addAll(flattenedIndexPayload);
-            else
-                indexNameVsDocumentsToBeIndexed.put(applicationProperties.getModuleIndexMapping().get(moduleCode), flattenedIndexPayload);
+            List<JsonNode> flattenedIndexPayload;
+            if (MODULE_COMMON.equalsIgnoreCase(data.getModule())) {
+                flattenedIndexPayload = customIndexRequestDecorator.createFlattenedIndexRequestForCommon(data);
+            } else {
+                flattenedIndexPayload = customIndexRequestDecorator.createFlattenedIndexRequest(data);
+            }
+            String indexName = applicationProperties.getModuleIndexMapping().get(moduleCode);
+            indexNameVsDocumentsToBeIndexed
+                    .computeIfAbsent(indexName, key -> new ArrayList<>())
+                    .addAll(flattenedIndexPayload);
 
             responseHash.add(data.hashCode());
-
         });
-        //repository.indexFlattenedDataToES(indexNameVsDocumentsToBeIndexed);
 
         repository.pushDataToKafkaConnector(indexNameVsDocumentsToBeIndexed);
 
         producer.push(applicationProperties.getKeyDataTopic(), dataToDb);
 
-        // Added async handler to push data to kafka connectors asynchronously.
-        //asyncHandler.pushDataToKafkaConnector(indexNameVsDocumentsToBeIndexed);
-
         return responseHash;
-
     }
 
     private void enrichAuditDetails(IngestRequest ingestRequest) {
-        AuditDetails auditDetails = AuditDetails.builder().createdBy(ingestRequest.getRequestInfo().getUserInfo().getUuid())
-                                                          .lastModifiedBy(ingestRequest.getRequestInfo().getUserInfo().getUuid())
-                                                          .lastModifiedTime(System.currentTimeMillis())
-                                                          .createdTime(System.currentTimeMillis())
-                                                          .build();
-        ingestRequest.getIngestData().forEach(data -> {
-            data.setAuditDetails(auditDetails);
-        });
+        AuditDetails auditDetails = AuditDetails.builder()
+                .createdBy(ingestRequest.getRequestInfo().getUserInfo().getUuid())
+                .lastModifiedBy(ingestRequest.getRequestInfo().getUserInfo().getUuid())
+                .lastModifiedTime(System.currentTimeMillis())
+                .createdTime(System.currentTimeMillis())
+                .build();
+        ingestRequest.getIngestData().forEach(data -> data.setAuditDetails(auditDetails));
     }
 
     public void ingestMasterData(MasterDataRequest masterDataRequest) {
 
         ingestValidator.verifyCrossStateMasterDataRequest(masterDataRequest);
 
-        // Validates whether the fields configured for a given module are present in payload
         ingestValidator.verifyMasterDataStructure(masterDataRequest.getMasterData());
 
         ingestValidator.verifyIfMasterDataAlreadyIngested(masterDataRequest.getMasterData());
 
         Map<String, List<String>> indexNameVsDocumentsToBeIndexed = new HashMap<>();
 
-        // Flattens incoming ingest payload
-        List<String> flattenedIndexPayload = customIndexRequestDecorator.createFlattenedMasterDataRequest(masterDataRequest.getMasterData());
+        List<String> flattenedIndexPayload = customIndexRequestDecorator
+                .createFlattenedMasterDataRequest(masterDataRequest.getMasterData());
 
-        // Repository layer call for performing bulk indexing
         indexNameVsDocumentsToBeIndexed.put(applicationProperties.getMasterDataIndex(), flattenedIndexPayload);
         repository.indexFlattenedDataToES(indexNameVsDocumentsToBeIndexed);
-
     }
-
 }

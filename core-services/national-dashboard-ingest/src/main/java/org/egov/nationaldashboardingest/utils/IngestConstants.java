@@ -4,6 +4,10 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class IngestConstants {
+
+    private IngestConstants() {
+    }
+
     public static final String METRICS = "metrics";
     public static final String DATE = "date";
     public static final String MODULE = "module";
@@ -22,5 +26,4 @@ public class IngestConstants {
     public static final String TOTAL = "total";
     public static final String BULK_ENDPOINT = "/_bulk";
     public static final String ERRORS = "errors";
-
 }
