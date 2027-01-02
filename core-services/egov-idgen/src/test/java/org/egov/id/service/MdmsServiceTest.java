@@ -84,6 +84,15 @@ class MdmsServiceTest {
 	}
 
 	@Test
+	void getIdFormat_returnsNullWhenMdmsClientReturnsNull() {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(null);
+
+		RequestInfo requestInfo = new RequestInfo();
+		IdRequest idRequest = new IdRequest();
+		assertNull(mdmsService.getIdFormat(requestInfo, idRequest));
+	}
+
+	@Test
 	void getIdFormat_clientCustomExceptionBubblesAsParsingError() {
 		when(mdmsClientService.getMaster(any(), any(), any())).thenThrow(new CustomException("tenants", "error"));
 
