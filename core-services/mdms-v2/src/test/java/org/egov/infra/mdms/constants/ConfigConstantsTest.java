@@ -19,10 +19,12 @@ class ConfigConstantsTest {
   void privateConstructor_canBeInvokedReflectively() throws Exception {
     Constructor<ConfigConstants> constructor = ConfigConstants.class.getDeclaredConstructor();
     constructor.setAccessible(true);
+    Object instance = null;
     try {
-      constructor.newInstance();
+      instance = constructor.newInstance();
     } catch (InvocationTargetException ignored) {
       // reflective instantiation only for coverage
     }
+    assertThat(instance).isNull();
   }
 }

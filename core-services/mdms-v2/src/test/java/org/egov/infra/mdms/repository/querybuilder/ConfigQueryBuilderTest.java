@@ -20,10 +20,12 @@ class ConfigQueryBuilderTest {
     void privateConstructor_isInaccessible() throws Exception {
         Constructor<ConfigQueryBuilder> constructor = ConfigQueryBuilder.class.getDeclaredConstructor();
         constructor.setAccessible(true);
+        Object instance = null;
         try {
-            constructor.newInstance();
+            instance = constructor.newInstance();
         } catch (InvocationTargetException exception) {
             // no-op: some JVMs wrap reflective instantiation
         }
+        assertThat(instance).isNull();
     }
 }

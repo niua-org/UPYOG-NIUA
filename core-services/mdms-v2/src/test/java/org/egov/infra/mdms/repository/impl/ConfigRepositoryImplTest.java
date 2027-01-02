@@ -479,14 +479,16 @@ class ConfigRepositoryImplTest {
     }
 
     @Test
-    void setFormActive_defaultEnvironmentAndDeactivateAudit() {
+    void setFormActive_defaultEnvironmentAndActivateAudit() {
         Config config = Config.builder()
                 .id("id-1")
                 .tenantId("pg")
+                .environment(null)
                 .lastModifiedBy("u")
+                .lastModifiedTime(null)
                 .build();
         when(jdbcTemplate.update(anyString(), any(Object[].class))).thenReturn(1, 1);
-        repository.setFormActive(config, false);
+        repository.setFormActive(config, true);
         verify(jdbcTemplate, org.mockito.Mockito.times(2)).update(anyString(), any(Object[].class));
     }
 

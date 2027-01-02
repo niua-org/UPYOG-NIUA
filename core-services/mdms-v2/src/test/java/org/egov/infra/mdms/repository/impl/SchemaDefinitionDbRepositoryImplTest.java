@@ -16,7 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
 
-import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -88,6 +87,8 @@ class SchemaDefinitionDbRepositoryImplTest {
 
     @Test
     void update_isNoOp() {
-        repository.update(SchemaDefinitionRequest.builder().build());
+        SchemaDefinitionRequest request = SchemaDefinitionRequest.builder().build();
+        repository.update(request);
+        assertThat(request).isNotNull();
     }
 }

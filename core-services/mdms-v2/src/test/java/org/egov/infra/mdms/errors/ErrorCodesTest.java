@@ -19,10 +19,12 @@ class ErrorCodesTest {
   void privateConstructor_canBeInvokedReflectively() throws Exception {
     Constructor<ErrorCodes> constructor = ErrorCodes.class.getDeclaredConstructor();
     constructor.setAccessible(true);
+    Object instance = null;
     try {
-      constructor.newInstance();
+      instance = constructor.newInstance();
     } catch (InvocationTargetException ignored) {
       // coverage for private ctor
     }
+    assertThat(instance).isNull();
   }
 }
