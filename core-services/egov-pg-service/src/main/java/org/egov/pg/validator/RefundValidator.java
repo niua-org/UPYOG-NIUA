@@ -27,14 +27,18 @@ public class RefundValidator {
 	
 	public void validateTransaction(List<Transaction> transactions) {
 		Map<String, String> errorMap = new HashMap<>();
-		validateTxnId(transactions,errorMap);
-		validateRefundNotAlreadyInitiated(transactions.get(0),errorMap);
+		validateTxnId(transactions, errorMap);
+		if (transactions == null || transactions.isEmpty()) {
+			return;
+		}
+		validateRefundNotAlreadyInitiated(transactions.get(0), errorMap);
 	}
 
 	private void validateTxnId(List<Transaction> transactions, Map<String, String> errorMap) {
 		
 		if (transactions == null || transactions.isEmpty()) {
 			errorMap.put("TXN_NOT_FOUND", "No transaction found for given criteria");
+			return;
 		}
 		
 		Transaction txn = transactions.get(0);

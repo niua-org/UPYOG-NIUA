@@ -38,6 +38,7 @@ public class AxisGateway implements Gateway {
     private static final String vpcMerchTxnRef = "vpc_MerchTxnRef";
     private static final String vpcAmount = "vpc_Amount";
     private static final String vpcSecureHash = "vpc_SecureHash";
+    private static final String vpcTransactionNo = "vpc_TransactionNo";
 
     private final String merchantUrlPay;
     private final String merchantUrlStatus;
@@ -285,7 +286,7 @@ public class AxisGateway implements Gateway {
                     .txnId(currentStatus.getTxnId())
                     .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
                     .txnStatus(status)
-                    .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
+                    .gatewayTxnId(resp.get(vpcTransactionNo).get(0))
                     .gatewayPaymentMode(resp.get("vpc_Card").get(0))
                     .gatewayStatusCode(respCode)
                     .gatewayStatusMsg(respMsg)
@@ -297,7 +298,7 @@ public class AxisGateway implements Gateway {
                     .txnId(currentStatus.getTxnId())
                     .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
                     .txnStatus(status)
-                    .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
+                    .gatewayTxnId(resp.get(vpcTransactionNo).get(0))
                     .gatewayStatusCode(respCode)
                     .gatewayStatusMsg(respMsg)
                     .responseJson(resp)
@@ -308,7 +309,7 @@ public class AxisGateway implements Gateway {
                     .txnId(currentStatus.getTxnId())
                     .txnAmount(Utils.convertPaiseToRupee(resp.get(vpcAmount).get(0)))
                     .txnStatus(status)
-                    .gatewayTxnId(resp.get("vpc_TransactionNo").get(0))
+                    .gatewayTxnId(resp.get(vpcTransactionNo).get(0))
                     .gatewayStatusCode(respCode)
                     .gatewayStatusMsg(respMsg)
                     .responseJson(resp)
@@ -325,13 +326,11 @@ public class AxisGateway implements Gateway {
 
 	@Override
 	public Refund initiateRefund(Refund refundTxn) {
-		// TODO Auto-generated method stub
 		return null;
 	}
 
 	@Override
 	public Refund fetchRefundStatus(Refund refundRequest) {
-		// TODO Auto-generated method stub
 		return null;
 	}
 

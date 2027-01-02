@@ -20,6 +20,8 @@ import static java.util.Objects.isNull;
 
 public class TransactionRowMapper implements RowMapper<Transaction> {
 
+    private static final String JSON_PAY_INSTRUMENT = "payInstrument";
+
     private static ObjectMapper objectMapper = new ObjectMapper();
     private static ObjectReader taxAndPaymentsReader =
             objectMapper.readerFor(objectMapper.getTypeFactory().constructCollectionType(List.class,
@@ -67,12 +69,11 @@ public class TransactionRowMapper implements RowMapper<Transaction> {
         if (txnResponseObj != null) {
             try {
                 txnResponse = objectMapper.readTree(txnResponseObj.toString());
-                if (txnResponse.has("payInstrument") 
-                        
-                        && txnResponse.get("payInstrument").size() > 0) {
+                if (txnResponse.has(JSON_PAY_INSTRUMENT)
+                        && txnResponse.get(JSON_PAY_INSTRUMENT).size() > 0) {
 
                     JsonNode payDetailsNode = txnResponse
-                            .get("payInstrument")
+                            .get(JSON_PAY_INSTRUMENT)
                             .get(0)
                             .get("payDetails");
 

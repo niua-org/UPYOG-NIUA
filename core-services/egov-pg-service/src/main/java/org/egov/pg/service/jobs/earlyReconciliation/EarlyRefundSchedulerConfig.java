@@ -3,7 +3,6 @@ package org.egov.pg.service.jobs.earlyReconciliation;
 import org.egov.pg.config.AppProperties;
 import org.quartz.JobDetail;
 import org.quartz.SimpleTrigger;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,8 +13,11 @@ import org.springframework.scheduling.quartz.SimpleTriggerFactoryBean;
 @Configuration
 public class EarlyRefundSchedulerConfig {
 
-    @Autowired
-    private AppProperties appProperties;
+    private final AppProperties appProperties;
+
+    public EarlyRefundSchedulerConfig(AppProperties appProperties) {
+        this.appProperties = appProperties;
+    }
 
     @Bean(name = "earlyRefundJobDetail")
     JobDetailFactoryBean refundStatusJob() {

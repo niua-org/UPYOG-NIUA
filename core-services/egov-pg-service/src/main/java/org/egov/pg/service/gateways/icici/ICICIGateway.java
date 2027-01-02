@@ -41,6 +41,7 @@ public class ICICIGateway implements Gateway {
 
     private static final String GATEWAY_NAME = "ICICI";
     private static final String CURRENCY_CODE = "356";
+    private static final String MERCHANT_TXN_NO = "merchantTxnNo";
 
     private final String SECURE_SECRET;
     private final String MERCHANT_ID;
@@ -183,7 +184,7 @@ public class ICICIGateway implements Gateway {
 
             request.put("merchantId", MERCHANT_ID);
             request.put("aggregatorID", AGGREGATOR_ID);
-            request.put("merchantTxnNo", currentStatus.getTxnId());
+            request.put(MERCHANT_TXN_NO, currentStatus.getTxnId());
             request.put("originalTxnNo", currentStatus.getTxnId());
             request.put("transactionType", "STATUS");
 
@@ -266,7 +267,7 @@ public class ICICIGateway implements Gateway {
     @Override
     public String transactionIdKeyInResponse() {
 
-        return "merchantTxnNo";
+        return MERCHANT_TXN_NO;
     }
 
     /**
@@ -311,7 +312,7 @@ public class ICICIGateway implements Gateway {
 
         request.put("merchantId", MERCHANT_ID);
         request.put("aggregatorID", AGGREGATOR_ID);
-        request.put("merchantTxnNo", transaction.getTxnId());
+        request.put(MERCHANT_TXN_NO, transaction.getTxnId());
 
         request.put("amount", new BigDecimal(transaction.getTxnAmount()).setScale(2, RoundingMode.HALF_UP).toString());
 
@@ -346,18 +347,5 @@ public class ICICIGateway implements Gateway {
         log.info("request:{}", request);
         return request;
     }
-
-    /* TODO: will uncomment when refund will implement */
-//    @Override
-//    public Refund initiateRefund(Refund refundTxn) {
-//        // TODO Auto-generated method stub
-//        return null;
-//    }
-//
-//    @Override
-//    public Refund fetchRefundStatus(Refund refundRequest) {
-//        // TODO Auto-generated method stub
-//        return null;
-//    }
 
 }

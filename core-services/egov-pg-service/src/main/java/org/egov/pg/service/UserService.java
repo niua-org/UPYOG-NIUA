@@ -171,7 +171,7 @@ public class UserService {
         List<Map<String, Object>> roles = new ArrayList<>();
         role.put("code", CITIZEN_USER_TYPE);
         role.put("name", "Citizen");
-        role.put("tenantId", transaction.getTenantId().split("\\.")[0]);
+        role.put(TENANT_ID_KEY, transaction.getTenantId().split("\\.")[0]);
         roles.add(role);
 
         user.put("name", transaction.getUser().getName());
@@ -179,7 +179,7 @@ public class UserService {
         user.put("userName", transaction.getUser().getName());
         user.put("active", true);
         user.put("type", CITIZEN_USER_TYPE);
-        user.put("tenantId", transaction.getTenantId().split("\\.")[0]);
+        user.put(TENANT_ID_KEY, transaction.getTenantId().split("\\.")[0]);
         user.put("roles", roles);
 
         request.put(REQUEST_INFO_KEY, requestInfo);

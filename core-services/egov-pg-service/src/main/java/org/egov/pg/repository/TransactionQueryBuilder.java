@@ -6,6 +6,9 @@ import org.egov.pg.web.models.TransactionCriteria;
 import java.util.*;
 
 class TransactionQueryBuilder {
+
+    private static final String SQL_AND = " AND ";
+
     private static final String searchTxnSql =
             "SELECT pg.txn_id, pg.txn_amount, pg.txn_status, pg.txn_status_msg, " +
             "pg.gateway, pg.module, pg.consumer_code, pg.bill_id, pg.product_info, " +
@@ -41,11 +44,11 @@ class TransactionQueryBuilder {
         if (!preparedQuery.contains("WHERE"))
             builder.append(" WHERE ");
         else
-            builder.append(" AND ");
+            builder.append(SQL_AND);
 
         builder.append(" pg.created_time >= ? ");
         preparedStmtList.add(startTime);
-        builder.append(" AND ");
+        builder.append(SQL_AND);
         builder.append(" pg.created_time <= ? ");
         preparedStmtList.add(endTime);
 
@@ -99,7 +102,7 @@ class TransactionQueryBuilder {
                 preparedStmtList.add(entry.getValue());
 
                 if (iterator.hasNext())
-                    builder.append(" AND ");
+                    builder.append(SQL_AND);
             }
         }
 

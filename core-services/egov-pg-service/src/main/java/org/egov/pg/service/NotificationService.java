@@ -26,6 +26,10 @@ import static org.egov.pg.constants.PgConstants.PG_REFUND_NOTIFICATION;
 @RequiredArgsConstructor
 public class NotificationService {
 
+    private static final String USER_TYPE_SYSTEM = "SYSTEM";
+    private static final String PLACEHOLDER_AMOUNT = "{amount}";
+    private static final String PLACEHOLDER_TXN_ID = "{txnId}";
+
     private final AppProperties appProperties;
     private final NotificationUtil notificationUtil;
 
@@ -36,7 +40,7 @@ public class NotificationService {
 
         if (Boolean.TRUE.equals(appProperties.getIsSMSEnable())
                 && transactionRequest.getRequestInfo().getUserInfo() !=null
-                && transactionRequest.getRequestInfo().getUserInfo().getType().equalsIgnoreCase("SYSTEM")) {
+                && transactionRequest.getRequestInfo().getUserInfo().getType().equalsIgnoreCase(USER_TYPE_SYSTEM)) {
             List<SMSRequest> smsRequests = getSmsRequest(transactionRequest, topic);
             if (!CollectionUtils.isEmpty(smsRequests)) {
                 notificationUtil.sendSMS(smsRequests);
@@ -49,7 +53,7 @@ public class NotificationService {
         if (appProperties.getIsSMSEnable() != null && appProperties.getIsSMSEnable()
                 && refundRequest.getRequestInfo() != null
                 && refundRequest.getRequestInfo().getUserInfo() != null
-                && refundRequest.getRequestInfo().getUserInfo().getType().equalsIgnoreCase("SYSTEM")) {
+                && refundRequest.getRequestInfo().getUserInfo().getType().equalsIgnoreCase(USER_TYPE_SYSTEM)) {
             List<SMSRequest> smsRequests = getRefundInitiateSmsRequest(refundRequest, topic);
             if (!CollectionUtils.isEmpty(smsRequests)) {
                 notificationUtil.sendSMS(smsRequests);
@@ -61,7 +65,7 @@ public class NotificationService {
         if (appProperties.getIsSMSEnable() != null && appProperties.getIsSMSEnable()
                 && paymentRequest.getRequestInfo() != null
                 && paymentRequest.getRequestInfo().getUserInfo() != null
-                && "SYSTEM".equalsIgnoreCase(paymentRequest.getRequestInfo().getUserInfo().getType())) {
+                && USER_TYPE_SYSTEM.equalsIgnoreCase(paymentRequest.getRequestInfo().getUserInfo().getType())) {
             List<SMSRequest> smsRequests = getRefundSuccessSmsRequest(paymentRequest, topic);
             if (!CollectionUtils.isEmpty(smsRequests)) {
                 notificationUtil.sendSMS(smsRequests);
@@ -114,14 +118,14 @@ public class NotificationService {
             return message;
         }
 
-        if(message.contains("{amount}"))
-            message = message.replace("{amount}",transaction.getTxnAmount());
+        if(message.contains(PLACEHOLDER_AMOUNT))
+            message = message.replace(PLACEHOLDER_AMOUNT,transaction.getTxnAmount());
 
         if(message.contains("{consumerCode}"))
             message = message.replace("{consumerCode}",transaction.getConsumerCode());
 
-        if(message.contains("{txnId}"))
-            message = message.replace("{txnId}",transaction.getTxnId());
+        if(message.contains(PLACEHOLDER_TXN_ID))
+            message = message.replace(PLACEHOLDER_TXN_ID,transaction.getTxnId());
 
         if(message.contains("{Payment failure reason}"))
             message = message.replace("{Payment failure reason}",transaction.getTxnStatusMsg());
@@ -149,12 +153,12 @@ public class NotificationService {
             return null;
         }
 
-        if (message.contains("{amount}")) {
-            message = message.replace("{amount}",String.valueOf(refund.getRefundAmount()));
+        if (message.contains(PLACEHOLDER_AMOUNT)) {
+            message = message.replace(PLACEHOLDER_AMOUNT,String.valueOf(refund.getRefundAmount()));
         }
 
-        if (message.contains("{txnId}")) {
-            message = message.replace("{txnId}", refund.getRefundId());
+        if (message.contains(PLACEHOLDER_TXN_ID)) {
+            message = message.replace(PLACEHOLDER_TXN_ID, refund.getRefundId());
         }
 
         if (message.contains("{Refund failure reason}") && refund.getGatewayStatusMsg() != null) {
@@ -175,12 +179,12 @@ public class NotificationService {
             return null;
         }
 
-        if (message.contains("{amount}")) {
-            message = message.replace("{amount}", String.valueOf(payment.getTotalAmountPaid()));
+        if (message.contains(PLACEHOLDER_AMOUNT)) {
+            message = message.replace(PLACEHOLDER_AMOUNT, String.valueOf(payment.getTotalAmountPaid()));
         }
 
-        if (message.contains("{txnId}")) {
-            message = message.replace("{txnId}", payment.getTransactionNumber());
+        if (message.contains(PLACEHOLDER_TXN_ID)) {
+            message = message.replace(PLACEHOLDER_TXN_ID, payment.getTransactionNumber());
         }
 
         return message;

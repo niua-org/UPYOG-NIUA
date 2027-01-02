@@ -1,4 +1,5 @@
 package org.egov.pg.utils;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -26,7 +27,7 @@ public class Utils {
     /**
      * Serializes an object into a JSON string using Jackson ObjectMapper.
      */
-    public static String convertObjectToString(ObjectMapper mapper, Object options) throws Exception {
+    public static String convertObjectToString(ObjectMapper mapper, Object options) throws JsonProcessingException {
         return mapper.writeValueAsString(options);
     }
 

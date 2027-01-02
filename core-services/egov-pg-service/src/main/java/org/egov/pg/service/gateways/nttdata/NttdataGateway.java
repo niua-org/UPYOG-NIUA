@@ -3,6 +3,7 @@ package org.egov.pg.service.gateways.nttdata;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -21,7 +22,6 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -36,6 +36,18 @@ import lombok.extern.slf4j.Slf4j;
 public class NttdataGateway implements Gateway {
 
     private static final String GATEWAY_NAME = "NTTDATA";
+    private static final String AUTH_DECRYPT_KEY = "75AEF0FA1B94B3C10D4F5B268F757F11";
+    private static final String AUTH_ENCRYPT_KEY = "A4476C2062FFA58980DC8F79EB6A799E";
+    private static final String STATUS_OTS0000 = "OTS0000";
+    private static final String STATUS_OTS0551 = "OTS0551";
+    private static final String PREFIX_ENC_DATA = "encData";
+    private static final String PREFIX_MERCH_ID = "merchId";
+    private static final String SPLIT_AMP_MERCH_ID = "\\&merchId=";
+    private static final String ENC_DATA_EQUALS = "encData=";
+    private static final String MSG_STATUS_API_ERROR = "Some Error Occured in Status API Call";
+    private static final String LOG_DECRYPTED_DATA = "DecryptedData------: ";
+    private static final String LOG_SERVER_RESP = "serverResp Result------: ";
+
     private final String MERCHANT_HOST;
     private final String MERCHANT_PATH_ATOM;
     private final String MERCHANT_PATH_STATUS;
@@ -47,12 +59,12 @@ public class NttdataGateway implements Gateway {
     private final String REDIRECT_URL;
     private final String REFUND_API;
     private final String REFUND_STATUS_API;
+    private final String MERCHANT_API_CREDENTIAL;
+    private final String refundSignatureHashKey;
     private final EnrichmentService enrichmentService;
-    private RestTemplate restTemplate;
 
     @Autowired
-    public NttdataGateway(RestTemplate restTemplate, ObjectMapper objectMapper, Environment environment,EnrichmentService enrichmentService) {
-        this.restTemplate = restTemplate;
+    public NttdataGateway(ObjectMapper objectMapper, Environment environment, EnrichmentService enrichmentService) {
         this.objectMapper = objectMapper;
         this.enrichmentService = enrichmentService;
 
@@ -65,18 +77,18 @@ public class NttdataGateway implements Gateway {
         ORIGINAL_RETURN_URL_KEY = environment.getRequiredProperty("nttdata.original.return.url.key");
         REFUND_API = environment.getRequiredProperty("nttdata.refund.url");
         REFUND_STATUS_API=environment.getRequiredProperty("nttdata.refund.url.status");
+        MERCHANT_API_CREDENTIAL = environment.getRequiredProperty("nttdata.merchant.api.password");
+        refundSignatureHashKey = environment.getRequiredProperty("nttdata.refund.signature.hash.key");
     }
 
     public ResponseParser decryptData(String encData)
     {
-		String decData=AuthEncryption.getAuthDecrypted(encData, "75AEF0FA1B94B3C10D4F5B268F757F11");
+		String decData=AuthEncryption.getAuthDecrypted(encData, AUTH_DECRYPT_KEY);
 
 		try {
-			ResponseParser resp = objectMapper.readValue(decData, ResponseParser.class);
-			return resp;
+			return objectMapper.readValue(decData, ResponseParser.class);
 		} catch (JsonProcessingException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
+			log.error("Failed to parse decrypted NTT Data response", e);
 		}
 		return null;
 
@@ -97,15 +109,14 @@ public class NttdataGateway implements Gateway {
 		System.out.println("MerchantId------: " + merchantId);
 		System.out.println("Amount----------: " + transaction.getTxnAmount());
 		System.out.println("MerchantTxnId---: " + merchantTxnId);
-		//System.out.println("ReturnURL-------: " + returnURL);
 
 		MerchDetails merchDetails = new MerchDetails();
 		merchDetails.setMerchId(merchantId);
 		merchDetails.setMerchTxnId(merchantTxnId);
 		merchDetails.setUserId("");
-		merchDetails.setPassword("Test@123");
+		merchDetails.setPassword(MERCHANT_API_CREDENTIAL);
 		DateTimeFormatter myFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-		LocalDateTime date = LocalDateTime.now();
+		LocalDateTime date = LocalDateTime.now(ZoneId.systemDefault());
 		String dateFormat = myFormat.format(date);
 		merchDetails.setMerchTxnDate(dateFormat);
 		PayDetails payDetails = new PayDetails();
@@ -149,37 +160,31 @@ public class NttdataGateway implements Gateway {
 		String decryptResponse = "";
 		String atomTokenId="";
 		try {
-			//  58BE879B7DD635698764745511C704AB
-			
-			//  A4476C2062FFA58980DC8F79EB6A799E
-			encryptedData = AuthEncryption.getAuthEncrypted(json, "A4476C2062FFA58980DC8F79EB6A799E");
+			encryptedData = AuthEncryption.getAuthEncrypted(json, AUTH_ENCRYPT_KEY);
 			System.out.println("EncryptedData------: " + encryptedData);
 			try {
 			serverResp = AipayService.getAtomTokenId(merchantId, encryptedData,MERCHANT_PATH_ATOM);
-			//serverResp="merchId";
-			System.out.println("serverResp Result------: " + serverResp);
+			System.out.println(LOG_SERVER_RESP + serverResp);
 			if (serverResp != null) {
 				System.out.println("serverResp Length------: " + serverResp.length());
-				System.out.println("serverResp Condition---: " + serverResp.startsWith("merchId"));
+				System.out.println("serverResp Condition---: " + serverResp.startsWith(PREFIX_MERCH_ID));
 			}
 
-			if ((serverResp != null) && (serverResp.startsWith("merchId"))) {
+			if ((serverResp != null) && (serverResp.startsWith(PREFIX_MERCH_ID))) {
 				decryptResponse = serverResp.split("\\&encData=")[1];
 				System.out.println("serrResp---: " + decryptResponse);
 
-				decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, "75AEF0FA1B94B3C10D4F5B268F757F11");
-				System.out.println("DecryptedData------: " + decryptedData);
+				decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
+				System.out.println(LOG_DECRYPTED_DATA + decryptedData);
 
 				ServerResponse serverResponse = new ServerResponse();
 				serverResponse = (ServerResponse) gson.fromJson(decryptedData, ServerResponse.class);
 
 				atomTokenId = serverResponse.getAtomTokenId();
-				//atomTokenId="GGGGGG";
 				System.out.println("serverResponse-----: " + serverResponse);
 				System.out.println("TokenId------------: " + atomTokenId);
 				
 			} else {
-				String errorDescription="Something Went Wrong!";
 				System.out.println("Something Went Wrong!");
 	            throw new CustomException(null, "Auth API response is not Valid!! ");
 
@@ -222,16 +227,17 @@ public class NttdataGateway implements Gateway {
 		MerchDetails merchDetails = new MerchDetails();
 		merchDetails.setMerchId(merchantId);
 		merchDetails.setMerchTxnId(merchantTxnId);
-		merchDetails.setPassword("Test@123");
+		merchDetails.setPassword(MERCHANT_API_CREDENTIAL);
 		DateTimeFormatter myFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-		LocalDateTime date = LocalDateTime.now();
+		LocalDateTime date = LocalDateTime.now(ZoneId.systemDefault());
 		String dateFormat = myFormat.format(date);
 		merchDetails.setMerchTxnDate(dateFormat);
 		PayDetails payDetails = new PayDetails();
 		payDetails.setAmount(currentStatus.getTxnAmount());
 		payDetails.setTxnCurrency("INR");
-		String signature=merchantId + "Test@123" + merchantTxnId + currentStatus.getTxnAmount() + "INR" + "TXNVERIFICATION";
-		payDetails.setSignature(AtomSignature.generateSignature("KEY123657234",signature));
+		String signature = merchantId + MERCHANT_API_CREDENTIAL + merchantTxnId + currentStatus.getTxnAmount() + "INR"
+				+ "TXNVERIFICATION";
+		payDetails.setSignature(AtomSignature.generateSignature(refundSignatureHashKey, signature));
 	
 		HeadDetails headDetails = new HeadDetails();
 		headDetails.setApi("TXNVERIFICATION");
@@ -255,32 +261,30 @@ public class NttdataGateway implements Gateway {
 		String decryptResponsee = "";
 		try {
 		
-			encryptedData = AuthEncryption.getAuthEncrypted(json, "A4476C2062FFA58980DC8F79EB6A799E");
+			encryptedData = AuthEncryption.getAuthEncrypted(json, AUTH_ENCRYPT_KEY);
 			System.out.println("EncryptedData------: " + encryptedData);
 			try {
 				serverResp = AipayService.getTransactionStatus(merchantId, encryptedData,MERCHANT_PATH_STATUS);
-				//serverResp="merchId";
-				System.out.println("serverResp Result------: " + serverResp);
+				System.out.println(LOG_SERVER_RESP + serverResp);
 				if (serverResp != null) {
 					System.out.println("serverResp Length------: " + serverResp.length());
-					System.out.println("serverResp Condition---: " + serverResp.startsWith("encData"));
+					System.out.println("serverResp Condition---: " + serverResp.startsWith(PREFIX_ENC_DATA));
 				}
 
-				if ((serverResp != null) && (serverResp.startsWith("encData"))) {
-					decryptResponsee = serverResp.split("\\&merchId=")[0];
-					String decryptResponse = decryptResponsee.split("encData=")[1];
+				if ((serverResp != null) && (serverResp.startsWith(PREFIX_ENC_DATA))) {
+					decryptResponsee = serverResp.split(SPLIT_AMP_MERCH_ID)[0];
+					String decryptResponse = decryptResponsee.split(ENC_DATA_EQUALS)[1];
 
 					System.out.println("serrResp---: " + decryptResponse);
 
-					decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, "75AEF0FA1B94B3C10D4F5B268F757F11");
-					System.out.println("DecryptedData------: " + decryptedData);
-					if(!decryptedData.contains("OTS0000"))
+					decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
+					System.out.println(LOG_DECRYPTED_DATA + decryptedData);
+					if(!decryptedData.contains(STATUS_OTS0000))
 						throw new CustomException(null, "Response from Fetch API is "+decryptedData);
 					ResponseParser resp = objectMapper.readValue(decryptedData, ResponseParser.class);
 		           return transformRawResponse(resp, currentStatus);
 	
 				} else {
-					String errorDescription="Something Went Wrong!";
 					System.out.println("Something Went Wrong!");
 		            throw new CustomException(null, "Auth API response is not Valid!! ");
 
@@ -288,8 +292,8 @@ public class NttdataGateway implements Gateway {
 				}
 			}
 			catch (Exception e) {
-	            log.error("Some Error Occured in Status API Call"+ e);
-	            throw new CustomException(null, "Some Error Occured in Status API Call");
+	            log.error(MSG_STATUS_API_ERROR + e);
+	            throw new CustomException(null, MSG_STATUS_API_ERROR);
 			}
 		}
 		catch (Exception e) {
@@ -318,7 +322,7 @@ public class NttdataGateway implements Gateway {
 
         if(resp !=null && resp.getPayInstrument() !=null)
         {
-        if (resp.getPayInstrument().get(0).getResponseDetails().getStatusCode().equals("OTS0000")) {
+        if (resp.getPayInstrument().get(0).getResponseDetails().getStatusCode().equals(STATUS_OTS0000)) {
             status = Transaction.TxnStatusEnum.SUCCESS;
 
             return Transaction.builder()
@@ -331,7 +335,7 @@ public class NttdataGateway implements Gateway {
                     .responseJson(resp)
                     .build();
         } else {
-            if (resp.getPayInstrument().get(0).getResponseDetails().getStatusCode().equalsIgnoreCase("OTS0551"))
+            if (resp.getPayInstrument().get(0).getResponseDetails().getStatusCode().equalsIgnoreCase(STATUS_OTS0551))
                 status = Transaction.TxnStatusEnum.PENDING;
             else
                 status = Transaction.TxnStatusEnum.FAILURE;
@@ -347,7 +351,7 @@ public class NttdataGateway implements Gateway {
         }
         else
         {
-        	log.error("Some Error Occured in Status API Call");
+        	log.error(MSG_STATUS_API_ERROR);
             throw new CustomException(null, "Some Error Occured in token API Call");
 		}
         
@@ -359,7 +363,6 @@ public class NttdataGateway implements Gateway {
 
     @Override
     public String generateRedirectFormData(Transaction transaction) {
-        // TODO Auto-generated method stub
         return null;
     }
 
@@ -374,29 +377,24 @@ public class NttdataGateway implements Gateway {
 			log.info("Request json : {}",refundTxn);
 			System.out.println("Request json string:" + refundJson);
 			System.out.println("Request json :" + refundTxn.toString());
-			// Encrypt
 			String encryptedData, decryptedData = "";
 			String decryptResponsee = "";
 			String serverResp = "";
-			encryptedData = AuthEncryption.getAuthEncrypted(refundJson, "A4476C2062FFA58980DC8F79EB6A799E");
-//			decryptedData = "{\n" + " \"payInstrument\": {\n" + " \"refundStatusDetails\": {\n" + " \"refundDetails\": [\n" + " {\n" + " \"prodName\": \"Mangeshtest\",\n" + " \"refundStatus\": [\n" + " {\n" + " \"refundTxnId\": 1519,\n" + " \"refundAmt\": 4000,\n" + " \"refundInitiatedDate\": \"2022-05-16\",\n" + " \"remarks\": \"REFUND INITIATED\",\n" + " \"prodRefundId\": \"189333256\"\n" + " }\n" + " ]\n" + " }\n" + " ]\n" + " },\n" + " \"payDetails\": {\n" + " \"atomTxnId\": 11000000223788\n" + " },\n" + " \"responseDetails\": {\n" + " \"statusCode\": \"OTS0000\",\n" + " \"message\": \"SUCCESS\",\n" + " \"description\": \"FULL REFUND INITIATED SUCCESSFULY\"\n" + " }\n" + " }\n" + "}";
+			encryptedData = AuthEncryption.getAuthEncrypted(refundJson, AUTH_ENCRYPT_KEY);
 			serverResp = AipayService.processRefund(merchantId, encryptedData, REFUND_API);
-			if ((serverResp != null) && (serverResp.startsWith("encData"))) {
-				decryptResponsee = serverResp.split("\\&merchId=")[0];
-				String decryptResponse = decryptResponsee.split("encData=")[1];
+			if ((serverResp != null) && (serverResp.startsWith(PREFIX_ENC_DATA))) {
+				decryptResponsee = serverResp.split(SPLIT_AMP_MERCH_ID)[0];
+				String decryptResponse = decryptResponsee.split(ENC_DATA_EQUALS)[1];
 
 				System.out.println("serrResp---: " + decryptResponse);
 
-				decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, "75AEF0FA1B94B3C10D4F5B268F757F11");
-				System.out.println("DecryptedData------: " + decryptedData);
-//				if (!decryptedData.contains("OTS0000"))
-//					throw new CustomException(null, "Response from Fetch API is " + decryptedData);
+				decryptedData = AuthEncryption.getAuthDecrypted(decryptResponse, AUTH_DECRYPT_KEY);
+				System.out.println(LOG_DECRYPTED_DATA + decryptedData);
 				RefundResponseParser resp = objectMapper.readValue(decryptedData, RefundResponseParser.class);
 				return transformRawRefundResponse(resp, refundRequest);
 
 			} else {
-				String errorDescription = "Something Went Wrong!";
-				System.out.println(errorDescription);
+				System.out.println("Something Went Wrong!");
 				throw new CustomException(null, "Auth API response is not Valid!! ");
 
 			}
@@ -411,7 +409,7 @@ public class NttdataGateway implements Gateway {
 		Refund.RefundStatusEnum status;
 
 		if (resp != null && resp.getRefundPayInstrument() != null) {
-			if (resp.getRefundPayInstrument().getResponseDetails().getStatusCode().equals("OTS0000")
+			if (resp.getRefundPayInstrument().getResponseDetails().getStatusCode().equals(STATUS_OTS0000)
 					|| resp.getRefundPayInstrument().getResponseDetails().getStatusCode().equals("OTS0001")) {
 				status = Refund.RefundStatusEnum.SUCCESS;
 
@@ -423,10 +421,11 @@ public class NttdataGateway implements Gateway {
 						.gatewayStatusMsg(resp.getRefundPayInstrument().getResponseDetails().getDescription())
 						.build();
 			} else {
-				if (resp.getRefundPayInstrument().getResponseDetails().getStatusCode().equals("OTS0551"))
+				if (resp.getRefundPayInstrument().getResponseDetails().getStatusCode().equals(STATUS_OTS0551)) {
 					status = Refund.RefundStatusEnum.PENDING;
-				 else 
+				} else {
 					status = Refund.RefundStatusEnum.FAILURE;
+				}
 				
 				PayDetails payDetails = resp.getRefundPayInstrument().getPayDetails();
 
@@ -443,7 +442,7 @@ public class NttdataGateway implements Gateway {
 						.build();
 			}
 		} else {
-			log.error("Some Error Occured in Status API Call");
+			log.error(MSG_STATUS_API_ERROR);
 			throw new CustomException(null, "Response from Gateway is NULL");
 		}
 	}
@@ -461,19 +460,17 @@ public class NttdataGateway implements Gateway {
 			log.info("Refund Status Request JSON: {}", statusRequestJson);
 
 			String encryptedData = AuthEncryption.getAuthEncrypted(statusRequestJson,
-					"A4476C2062FFA58980DC8F79EB6A799E");
+					AUTH_ENCRYPT_KEY);
 
 			String serverResp = AipayService.getTransactionStatus(merchantId, encryptedData, REFUND_STATUS_API);
 
-			if (serverResp == null || !serverResp.startsWith("encData")) {
+			if (serverResp == null || !serverResp.startsWith(PREFIX_ENC_DATA)) {
 				throw new CustomException(null, "Invalid response from Refund Status API");
 			}
 
-			String encData = serverResp.split("\\&merchId=")[0].replace("encData=", "");
+			String encData = serverResp.split(SPLIT_AMP_MERCH_ID)[0].replace(ENC_DATA_EQUALS, "");
 
-			String decryptedData = AuthEncryption.getAuthDecrypted(encData, "75AEF0FA1B94B3C10D4F5B268F757F11");
-//			String decryptedData = "{\n" + " \"payInstrument\": {\n" + " \"refundStatusDetails\": {\n" + " \"refundDetails\": [\n" + " {\n" + " \"prodName\": \"Mangeshtest\",\n" + " \"refundStatus\": [\n" + " {\n" + " \"refundTxnId\": 1519,\n" + " \"refundAmt\": 4000,\n" + " \"refundInitiatedDate\": \"2022-05-16\",\n" + " \"remarks\": \"REFUND INITIATED\",\n" + " \"prodRefundId\": \"189333256\"\n" + " }\n" + " ]\n" + " }\n" + " ]\n" + " },\n" + " \"payDetails\": {\n" + " \"atomTxnId\": 11000000223788\n" + " },\n" + " \"responseDetails\": {\n" + " \"statusCode\": \"OTS0000\",\n" + " \"message\": \"SUCCESS\",\n" + " \"description\": \"REFUND STATUS FETCHED SUCCESSFULLY\"\n" + " }\n" + " }\n" + "}";
-
+			String decryptedData = AuthEncryption.getAuthDecrypted(encData, AUTH_DECRYPT_KEY);
 
 			log.info("Refund Status Decrypted Response: {}", decryptedData);
 
@@ -499,11 +496,10 @@ public class NttdataGateway implements Gateway {
 	    String statusCode = resp.getRefundPayInstrument().getResponseDetails().getStatusCode();
 	    String statusMsg = resp.getRefundPayInstrument().getResponseDetails().getMessage();
 
-	    // Status mapping
-	    if ("OTS0000".equalsIgnoreCase(statusCode)) {
+	    if (STATUS_OTS0000.equalsIgnoreCase(statusCode)) {
 	        status = Refund.RefundStatusEnum.SUCCESS;
 
-	    } else if ("OTS0551".equalsIgnoreCase(statusCode)) {
+	    } else if (STATUS_OTS0551.equalsIgnoreCase(statusCode)) {
 
 	        status = Refund.RefundStatusEnum.PENDING;
 
@@ -554,8 +550,6 @@ public class NttdataGateway implements Gateway {
 	            .build();
 	}
 
-
-	
 
 	
 

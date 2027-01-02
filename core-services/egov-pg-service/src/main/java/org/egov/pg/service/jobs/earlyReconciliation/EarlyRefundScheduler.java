@@ -18,7 +18,6 @@ import org.egov.pg.service.RefundService;
 import org.egov.pg.web.models.RefundCriteria;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -28,14 +27,18 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class EarlyRefundScheduler implements Job {
 
-	private static RequestInfo requestInfo;
+	private RequestInfo requestInfo;
 
-	@Autowired
-	private AppProperties appProperties;
-	@Autowired
-	private RefundRepository refundRepository;
-	@Autowired
-	private RefundService refundService;
+	private final AppProperties appProperties;
+	private final RefundRepository refundRepository;
+	private final RefundService refundService;
+
+	public EarlyRefundScheduler(AppProperties appProperties, RefundRepository refundRepository,
+			RefundService refundService) {
+		this.appProperties = appProperties;
+		this.refundRepository = refundRepository;
+		this.refundService = refundService;
+	}
 
 	@PostConstruct
 	public void init() {
@@ -44,7 +47,7 @@ public class EarlyRefundScheduler implements Job {
 
 		requestInfo = new RequestInfo();
 		requestInfo.setUserInfo(userInfo);
-		System.out.println("EarlyRefundSchedulerConfig loaded");
+		log.info("Early refund scheduler initialized");
 	}
 
 	@Override

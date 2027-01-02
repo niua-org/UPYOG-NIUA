@@ -6,7 +6,6 @@ import org.egov.pg.config.AppProperties;
 import org.egov.pg.models.CollectionPaymentRequest;
 import org.egov.pg.models.RefundRequest;
 import org.egov.pg.service.NotificationService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
@@ -18,14 +17,16 @@ import java.util.HashMap;
 @Slf4j
 public class RefundNotificationConsumer {
 
-    @Autowired
-    private NotificationService notificationService;
+    private final NotificationService notificationService;
+    private final AppProperties appProperties;
+    private final ObjectMapper mapper;
 
-    @Autowired
-    private AppProperties appProperties;
-
-    @Autowired
-    private ObjectMapper mapper;
+    public RefundNotificationConsumer(NotificationService notificationService, AppProperties appProperties,
+            ObjectMapper mapper) {
+        this.notificationService = notificationService;
+        this.appProperties = appProperties;
+        this.mapper = mapper;
+    }
 
     /**
      * Consumes refund-related records and sends SMS notifications.

@@ -1,6 +1,5 @@
 package org.egov.pg.service.gateways.nttdata;
 
-import java.util.List;
 
 public class PayInstrument {
 

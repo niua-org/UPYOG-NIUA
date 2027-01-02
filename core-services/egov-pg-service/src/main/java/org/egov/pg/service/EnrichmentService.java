@@ -38,6 +38,7 @@ import org.egov.pg.web.models.TransactionCriteria;
 import org.egov.pg.web.models.TransactionRequest;
 import org.egov.tracer.model.CustomException;
 import org.egov.pg.web.models.User;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -56,14 +57,18 @@ public class EnrichmentService {
     private ObjectMapper objectMapper;
     private UserService userService;
     private TransactionRepository transactionRepository;
+    private final String nttdataMerchantApiCredential;
+    private final String nttdataRefundSignatureHashKey;
 
     EnrichmentService(IdGenService idGenService, BankAccountRepository bankAccountRepository, ObjectMapper objectMapper,
-            UserService userService, TransactionRepository transactionRepository) {
+            UserService userService, TransactionRepository transactionRepository, Environment environment) {
         this.idGenService = idGenService;
         this.bankAccountRepository = bankAccountRepository;
         this.objectMapper = objectMapper;
         this.userService = userService;
         this.transactionRepository = transactionRepository;
+        this.nttdataMerchantApiCredential = environment.getRequiredProperty("nttdata.merchant.api.password");
+        this.nttdataRefundSignatureHashKey = environment.getRequiredProperty("nttdata.refund.signature.hash.key");
     }
 
     void enrichCreateTransaction(TransactionRequest transactionRequest) {
@@ -194,7 +199,7 @@ public class EnrichmentService {
 
 	
 	public RefundTransaction enrichRefundTransaction(Refund refundRequest,String merchantId) {
-	    String password = "Test@123";
+	    String merchantApiCredential = nttdataMerchantApiCredential;
 	    String currency = "INR";
 	    String api = "REFUNDINIT";
 	    String source = "OTS";
@@ -206,7 +211,7 @@ public class EnrichmentService {
 	    MerchDetails merchDetails = new MerchDetails();
 	    merchDetails.setMerchId(merchantId);
 	    merchDetails.setMerchTxnId(merchantTxnId);
-	    merchDetails.setPassword(password);
+	    merchDetails.setPassword(merchantApiCredential);
 
 	    // ProdDetails
 	    ProdDetails prodDetails = new ProdDetails();
@@ -229,7 +234,7 @@ public class EnrichmentService {
 	    // Signature 
 	    
 	    String refundAmount = formatAmountSmart(refundRequest.getRefundAmount());
-	    String signature = generateSignature(merchantId, password, merchantTxnId,
+	    String signature = generateSignature(merchantId, merchantApiCredential, merchantTxnId,
 	            refundAmount, currency, api);
 	    payDetails.setSignature(signature);
 
@@ -260,12 +265,10 @@ public class EnrichmentService {
 	    return bd.stripTrailingZeros().toPlainString();
 	}
 	
-	private String generateSignature(String merchantId, String password, String merchantTxnId, String amount,
+	private String generateSignature(String merchantId, String merchantApiCredential, String merchantTxnId, String amount,
 			String currency, String api) {
-		String reqHashKey = "KEY123657234";
-
-		String raw = merchantId + password + merchantTxnId + amount + currency + api;
-		return AtomSignature.generateSignature(reqHashKey, raw);
+		String raw = merchantId + merchantApiCredential + merchantTxnId + amount + currency + api;
+		return AtomSignature.generateSignature(nttdataRefundSignatureHashKey, raw);
 	}
 
 	private double calculateTotalRefundAmount(List<ProdDetails> prodDetailsList) {
@@ -287,13 +290,12 @@ public class EnrichmentService {
 
 	    String atomTxnId = refundRequest.getAtomTxnId();
 
-	    String password = "Test@123";
-	    String encodedPassword = generateBase64Password(password);
+	    String encodedMerchantApiCredential = generateBase64Password(nttdataMerchantApiCredential);
 
 	    // MerchDetails
 	    MerchDetails merchDetails = new MerchDetails();
 	    merchDetails.setMerchId(merchantId);
-	    merchDetails.setPassword(encodedPassword);
+	    merchDetails.setPassword(encodedMerchantApiCredential);
 
 	    // ProdDetails
 	    ProdDetails prodDetails = new ProdDetails();

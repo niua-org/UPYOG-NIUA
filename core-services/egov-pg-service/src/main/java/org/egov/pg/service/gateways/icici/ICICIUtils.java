@@ -2,6 +2,7 @@ package org.egov.pg.service.gateways.icici;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Map;
@@ -30,9 +31,12 @@ class ICICIUtils {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
+    private ICICIUtils() {
+    }
+
     public static String getCurrentTxnDate() {
 
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        return LocalDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
     }
 
     /*============================================ GENERATE PLAIN HASH TEXT==============*/

@@ -63,8 +63,6 @@ public class RefundService {
 		log.info("refund INSIDE initiateRefund", refund.toString() );
 		RequestInfo requestInfo = refundRequest.getRequestInfo();
 		log.info("requestInfo INSIDE initiateRefund", requestInfo.toString() );
-//		enrichmentService.enrichInitiateRefundRequest(refundRequest);
-
 		producer.push(appProperties.getSaveRefundTxnsTopic(), new RefundRequest(requestInfo, refund));
 		Refund gatewayResponse = gatewayService.initiateRefund(refund);
 		 
@@ -83,9 +81,9 @@ public class RefundService {
 			TransactionCriteria criteria = TransactionCriteria.builder().txnId(gatewayResponse.getOriginalTxnId())
 					.build();
 			List<Transaction> status = transactionRepository.fetchTransactions(criteria);
-			TransactionRequest TxnRequest = TransactionRequest.builder().requestInfo(requestInfo)
+			TransactionRequest txnRequest = TransactionRequest.builder().requestInfo(requestInfo)
 					.transaction(status.get(0)).build();
-			paymentsService.refundTransaction(TxnRequest);
+			paymentsService.refundTransaction(txnRequest);
 		}
 
 		return gatewayResponse;
@@ -129,10 +127,10 @@ public class RefundService {
 					log.info("No transaction found for txnId: {}", newRefundTxn.getOriginalTxnId());
 				} else {
 
-					TransactionRequest TxnRequest = TransactionRequest.builder().requestInfo(requestInfo)
+					TransactionRequest txnRequest = TransactionRequest.builder().requestInfo(requestInfo)
 							.transaction(transactions.get(0)).build();
 
-					Transaction transaction = TxnRequest.getTransaction();
+					Transaction transaction = txnRequest.getTransaction();
 
 					AuditDetails auditDetails = transaction.getAuditDetails();
 
@@ -149,7 +147,7 @@ public class RefundService {
 					newRefundTxn.setAuditDetails(auditDetails);
 					log.info("txnAudit  setAuditDetails :: {}", auditDetails);
 					log.info("newRefundTxn  refundTransaction :: {}", newRefundTxn);
-					paymentsService.refundTransaction(TxnRequest);
+					paymentsService.refundTransaction(txnRequest);
 				}
 			}
 		}
