@@ -104,7 +104,7 @@ public void delete(MdmsRequest mdmsRequest) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = mdmsDataQueryBuilderV2.getMdmsDataSearchQuery(mdmsCriteriaV2, preparedStmtList);
         log.info(query);
-        return QueryUtil.query(jdbcTemplate, query, preparedStmtList, mdmsDataRowMapperV2);
+        return QueryUtil.query(jdbcTemplate, query, preparedStmtList, mdmsDataRowMapperV2::extract);
     }
 
     /**
@@ -116,6 +116,6 @@ public void delete(MdmsRequest mdmsRequest) {
         List<Object> preparedStmtList = new ArrayList<>();
         String query = mdmsDataQueryBuilder.getMdmsDataSearchQuery(mdmsCriteria, preparedStmtList);
         log.info(query);
-        return QueryUtil.query(jdbcTemplate, query, preparedStmtList, mdmsDataRowMapper);
+        return QueryUtil.query(jdbcTemplate, query, preparedStmtList, mdmsDataRowMapper::extract);
     }
 }

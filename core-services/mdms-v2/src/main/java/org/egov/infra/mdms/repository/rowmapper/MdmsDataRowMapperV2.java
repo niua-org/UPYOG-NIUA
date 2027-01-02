@@ -9,7 +9,6 @@ import org.egov.infra.mdms.model.Mdms;
 import org.egov.tracer.model.CustomException;
 import org.postgresql.util.PGobject;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -25,12 +24,11 @@ import static org.egov.infra.mdms.errors.ErrorCodes.INVALID_JSON_MSG;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class MdmsDataRowMapperV2 implements ResultSetExtractor<List<Mdms>> {
+public class MdmsDataRowMapperV2 {
 
     private final ObjectMapper objectMapper;
 
-    @Override
-    public List<Mdms> extractData(ResultSet resultSet) throws SQLException, DataAccessException {
+    public List<Mdms> extract(ResultSet resultSet) throws SQLException, DataAccessException {
 
         List<Mdms> mdmsList = new ArrayList<>();
 

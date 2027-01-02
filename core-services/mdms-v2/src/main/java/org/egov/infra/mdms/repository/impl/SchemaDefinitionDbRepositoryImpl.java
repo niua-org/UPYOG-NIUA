@@ -53,7 +53,7 @@ public class SchemaDefinitionDbRepositoryImpl implements SchemaDefinitionReposit
         String query = schemaDefinitionQueryBuilder.getSchemaSearchQuery(schemaDefCriteria, preparedStatementList);
         log.info("Schema definition search query: {}", query);
 
-        return QueryUtil.query(jdbcTemplate, query, preparedStatementList, rowMapper);
+        return QueryUtil.query(jdbcTemplate, query, preparedStatementList, rowMapper::extract);
     }
 
     /**

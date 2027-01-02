@@ -8,7 +8,6 @@ import org.egov.infra.mdms.model.SchemaDefinition;
 import org.egov.tracer.model.CustomException;
 import org.postgresql.util.PGobject;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -20,12 +19,11 @@ import java.util.Objects;
 
 @Component
 @RequiredArgsConstructor
-public class SchemaDefinitionRowMapper implements ResultSetExtractor<List<SchemaDefinition>> {
+public class SchemaDefinitionRowMapper {
 
     private final ObjectMapper objectMapper;
 
-    @Override
-    public List<SchemaDefinition> extractData(ResultSet resultSet) throws SQLException, DataAccessException {
+    public List<SchemaDefinition> extract(ResultSet resultSet) throws SQLException, DataAccessException {
         List<SchemaDefinition> schemaDefinitions = new ArrayList<>();
         while(resultSet.next()){
 

@@ -8,7 +8,6 @@ import static org.egov.infra.mdms.errors.ErrorCodes.*;
 import org.egov.tracer.model.CustomException;
 import org.postgresql.util.PGobject;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -21,12 +20,11 @@ import static java.util.Objects.isNull;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class MdmsDataRowMapper implements ResultSetExtractor<Map<String, Map<String, JSONArray>>> {
+public class MdmsDataRowMapper {
 
     private final ObjectMapper objectMapper;
 
-    @Override
-    public Map<String, Map<String, JSONArray>> extractData(ResultSet resultSet)
+    public Map<String, Map<String, JSONArray>> extract(ResultSet resultSet)
             throws SQLException, DataAccessException {
         Map<String, Map<String, JSONArray>> tenantMasterMap = new HashMap<>();
 

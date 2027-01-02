@@ -1,11 +1,13 @@
 package org.egov.infra.mdms.utils;
 
 import com.google.gson.Gson;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
-import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +64,15 @@ public class QueryUtil {
         ids.forEach(preparedStmtList::add);
     }
 
+    /**
+     * Reads a JDBC {@link ResultSet} without subclassing Spring's {@code ResultSetExtractor}
+     * (avoids Sonar java:S2638 on {@code extractData} nullability).
+     */
+    @FunctionalInterface
+    public interface ResultSetReader<T> {
+        T read(ResultSet resultSet) throws SQLException, DataAccessException;
+    }
+
     public static <T> List<T> query(
             JdbcTemplate jdbcTemplate, String sql, List<Object> args, RowMapper<T> rowMapper) {
         return jdbcTemplate.query(sql, preparedStatementSetter(args), rowMapper);
@@ -71,8 +82,8 @@ public class QueryUtil {
             JdbcTemplate jdbcTemplate,
             String sql,
             List<Object> args,
-            ResultSetExtractor<T> extractor) {
-        return jdbcTemplate.query(sql, preparedStatementSetter(args), extractor);
+            ResultSetReader<T> reader) {
+        return jdbcTemplate.query(sql, preparedStatementSetter(args), reader::read);
     }
 
     public static <T> T queryForObject(

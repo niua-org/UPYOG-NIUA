@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
+import org.springframework.jdbc.core.ResultSetExtractor;
 
 import java.util.List;
 
@@ -71,7 +72,7 @@ class SchemaDefinitionDbRepositoryImplTest {
         SchemaDefCriteria criteria = SchemaDefCriteria.builder().tenantId("pg").build();
         when(schemaDefinitionQueryBuilder.getSchemaSearchQuery(eq(criteria), any())).thenReturn("SELECT schema");
         List<SchemaDefinition> rows = List.of(SchemaDefinition.builder().code("common.name").build());
-        when(jdbcTemplate.query(eq("SELECT schema"), any(PreparedStatementSetter.class), eq(rowMapper)))
+        when(jdbcTemplate.query(eq("SELECT schema"), any(PreparedStatementSetter.class), any(ResultSetExtractor.class)))
                 .thenReturn(rows);
 
         assertThat(repository.search(criteria)).isEqualTo(rows);

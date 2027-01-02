@@ -27,7 +27,7 @@ class MdmsDataRowMapperV2Test {
     when(rs.getObject("data")).thenReturn(pg);
     stubMdmsColumns(rs, "1", true);
 
-    List<Mdms> rows = mapper.extractData(rs);
+    List<Mdms> rows = mapper.extract(rs);
 
     assertThat(rows).hasSize(1);
     assertThat(rows.get(0).getData()).isNotNull();
@@ -40,7 +40,7 @@ class MdmsDataRowMapperV2Test {
     when(rs.getObject("data")).thenReturn(null);
     stubMdmsColumns(rs, "2", false);
 
-    List<Mdms> rows = mapper.extractData(rs);
+    List<Mdms> rows = mapper.extract(rs);
 
     assertThat(rows).hasSize(1);
     assertThat(rows.get(0).getData()).isNull();
@@ -75,7 +75,7 @@ class MdmsDataRowMapperV2Test {
     when(rs.getString("lastmodifiedby")).thenReturn("m");
     when(rs.getLong("lastmodifiedtime")).thenReturn(2L);
 
-    assertThatThrownBy(() -> mapper.extractData(rs))
+    assertThatThrownBy(() -> mapper.extract(rs))
         .isInstanceOf(CustomException.class);
   }
 }

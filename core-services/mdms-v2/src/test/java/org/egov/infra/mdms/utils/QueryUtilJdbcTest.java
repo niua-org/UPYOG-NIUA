@@ -52,7 +52,7 @@ class QueryUtilJdbcTest {
     }
 
     @Test
-    void query_withResultSetExtractor_delegatesToJdbcTemplate() {
+    void query_withResultSetReader_delegatesToJdbcTemplate() {
         when(jdbcTemplate.query(eq("SQL"), any(PreparedStatementSetter.class), any(ResultSetExtractor.class)))
                 .thenReturn(Map.of("k", 1));
 

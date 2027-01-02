@@ -35,7 +35,7 @@ class SchemaDefinitionRowMapperTest {
     when(rs.getString("lastmodifiedby")).thenReturn("m");
     when(rs.getLong("lastmodifiedtime")).thenReturn(2L);
 
-    List<SchemaDefinition> definitions = mapper.extractData(rs);
+    List<SchemaDefinition> definitions = mapper.extract(rs);
 
     assertThat(definitions).hasSize(1);
     assertThat(definitions.get(0).getDefinition()).isNotNull();
@@ -58,7 +58,7 @@ class SchemaDefinitionRowMapperTest {
     when(rs.getString("lastmodifiedby")).thenReturn("m");
     when(rs.getLong("lastmodifiedtime")).thenReturn(2L);
 
-    assertThatThrownBy(() -> mapper.extractData(rs))
+    assertThatThrownBy(() -> mapper.extract(rs))
         .isInstanceOf(CustomException.class);
   }
 
@@ -77,7 +77,7 @@ class SchemaDefinitionRowMapperTest {
     when(rs.getString("lastmodifiedby")).thenReturn("m");
     when(rs.getLong("lastmodifiedtime")).thenReturn(2L);
 
-    List<SchemaDefinition> definitions = mapper.extractData(rs);
+    List<SchemaDefinition> definitions = mapper.extract(rs);
 
     assertThat(definitions.get(0).getDefinition()).isNull();
   }

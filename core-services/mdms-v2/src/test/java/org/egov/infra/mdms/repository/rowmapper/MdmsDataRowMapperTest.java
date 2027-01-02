@@ -29,7 +29,7 @@ class MdmsDataRowMapperTest {
     when(rs.getString("schemacode")).thenReturn("schema.a");
     when(rs.getString("tenantid")).thenReturn("pg");
 
-    Map<String, Map<String, JSONArray>> grouped = mapper.extractData(rs);
+    Map<String, Map<String, JSONArray>> grouped = mapper.extract(rs);
 
     assertThat(grouped).containsKey("pg");
     assertThat(grouped.get("pg").get("schema.a")).hasSize(1);
@@ -45,7 +45,7 @@ class MdmsDataRowMapperTest {
     when(rs.getString("schemacode")).thenReturn("schema.a", "schema.b");
     when(rs.getString("tenantid")).thenReturn("pg", "other");
 
-    Map<String, Map<String, JSONArray>> grouped = mapper.extractData(rs);
+    Map<String, Map<String, JSONArray>> grouped = mapper.extract(rs);
 
     assertThat(grouped).containsKeys("pg", "other");
   }
@@ -58,7 +58,7 @@ class MdmsDataRowMapperTest {
     when(rs.getString("schemacode")).thenReturn("schema.a");
     when(rs.getString("tenantid")).thenReturn("pg");
 
-    Map<String, Map<String, JSONArray>> grouped = mapper.extractData(rs);
+    Map<String, Map<String, JSONArray>> grouped = mapper.extract(rs);
 
     assertThat(grouped.get("pg").get("schema.a")).hasSize(1);
   }
@@ -73,7 +73,7 @@ class MdmsDataRowMapperTest {
     when(rs.getString("schemacode")).thenReturn("s");
     when(rs.getString("tenantid")).thenReturn("t");
 
-    assertThatThrownBy(() -> mapper.extractData(rs))
+    assertThatThrownBy(() -> mapper.extract(rs))
         .isInstanceOf(CustomException.class);
   }
 }
