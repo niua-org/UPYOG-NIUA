@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Displays the workflow timeline for a WT-related application.
+ * @module wt/pageComponents/WFApplicationTimeline
+ */
 import { CardSectionHeader, CheckPoint, ConnectingCheckPoints, Loader, SubmitBar } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { Fragment } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +11,10 @@ import { APPLICATION_PATH } from "../utils";
 
 // This component WFApplicationTimeline displays the timeline of an application process.
 
+/**
+ * Displays the workflow timeline for a WT-related application.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 const WFApplicationTimeline = props => {
   let bookingCode = props?.application?.bookingNo.split("-")[0]; // for selecting the Module code from booking number
   const {

@@ -1,7 +1,9 @@
 package org.upyog.tp.web.models.user;
+import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.egov.common.contract.response.ResponseInfo;
 import java.util.List;
 
@@ -19,6 +21,7 @@ import java.util.List;
  * - @JsonProperty: Maps JSON properties to Java fields for serialization/deserialization.
  */
 @AllArgsConstructor
+@NoArgsConstructor
 @Getter
 public class AddressResponseV2 {
 

@@ -18,7 +18,7 @@ import org.egov.common.contract.request.User;
 import org.egov.tracer.model.CustomException;
 import org.springframework.util.CollectionUtils;
 import org.upyog.rs.constant.RequestServiceConstants;
-import org.upyog.rs.web.models.Address;
+import digit.models.coremodels.user.AddressV2;
 import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.AuditDetails;
 import org.upyog.rs.web.models.ResponseInfo;
@@ -205,7 +205,7 @@ public class RequestServiceUtil {
      *   <li>{@code additionalInfo} map, if present, must not exceed 20 entries.</li>
      * </ul>
      */
-    public static void validateBookingCreateInput(RequestInfo requestInfo, Long addressId, Address address,
+    public static void validateBookingCreateInput(RequestInfo requestInfo, Long addressId, AddressV2 address,
             String userUuid, ApplicantDetail applicantDetail, Object additionalInfo) {
         if (addressId == null && address == null) {
             throw new CustomException("ADDRESS_REQUIRED", "Either addressId or address must be provided");
