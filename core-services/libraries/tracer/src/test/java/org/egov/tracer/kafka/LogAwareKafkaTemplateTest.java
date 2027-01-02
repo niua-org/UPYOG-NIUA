@@ -19,7 +19,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -42,22 +41,22 @@ class LogAwareKafkaTemplateTest {
     }
 
     private SendResult<String, Object> successResult() {
-        ProducerRecord<String, Object> record = new ProducerRecord<>("topic", 0, "key", Map.of("a", 1));
-        return new SendResult<>(record, null);
+        ProducerRecord<String, Object> producerRecord = new ProducerRecord<>("topic", 0, "key", Map.of("a", 1));
+        return new SendResult<>(producerRecord, null);
     }
 
     @Test
-    void sendSuccessWithAndWithoutBodyLogging() throws Exception {
+    void sendSuccessWithAndWithoutBodyLogging() {
         when(kafkaTemplate.send(anyString(), any())).thenReturn(CompletableFuture.completedFuture(successResult()));
-        template.send("topic", Map.of("a", 1));
+        assertNotNull(template.send("topic", Map.of("a", 1)));
 
         tracerProperties.setKafkaMessageLoggingEnabled(true);
         when(kafkaTemplate.send(anyString(), anyString(), any())).thenReturn(CompletableFuture.completedFuture(successResult()));
-        template.send("topic", "key", Map.of("a", 1));
+        assertNotNull(template.send("topic", "key", Map.of("a", 1)));
 
         when(kafkaTemplate.send(anyString(), anyInt(), anyString(), any()))
                 .thenReturn(CompletableFuture.completedFuture(successResult()));
-        template.send("topic", "key", 1, Map.of("a", 1));
+        assertNotNull(template.send("topic", "key", 1, Map.of("a", 1)));
     }
 
     @Test

@@ -32,16 +32,16 @@ class KafkaConsumerErrorHandlerTest {
     @Test
     void handleRemainingWhenPublishDisabled() {
         ReflectionTestUtils.setField(handler, "sendErrorsToKafka", false);
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("topic", 0, 0L, "k", "{\"a\":1}");
-        handler.handleRemaining(new RuntimeException("e"), List.of(record), null, container);
+        ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("topic", 0, 0L, "k", "{\"a\":1}");
+        handler.handleRemaining(new RuntimeException("e"), List.of(consumerRecord), null, container);
         verifyNoInteractions(exceptionAdvise);
     }
 
     @Test
     void handleRemainingWhenPublishEnabled() {
         ReflectionTestUtils.setField(handler, "sendErrorsToKafka", true);
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("topic", 0, 0L, "k", "{\"a\":1}");
-        handler.handleRemaining(new RuntimeException("e"), List.of(record), null, container);
+        ConsumerRecord<String, String> consumerRecord = new ConsumerRecord<>("topic", 0, 0L, "k", "{\"a\":1}");
+        handler.handleRemaining(new RuntimeException("e"), List.of(consumerRecord), null, container);
         verify(exceptionAdvise).sendErrorMessage(any(), any(), eq("topic"), eq(false));
 
         ConsumerRecord<String, Object> bad = new ConsumerRecord<>("t", 0, 0L, "k", new Object());

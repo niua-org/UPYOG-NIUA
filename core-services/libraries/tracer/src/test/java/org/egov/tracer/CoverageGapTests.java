@@ -8,7 +8,7 @@ import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ErrorRes;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.egov.tracer.testsupport.HttpMessageNotReadableExceptions;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -24,7 +24,7 @@ class CoverageGapTests {
         TracerProperties props = new TracerProperties();
         ExceptionAdvise advise = new ExceptionAdvise(mock(org.egov.tracer.kafka.ErrorQueueProducer.class), props);
         MockHttpServletRequest request = new MockHttpServletRequest();
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("$[\\");
+        var ex = HttpMessageNotReadableExceptions.withMessage("$[\\");
         var response = advise.exceptionHandler(request, ex);
         assertEquals("MissingJsonException", ((ErrorRes) response.getBody()).getErrors().get(0).getCode());
     }

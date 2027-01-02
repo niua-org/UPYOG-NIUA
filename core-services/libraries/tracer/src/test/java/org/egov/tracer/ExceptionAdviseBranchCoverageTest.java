@@ -5,7 +5,7 @@ import org.egov.tracer.config.TracerProperties;
 import org.egov.tracer.model.ErrorRes;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.egov.tracer.testsupport.HttpMessageNotReadableExceptions;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -20,7 +20,7 @@ class ExceptionAdviseBranchCoverageTest {
         TracerProperties props = new TracerProperties();
         ExceptionAdvise advise = new ExceptionAdvise(mock(org.egov.tracer.kafka.ErrorQueueProducer.class), props);
         MockHttpServletRequest request = new MockHttpServletRequest();
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("valid-path-syntax");
+        var ex = HttpMessageNotReadableExceptions.withMessage("valid-path-syntax");
         try (MockedStatic<JsonPath> mocked = mockStatic(JsonPath.class)) {
             mocked.when(() -> JsonPath.parse(anyString())).thenThrow(new IllegalArgumentException("bad"));
             var response = advise.exceptionHandler(request, ex);

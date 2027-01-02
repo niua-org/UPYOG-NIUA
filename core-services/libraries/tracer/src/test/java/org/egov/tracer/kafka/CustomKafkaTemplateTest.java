@@ -30,7 +30,7 @@ class CustomKafkaTemplateTest {
     }
 
     @Test
-    void sendVariantsSuccess() throws Exception {
+    void sendVariantsSuccess() {
         @SuppressWarnings("unchecked")
         SendResult<String, String> result = mock(SendResult.class);
         when(kafkaTemplate.send(anyString(), any())).thenReturn(CompletableFuture.completedFuture(result));

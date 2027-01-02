@@ -10,8 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-
 import static org.egov.tracer.constants.TracerConstants.CORRELATION_ID_HEADER;
 import static org.egov.tracer.constants.TracerConstants.CORRELATION_ID_MDC;
 import static org.egov.tracer.constants.TracerConstants.TENANTID_MDC;
@@ -83,6 +81,8 @@ class FeignTracingRequestInterceptorTest {
         template.feignTarget(new Target.HardCodedTarget<>(Object.class, "http://base", "svc"));
         template.uri("/sub");
         template.method(Request.HttpMethod.GET);
+        MDC.put(CORRELATION_ID_MDC, "trace-1");
         interceptor.apply(template);
+        assertEquals("trace-1", template.headers().get(CORRELATION_ID_HEADER).iterator().next());
     }
 }

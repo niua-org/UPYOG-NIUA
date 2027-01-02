@@ -11,6 +11,7 @@ import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.slf4j.MDC;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpResponse;
@@ -20,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
+import static org.egov.tracer.constants.TracerConstants.CORRELATION_ID_MDC;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -38,12 +40,13 @@ class HttpClientBranchCoverageTest {
         ClientHttpResponse response = mock(ClientHttpResponse.class);
         when(response.getStatusCode()).thenReturn(HttpStatus.OK);
         when(execution.execute(any(), any())).thenReturn(response);
-        interceptor.intercept(jsonRequest, "{}".getBytes(), execution);
+        assertNotNull(interceptor.intercept(jsonRequest, "{}".getBytes(), execution));
 
         MockClientHttpRequest noContentType =
                 new MockClientHttpRequest(HttpMethod.GET, java.net.URI.create("http://localhost/y"));
         when(execution.execute(any(), any())).thenReturn(response);
-        interceptor.intercept(noContentType, null, execution);
+        assertNotNull(interceptor.intercept(noContentType, null, execution));
+        verify(execution, times(2)).execute(any(), any());
     }
 
     @Test
@@ -57,7 +60,8 @@ class HttpClientBranchCoverageTest {
         ClientHttpResponse response = mock(ClientHttpResponse.class);
         when(response.getStatusCode()).thenReturn(HttpStatus.OK);
         when(execution.execute(any(), any())).thenReturn(response);
-        interceptor.intercept(request, "plain".getBytes(), execution);
+        assertNotNull(interceptor.intercept(request, "plain".getBytes(), execution));
+        verify(execution).execute(any(), any());
     }
 
     @Test
@@ -65,7 +69,7 @@ class HttpClientBranchCoverageTest {
         TracerFeignLogger logger = new TracerFeignLogger(new TracerProperties());
         LoggingSystem.get(ClassLoader.getSystemClassLoader())
                 .setLogLevel(TracerFeignLogger.class.getName(), LogLevel.INFO);
-        logger.log("cfg", "fmt %s", "arg");
+        assertDoesNotThrow(() -> logger.log("cfg", "fmt %s", "arg"));
     }
 
     @Test
@@ -135,7 +139,9 @@ class HttpClientBranchCoverageTest {
         RequestTemplate template = new RequestTemplate();
         template.method(Request.HttpMethod.GET);
         template.uri("/only-path");
-        interceptor.apply(template);
+        MDC.put(CORRELATION_ID_MDC, "cid");
+        assertDoesNotThrow(() -> interceptor.apply(template));
+        MDC.clear();
     }
 
     @Test
@@ -149,7 +155,9 @@ class HttpClientBranchCoverageTest {
         template.feignTarget(target);
         template.uri("/path");
         template.method(Request.HttpMethod.GET);
-        interceptor.apply(template);
+        MDC.put(CORRELATION_ID_MDC, "cid");
+        assertDoesNotThrow(() -> interceptor.apply(template));
+        MDC.clear();
     }
 
     @Test
@@ -161,6 +169,8 @@ class HttpClientBranchCoverageTest {
         template.feignTarget(new Target.HardCodedTarget<>(Object.class, "http://host", "app"));
         template.uri("/r");
         template.method(Request.HttpMethod.GET);
-        interceptor.apply(template);
+        MDC.put(CORRELATION_ID_MDC, "cid");
+        assertDoesNotThrow(() -> interceptor.apply(template));
+        MDC.clear();
     }
 }

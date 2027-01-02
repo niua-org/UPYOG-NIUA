@@ -12,12 +12,16 @@ import java.util.Map;
  */
 @Setter
 @Getter
+@SuppressWarnings("java:S1165")
 public class CustomException extends RuntimeException {
 
     private static final long serialVersionUID = 8859144435338793971L;
 
+    // Not final: @Setter keeps gateway and other consumers able to mutate fields after construction.
     private String code;
+    // Not final: see comment on {@link #code}.
     private String message;
+    // Not final: see comment on {@link #code}.
     private Map<String, String> errors;
 
     /** Creates an empty exception; use setters to populate fields. */

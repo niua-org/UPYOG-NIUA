@@ -11,12 +11,12 @@ import org.slf4j.MDC;
 import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.logging.LoggingSystem;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.egov.tracer.constants.TracerConstants.CORRELATION_ID_MDC;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 class KafkaTemplateLoggingInterceptorsTest {
 
@@ -32,10 +32,10 @@ class KafkaTemplateLoggingInterceptorsTest {
     void consumerOnConsumeInfoLevel() {
         Map<String, Object> payload = Map.of(
                 "RequestInfo", Map.of("correlationId", "from-body"));
-        ConsumerRecord<String, Map<String, Object>> record =
+        ConsumerRecord<String, Map<String, Object>> consumerRecord =
                 new ConsumerRecord<>("topic", 0, 0L, "key", payload);
         ConsumerRecords<String, Map<String, Object>> records =
-                new ConsumerRecords<>(Map.of(new TopicPartition("topic", 0), List.of(record)));
+                new ConsumerRecords<>(Map.of(new TopicPartition("topic", 0), List.of(consumerRecord)));
 
         ConsumerRecords<String, Map<String, Object>> out = interceptor.onConsume(records);
         assertSame(records, out);
@@ -47,16 +47,19 @@ class KafkaTemplateLoggingInterceptorsTest {
         LoggingSystem.get(ClassLoader.getSystemClassLoader())
                 .setLogLevel("org.egov.tracer.kafka.KafkaTemplateLoggingInterceptors", LogLevel.DEBUG);
 
-        ConsumerRecord<String, Map<String, Object>> record =
+        ConsumerRecord<String, Map<String, Object>> consumerRecord =
                 new ConsumerRecord<>("topic", 0, 0L, "key", Map.of("k", "v"));
-        interceptor.onConsume(new ConsumerRecords<>(Map.of(
-                new TopicPartition("topic", 0), List.of(record))));
+        ConsumerRecords<String, Map<String, Object>> consumed = interceptor.onConsume(new ConsumerRecords<>(Map.of(
+                new TopicPartition("topic", 0), List.of(consumerRecord))));
+        assertNotNull(consumed);
 
         ConsumerRecord<String, Object> unmapped = new ConsumerRecord<>("t", 0, 0L, "k", new Object());
         @SuppressWarnings("unchecked")
         KafkaTemplateLoggingInterceptors<String, Object> raw =
                 (KafkaTemplateLoggingInterceptors<String, Object>) (KafkaTemplateLoggingInterceptors<?, ?>) interceptor;
-        raw.onConsume(new ConsumerRecords<>(Map.of(new TopicPartition("t", 0), List.of(unmapped))));
+        ConsumerRecords<String, Object> badBatch =
+                raw.onConsume(new ConsumerRecords<>(Map.of(new TopicPartition("t", 0), List.of(unmapped))));
+        assertNotNull(badBatch);
 
         LoggingSystem.get(ClassLoader.getSystemClassLoader())
                 .setLogLevel("org.egov.tracer.kafka.KafkaTemplateLoggingInterceptors", LogLevel.INFO);
@@ -66,25 +69,25 @@ class KafkaTemplateLoggingInterceptorsTest {
     void producerOnSendDebugLogging() {
         LoggingSystem.get(ClassLoader.getSystemClassLoader())
                 .setLogLevel("org.egov.tracer.kafka.KafkaTemplateLoggingInterceptors", LogLevel.DEBUG);
-        ProducerRecord<String, Map<String, Object>> record =
+        ProducerRecord<String, Map<String, Object>> producerRecord =
                 new ProducerRecord<>("topic", 0, "key", Map.of("a", 1));
-        interceptor.onSend(record);
+        assertSame(producerRecord, interceptor.onSend(producerRecord));
         LoggingSystem.get(ClassLoader.getSystemClassLoader())
                 .setLogLevel("org.egov.tracer.kafka.KafkaTemplateLoggingInterceptors", LogLevel.INFO);
     }
 
     @Test
     void producerInterceptorPaths() {
-        ProducerRecord<String, Map<String, Object>> record =
+        ProducerRecord<String, Map<String, Object>> producerRecord =
                 new ProducerRecord<>("topic", 0, "key", Map.of("a", 1));
-        assertSame(record, interceptor.onSend(record));
+        assertSame(producerRecord, interceptor.onSend(producerRecord));
 
-        RecordMetadata metadata = new RecordMetadata(new TopicPartition("topic", 0), 0, 0, 0, 0L, 0, 0);
-        interceptor.onAcknowledgement(metadata, new RuntimeException("fail"));
-        interceptor.onAcknowledgement(metadata, null);
+        RecordMetadata metadata = mock(RecordMetadata.class);
+        assertDoesNotThrow(() -> interceptor.onAcknowledgement(metadata, new RuntimeException("fail")));
+        assertDoesNotThrow(() -> interceptor.onAcknowledgement(metadata, null));
 
-        interceptor.onCommit(Map.of());
-        interceptor.configure(Map.of());
-        interceptor.close();
+        assertDoesNotThrow(() -> interceptor.onCommit(Map.of()));
+        assertDoesNotThrow(() -> interceptor.configure(Map.of()));
+        assertDoesNotThrow(interceptor::close);
     }
 }

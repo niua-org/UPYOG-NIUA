@@ -122,7 +122,7 @@ class TracerFilterTest {
         java.lang.reflect.Method m =
                 TracerFilter.class.getDeclaredMethod("logRequestBodyAndParams", HttpServletRequest.class);
         m.setAccessible(true);
-        m.invoke(filter, broken);
+        assertDoesNotThrow(() -> m.invoke(filter, broken));
     }
 
     @Test
@@ -139,6 +139,7 @@ class TracerFilterTest {
         when(delegate.getInputStream()).thenThrow(new IOException("read"));
         MultiReadRequestWrapper wrapper = new MultiReadRequestWrapper(delegate);
         filter.doFilter(wrapper, new MockHttpServletResponse(), filterChain);
+        verify(filterChain).doFilter(any(MultiReadRequestWrapper.class), any());
     }
 
     @Test

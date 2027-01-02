@@ -1,6 +1,5 @@
 package org.egov.tracer.kafka;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import org.apache.kafka.common.errors.SerializationException;
 import org.egov.tracer.config.ObjectMapperFactory;
 import org.egov.tracer.config.TracerProperties;
@@ -13,10 +12,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.mock.env.MockEnvironment;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -46,7 +45,7 @@ class ErrorQueueProducerTest {
     }
 
     @Test
-    void sendMessageSerializationFallback() throws JsonProcessingException {
+    void sendMessageSerializationFallback() {
         when(kafkaTemplate.send(eq("errors"), any(ErrorQueueContract.class)))
                 .thenThrow(new SerializationException("ser"));
         producer.sendMessage(ErrorQueueContract.builder().id("1").build());
@@ -56,7 +55,7 @@ class ErrorQueueProducerTest {
     @Test
     void sendMessageGenericException() {
         when(kafkaTemplate.send(anyString(), any())).thenThrow(new RuntimeException("fail"));
-        producer.sendMessage(ErrorQueueContract.builder().build());
+        assertDoesNotThrow(() -> producer.sendMessage(ErrorQueueContract.builder().build()));
     }
 
     @Test
@@ -73,6 +72,6 @@ class ErrorQueueProducerTest {
 
         reset(kafkaTemplate);
         when(kafkaTemplate.send(anyString(), any())).thenThrow(new RuntimeException("x"));
-        producer.sendErrorDetails(List.of(new ErrorDetailDTO()));
+        assertDoesNotThrow(() -> producer.sendErrorDetails(List.of(new ErrorDetailDTO())));
     }
 }

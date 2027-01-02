@@ -31,7 +31,7 @@ class ExceptionAdviseRequestBodyTest {
     }
 
     @Test
-    void readRequestBodyFromWrapper() throws Exception {
+    void readRequestBodyFromWrapper() {
         MockHttpServletRequest base = new MockHttpServletRequest();
         base.setContent("{\"a\":1}".getBytes());
         MultiReadRequestWrapper wrapper = new MultiReadRequestWrapper(base);

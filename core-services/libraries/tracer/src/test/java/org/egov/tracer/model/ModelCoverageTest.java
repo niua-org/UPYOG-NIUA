@@ -1,7 +1,6 @@
 package org.egov.tracer.model;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 
 import java.util.List;

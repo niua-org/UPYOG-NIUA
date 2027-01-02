@@ -2,9 +2,6 @@ package org.egov.tracer;
 
 import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.ServletInputStream;
-import jakarta.servlet.http.HttpServletRequest;
 import org.egov.tracer.config.TracerProperties;
 import org.egov.tracer.kafka.ErrorQueueProducer;
 import org.egov.tracer.model.*;
@@ -18,7 +15,7 @@ import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.egov.tracer.testsupport.HttpMessageNotReadableExceptions;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.validation.BeanPropertyBindingResult;
@@ -94,7 +91,7 @@ class ExceptionAdviseTest {
                 "through reference chain: com.example.Foo[\"fieldName\"]; Can not deserialize instance of java.lang.String out of START_OBJECT token";
         JsonMappingException mapping = mock(JsonMappingException.class);
         when(mapping.getMessage()).thenReturn(msg);
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException(msg, mapping);
+        var ex = HttpMessageNotReadableExceptions.withMessageAndCause(msg, mapping);
         ResponseEntity<Object> response = exceptionAdvise.exceptionHandler(request, ex);
         org.egov.tracer.model.Error err = ((ErrorRes) response.getBody()).getErrors().get(0);
         assertEquals("JsonMappingException", err.getCode());
@@ -107,7 +104,7 @@ class ExceptionAdviseTest {
         String msg = "through reference chain: [\"fieldOnly\"]";
         JsonMappingException mapping = mock(JsonMappingException.class);
         when(mapping.getMessage()).thenReturn(msg);
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException(msg, mapping);
+        var ex = HttpMessageNotReadableExceptions.withMessageAndCause(msg, mapping);
         ResponseEntity<Object> response = exceptionAdvise.exceptionHandler(request, ex);
         assertTrue(((ErrorRes) response.getBody()).getErrors().get(0).getMessage().contains("unknown"));
     }
@@ -117,17 +114,17 @@ class ExceptionAdviseTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         JsonMappingException mapping = mock(JsonMappingException.class);
         when(mapping.getMessage()).thenReturn("plain message");
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("bad", mapping);
+        var ex = HttpMessageNotReadableExceptions.withMessageAndCause("bad", mapping);
         ResponseEntity<Object> response = exceptionAdvise.exceptionHandler(request, ex);
         assertEquals("Failed to deserialize certain JSON fields",
                 ((ErrorRes) response.getBody()).getErrors().get(0).getMessage());
     }
 
     @Test
-    void handlesJsonParseExceptionCause() throws IOException {
+    void handlesJsonParseExceptionCause() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         JsonParseException parse = new JsonParseException(null, "Unexpected char (code 32)");
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("bad", parse);
+        var ex = HttpMessageNotReadableExceptions.withMessageAndCause("bad", parse);
         ResponseEntity<Object> response = exceptionAdvise.exceptionHandler(request, ex);
         assertEquals("JsonParseException", ((ErrorRes) response.getBody()).getErrors().get(0).getCode());
     }
@@ -135,13 +132,13 @@ class ExceptionAdviseTest {
     @Test
     void handlesMissingJsonExceptionBranch() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("not json path");
+        var ex = HttpMessageNotReadableExceptions.withMessage("not json path");
         ResponseEntity<Object> response = exceptionAdvise.exceptionHandler(request, ex);
         assertEquals("MissingJsonException", ((ErrorRes) response.getBody()).getErrors().get(0).getCode());
     }
 
     @Test
-    void handlesMethodArgumentNotValidAndBindException() throws Exception {
+    void handlesMethodArgumentNotValidAndBindException() throws NoSuchMethodException {
         MockHttpServletRequest request = new MockHttpServletRequest();
         BindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "obj");
         bindingResult.addError(new ObjectError("obj", new String[]{"NotNull.obj"}, null, "err-msg"));
@@ -236,7 +233,7 @@ class ExceptionAdviseTest {
     @Test
     void missingJsonExceptionLogsJsonPathFailure() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        HttpMessageNotReadableException ex = new HttpMessageNotReadableException("$[?");
+        var ex = HttpMessageNotReadableExceptions.withMessage("$[?");
         ResponseEntity<Object> response = exceptionAdvise.exceptionHandler(request, ex);
         assertEquals("MissingJsonException", ((ErrorRes) response.getBody()).getErrors().get(0).getCode());
     }
@@ -327,5 +324,9 @@ class ExceptionAdviseTest {
     }
 
     @SuppressWarnings("unused")
-    private void dummy(String arg) {}
+    private void dummy(String arg) {
+        /*
+         * Intentionally empty: referenced via reflection for MethodArgumentNotValidException tests.
+         */
+    }
 }

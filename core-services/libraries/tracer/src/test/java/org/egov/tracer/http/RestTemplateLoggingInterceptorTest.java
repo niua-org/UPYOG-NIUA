@@ -5,7 +5,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -89,7 +88,8 @@ class RestTemplateLoggingInterceptorTest {
         when(response.getBody()).thenThrow(new IOException("read"));
         when(execution.execute(any(), any())).thenReturn(response);
 
-        interceptor.intercept(request, "x".getBytes(), execution);
+        ClientHttpResponse result = interceptor.intercept(request, "x".getBytes(), execution);
+        assertSame(response, result);
     }
 
     @Test

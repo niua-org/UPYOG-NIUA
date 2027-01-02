@@ -95,7 +95,8 @@ class CompleteEqualsBranchCoverageTest {
                 (TracerProperties p) -> p.setFilterSkipPattern("p"),
                 (TracerProperties p) -> p.setShouldPublishErrorDetailsFlag(true));
 
-        assertEquals(full, full);
+        TracerProperties fullRef = full;
+        assertTrue(full.equals(fullRef));
         assertNotEquals(full, defaults);
     }
 

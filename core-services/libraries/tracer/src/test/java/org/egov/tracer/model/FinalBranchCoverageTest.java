@@ -14,36 +14,36 @@ class FinalBranchCoverageTest {
 
     @Test
     void lombokCanEqualRejectionBranches() {
-        assertFalse(new ApiDetails().equals(new TestApiDetailsChild()));
-        assertFalse(new ErrorEntity().equals(new TestErrorEntityChild()));
-        assertFalse(new ErrorDetail().equals(new TestErrorDetailChild()));
-        assertFalse(new TracerProperties().equals(new TestTracerPropertiesChild()));
+        assertNotEquals(new ApiDetails(), new TestApiDetailsChild());
+        assertNotEquals(new ErrorEntity(), new TestErrorEntityChild());
+        assertNotEquals(new ErrorDetail(), new TestErrorDetailChild());
+        assertNotEquals(new TracerProperties(), new TestTracerPropertiesChild());
 
         TestErrorEntityChild entityChild = new TestErrorEntityChild();
         entityChild.setErrorCode("x");
-        assertFalse(entityChild.equals(new ErrorEntity()));
-        assertFalse(new ErrorEntity().equals(entityChild));
+        assertNotEquals(entityChild, new ErrorEntity());
+        assertNotEquals(new ErrorEntity(), entityChild);
 
         TestErrorDetailChild detailChild = new TestErrorDetailChild();
         detailChild.setApiDetails(ApiDetails.builder().id("1").build());
-        assertFalse(detailChild.equals(new ErrorDetail()));
-        assertFalse(new ErrorDetail().equals(detailChild));
+        assertNotEquals(detailChild, new ErrorDetail());
+        assertNotEquals(new ErrorDetail(), detailChild);
 
         TestTracerPropertiesChild propsChild = new TestTracerPropertiesChild();
         propsChild.setRequestLoggingEnabled(true);
-        assertFalse(propsChild.equals(new TracerProperties()));
+        assertNotEquals(propsChild, new TracerProperties());
         propsChild.setRequestLoggingEnabled(false);
         propsChild.setKafkaMessageLoggingEnabled(true);
-        assertFalse(propsChild.equals(new TracerProperties()));
+        assertNotEquals(propsChild, new TracerProperties());
         propsChild.setKafkaMessageLoggingEnabled(false);
         propsChild.setRestTemplateDetailedLoggingEnabled(true);
-        assertFalse(propsChild.equals(new TracerProperties()));
+        assertNotEquals(propsChild, new TracerProperties());
         propsChild.setRestTemplateDetailedLoggingEnabled(false);
         propsChild.setErrorsPublish(true);
-        assertFalse(propsChild.equals(new TracerProperties()));
+        assertNotEquals(propsChild, new TracerProperties());
         propsChild.setErrorsPublish(false);
         propsChild.setShouldPublishErrorDetailsFlag(true);
-        assertFalse(propsChild.equals(new TracerProperties()));
+        assertNotEquals(propsChild, new TracerProperties());
 
         TracerProperties enabled = new TracerProperties();
         enabled.setRequestLoggingEnabled(true);
@@ -54,7 +54,7 @@ class FinalBranchCoverageTest {
 
         TestTracerPropertiesChild topicChild = new TestTracerPropertiesChild();
         topicChild.setErrorDetailsTopic("detail-topic");
-        assertFalse(new TracerProperties().equals(topicChild));
+        assertNotEquals(new TracerProperties(), topicChild);
         topicChild.setFilterSkipPattern("/skip");
         TracerProperties withSkip = new TracerProperties();
         withSkip.setErrorDetailsTopic("detail-topic");
@@ -119,9 +119,11 @@ class FinalBranchCoverageTest {
     @Test
     void equalsIdentityBranches() {
         ErrorEntity entityRef = new ErrorEntity();
-        assertTrue(entityRef.equals(entityRef));
+        ErrorEntity sameEntity = entityRef;
+        assertEquals(entityRef, sameEntity);
         ErrorDetail detailRef = new ErrorDetail();
-        assertTrue(detailRef.equals(detailRef));
+        ErrorDetail sameDetail = detailRef;
+        assertEquals(detailRef, sameDetail);
     }
 
     @Test
