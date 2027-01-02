@@ -3,6 +3,7 @@ package org.egov.filestore;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.TimeZone;
 
@@ -41,6 +42,9 @@ class FileStoreApplicationTest {
 		assertNotNull(httpMapper);
 		assertTrue(httpMapper.getDeserializationConfig()
 				.isEnabled(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES));
+		assertTrue(httpMapper.isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES));
+		assertTrue(httpMapper.isEnabled(MapperFeature.DEFAULT_VIEW_INCLUSION));
+		assertEquals(0, httpMapper.getRegisteredModuleIds().size());
 
 		ObjectMapper mapper = app.getObjectMapper();
 		assertNotNull(mapper);
