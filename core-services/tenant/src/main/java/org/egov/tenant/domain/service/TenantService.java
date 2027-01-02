@@ -8,7 +8,6 @@ import org.egov.tenant.domain.exception.TenantInvalidCodeException;
 import org.egov.tenant.domain.model.Tenant;
 import org.egov.tenant.persistence.repository.MdmsRepository;
 import org.egov.tenant.persistence.repository.TenantRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.egov.common.contract.request.RequestInfo;
@@ -20,40 +19,41 @@ import net.minidev.json.JSONArray;
 @Service
 public class TenantService {
 
-	private TenantRepository tenantRepository;
+	private final TenantRepository tenantRepository;
+	private final MdmsRepository mdmsRepository;
+	private final String tenantId;
+	private final String moduleName;
+	private final String masterDetailsName;
+	private final String filterFieldName;
 
-	@Autowired
-	private MdmsRepository mdmsRepository;
-	
-	@Value("${egov.services.tenantId}")
-	private String tenantId;
-	
-	@Value("${egov.services.moduleName}")
-	private String moduleName;
-	
-	@Value("${egov.services.masterDetailsName}")
-	private String masterDetailsName;
-	
-	@Value("${egov.services.filterFieldName}")
-	private String filterFieldName;
-
-	public TenantService(TenantRepository tenantRepository) {
+	public TenantService(TenantRepository tenantRepository,
+			MdmsRepository mdmsRepository,
+			@Value("${egov.services.tenantId}") String tenantId,
+			@Value("${egov.services.moduleName}") String moduleName,
+			@Value("${egov.services.masterDetailsName}") String masterDetailsName,
+			@Value("${egov.services.filterFieldName}") String filterFieldName) {
 		this.tenantRepository = tenantRepository;
+		this.mdmsRepository = mdmsRepository;
+		this.tenantId = tenantId;
+		this.moduleName = moduleName;
+		this.masterDetailsName = masterDetailsName;
+		this.filterFieldName = filterFieldName;
 	}
 
 	public List<Tenant> getTenants(List<String> code, RequestInfo requestInfo) {
 
 		JSONArray responseJSONArray;
 		ObjectMapper mapper = new ObjectMapper();
-		List<Tenant> tenantList = new ArrayList<Tenant>();
+		List<Tenant> tenantList = new ArrayList<>();
 
-		responseJSONArray = mdmsRepository.getByCriteria(tenantId, moduleName, masterDetailsName, filterFieldName, code, requestInfo);
+		responseJSONArray = mdmsRepository.getByCriteria(tenantId, moduleName, masterDetailsName, filterFieldName, code,
+				requestInfo);
 
-		if (responseJSONArray != null && responseJSONArray.size() > 0)
-			return mapper.convertValue(responseJSONArray, new TypeReference<List<Tenant>>() {
+		if (responseJSONArray != null && !responseJSONArray.isEmpty()) {
+			return mapper.convertValue(responseJSONArray, new TypeReference<>() {
 			});
-		else
-			return tenantList;
+		}
+		return tenantList;
 	}
 
 	public Tenant createTenant(Tenant tenant) {
@@ -75,8 +75,7 @@ public class TenantService {
 	}
 
 	private void checkTenantExist(Tenant tenant) {
-
-		if (!(tenantRepository.isTenantPresent(tenant.getCode()) > 0)) {
+		if (tenantRepository.isTenantPresent(tenant.getCode()) <= 0) {
 			throw new TenantInvalidCodeException(tenant);
 		}
 	}

@@ -1,7 +1,6 @@
 package org.egov.tenant.persistence.rowmapper;
 
 import org.egov.tenant.persistence.entity.City;
-import org.egov.tenant.persistence.entity.Tenant;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
@@ -9,10 +8,13 @@ import org.mockito.junit.MockitoJUnitRunner;
 
 import java.sql.ResultSet;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.egov.tenant.persistence.entity.City.*;
+import static org.assertj.core.api.Assertions.within;
+import static org.egov.tenant.persistence.entity.CitySqlNames.*;
+import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.mockito.Mockito.when;
 
 @RunWith(MockitoJUnitRunner.class)
@@ -22,8 +24,9 @@ public class CityRowMapperTest {
     ResultSet resultSet;
 
     @Test
-    public void test_should_map_result_set_to_entity() throws Exception {
-        Date date = new Date();
+    public void test_should_map_result_set_to_entity() throws java.sql.SQLException {
+        Instant fixedInstant = Instant.parse("1990-07-23T00:00:00Z");
+        Date date = Date.from(fixedInstant);
         Timestamp timestamp = new Timestamp(date.getTime());
 
         when(resultSet.getLong(ID)).thenReturn(1L);
@@ -39,9 +42,8 @@ public class CityRowMapperTest {
         when(resultSet.getLong(CREATED_BY)).thenReturn(1L);
         when(resultSet.getTimestamp(LAST_MODIFIED_DATE)).thenReturn(timestamp);
         when(resultSet.getLong(LAST_MODIFIED_BY)).thenReturn(1L);
-        when(resultSet.getString(SHAPEFILE_LOCATION)).thenReturn("shapeFileLocation");
+        when(resultSet.getString(SHAPE_FILE_LOCATION)).thenReturn("shapeFileLocation");
         when(resultSet.getString(CAPTCHA)).thenReturn("captcha");
-
 
         CityRowMapper cityRowMapper = new CityRowMapper();
 
@@ -56,9 +58,9 @@ public class CityRowMapperTest {
         assertThat(city.getLongitude()).isEqualTo(35.234);
         assertThat(city.getLatitude()).isEqualTo(75.234);
         assertThat(city.getTenantCode()).isEqualTo("AP.GUNTOOR");
-        assertThat(city.getCreatedDate()).isInSameSecondAs(date);
+        assertThat(city.getCreatedDate().toInstant()).isCloseTo(fixedInstant, within(1, SECONDS));
         assertThat(city.getCreatedBy()).isEqualTo(1L);
-        assertThat(city.getLastModifiedDate()).isInSameSecondAs(date);
+        assertThat(city.getLastModifiedDate().toInstant()).isCloseTo(fixedInstant, within(1, SECONDS));
         assertThat(city.getLastModifiedBy()).isEqualTo(1L);
         assertThat(city.getShapeFileLocation()).isEqualTo("shapeFileLocation");
         assertThat(city.getCaptcha()).isEqualTo("captcha");

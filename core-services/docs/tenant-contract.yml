@@ -1,0 +1,195 @@
+swagger: "2.0"
+info:
+  version: 1.0.0
+  title: Tenant Service
+  description: Create, update, and search tenant and city master data.
+  contact:
+    name: UPYOG NUDM Team
+    email: cdg-contact@niua.org
+schemes:
+  - https
+basePath: /tenant
+x-common-contract: https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml
+paths:
+  /v1/tenant/_create:
+    post:
+      summary: Create tenant
+      tags:
+        - Tenant
+      parameters:
+        - in: body
+          name: CreateTenantRequest
+          required: true
+          schema:
+            $ref: "#/definitions/CreateTenantRequest"
+      responses:
+        "200":
+          description: Tenant created
+          schema:
+            $ref: "#/definitions/CreateTenantResponse"
+        "400":
+          description: Validation error
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+  /v1/tenant/_update:
+    post:
+      summary: Update tenant
+      tags:
+        - Tenant
+      parameters:
+        - in: body
+          name: TenantRequest
+          required: true
+          schema:
+            $ref: "#/definitions/TenantRequest"
+      responses:
+        "200":
+          description: Tenant updated
+          schema:
+            $ref: "#/definitions/TenantResponse"
+        "400":
+          description: Validation error
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+  /v1/tenant/_search:
+    post:
+      summary: Search tenants (MDMS-backed)
+      tags:
+        - Tenant
+      parameters:
+        - in: query
+          name: code
+          type: array
+          items:
+            type: string
+          required: false
+          description: Optional tenant codes to filter MDMS results
+        - in: body
+          name: SearchTenantRequest
+          required: true
+          schema:
+            $ref: "#/definitions/SearchTenantRequest"
+      responses:
+        "200":
+          description: Search results
+          schema:
+            $ref: "#/definitions/SearchTenantResponse"
+        "400":
+          description: Invalid input
+          schema:
+            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+definitions:
+  SearchTenantRequest:
+    type: object
+    properties:
+      RequestInfo:
+        $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo"
+  CreateTenantRequest:
+    type: object
+    properties:
+      RequestInfo:
+        $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo"
+      tenant:
+        $ref: "#/definitions/Tenant"
+  TenantRequest:
+    type: object
+    properties:
+      RequestInfo:
+        $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/RequestInfo"
+      tenant:
+        $ref: "#/definitions/Tenant"
+  CreateTenantResponse:
+    type: object
+    properties:
+      responseInfo:
+        $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ResponseInfo"
+      tenant:
+        $ref: "#/definitions/Tenant"
+  TenantResponse:
+    type: object
+    properties:
+      responseInfo:
+        $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ResponseInfo"
+      tenant:
+        $ref: "#/definitions/Tenant"
+  SearchTenantResponse:
+    type: object
+    properties:
+      responseInfo:
+        $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ResponseInfo"
+      tenants:
+        type: array
+        items:
+          $ref: "#/definitions/Tenant"
+  Tenant:
+    type: object
+    required:
+      - code
+      - name
+      - logoId
+      - imageId
+      - type
+      - city
+    properties:
+      code:
+        type: string
+        maxLength: 256
+      name:
+        type: string
+      description:
+        type: string
+      logoId:
+        type: string
+      imageId:
+        type: string
+      domainUrl:
+        type: string
+      type:
+        type: string
+        enum: [CITY, STATE, COUNTRY]
+      twitterUrl:
+        type: string
+      facebookUrl:
+        type: string
+      emailId:
+        type: string
+      address:
+        type: string
+      contactNumber:
+        type: string
+        maxLength: 16
+      helpLineNumber:
+        type: string
+        maxLength: 16
+      city:
+        $ref: "#/definitions/City"
+  City:
+    type: object
+    required:
+      - name
+      - ulbGrade
+    properties:
+      name:
+        type: string
+      localName:
+        type: string
+      districtCode:
+        type: string
+      districtName:
+        type: string
+      regionName:
+        type: string
+      ulbGrade:
+        type: string
+      longitude:
+        type: number
+        format: double
+      latitude:
+        type: number
+        format: double
+      shapeFileLocation:
+        type: string
+      captcha:
+        type: string
+      code:
+        type: string

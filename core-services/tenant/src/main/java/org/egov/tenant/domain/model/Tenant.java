@@ -7,8 +7,8 @@ import static org.springframework.util.ObjectUtils.isEmpty;
 
 @Getter
 @Builder
+@NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode
 public class Tenant {
 
 	private Long id;
@@ -77,20 +77,11 @@ public class Tenant {
 	}
 
 	public boolean isContactNumberInvalidLength() {
-
-		if (contactNumber != null && contactNumber.length() > 16)
-			return true;
-
-		return false;
-
+		return contactNumber != null && contactNumber.length() > 16;
 	}
-	
-	public boolean isHelpLineNumberInvalidLength(){
-		
-		if (helpLineNumber != null && helpLineNumber.length() > 16)
-			return true;
 
-		return false;
+	public boolean isHelpLineNumberInvalidLength() {
+		return helpLineNumber != null && helpLineNumber.length() > 16;
 	}
 	
 }

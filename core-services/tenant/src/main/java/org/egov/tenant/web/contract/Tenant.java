@@ -47,12 +47,12 @@ public class Tenant {
 
     @JsonIgnore
     public org.egov.tenant.domain.model.Tenant toDomain() {
-        org.egov.tenant.domain.model.City city;
+        org.egov.tenant.domain.model.City domainCity;
 
         if (this.city != null) {
-            city = this.city.toDomain();
+            domainCity = this.city.toDomain();
         } else {
-            city = null;
+            domainCity = null;
         }
 
         return org.egov.tenant.domain.model.Tenant.builder()
@@ -69,7 +69,7 @@ public class Tenant {
             .address(address)
             .contactNumber(contactNumber)
             .helpLineNumber(helpLineNumber)
-            .city(city)
+            .city(domainCity)
             .build();
     }
 }

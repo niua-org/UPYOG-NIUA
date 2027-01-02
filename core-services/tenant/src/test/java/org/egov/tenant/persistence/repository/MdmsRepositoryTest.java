@@ -57,12 +57,80 @@ class MdmsRepositoryTest {
     }
 
     @Test
+    void getByCriteria_nullMdmsRes_returnsEmptyArray() {
+        MdmsResponse response = MdmsResponse.builder().mdmsRes(null).build();
+        when(restTemplate.postForObject(eq("http://mdms/egov-mdms-service/v1/_search"), any(), eq(MdmsResponse.class)))
+                .thenReturn(response);
+
+        JSONArray result = mdmsRepository.getByCriteria("pb", "tenant", "City", "code", List.of("pb"),
+                RequestInfo.builder().build());
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
     void getByCriteria_nullResponse_returnsEmptyArray() {
         when(restTemplate.postForObject(eq("http://mdms/egov-mdms-service/v1/_search"), any(), eq(MdmsResponse.class)))
                 .thenReturn(null);
 
         JSONArray result = mdmsRepository.getByCriteria("pb", "tenant", "City", "code",
                 Collections.emptyList(), RequestInfo.builder().build());
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getByCriteria_withFilterValue_buildsJsonPathFilter() {
+        MdmsResponse response = MdmsResponse.builder().mdmsRes(Map.of()).build();
+        when(restTemplate.postForObject(eq("http://mdms/egov-mdms-service/v1/_search"), any(), eq(MdmsResponse.class)))
+                .thenReturn(response);
+        RequestInfo requestInfo = RequestInfo.builder().apiId("tenant").ts(99L).build();
+
+        JSONArray result = mdmsRepository.getByCriteria("pb", "tenant", "City", "code", List.of("pb"),
+                requestInfo);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getByCriteria_nullMasterArray_returnsEmptyArray() {
+        Map<String, JSONArray> inner = new java.util.HashMap<>();
+        inner.put("City", null);
+        MdmsResponse response = MdmsResponse.builder().mdmsRes(Map.of("tenant", inner)).build();
+        when(restTemplate.postForObject(eq("http://mdms/egov-mdms-service/v1/_search"), any(), eq(MdmsResponse.class)))
+                .thenReturn(response);
+
+        JSONArray result = mdmsRepository.getByCriteria("pb", "tenant", "City", "code", List.of("pb"),
+                RequestInfo.builder().build());
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getByCriteria_wrongModuleName_returnsEmptyArray() {
+        JSONArray tenants = new JSONArray();
+        MdmsResponse response = MdmsResponse.builder()
+                .mdmsRes(Map.of("other-module", Map.of("City", tenants)))
+                .build();
+        when(restTemplate.postForObject(eq("http://mdms/egov-mdms-service/v1/_search"), any(), eq(MdmsResponse.class)))
+                .thenReturn(response);
+
+        JSONArray result = mdmsRepository.getByCriteria("pb", "tenant", "City", "code", List.of("pb"),
+                RequestInfo.builder().build());
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getByCriteria_nullModuleMap_returnsEmptyArray() {
+        Map<String, Map<String, JSONArray>> mdmsRes = new HashMap<>();
+        mdmsRes.put("tenant", null);
+        MdmsResponse response = MdmsResponse.builder().mdmsRes(mdmsRes).build();
+        when(restTemplate.postForObject(eq("http://mdms/egov-mdms-service/v1/_search"), any(), eq(MdmsResponse.class)))
+                .thenReturn(response);
+
+        JSONArray result = mdmsRepository.getByCriteria("pb", "tenant", "City", "code", List.of("pb"),
+                RequestInfo.builder().build());
 
         assertThat(result).isEmpty();
     }
