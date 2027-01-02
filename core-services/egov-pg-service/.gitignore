@@ -1,3 +1,5 @@
 target/
 egov-pg-service.iml
 src/main/resources/config/
+!.mvn/
+!.mvn/maven.config

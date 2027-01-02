@@ -16,6 +16,7 @@
     <lombok.version>1.18.30</lombok.version>
     <jacoco.line.coverage.ratio>1.0</jacoco.line.coverage.ratio>
     <jacoco.branch.coverage.ratio>1.0</jacoco.branch.coverage.ratio>
+    <skipTests>false</skipTests>
   </properties>
   <dependencyManagement>
 	    <dependencies>
