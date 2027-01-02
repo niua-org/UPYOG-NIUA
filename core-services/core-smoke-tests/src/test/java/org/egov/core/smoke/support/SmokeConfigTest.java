@@ -77,14 +77,14 @@ class SmokeConfigTest {
 
     @Test
     void rejectsMissingRequiredVariable() {
-        assertThatThrownBy(() -> load(reader(Map.of(), Map.of())))
+        assertThatThrownBy(() -> loadEnv(Map.of(), Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ENVIRONMENT");
     }
 
     @Test
     void rejectsMissingCredentials() {
-        assertThatThrownBy(() -> load(reader(baseEnv(), Map.of())))
+        assertThatThrownBy(() -> loadEnv(baseEnv(), Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("credentials");
     }
@@ -111,7 +111,7 @@ class SmokeConfigTest {
     void rejectsBlankRequiredValues() {
         Map<String, String> env = baseEnv();
         env.put("ENVIRONMENT", "   ");
-        assertThatThrownBy(() -> load(reader(env, Map.of())))
+        assertThatThrownBy(() -> loadEnv(env, Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ENVIRONMENT");
     }
@@ -120,7 +120,7 @@ class SmokeConfigTest {
     void rejectsPasswordWhenUserMissing() {
         Map<String, String> env = baseEnv();
         env.put("SMOKE_PASSWORD", "only-password");
-        assertThatThrownBy(() -> load(reader(env, Map.of())))
+        assertThatThrownBy(() -> loadEnv(env, Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("credentials");
     }
@@ -129,7 +129,7 @@ class SmokeConfigTest {
     void rejectsUserWhenPasswordMissing() {
         Map<String, String> env = baseEnv();
         env.put("SMOKE_USER", "only-user");
-        assertThatThrownBy(() -> load(reader(env, Map.of())))
+        assertThatThrownBy(() -> loadEnv(env, Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("credentials");
     }
@@ -175,7 +175,7 @@ class SmokeConfigTest {
     void rejectsEmptyRequiredVariable() {
         Map<String, String> env = baseEnv();
         env.put("ENVIRONMENT", "");
-        assertThatThrownBy(() -> load(reader(env, Map.of())))
+        assertThatThrownBy(() -> loadEnv(env, Map.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("ENVIRONMENT");
     }
@@ -244,7 +244,7 @@ class SmokeConfigTest {
         return new EnvReader(env::get, props::get);
     }
 
-    private static void load(EnvReader reader) {
-        SmokeConfig.load(reader);
+    private static void loadEnv(Map<String, String> env, Map<String, String> props) {
+        SmokeConfig.load(reader(env, props));
     }
 }

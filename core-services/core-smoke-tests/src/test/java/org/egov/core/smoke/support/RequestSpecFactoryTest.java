@@ -41,7 +41,7 @@ class RequestSpecFactoryTest {
         stubFor(get(urlEqualTo("/ok")).willReturn(aResponse().withStatus(200).withBody("UP")));
         SmokeConfig config = minimalConfig(wm.getHttpBaseUrl());
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(log, () -> given().spec(RequestSpecFactory.spec(config)).get("/ok"));
+        String logged = JulLogCapture.run(log, () -> getOk(config));
         clearMinimalProps();
         assertThat(logged).isEmpty();
     }
@@ -61,8 +61,7 @@ class RequestSpecFactoryTest {
         Mockito.when(request.getURI()).thenReturn("http://example/fail");
 
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(
-                log, () -> new RequestSpecFactory.FailureLogFilter().filter(request, responseSpec, context));
+        String logged = JulLogCapture.run(log, () -> runFailureFilter(request, responseSpec, context));
         assertThat(logged).contains("SMOKE_HTTP_FAILURE");
     }
 
@@ -71,12 +70,7 @@ class RequestSpecFactoryTest {
         String payload = "x".repeat(500);
         stubFor(get(urlEqualTo("/big")).willReturn(aResponse().withStatus(500).withBody(payload)));
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(log, () -> given()
-                .spec(new RequestSpecBuilder()
-                        .setBaseUri(wm.getHttpBaseUrl())
-                        .addFilter(new RequestSpecFactory.FailureLogFilter())
-                        .build())
-                .get("/big"));
+        String logged = JulLogCapture.run(log, () -> getBigFailurePayload(wm.getHttpBaseUrl()));
         assertThat(logged).contains("...");
         long bodyChars = logged.chars().filter(ch -> ch == 'x').count();
         assertThat(bodyChars).isLessThanOrEqualTo(400);
@@ -89,13 +83,37 @@ class RequestSpecFactoryTest {
 
         SmokeConfig config = minimalConfig(wm.getHttpBaseUrl());
         Logger log = Logger.getLogger(RequestSpecFactory.class.getName());
-        String logged = JulLogCapture.run(log, () -> given().spec(RequestSpecFactory.spec(config)).get("/fail"));
+        String logged = JulLogCapture.run(log, () -> getFail(config));
         clearMinimalProps();
         assertThat(logged)
                 .contains("SMOKE_HTTP_FAILURE")
                 .contains("502")
                 .doesNotContain("leak")
                 .contains("***");
+    }
+
+    private static void getOk(SmokeConfig config) {
+        given().spec(RequestSpecFactory.spec(config)).get("/ok");
+    }
+
+    private static void getFail(SmokeConfig config) {
+        given().spec(RequestSpecFactory.spec(config)).get("/fail");
+    }
+
+    private static void getBigFailurePayload(String baseUrl) {
+        given()
+                .spec(new RequestSpecBuilder()
+                        .setBaseUri(baseUrl)
+                        .addFilter(new RequestSpecFactory.FailureLogFilter())
+                        .build())
+                .get("/big");
+    }
+
+    private static void runFailureFilter(
+            FilterableRequestSpecification request,
+            FilterableResponseSpecification responseSpec,
+            FilterContext context) {
+        new RequestSpecFactory.FailureLogFilter().filter(request, responseSpec, context);
     }
 
     private static SmokeConfig minimalConfig(String baseUrl) {

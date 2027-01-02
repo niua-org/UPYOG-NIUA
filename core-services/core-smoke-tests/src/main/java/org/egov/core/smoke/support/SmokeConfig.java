@@ -19,16 +19,7 @@ public final class SmokeConfig {
     private final String expectedVersion;
     private final String service;
 
-    private static final class CredentialFields {
-        private final String token;
-        private final String user;
-        private final String password;
-
-        private CredentialFields(String token, String user, String password) {
-            this.token = token;
-            this.user = user;
-            this.password = password;
-        }
+    private record CredentialFields(String token, String user, String password) {
     }
 
     private SmokeConfig(

@@ -29,10 +29,17 @@ public final class RequestSpecFactory {
     public static final String CORRELATION_HEADER = "X-Correlation-Id";
 
     private static final int BODY_EXCERPT = 400;
-    private static final Pattern AUTHORIZATION_SECRET = Pattern.compile(
-            "(?i)(authorization\\s*[:=]\\s*)(?:bearer\\s+)?[^\\s,;\"']+");
-    private static final Pattern NAMED_CREDENTIAL_SECRET = Pattern.compile(
-            "(?i)(password|token|access_token|authToken)(\"?\\s*[:=]\\s*\"?)[^\\s,\"'}]+");
+    private static final Pattern BEARER_AUTHORIZATION =
+            Pattern.compile("(?i)authorization\\s*:\\s*bearer\\s+\\S+");
+    private static final Pattern AUTHORIZATION_SECRET = Pattern.compile("(?i)authorization\\s*=\\s*\\S+");
+    private static final Pattern PASSWORD_SECRET =
+            Pattern.compile("(?i)password\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
+    private static final Pattern ACCESS_TOKEN_SECRET =
+            Pattern.compile("(?i)access_token\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
+    private static final Pattern AUTH_TOKEN_SECRET =
+            Pattern.compile("(?i)authToken\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
+    private static final Pattern TOKEN_SECRET =
+            Pattern.compile("(?i)token\"?\\s*[:=]\\s*\"?[^\"\\s,}]+");
 
     private RequestSpecFactory() {
     }
@@ -59,8 +66,12 @@ public final class RequestSpecFactory {
         if (raw == null || raw.isBlank()) {
             return "";
         }
-        String masked = AUTHORIZATION_SECRET.matcher(raw).replaceAll("$1***");
-        return NAMED_CREDENTIAL_SECRET.matcher(masked).replaceAll("$1$2***");
+        String masked = BEARER_AUTHORIZATION.matcher(raw).replaceAll("authorization: ***");
+        masked = AUTHORIZATION_SECRET.matcher(masked).replaceAll("authorization=***");
+        masked = PASSWORD_SECRET.matcher(masked).replaceAll("password=***");
+        masked = ACCESS_TOKEN_SECRET.matcher(masked).replaceAll("access_token=***");
+        masked = AUTH_TOKEN_SECRET.matcher(masked).replaceAll("authToken=***");
+        return TOKEN_SECRET.matcher(masked).replaceAll("token=***");
     }
 
     static final class FailureLogFilter implements Filter {
