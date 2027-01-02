@@ -4,7 +4,7 @@ import org.egov.user.domain.exception.InvalidUserCreateException;
 import org.egov.user.domain.exception.InvalidUserUpdateException;
 import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.UserType;
-
+import org.egov.user.testsupport.FixedTestTime;
 
 import java.util.*;
 
@@ -316,7 +316,7 @@ public class UserTest {
                 .username("userName")
                 .mobileNumber("mobileNumber")
                 .password("password")
-                .passwordExpiryDate(new Date())
+                .passwordExpiryDate(FixedTestTime.asDate())
                 .roles(new HashSet<>(Arrays.asList(role1, role2)))
                 .build();
 

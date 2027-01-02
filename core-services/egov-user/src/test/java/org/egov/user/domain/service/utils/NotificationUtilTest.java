@@ -29,11 +29,11 @@ class NotificationUtilTest {
 
     @BeforeEach
     void setUp() {
-        notificationUtil = new NotificationUtil();
-        ReflectionTestUtils.setField(notificationUtil, "kafkaTemplate", kafkaTemplate);
-        ReflectionTestUtils.setField(notificationUtil, "localizationUtil", localizationUtil);
-        ReflectionTestUtils.setField(notificationUtil, "emailNotificationTopic", "egov.email.topic");
-        ReflectionTestUtils.setField(notificationUtil, "smsNotificationTopic", "egov.sms.topic");
+        notificationUtil = new NotificationUtil(
+                kafkaTemplate,
+                localizationUtil,
+                "egov.email.topic",
+                "egov.sms.topic");
     }
 
     @Test

@@ -669,7 +669,7 @@ class AadhaarCitizenVerifyTest {
 
         UserConfiguration userConfig = mock(UserConfiguration.class);
         when(userConfig.getAadhaarGatewayMockEnabled()).thenReturn(true);
-        profileService.setUserConfiguration(userConfig);
+        org.springframework.test.util.ReflectionTestUtils.setField(profileService, "userConfiguration", userConfig);
 
         org.egov.common.contract.request.User callerInfo = org.egov.common.contract.request.User.builder()
                 .uuid(citizenUuid)

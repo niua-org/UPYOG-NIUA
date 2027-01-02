@@ -20,7 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
-import java.util.Date;
+import org.egov.user.testsupport.FixedTestTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -68,7 +68,7 @@ public class FamilyIdAuthStrategyTest {
                 .mobileNumber(mobile)
                 .name(name)
                 .gender(Gender.MALE)
-                .dob(new Date())
+                .dob(FixedTestTime.asDate())
                 .type(UserType.CITIZEN)
                 .tenantId("pg")
                 .active(true)

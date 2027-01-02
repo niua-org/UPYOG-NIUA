@@ -16,6 +16,7 @@ import org.egov.user.persistence.dto.FailedLoginAttempt;
 import org.egov.user.repository.builder.UserTypeQueryBuilder;
 import org.egov.user.repository.rowmapper.UserResultSetExtractor;
 import org.egov.user.repository.rowmapper.UserResultSetExtractorV2;
+import org.egov.user.testsupport.FixedTestTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,7 +29,6 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -240,7 +240,7 @@ class UserRepositoryMockTest {
                 .type(UserType.CITIZEN)
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .roles(oldUser.getRoles())
                 .build();
         when(namedParameterJdbcTemplate.update(eq(UserTypeQueryBuilder.UPDATE_USER_SQL), anyMap())).thenReturn(1);
@@ -300,6 +300,8 @@ class UserRepositoryMockTest {
         when(namedParameterJdbcTemplate.update(eq(UserTypeQueryBuilder.UPDATE_USER_SQL), anyMap())).thenReturn(1);
 
         userRepository.updateV2(updated, oldUser, 2L, "uuid-2");
+
+        verify(namedParameterJdbcTemplate).update(eq(UserTypeQueryBuilder.UPDATE_USER_SQL), anyMap());
     }
 
     @Test

@@ -18,8 +18,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.egov.user.testsupport.FixedTestTime;
+
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,7 +64,7 @@ public class LoginV2ServiceTest {
                 .mobileNumber(mobile)
                 .name(name)
                 .gender(Gender.MALE)
-                .dob(new Date())
+                .dob(FixedTestTime.asDate())
                 .type(UserType.CITIZEN)
                 .tenantId("pg")
                 .active(true)

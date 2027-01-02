@@ -2,6 +2,7 @@ package org.egov.user.persistence.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.user.domain.model.UserDocument;
+import org.egov.user.testsupport.FixedTestTime;
 import org.egov.user.repository.builder.UserDocumentQueryBuilder;
 import org.egov.user.web.contract.document.UserDocumentSearchCriteria;
 import org.junit.jupiter.api.BeforeEach;
@@ -128,9 +129,9 @@ class UserDocumentRepositoryMockTest {
         when(rs.getString("reference_type")).thenReturn("PROFILE");
         when(rs.getString("reference_id")).thenReturn("r");
         when(rs.getString("createdby")).thenReturn("c");
-        when(rs.getTimestamp("createddate")).thenReturn(new Timestamp(System.currentTimeMillis()));
+        when(rs.getTimestamp("createddate")).thenReturn(new Timestamp(FixedTestTime.EPOCH_MILLIS));
         when(rs.getString("lastmodifiedby")).thenReturn("m");
-        when(rs.getTimestamp("lastmodifieddate")).thenReturn(new Timestamp(System.currentTimeMillis()));
+        when(rs.getTimestamp("lastmodifieddate")).thenReturn(new Timestamp(FixedTestTime.EPOCH_MILLIS));
         when(rs.getString("additional_details")).thenReturn("{\"a\":1}");
 
         ArgumentCaptor<RowMapper<UserDocument>> mapperCaptor = ArgumentCaptor.forClass(RowMapper.class);

@@ -62,7 +62,7 @@ public class ProfileResyncAndScdSecurityTest {
 
         @BeforeEach
         void setUp() throws Exception {
-            validator = new ProfileValidatorImpl();
+            validator = new ProfileValidatorImpl(null);
         }
 
         @Test

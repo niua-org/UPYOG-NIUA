@@ -7,13 +7,14 @@ import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.GuardianRelation;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.UserConstants;
+import org.egov.user.testsupport.FixedTestTime;
 import org.junit.jupiter.api.Test;
 
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UserUpdateInputsBuilderTest {
 
@@ -45,7 +46,7 @@ class UserUpdateInputsBuilderTest {
                 .photo("http://cdn/photo.png")
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .digilockerid("DL-1")
                 .build();
 
@@ -95,5 +96,12 @@ class UserUpdateInputsBuilderTest {
         assertThat(inputs.get(UserRepositoryParameterNames.GENDER)).isEqualTo(3);
         assertThat(inputs.get(UserRepositoryParameterNames.PASSWORD)).isEqualTo("pw");
         assertThat(inputs.get(UserRepositoryParameterNames.PHOTO)).isEqualTo(oldUser.getPhoto());
+    }
+
+    @Test
+    void build_throws_on_null_user() {
+        assertThatThrownBy(() -> UserUpdateInputsBuilder.build(null, oldUser(), 1L, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("user and oldUser are required");
     }
 }

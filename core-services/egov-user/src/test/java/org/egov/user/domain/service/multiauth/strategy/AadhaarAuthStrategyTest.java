@@ -24,7 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Collections;
-import java.util.Date;
+import org.egov.user.testsupport.FixedTestTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -70,7 +70,7 @@ public class AadhaarAuthStrategyTest {
                 .mobileNumber(mobile)
                 .name(name)
                 .gender(Gender.MALE)
-                .dob(new Date())
+                .dob(FixedTestTime.asDate())
                 .type(UserType.CITIZEN)
                 .tenantId("pg")
                 .active(active)

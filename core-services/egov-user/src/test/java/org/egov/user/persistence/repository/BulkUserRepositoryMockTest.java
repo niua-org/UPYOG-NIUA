@@ -15,9 +15,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 
+import org.egov.user.testsupport.FixedTestTime;
+
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.Set;
 
@@ -72,8 +73,8 @@ class BulkUserRepositoryMockTest {
                 .guardianRelation(GuardianRelation.FATHER)
                 .roles(new java.util.HashSet<>(Set.of(role)))
                 .active(true)
-                .createdDate(new Date())
-                .lastModifiedDate(new Date())
+                .createdDate(FixedTestTime.asDate())
+                .lastModifiedDate(FixedTestTime.asDate())
                 .loggedInUserId(1L)
                 .build();
 

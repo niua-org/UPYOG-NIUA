@@ -1,6 +1,7 @@
 package org.egov.user.security;
 
 import org.egov.user.domain.service.RedisOAuth2AuthorizationService;
+import org.egov.user.testsupport.FixedTestTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -123,7 +124,7 @@ class RedisOAuth2AuthorizationServiceTest {
     }
 
     private static OAuth2Authorization authorizationWithTokens(String id, String accessValue, String refreshValue) {
-        Instant now = Instant.now();
+        Instant now = Instant.ofEpochMilli(FixedTestTime.EPOCH_MILLIS);
         OAuth2AccessToken accessToken = new OAuth2AccessToken(
                 OAuth2AccessToken.TokenType.BEARER, accessValue, now, now.plusSeconds(3600));
         OAuth2RefreshToken refreshToken = new OAuth2RefreshToken(refreshValue, now, now.plusSeconds(7200));

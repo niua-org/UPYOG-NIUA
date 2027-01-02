@@ -7,38 +7,42 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.springframework.web.client.RestTemplate;
-import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.client.RestTemplate;
+
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(MockitoExtension.class)
 public class FileStoreRepositoryTest {
 
-    @InjectMocks
-    private FileStoreRepository fileStoreRepository;
+    private static final String FILE_STORE_HOST = "http://host";
+    private static final String FILE_STORE_PATH = "/path";
 
     @Mock
     private RestTemplate restTemplate;
 
-//    @Test
-    void test_should_geturl_by_fileStoreId() {
+    private FileStoreRepository fileStoreRepository;
 
-        Map<String, String> expectedFileStoreUrls = new HashMap<String, String>();
+    @BeforeEach
+    void setUp() {
+        fileStoreRepository = new FileStoreRepository(restTemplate, FILE_STORE_HOST, FILE_STORE_PATH);
+    }
+
+    @Test
+    void test_should_geturl_by_fileStoreId() throws Exception {
+        Map<String, String> expectedFileStoreUrls = new HashMap<>();
         expectedFileStoreUrls.put("key", "value");
         when(restTemplate.getForObject(any(String.class), eq(Map.class))).thenReturn(expectedFileStoreUrls);
-        Map<String, String> fileStoreUrl = null;
-        try {
-            List<String> list = new ArrayList<String>();
-            list.add("key");
-            fileStoreUrl = fileStoreRepository.getUrlByFileStoreId("default", list);
-        } catch (Exception e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
 
-        assertEquals(fileStoreUrl.get("key"), "value");
+        List<String> list = new ArrayList<>();
+        list.add("key");
+        Map<String, String> fileStoreUrl = fileStoreRepository.getUrlByFileStoreId("default", list);
+
+        assertEquals("value", fileStoreUrl.get("key"));
     }
 
 //    @Test
@@ -55,7 +59,7 @@ public class FileStoreRepositoryTest {
             e.printStackTrace();
         }
 
-        Assertions.assertNull(fileStoreUrl);
+        org.junit.jupiter.api.Assertions.assertNull(fileStoreUrl);
     }
 
 //    @Test
@@ -71,7 +75,7 @@ public class FileStoreRepositoryTest {
             e.printStackTrace();
         }
 
-        Assertions.assertNull(fileStoreUrl);
+        org.junit.jupiter.api.Assertions.assertNull(fileStoreUrl);
     }
 
 //    @Test(expected = RuntimeException.class)
@@ -81,7 +85,7 @@ public class FileStoreRepositoryTest {
         List<String> list = new ArrayList<String>();
         list.add("key");
         fileStoreUrl = fileStoreRepository.getUrlByFileStoreId("default", list);
-        Assertions.assertNull(fileStoreUrl);
+        org.junit.jupiter.api.Assertions.assertNull(fileStoreUrl);
     }
 
 }

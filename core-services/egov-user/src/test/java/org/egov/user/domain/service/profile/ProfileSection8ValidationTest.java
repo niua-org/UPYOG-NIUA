@@ -34,7 +34,7 @@ public class ProfileSection8ValidationTest {
 
     @BeforeEach
     void setUp() {
-        profileValidator = new ProfileValidatorImpl();
+        profileValidator = new ProfileValidatorImpl(null);
     }
 
     private Date createDate(int year, int month, int day) {

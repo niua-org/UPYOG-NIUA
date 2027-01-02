@@ -28,13 +28,13 @@ class LocalizationUtilTest {
 
     @BeforeEach
     void setUp() {
-        localizationUtil = new LocalizationUtil();
-        ReflectionTestUtils.setField(localizationUtil, "restTemplate", restTemplate);
-        ReflectionTestUtils.setField(localizationUtil, "localizationServiceHost", "http://localization");
-        ReflectionTestUtils.setField(localizationUtil, "localizationServiceSearchPath", "/localization/v1/_search");
-        ReflectionTestUtils.setField(localizationUtil, "tenantId", "pg");
-        ReflectionTestUtils.setField(localizationUtil, "module", "egov-user");
-        ReflectionTestUtils.setField(localizationUtil, "defaultLocale", "en_IN");
+        localizationUtil = new LocalizationUtil(
+                restTemplate,
+                "http://localization",
+                "/localization/v1/_search",
+                "pg",
+                "egov-user",
+                "en_IN");
     }
 
     @Test

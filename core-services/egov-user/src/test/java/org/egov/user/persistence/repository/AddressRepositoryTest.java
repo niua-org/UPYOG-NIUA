@@ -78,6 +78,10 @@ public class AddressRepositoryTest {
     void test_should_delete_all_associated_addresses() {
         final List<Address> domainAddresses = Collections.emptyList();
         addressRepository.update(domainAddresses, 1L, "ap.public");
+
+        final List<Address> remaining = addressRepository.find(1L, "ap.public");
+        assertNotNull(remaining);
+        assertTrue(remaining.isEmpty());
     }
 
     @Test
@@ -88,6 +92,11 @@ public class AddressRepositoryTest {
                 .build();
         final List<Address> domainAddresses = Collections.singletonList(domainAddress1);
         addressRepository.update(domainAddresses, 1L, "ap.public");
+
+        final List<Address> remaining = addressRepository.find(1L, "ap.public");
+        assertNotNull(remaining);
+        assertEquals(1, remaining.size());
+        assertEquals(AddressType.CORRESPONDENCE, remaining.get(0).getType());
     }
 
     @Test
@@ -108,6 +117,9 @@ public class AddressRepositoryTest {
         final List<Address> domainAddresses = Arrays.asList(domainAddress1, domainAddress2);
         addressRepository.update(domainAddresses, 1L, "ap.public");
 
+        final List<Address> saved = addressRepository.find(1L, "ap.public");
+        assertNotNull(saved);
+        assertEquals(2, saved.size());
     }
 
     @Test
@@ -121,6 +133,15 @@ public class AddressRepositoryTest {
                 .build();
         final List<Address> domainAddresses = Collections.singletonList(domainAddress1);
         addressRepository.update(domainAddresses, 1L, "ap.public");
+
+        final List<Address> updated = addressRepository.find(1L, "ap.public");
+        assertNotNull(updated);
+        assertFalse(updated.isEmpty());
+        assertEquals("new address", updated.stream()
+                .filter(a -> a.getType() == AddressType.PERMANENT)
+                .findFirst()
+                .orElseThrow()
+                .getAddress());
     }
 
 

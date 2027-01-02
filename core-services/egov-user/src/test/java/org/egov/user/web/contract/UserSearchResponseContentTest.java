@@ -10,10 +10,10 @@ import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.GuardianRelation;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.web.contract.profile.ProfileIncludeEntity;
+import org.egov.user.testsupport.FixedTestTime;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
-import java.util.Date;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -158,9 +158,9 @@ class UserSearchResponseContentTest {
                 .guardian("Father Name")
                 .guardianRelation(GuardianRelation.FATHER)
                 .createdBy(1L)
-                .createdDate(new Date())
+                .createdDate(FixedTestTime.asDate())
                 .lastModifiedBy(2L)
-                .lastModifiedDate(new Date())
+                .lastModifiedDate(FixedTestTime.asDate())
                 .roles(roles)
                 .build();
     }

@@ -50,7 +50,7 @@ class AddressRepositoryExtendedMockTest {
         when(namedParameterJdbcTemplate.query(anyString(), any(Map.class), any(RowMapper.class)))
                 .thenReturn(Collections.emptyList());
 
-        repository.find(1L, "pb.city");
+        assertThat(repository.find(1L, "pb.city")).isEmpty();
 
         verify(namedParameterJdbcTemplate).query(anyString(), any(Map.class), any(RowMapper.class));
     }
@@ -60,7 +60,7 @@ class AddressRepositoryExtendedMockTest {
         when(namedParameterJdbcTemplate.query(anyString(), any(Map.class), any(RowMapper.class)))
                 .thenReturn(Collections.emptyList());
 
-        repository.find(1L, "pb");
+        assertThat(repository.find(1L, "pb")).isEmpty();
     }
 
     @Test
@@ -154,5 +154,7 @@ class AddressRepositoryExtendedMockTest {
                 .thenReturn(Collections.emptyList());
 
         repository.update(Collections.emptyList(), 1L, "pb");
+
+        verify(namedParameterJdbcTemplate).query(anyString(), any(Map.class), any(RowMapper.class));
     }
 }

@@ -26,6 +26,7 @@ import org.egov.user.persistence.repository.AddressRepository;
 import org.egov.user.persistence.repository.FileStoreRepository;
 import org.egov.user.persistence.repository.OtpRepository;
 import org.egov.user.persistence.repository.UserRepository;
+import org.egov.user.testsupport.FixedTestTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -404,7 +405,7 @@ class UserServiceTest {
         userConfiguration.setAccountUnlockCoolDownPeriod(30L);
         User user = User.builder()
                 .accountLocked(true)
-                .accountLockedDate(System.currentTimeMillis())
+                .accountLockedDate(FixedTestTime.EPOCH_MILLIS + TimeUnit.DAYS.toMillis(365 * 10))
                 .build();
 
         assertThat(userService.isAccountUnlockAble(user)).isFalse();
@@ -415,7 +416,7 @@ class UserServiceTest {
         userConfiguration.setAccountUnlockCoolDownPeriod(1L);
         User user = User.builder()
                 .accountLocked(true)
-                .accountLockedDate(System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(5))
+                .accountLockedDate(FixedTestTime.EPOCH_MILLIS - TimeUnit.MINUTES.toMillis(5))
                 .build();
 
         assertThat(userService.isAccountUnlockAble(user)).isTrue();

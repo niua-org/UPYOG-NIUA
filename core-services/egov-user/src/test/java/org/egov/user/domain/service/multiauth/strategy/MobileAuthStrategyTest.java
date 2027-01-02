@@ -25,7 +25,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Date;
+import org.egov.user.testsupport.FixedTestTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -72,7 +72,7 @@ public class MobileAuthStrategyTest {
                 .name(name)
                 .aadhaarNumber(aadhaar)
                 .gender(Gender.MALE)
-                .dob(new Date())
+                .dob(FixedTestTime.asDate())
                 .type(UserType.CITIZEN)
                 .tenantId("pg")
                 .active(true)

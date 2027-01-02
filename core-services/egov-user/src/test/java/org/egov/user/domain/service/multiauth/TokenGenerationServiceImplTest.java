@@ -21,7 +21,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 
-import java.util.Date;
+import org.egov.user.testsupport.FixedTestTime;
+
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -125,7 +126,7 @@ class TokenGenerationServiceImplTest {
                 .motherName("Mother")
                 .mobileNumber("9876543210")
                 .emailId("citizen@example.com")
-                .dob(new Date())
+                .dob(FixedTestTime.asDate())
                 .gender(Gender.FEMALE)
                 .active(true)
                 .type(UserType.CITIZEN)

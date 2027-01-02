@@ -35,27 +35,26 @@ public class ActionRestRepositoryTest {
         server = MockRestServiceServer.bindTo(restTemplate).build();
     }
 
-	/*@Test
-	void testShouldGetActionByRole() {
-		server.expect(once(),
-				requestTo("http://host/access/v1/actions/_search"))
-				.andExpect(method(HttpMethod.POST))
-				.andExpect(content().string(resources.getFileContents("actionRequest.json")))
-				.andRespond(withSuccess(resources.getFileContents("actionsResponse.json"),
-						MediaType.APPLICATION_JSON_UTF8));
+    @Test
+    void testShouldGetActionByRole() {
+        server.expect(once(),
+                requestTo("http://host/access/v1/actions/_search"))
+                .andExpect(method(HttpMethod.POST))
+                .andRespond(withSuccess(resources.getFileContents("actionsResponse.json"),
+                        MediaType.APPLICATION_JSON));
 
-		final List<Action> actions = actionRestRepository.getActionByRoleCodes(getRoles(), "default", null);
+        final List<Action> actions = actionRestRepository.getActionByRoleCodes(getRoles(), "default", null);
 
-		server.verify();
-		assertEquals(2, actions.size());
-		assertEquals("GetallReceivingMode", actions.get(0).getName());
-		assertEquals("/pgr/receivingmode", actions.get(0).getUrl());
-		assertEquals("GetallReceivingMode", actions.get(0).getDisplayName());
-		assertEquals(Integer.valueOf(0), actions.get(0).getOrderNumber());
-		assertEquals("1", actions.get(0).getParentModule());
-		assertEquals("tenantId=", actions.get(0).getQueryParams());
-		assertEquals("PGR", actions.get(0).getServiceCode());
-	}*/
+        server.verify();
+        assertEquals(2, actions.size());
+        assertEquals("GetallReceivingMode", actions.get(0).getName());
+        assertEquals("/pgr/receivingmode", actions.get(0).getUrl());
+        assertEquals("GetallReceivingMode", actions.get(0).getDisplayName());
+        assertEquals(Integer.valueOf(0), actions.get(0).getOrderNumber());
+        assertEquals("1", actions.get(0).getParentModule());
+        assertEquals("tenantId=", actions.get(0).getQueryParams());
+        assertEquals("PGR", actions.get(0).getServiceCode());
+    }
 
     public List<String> getRoles() {
         List<String> roleCodes = new ArrayList<String>();

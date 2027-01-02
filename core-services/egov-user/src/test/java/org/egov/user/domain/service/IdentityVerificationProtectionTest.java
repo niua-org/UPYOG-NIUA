@@ -8,6 +8,7 @@ import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.UserRepository;
+import org.egov.user.testsupport.FixedTestTime;
 import org.egov.user.web.contract.UserRequest;
 import org.egov.user.web.contract.UserRequestV2;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,7 +102,7 @@ public class IdentityVerificationProtectionTest {
                 .type(UserType.EMPLOYEE)
                 .roles(Collections.singleton(Role.builder().name("EMPLOYEE").code("EMPLOYEE").build()))
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource("MALICIOUS_SOURCE")
                 .build();
 
@@ -202,7 +203,7 @@ public class IdentityVerificationProtectionTest {
                 .type(UserType.CITIZEN)
                 .roles(Collections.singleton(Role.getCitizenRole()))
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .build();
 
@@ -222,7 +223,7 @@ public class IdentityVerificationProtectionTest {
     void testContractToDomain_DoesNotPassUntrustedIdentityVerification() {
         UserRequest requestV1 = UserRequest.builder()
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .build();
 
@@ -238,7 +239,7 @@ public class IdentityVerificationProtectionTest {
 
         UserRequestV2 requestV2 = UserRequestV2.builder()
                 .isIdentityVerified(true)
-                .identityVerifiedDate(new Date())
+                .identityVerifiedDate(FixedTestTime.asDate())
                 .identityVerifiedSource(UserConstants.IDENTITY_SOURCE_AADHAAR)
                 .build();
 

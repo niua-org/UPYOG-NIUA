@@ -109,11 +109,11 @@ public class UserRepositoryTest {
     void test_get_user_by_userName() {
         User user = userRepository.findAll(UserSearchCriteria.builder().userName("bigcat399")
                 .tenantId("ap.public").type(UserType.EMPLOYEE).build()).get(0);
-        assertThat(user.getId().equals(1l));
-        assertThat(user.getUsername().equals("bigcat399"));
-        assertThat(user.getMobileNumber().equals("9731123456"));
-        assertThat(user.getEmailId().equals("kay.alexander@example.com"));
-        assertThat(user.getTenantId().equals("ap.public"));
+        assertThat(user.getId()).isEqualTo(1l);
+        assertThat(user.getUsername()).isEqualTo("bigcat399");
+        assertThat(user.getMobileNumber()).isEqualTo("9731123456");
+        assertThat(user.getEmailId()).isEqualTo("kay.alexander@example.com");
+        assertThat(user.getTenantId()).isEqualTo("ap.public");
     }
 
 
@@ -129,17 +129,17 @@ public class UserRepositoryTest {
                 .createdBy(10l).tenantId("ap.public").build();
         User actualUser = userRepository.create(domainUser);
 
-        assertThat(actualUser != null);
-        assertThat(actualUser.getId().equals(1l));
-        assertThat(actualUser.getRoles().size() == 1l);
-        assertThat(actualUser.getUsername().equals("TestUserName"));
-        assertThat(actualUser.getEmailId().equals("Test@gmail.com"));
-        assertThat(actualUser.getAadhaarNumber().equals("AadharNumber"));
-        assertThat(actualUser.getMobileNumber().equals("1234567890"));
-        assertThat(actualUser.getGender().toString().equals("FEMALE"));
-        assertThat(actualUser.getCreatedBy().equals(10l));
-        assertThat(actualUser.getLastModifiedBy().equals(10l));
-        assertThat(actualUser.getTenantId().equals("ap.public"));
+        assertThat(actualUser).isNotNull();
+        assertThat(actualUser.getId()).isEqualTo(1l);
+        assertThat(actualUser.getRoles()).hasSize(1);
+        assertThat(actualUser.getUsername()).isEqualTo("TestUserName");
+        assertThat(actualUser.getEmailId()).isEqualTo("Test@gmail.com");
+        assertThat(actualUser.getAadhaarNumber()).isEqualTo("AadharNumber");
+        assertThat(actualUser.getMobileNumber()).isEqualTo("1234567890");
+        assertThat(actualUser.getGender().toString()).isEqualTo("FEMALE");
+        assertThat(actualUser.getCreatedBy()).isEqualTo(10l);
+        assertThat(actualUser.getLastModifiedBy()).isEqualTo(10l);
+        assertThat(actualUser.getTenantId()).isEqualTo("ap.public");
     }
 
     @Test
@@ -156,16 +156,16 @@ public class UserRepositoryTest {
                 .correspondenceAddress(correspondenceAddress).build();
         User actualUser = userRepository.create(domainUser);
 
-        assertThat(actualUser != null);
-        assertThat(actualUser.getId().equals(1l));
-        assertThat(actualUser.getRoles().size() == 1l);
-        assertThat(actualUser.getUsername().equals("TestUserName"));
-        assertThat(actualUser.getTenantId().equals("ap.public"));
-        assertThat(actualUser.getCorrespondenceAddress() != null);
-        assertThat(actualUser.getCorrespondenceAddress().getAddressType().toString().equals("CORRESPONDENCE"));
-        assertThat(actualUser.getCorrespondenceAddress().getCity().equals("city"));
-        assertThat(actualUser.getCorrespondenceAddress().getAddress().equals("address"));
-        assertThat(actualUser.getCorrespondenceAddress().getPinCode().equals("123"));
+        assertThat(actualUser).isNotNull();
+        assertThat(actualUser.getId()).isEqualTo(1l);
+        assertThat(actualUser.getRoles()).hasSize(1);
+        assertThat(actualUser.getUsername()).isEqualTo("TestUserName");
+        assertThat(actualUser.getTenantId()).isEqualTo("ap.public");
+        assertThat(actualUser.getCorrespondenceAddress()).isNotNull();
+        assertThat(actualUser.getCorrespondenceAddress().getAddressType().toString()).isEqualTo("CORRESPONDENCE");
+        assertThat(actualUser.getCorrespondenceAddress().getCity()).isEqualTo("city");
+        assertThat(actualUser.getCorrespondenceAddress().getAddress()).isEqualTo("address");
+        assertThat(actualUser.getCorrespondenceAddress().getPinCode()).isEqualTo("123");
     }
 
     @Test
@@ -182,16 +182,16 @@ public class UserRepositoryTest {
                 .build();
         User actualUser = userRepository.create(domainUser);
 
-        assertThat(actualUser != null);
-        assertThat(actualUser.getId().equals(1l));
-        assertThat(actualUser.getRoles().size() == 1l);
-        assertThat(actualUser.getUsername().equals("TestUserName"));
-        assertThat(actualUser.getTenantId().equals("ap.public"));
-        assertThat(actualUser.getPermanentAddress() != null);
-        assertThat(actualUser.getPermanentAddress().getAddressType().toString().equals("PERMANENT"));
-        assertThat(actualUser.getPermanentAddress().getCity().equals("city"));
-        assertThat(actualUser.getPermanentAddress().getAddress().equals("address"));
-        assertThat(actualUser.getPermanentAddress().getPinCode().equals("123"));
+        assertThat(actualUser).isNotNull();
+        assertThat(actualUser.getId()).isEqualTo(1l);
+        assertThat(actualUser.getRoles()).hasSize(1);
+        assertThat(actualUser.getUsername()).isEqualTo("TestUserName");
+        assertThat(actualUser.getTenantId()).isEqualTo("ap.public");
+        assertThat(actualUser.getPermanentAddress()).isNotNull();
+        assertThat(actualUser.getPermanentAddress().getAddressType().toString()).isEqualTo("PERMANENT");
+        assertThat(actualUser.getPermanentAddress().getCity()).isEqualTo("city");
+        assertThat(actualUser.getPermanentAddress().getAddress()).isEqualTo("address");
+        assertThat(actualUser.getPermanentAddress().getPinCode()).isEqualTo("123");
     }
 
 //    @Test(expected = CustomException.class)
@@ -216,9 +216,9 @@ public class UserRepositoryTest {
         User domainUser = User.builder().roles(roles)
                 .username("Test UserName").password(rawPassword).tenantId("ap.public").build();
         User actualUser = userRepository.create(domainUser);
-        assertThat(actualUser != null);
-        assertThat(actualUser.getId().equals(1l));
-        assertThat(actualUser.getPassword().equals("$2a$10$begnxh5azaFpAv0yDe7sQ./uDzp2H4Xy7SrEmY/9JV2qB/cHFha5m"));
+        assertThat(actualUser).isNotNull();
+        assertThat(actualUser.getId()).isEqualTo(1l);
+        assertThat(actualUser.getPassword()).isEqualTo("$2a$10$begnxh5azaFpAv0yDe7sQ./uDzp2H4Xy7SrEmY/9JV2qB/cHFha5m");
     }
 
     @Test
@@ -232,9 +232,9 @@ public class UserRepositoryTest {
         User domainUser = User.builder().roles(roles).username("Test UserName").password("pasword")
                 .tenantId("ap.public").build();
         User actualUser = userRepository.create(domainUser);
-        assertThat(actualUser != null);
-        assertThat(actualUser.getId().equals(1l));
-        assertThat(actualUser.getRoles().size() == 2);
+        assertThat(actualUser).isNotNull();
+        assertThat(actualUser.getId()).isEqualTo(1l);
+        assertThat(actualUser.getRoles()).hasSize(2);
     }
 
     @Test
@@ -243,7 +243,7 @@ public class UserRepositoryTest {
     void test_search_user_bytenant() {
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 6);
+        assertThat(actualList).hasSize(6);
     }
 
     @Test
@@ -257,7 +257,7 @@ public class UserRepositoryTest {
         idList.add(3l);
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").id(idList).build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 3);
+        assertThat(actualList).hasSize(3);
     }
 
     @Test
@@ -267,7 +267,7 @@ public class UserRepositoryTest {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").emailId("kay.alexander@example.com").build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 1);
+        assertThat(actualList).hasSize(1);
     }
 
     @Test
@@ -277,7 +277,7 @@ public class UserRepositoryTest {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").userName("bigcat399").build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 1);
+        assertThat(actualList).hasSize(1);
     }
 
     @Test
@@ -287,7 +287,7 @@ public class UserRepositoryTest {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").name("Kay Alexander").build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 1);
+        assertThat(actualList).hasSize(1);
     }
 
     @Test
@@ -297,7 +297,7 @@ public class UserRepositoryTest {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").mobileNumber("9731123456").build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 7);
+        assertThat(actualList).hasSize(7);
     }
 
 //	@Test
@@ -307,7 +307,7 @@ public class UserRepositoryTest {
 //
 //		UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").aadhaarNumber("12346789011").build();
 //		List<User> actualList = userRepository.findAll(userSearch);
-//		assertThat(actualList.size() == 7);
+//		assertThat(actualList).hasSize(7);
 //	}
 //
 //	@Test
@@ -317,7 +317,7 @@ public class UserRepositoryTest {
 //
 //		UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").pan("ABCDE1234F").build();
 //		List<User> actualList = userRepository.findAll(userSearch);
-//		assertThat(actualList.size() == 7);
+//		assertThat(actualList).hasSize(7);
 //	}
 
     @Disabled
@@ -328,7 +328,7 @@ public class UserRepositoryTest {
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").type(UserType.EMPLOYEE)
                 .build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 7);
+        assertThat(actualList).hasSize(7);
     }
 
     @Test
@@ -338,7 +338,7 @@ public class UserRepositoryTest {
 
         UserSearchCriteria userSearch = UserSearchCriteria.builder().tenantId("ap.public").limit(2).build();
         List<User> actualList = userRepository.findAll(userSearch);
-        assertThat(actualList.size() == 2);
+        assertThat(actualList).hasSize(2);
     }
 
     @Disabled
@@ -356,16 +356,16 @@ public class UserRepositoryTest {
                 ".public").type(UserType.CITIZEN)
                 .build()).get(0);
 
-        assertThat(actualUser != null);
-        assertThat(actualUser.getId().equals(1L));
-        assertThat(actualUser.getRoles().size() == 1L);
-        assertThat(actualUser.getUsername().equals("TestUserName"));
-        assertThat(actualUser.getEmailId().equals("Test@gmail.com"));
-        assertThat(actualUser.getAadhaarNumber().equals("AadharNumber"));
-        assertThat(actualUser.getGender().toString().equals("FEMALE"));
-        assertThat(actualUser.getCreatedBy().equals(10L));
-        assertThat(actualUser.getLastModifiedBy().equals(10L));
-        assertThat(actualUser.getTenantId().equals("ap.public"));
+        assertThat(actualUser).isNotNull();
+        assertThat(actualUser.getId()).isEqualTo(1L);
+        assertThat(actualUser.getRoles()).hasSize(1);
+        assertThat(actualUser.getUsername()).isEqualTo("TestUserName");
+        assertThat(actualUser.getEmailId()).isEqualTo("Test@gmail.com");
+        assertThat(actualUser.getAadhaarNumber()).isEqualTo("AadharNumber");
+        assertThat(actualUser.getGender().toString()).isEqualTo("FEMALE");
+        assertThat(actualUser.getCreatedBy()).isEqualTo(10L);
+        assertThat(actualUser.getLastModifiedBy()).isEqualTo(10L);
+        assertThat(actualUser.getTenantId()).isEqualTo("ap.public");
     }
 
     @Disabled
