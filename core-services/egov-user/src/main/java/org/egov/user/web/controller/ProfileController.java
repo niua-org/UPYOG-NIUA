@@ -164,7 +164,7 @@ public class ProfileController {
                                                          @RequestHeader(required = false) HttpHeaders headers) {
         boolean interServiceCall = headers != null && isInterServiceCall(headers);
         log.info("[PROFILE-CONTROLLER] Received profile update request. isResync: {}, interService: {}",
-                request != null ? request.getIsResync() : false, interServiceCall);
+                request != null && Boolean.TRUE.equals(request.getIsResync()), interServiceCall);
 
         User user = profileService.updateProfile(request, interServiceCall);
         return buildSingleUserResponse(user);
@@ -220,7 +220,7 @@ public class ProfileController {
         List<User> users = profileService.searchProfile(request, normalizedIncludes, enrichmentErrors, interServiceCall);
 
         List<UserSearchResponseContent> contents = users != null
-                ? users.stream().map(u -> new UserSearchResponseContent(u, normalizedIncludes)).collect(Collectors.toList())
+                ? users.stream().map(u -> new UserSearchResponseContent(u, normalizedIncludes)).toList()
                 : Collections.emptyList();
 
         String status = !CollectionUtils.isEmpty(enrichmentErrors) ? UserConstants.STATUS_PARTIAL_SUCCESS : UserConstants.STATUS_SUCCESS;
@@ -381,7 +381,7 @@ public class ProfileController {
 
         List<User> users = profileService.searchProfileByAadhaar(request);
         List<UserSearchResponseContent> contents = users != null
-                ? users.stream().map(UserSearchResponseContent::new).collect(Collectors.toList())
+                ? users.stream().map(UserSearchResponseContent::new).toList()
                 : Collections.emptyList();
 
         ProfileResponse response = ProfileResponse.builder()

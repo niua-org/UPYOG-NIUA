@@ -282,13 +282,6 @@ public class UserTypeQueryBuilder {
             selectQuery.append(" userdata.emailid = ?");
             preparedStatementValues.add(userSearchCriteria.getEmailId().trim());
         }
-//
-//        if (userSearchCriteria.getAadhaarNumber() != null) {
-//            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-//            selectQuery.append(" user.aadhaarnumber = ?");
-//            preparedStatementValues.add(userSearchCriteria.getAadhaarNumber().trim());
-//        }
-
         if (userSearchCriteria.getMobileNumber() != null && userSearchCriteria.getAlternatemobilenumber()!=null) {
             isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
             selectQuery.append(" ( userdata.mobilenumber = ? OR ");
@@ -326,11 +319,6 @@ public class UserTypeQueryBuilder {
             selectQuery.append(" userdata.uuid IN (").append(getQueryForCollection(userSearchCriteria.getUuid(),
                     preparedStatementValues)).append(" )");
         }
-//        if(!isEmpty(userSearchCriteria.getRoleCodes())){
-//            isAppendAndClause = addAndClauseIfRequired(isAppendAndClause, selectQuery);
-//            selectQuery.append(" ur.role_code IN (").append(getQueryForCollection(userSearchCriteria.getRoleCodes(),
-//                    preparedStatementValues)).append(" )");
-//        }
     }
 
     /**

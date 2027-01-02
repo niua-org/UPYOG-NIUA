@@ -95,9 +95,6 @@ public class UserSearchRequest {
     @JsonProperty("roleCodes")
     private List<String> roleCodes;
 
-//    @JsonProperty("digilockerSearch")
-//    private boolean digilockerSearch;
-
     /**
      * Converts this web search request into a domain {@link UserSearchCriteria} instance.
      *

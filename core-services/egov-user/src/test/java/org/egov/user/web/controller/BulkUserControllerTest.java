@@ -46,8 +46,8 @@ class BulkUserControllerTest {
 
         Map<String, Object> response = controller.createUsersInBulk(body);
 
-        assertThat(response.get("users")).isEqualTo(List.of());
-        assertThat(response.get("errors")).isEqualTo(List.of());
+        assertThat(response).containsEntry("users", List.of());
+        assertThat(response).containsEntry("errors", List.of());
     }
 
     @Test

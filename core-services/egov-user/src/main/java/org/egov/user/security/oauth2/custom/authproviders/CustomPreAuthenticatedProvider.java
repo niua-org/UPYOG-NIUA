@@ -24,8 +24,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-// REMOVED: import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
-
 import java.io.IOException;
 import java.util.*;
 import java.util.stream.Collectors;

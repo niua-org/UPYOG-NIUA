@@ -251,11 +251,11 @@ public class UserDocumentServiceImpl implements UserDocumentService {
         if (Boolean.TRUE.equals(criteria.getActive())) {
             documents = documents.stream()
                     .filter(d -> d.getActive() == null || Boolean.TRUE.equals(d.getActive()))
-                    .collect(Collectors.toList());
+                    .toList();
         } else if (Boolean.FALSE.equals(criteria.getActive())) {
             documents = documents.stream()
                     .filter(d -> Boolean.FALSE.equals(d.getActive()))
-                    .collect(Collectors.toList());
+                    .toList();
         }
 
         for (UserDocument d : documents) {
@@ -395,7 +395,7 @@ public class UserDocumentServiceImpl implements UserDocumentService {
                     .map(UserDocument::getFilestoreId)
                     .filter(StringUtils::isNotBlank)
                     .distinct()
-                    .collect(Collectors.toList());
+                    .toList();
 
             if (!CollectionUtils.isEmpty(fileStoreIds)) {
                 Map<String, String> urlMap = fileStoreRepository.getUrlByFileStoreId(tenantId, fileStoreIds);

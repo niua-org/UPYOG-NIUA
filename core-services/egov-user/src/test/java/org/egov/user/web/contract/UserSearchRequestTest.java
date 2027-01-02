@@ -35,8 +35,8 @@ class UserSearchRequestTest {
         assertThat(userSearch.getEmailId()).isEqualTo("emailId");
         assertThat(userSearch.isFuzzyLogic()).isFalse();
         assertThat(userSearch.getActive()).isTrue();
-        assertThat(userSearch.getLimit()).isEqualTo(0);
-        assertThat(userSearch.getOffset()).isEqualTo(0);
+        assertThat(userSearch.getLimit()).isZero();
+        assertThat(userSearch.getOffset()).isZero();
         assertThat(userSearch.getSort()).isEqualTo(Collections.singletonList("name"));
         assertThat(userSearch.getType()).isEqualTo(UserType.CITIZEN);
     }

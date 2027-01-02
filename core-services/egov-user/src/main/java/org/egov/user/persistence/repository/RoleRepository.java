@@ -29,6 +29,8 @@ import static java.util.Objects.*;
 @Setter
 public class RoleRepository {
 
+    private static final String PARAM_TENANT_ID = "tenantId";
+
     private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private RestTemplate restTemplate;
     private ObjectMapper objectMapper;
@@ -64,24 +66,24 @@ public class RoleRepository {
      */
     public List<Role> getUserRoles(final long userId, final String tenantId) {
 
-        final Map<String, Object> parametersMap = new HashMap<String, Object>();
+        final Map<String, Object> parametersMap = new HashMap<>();
         parametersMap.put("userId", userId);
-        parametersMap.put("tenantId", tenantId);
+        parametersMap.put(PARAM_TENANT_ID, tenantId);
         List<Role> roleList = namedParameterJdbcTemplate.query(RoleQueryBuilder.GET_ROLES_BY_ID_TENANTID, parametersMap,
                 new UserRoleRowMapper());
-        List<Long> roleIdList = new ArrayList<Long>();
+        List<Long> roleIdList = new ArrayList<>();
         String tenantid = null;
         if (!roleList.isEmpty()) {
             for (Role role : roleList) {
                 tenantid = role.getTenantId();
             }
         }
-        List<Role> roles = new ArrayList<Role>();
+        List<Role> roles = new ArrayList<>();
         if (!roleIdList.isEmpty()) {
 
-            final Map<String, Object> Map = new HashMap<String, Object>();
+            final Map<String, Object> Map = new HashMap<>();
             Map.put("id", roleIdList);
-            Map.put("tenantId", tenantid);
+            Map.put(PARAM_TENANT_ID, tenantid);
 
             roles = namedParameterJdbcTemplate.query(RoleQueryBuilder.GET_ROLES_BY_ROLEIDS, Map, new RoleRowMapper());
         }
@@ -98,9 +100,9 @@ public class RoleRepository {
      */
     public Role findByTenantIdAndCode(String tenantId, String code) {
 
-        final Map<String, Object> parametersMap = new HashMap<String, Object>();
+        final Map<String, Object> parametersMap = new HashMap<>();
         parametersMap.put("code", code);
-        parametersMap.put("tenantId", tenantId);
+        parametersMap.put(PARAM_TENANT_ID, tenantId);
         Role role = null;
         List<Role> roleList = namedParameterJdbcTemplate
                 .query(RoleQueryBuilder.GET_ROLE_BYTENANT_ANDCODE, parametersMap, new RoleRowMapper());
@@ -114,7 +116,7 @@ public class RoleRepository {
     Set<Role> findRolesByCode(Set<String> roles, String tenantId) {
 
         String url = host + path;
-        List<ModuleDetail> moduleDetail = new ArrayList<ModuleDetail>();
+        List<ModuleDetail> moduleDetail = new ArrayList<>();
         RequestInfo requestInfo = new RequestInfo();
         String roleFilter = getRoleFilter(roles);
 

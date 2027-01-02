@@ -30,6 +30,14 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class EncryptionDecryptionUtil {
+
+    private static final String MAP_KEY_PURPOSE = "purpose";
+    private static final String MAP_KEY_KEY = "key";
+    private static final String PURPOSE_BULK_SEARCH_RESULT = "BulkSearchResult";
+    private static final String PURPOSE_ABAC_DISABLED = "AbacDisabled";
+    private static final String PURPOSE_SELF = "Self";
+    private static final String PURPOSE_SINGLE_SEARCH_RESULT = "SingleSearchResult";
+
     private final EncryptionService encryptionService;
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
@@ -182,10 +190,10 @@ public class EncryptionDecryptionUtil {
             String purpose = null;
             if (requestInfo != null && requestInfo.getUserInfo() != null) {
                 Map<String, String> keyPurposeMap = getKeyToDecrypt(objectToDecrypt, requestInfo.getUserInfo());
-                purpose = keyPurposeMap.get("purpose");
+                purpose = keyPurposeMap.get(MAP_KEY_PURPOSE);
 
                 if (key == null) {
-                    key = keyPurposeMap.get("key");
+                    key = keyPurposeMap.get(MAP_KEY_KEY);
                 }
 
                 // Log decryption attempt for audit - convert object to JsonNode
@@ -203,7 +211,7 @@ public class EncryptionDecryptionUtil {
 
             // If purpose is still null, use default based on ABAC setting
             if (purpose == null) {
-                purpose = abacEnabled ? "BulkSearchResult" : "AbacDisabled";
+                purpose = abacEnabled ? PURPOSE_BULK_SEARCH_RESULT : PURPOSE_ABAC_DISABLED;
             }
 
             // Create a safe RequestInfo for encryption service to avoid null user info issues
@@ -278,9 +286,8 @@ public class EncryptionDecryptionUtil {
             if (listToDecrypt.size() > 1)
                 return false;
             userToDecrypt = (org.egov.user.domain.model.User) listToDecrypt.get(0);
-        } else if (objectToDecrypt instanceof org.egov.user.domain.model.User) {
-            // FIX: Handle single User object
-            userToDecrypt = (org.egov.user.domain.model.User) objectToDecrypt;
+        } else if (objectToDecrypt instanceof org.egov.user.domain.model.User user) {
+            userToDecrypt = user;
         } else {
             // Not a User or List of Users (could be Address, etc.)
             return false;
@@ -320,8 +327,8 @@ public class EncryptionDecryptionUtil {
             List<?> listToDecrypt = (List<?>) objectToDecrypt;
             if (listToDecrypt.isEmpty()) {
                 // Default for empty list
-                keyPurposeMap.put("key", "User");
-                keyPurposeMap.put("purpose", "BulkSearchResult");
+                keyPurposeMap.put(MAP_KEY_KEY, UserConstants.USER_ENCRYPTION_KEY);
+                keyPurposeMap.put(MAP_KEY_PURPOSE, PURPOSE_BULK_SEARCH_RESULT);
                 return keyPurposeMap;
             }
             firstObject = listToDecrypt.get(0);
@@ -331,30 +338,30 @@ public class EncryptionDecryptionUtil {
         }
 
         if (!abacEnabled){
-            keyPurposeMap.put("key","UserSelf");
-            keyPurposeMap.put("purpose","AbacDisabled");
+            keyPurposeMap.put(MAP_KEY_KEY, UserConstants.USER_SELF_ENCRYPTION_KEY);
+            keyPurposeMap.put(MAP_KEY_PURPOSE, PURPOSE_ABAC_DISABLED);
         }
 
         // Handle Address objects
         else if (firstObject instanceof org.egov.user.domain.model.Address) {
-            keyPurposeMap.put("key", "Address");
-            keyPurposeMap.put("purpose", "Address");
+            keyPurposeMap.put(MAP_KEY_KEY, UserConstants.USER_ADDRESS_ENCRYPTION_KEY);
+            keyPurposeMap.put(MAP_KEY_PURPOSE, UserConstants.USER_ADDRESS_ENCRYPTION_KEY);
         }
 
         else if (isUserDecryptingForSelf(objectToDecrypt, userInfo)){
-            keyPurposeMap.put("key","UserSelf");
-            keyPurposeMap.put("purpose","Self");
+            keyPurposeMap.put(MAP_KEY_KEY, UserConstants.USER_SELF_ENCRYPTION_KEY);
+            keyPurposeMap.put(MAP_KEY_PURPOSE, PURPOSE_SELF);
         }
 
 
         else if (isDecryptionForIndividualUser(objectToDecrypt)){
-            keyPurposeMap.put("key","User");
-            keyPurposeMap.put("purpose","SingleSearchResult");
+            keyPurposeMap.put(MAP_KEY_KEY, UserConstants.USER_ENCRYPTION_KEY);
+            keyPurposeMap.put(MAP_KEY_PURPOSE, PURPOSE_SINGLE_SEARCH_RESULT);
         }
 
         else{
-            keyPurposeMap.put("key","User");
-            keyPurposeMap.put("purpose","BulkSearchResult");
+            keyPurposeMap.put(MAP_KEY_KEY, UserConstants.USER_ENCRYPTION_KEY);
+            keyPurposeMap.put(MAP_KEY_PURPOSE, PURPOSE_BULK_SEARCH_RESULT);
         }
 
         return keyPurposeMap;
@@ -394,8 +401,7 @@ public class EncryptionDecryptionUtil {
             if (objectToDecrypt instanceof List) {
                 List<?> list = (List<?>) objectToDecrypt;
                 for (Object item : list) {
-                    if (item instanceof org.egov.user.domain.model.User) {
-                        org.egov.user.domain.model.User user = (org.egov.user.domain.model.User) item;
+                    if (item instanceof org.egov.user.domain.model.User user) {
                         if (user.getUuid() != null) {
                             // CRITICAL FIX: Always preserve roles, even if empty - prevents null roles
                             Set<org.egov.user.domain.model.Role> roles = user.getRoles() != null ?
@@ -406,8 +412,7 @@ public class EncryptionDecryptionUtil {
                         }
                     }
                 }
-            } else if (objectToDecrypt instanceof org.egov.user.domain.model.User) {
-                org.egov.user.domain.model.User user = (org.egov.user.domain.model.User) objectToDecrypt;
+            } else if (objectToDecrypt instanceof org.egov.user.domain.model.User user) {
                 if (user.getUuid() != null) {
                     // CRITICAL FIX: Always preserve roles, even if empty - prevents null roles
                     Set<org.egov.user.domain.model.Role> roles = user.getRoles() != null ?
@@ -438,8 +443,7 @@ public class EncryptionDecryptionUtil {
             if (decryptedObject instanceof List) {
                 List<?> list = (List<?>) decryptedObject;
                 for (Object item : list) {
-                    if (item instanceof org.egov.user.domain.model.User) {
-                        org.egov.user.domain.model.User user = (org.egov.user.domain.model.User) item;
+                    if (item instanceof org.egov.user.domain.model.User user) {
                         if (user.getUuid() != null) {
                             if (userRolesMap.containsKey(user.getUuid())) {
                                 Set<org.egov.user.domain.model.Role> preservedRoles = userRolesMap.get(user.getUuid());
@@ -457,8 +461,7 @@ public class EncryptionDecryptionUtil {
                         }
                     }
                 }
-            } else if (decryptedObject instanceof org.egov.user.domain.model.User) {
-                org.egov.user.domain.model.User user = (org.egov.user.domain.model.User) decryptedObject;
+            } else if (decryptedObject instanceof org.egov.user.domain.model.User user) {
                 if (user.getUuid() != null) {
                     if (userRolesMap.containsKey(user.getUuid())) {
                         Set<org.egov.user.domain.model.Role> preservedRoles = userRolesMap.get(user.getUuid());

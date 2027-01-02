@@ -480,7 +480,6 @@ public class User {
         passwordExpiryDate = null;
         // CRITICAL: Do NOT nullify roles - they are required for gateway RBAC authorization
         // Setting roles to null causes validation errors in gateway with @Size(min=1) constraint
-        // roles = null;
         accountLocked = null;
         accountLockedDate = null;
     }
@@ -617,8 +616,6 @@ public class User {
         user.setCreatedDate(u.createdDate);
         user.setLastModifiedBy(u.lastModifiedBy);
         user.setLastModifiedDate(u.lastModifiedDate);
-//        user.setGuardian(u.fatherOrHusbandName);
-//        user.setGuardianRelation(u.relationship);
         user.setActive(u.active);
         user.setAlternateMobileNumber(u.alternateMobileNumber);
         user.setFatherName(u.fatherName);
@@ -630,24 +627,7 @@ public class User {
         user.setLastResyncDate(u.lastResyncDate);
         user.setEdittedCount(u.edittedCount);
         user.setLastLoginMethod(u.lastLoginMethod);
- 
-        // Address mappings
-//        if (u.permanentAddress != null || u.permanentCity != null || u.permanentPinCode != null) {
-//            Address permanentAddress = new Address();
-//            permanentAddress.setAddress(u.permanentAddress);
-//            permanentAddress.setCity(u.permanentCity);
-//            permanentAddress.setPinCode(u.permanentPinCode);
-//            user.setPermanentAddress(permanentAddress);
-//        }
- 
-//        if (u.correspondenceAddress != null || u.correspondenceCity != null || u.correspondencePinCode != null) {
-//            Address correspondenceAddress = new Address();
-//            correspondenceAddress.setAddress(u.correspondenceAddress);
-//            correspondenceAddress.setCity(u.correspondenceCity);
-//            correspondenceAddress.setPinCode(u.correspondencePinCode);
-//            user.setCorrespondenceAddress(correspondenceAddress);
-//        }
- 
+
         user.setAddresses(u.addresses);
  
         // Roles conversion

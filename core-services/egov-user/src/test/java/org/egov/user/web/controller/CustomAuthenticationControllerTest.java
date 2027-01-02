@@ -104,7 +104,7 @@ class CustomAuthenticationControllerTest {
                 .thenThrow(new MultipleUsersFoundException("9876543210", List.of()));
         var response = controller.authenticate(
                 "password", "9876543210", "otp", "pb", "CITIZEN", null, null, mock(HttpServletRequest.class));
-        assertThat(((Map<?, ?>) response.getBody()).get("multipleUsersFound")).isEqualTo(true);
+        assertThat(((Map<?, ?>) response.getBody()).get("multipleUsersFound")).isEqualTo(Boolean.TRUE);
     }
 
     @Test
@@ -157,6 +157,6 @@ class CustomAuthenticationControllerTest {
         metadata.put("userId", 9L);
         when(valueOperations.get("refresh_token:rt-1")).thenReturn(metadata);
         var response = controller.introspectToken("rt-1", "refresh_token");
-        assertThat(((Map<?, ?>) response.getBody()).get("active")).isEqualTo(true);
+        assertThat(((Map<?, ?>) response.getBody()).get("active")).isEqualTo(Boolean.TRUE);
     }
 }

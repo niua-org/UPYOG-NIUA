@@ -297,15 +297,15 @@ public final class UserConstants {
     public static final String DOC_TYPE_DOB_PROOF = "DOB_PROOF";
 
     public static final List<String> ADDRESS_PROOF_TYPES = Collections.unmodifiableList(Arrays.asList(
-            "ADDRESS_PROOF", "ADDRESS", "ELECTRICITY_BILL", "WATER_BILL", "RENT_AGREEMENT", "PROPERTY_TAX_RECEIPT"
+            DOC_TYPE_ADDRESS_PROOF, "ADDRESS", "ELECTRICITY_BILL", "WATER_BILL", "RENT_AGREEMENT", "PROPERTY_TAX_RECEIPT"
     ));
 
     public static final List<String> IDENTITY_PROOF_TYPES = Collections.unmodifiableList(Arrays.asList(
-            "IDENTITY_PROOF", "IDENTITY", "AADHAAR", "PAN", "VOTER_ID", "DRIVING_LICENSE", "PASSPORT"
+            DOC_TYPE_IDENTITY_PROOF, "IDENTITY", "AADHAAR", "PAN", "VOTER_ID", "DRIVING_LICENSE", "PASSPORT"
     ));
 
     public static final List<String> DOB_PROOF_TYPES = Collections.unmodifiableList(Arrays.asList(
-            "DOB_PROOF", "DOB", "BIRTH_CERTIFICATE", "PAN", "PASSPORT", "SCHOOL_LEAVING_CERTIFICATE"
+            DOC_TYPE_DOB_PROOF, "DOB", "BIRTH_CERTIFICATE", "PAN", "PASSPORT", "SCHOOL_LEAVING_CERTIFICATE"
     ));
 
     // =========================================================================
@@ -377,6 +377,12 @@ public final class UserConstants {
     public static final String FAMILY_PARAM_HEAD_USER_UUID = "headUserUuid";
     public static final String FAMILY_PARAM_IS_HEAD = "isHead";
     public static final String PARAM_TENANT_ID = "tenantId";
+    public static final String PARAM_USER_NAME = "userName";
+    public static final String PARAM_USER_ID = "userId";
+    public static final String PARAM_AUTH_TYPE = "authType";
+    public static final String JSON_KEY_MESSAGE = "message";
+    public static final String AADHAAR_MASK_PREFIX = "XXXXXXXX";
+    public static final String OAUTH_PARAM_PASSWORD = "password";
     public static final String JSON_KEY_FAMILIES_UPPER = "Families";
     public static final String JSON_KEY_FAMILIES_LOWER = "families";
     public static final String JSON_KEY_MEMBERS = "members";

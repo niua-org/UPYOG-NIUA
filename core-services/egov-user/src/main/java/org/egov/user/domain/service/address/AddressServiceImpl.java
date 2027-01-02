@@ -136,15 +136,6 @@ public class AddressServiceImpl implements AddressService {
             addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
         }
 
-        // TODO: Uncomment when address proof document (filestoreId) becomes mandatory for address creation
-        /*
-        if (StringUtils.isBlank(address.getFilestoreId())) {
-            log.error("[ADDRESS-SERVICE] Address proof filestoreId is mandatory for creating address for userUuid: {}", resolvedUuid);
-            throw new CustomException(UserConstants.UG_USER_ADDRESS_FILESTORE_ID_MANDATORY,
-                    UserConstants.MSG_ADDRESS_FILESTORE_ID_MANDATORY);
-        }
-        */
-
         // Validate attached address proof filestoreId if provided
         validateFileStoreId(tenantId, address.getFilestoreId());
 
@@ -366,7 +357,7 @@ public class AddressServiceImpl implements AddressService {
                     .filter(a -> StringUtils.isBlank(a.getUserUuid()) && a.getUserId() != null)
                     .map(Address::getUserId)
                     .distinct()
-                    .collect(Collectors.toList());
+                    .toList();
             if (!missingUserIds.isEmpty()) {
                 Map<Long, String> uuidByUserId = userRepository.getUuidsByUserIds(missingUserIds);
                 for (Address addr : decryptedList) {

@@ -11,13 +11,8 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
+import org.egov.user.domain.service.utils.UserConstants;
 import org.springframework.stereotype.Component;
-
-// REMOVE THESE DEPRECATED IMPORTS:
-// import org.springframework.security.oauth2.common.util.OAuth2Utils;
-// import org.springframework.security.oauth2.provider.OAuth2Authentication;
-// import org.springframework.security.oauth2.provider.OAuth2Request;
-// import org.springframework.security.oauth2.provider.token.AuthenticationKeyGenerator;
 
 @Component
 public class CustomAuthenticationKeyGenerator {
@@ -48,10 +43,10 @@ public class CustomAuthenticationKeyGenerator {
         
         // Extract tenantId from attributes if available
         Map<String, Object> attributes = authorization.getAttributes();
-        if (attributes != null && attributes.containsKey("tenantId")) {
-            Object tenantId = attributes.get("tenantId");
+        if (attributes != null && attributes.containsKey(UserConstants.PARAM_TENANT_ID)) {
+            Object tenantId = attributes.get(UserConstants.PARAM_TENANT_ID);
             if (tenantId != null && !tenantId.toString().isEmpty()) {
-                values.put("tenantId", tenantId.toString());
+                values.put(UserConstants.PARAM_TENANT_ID, tenantId.toString());
             }
         }
 

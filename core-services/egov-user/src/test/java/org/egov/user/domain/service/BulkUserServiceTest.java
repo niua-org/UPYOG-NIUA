@@ -122,8 +122,8 @@ class BulkUserServiceTest {
         BulkUserService.Result result = bulkUserService.createUsersBulk(List.of(incoming), requestInfo());
 
         assertThat(result.errors).hasSize(1);
-        assertThat(result.errors.get(0).get("code"))
-                .isEqualTo("EGOV_USER_V2_BULK_USERNAME_ALREADY_EXISTS_IN_DB");
+        assertThat(result.errors.get(0))
+                .containsEntry("code", "EGOV_USER_V2_BULK_USERNAME_ALREADY_EXISTS_IN_DB");
         verify(bulkUserRepository).createBulk(org.mockito.ArgumentMatchers.argThat(List::isEmpty));
     }
 

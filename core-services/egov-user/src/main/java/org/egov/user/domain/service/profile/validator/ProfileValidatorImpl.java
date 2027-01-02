@@ -185,15 +185,6 @@ public class ProfileValidatorImpl implements ProfileValidator {
                 if (StringUtils.isNotBlank(fallbackAddressProof)) {
                     addr.setFilestoreId(fallbackAddressProof);
                 }
-                // TODO: Uncomment when address proof document becomes mandatory for profile creation
-                /*
-                else {
-                    String typeStr = addr.getType() != null ? addr.getType().name() : (addr.getAddressType() != null ? addr.getAddressType() : "Address");
-                    log.error("[PROFILE-VALIDATOR] Upload Address Proof is mandatory for address: {}", typeStr);
-                    throw new CustomException(UserConstants.UG_USER_DOC_ADDRESS_PROOF_MANDATORY,
-                            "Upload Address Proof is mandatory for " + typeStr + ".");
-                }
-                */
             }
         }
 

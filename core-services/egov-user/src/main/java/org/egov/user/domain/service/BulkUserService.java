@@ -17,6 +17,7 @@ import org.egov.common.utils.MultiStateInstanceUtil;
 import org.egov.tracer.model.CustomException;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
+import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.domain.service.utils.UserUtils;
 import org.egov.user.persistence.repository.BulkUserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -181,7 +182,7 @@ public class BulkUserService {
 
         // 6. bulk PII decrypt for response.
         List<User> decryptedSurvivors = (List<User>) encryptionDecryptionUtil
-                .decryptObject(survivors, "UserSelf", User.class, requestInfo);
+                .decryptObject(survivors, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
         long tDec = System.currentTimeMillis();
 
         // Build response: preserve original order and count. Failed users have id=null,
@@ -210,21 +211,21 @@ public class BulkUserService {
                 err.put("username", plaintextUsername);
                 if (reason != null && "DB_DUP".equals(reason[1])) {
                     err.put("code", reason[0]);
-                    err.put("message", String.format(
+                    err.put(UserConstants.JSON_KEY_MESSAGE, String.format(
                             "A user with username='%s' (type=%s, tenantId=%s) already exists in eg_user. "
                                     + "Dedup dropped this row before the INSERT step. "
                                     + "Choose a different username, or update the existing user via /users/_updatenovalidate.",
                             plaintextUsername, type, tenantId));
                 } else if (reason != null && "BATCH_DUP".equals(reason[1])) {
                     err.put("code", reason[0]);
-                    err.put("message", String.format(
+                    err.put(UserConstants.JSON_KEY_MESSAGE, String.format(
                             "username='%s' (type=%s, tenantId=%s) appears more than once in the incoming batch. "
                                     + "Only the first occurrence was kept; subsequent ones were dropped by in-batch dedup. "
                                     + "Deduplicate the request payload before retrying.",
                             plaintextUsername, type, tenantId));
                 } else {
                     err.put("code", "EGOV_USER_V2_BULK_UNKNOWN_FAILURE");
-                    err.put("message", String.format(
+                    err.put(UserConstants.JSON_KEY_MESSAGE, String.format(
                             "User with username='%s' was not inserted but no dedup reason was recorded. "
                                     + "Likely a downstream INSERT failure — check egov-user logs for this row.",
                             plaintextUsername));
@@ -251,7 +252,7 @@ public class BulkUserService {
                 .map(u -> CompletableFuture.runAsync(
                         () -> u.setPassword(passwordEncoder.encode(u.getPassword())),
                         bcryptPool))
-                .collect(Collectors.toList());
+                .toList();
 
         CompletableFuture
                 .allOf(tasks.toArray(new CompletableFuture[0]))

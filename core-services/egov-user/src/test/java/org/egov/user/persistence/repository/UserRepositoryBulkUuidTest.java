@@ -60,7 +60,7 @@ class UserRepositoryBulkUuidTest {
     @Test
     @SuppressWarnings("unchecked")
     void getUuidsByUserIds_moreThan500Ids_chunksIntoBatchesOf500() {
-        List<Long> ids = LongStream.rangeClosed(1, 1001).boxed().collect(Collectors.toList());
+        List<Long> ids = LongStream.rangeClosed(1, 1001).boxed().toList();
         List<Integer> batchSizes = new ArrayList<>();
 
         doAnswer(invocation -> {

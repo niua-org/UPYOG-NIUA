@@ -34,8 +34,7 @@ public class CustomTokenEnhancer implements OAuth2TokenCustomizer<JwtEncodingCon
             addBasicCustomClaims(context);
         } else {
             // For user-based grants (authorization_code, password, etc.)
-            if (principal.getPrincipal() instanceof SecureUser) {
-                SecureUser secureUser = (SecureUser) principal.getPrincipal();
+            if (principal.getPrincipal() instanceof SecureUser secureUser) {
                 addUserCustomClaims(context, secureUser);
             } else {
                 // Fallback for other authentication types

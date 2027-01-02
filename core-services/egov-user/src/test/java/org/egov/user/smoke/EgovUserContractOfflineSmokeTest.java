@@ -42,7 +42,7 @@ class EgovUserContractOfflineSmokeTest {
         }
         Map<String, Object> bundled = parseContract(ContractSmokeSupport.resolveBundledContract(moduleRoot));
         Map<String, Object> fromDocs = parseContract(docs);
-        assertThat(fromDocs.get("basePath")).isEqualTo(bundled.get("basePath"));
+        assertThat(fromDocs).containsEntry("basePath", bundled.get("basePath"));
         @SuppressWarnings("unchecked")
         Map<String, Object> bundledPaths = (Map<String, Object>) bundled.get("paths");
         @SuppressWarnings("unchecked")
@@ -51,7 +51,7 @@ class EgovUserContractOfflineSmokeTest {
     }
 
     private static void assertContract(Map<String, Object> spec) {
-        assertThat(spec.get("basePath")).isEqualTo("/user");
+        assertThat(spec).containsEntry("basePath", "/user");
         @SuppressWarnings("unchecked")
         Map<String, Object> paths = (Map<String, Object>) spec.get("paths");
         assertThat(paths.keySet()).containsAll(CONTRACT_PATHS);

@@ -50,11 +50,12 @@ class UserUpdateInputsBuilderTest {
 
         Map<String, Object> inputs = UserUpdateInputsBuilder.build(user, oldUser, 9L, true);
 
-        assertThat(inputs.get(UserRepositoryParameterNames.ID)).isEqualTo(1L);
-        assertThat(inputs.get(UserRepositoryParameterNames.UUID)).isEqualTo("old-uuid");
-        assertThat(inputs.get(UserRepositoryParameterNames.GENDER)).isEqualTo(1);
-        assertThat(inputs.get(UserRepositoryParameterNames.DIGILOCKER_ID)).isEqualTo("DL-1");
-        assertThat(inputs.get(UserRepositoryParameterNames.IS_IDENTITY_VERIFIED)).isEqualTo(true);
+        assertThat(inputs)
+                .containsEntry(UserRepositoryParameterNames.ID, 1L)
+                .containsEntry(UserRepositoryParameterNames.UUID, "old-uuid")
+                .containsEntry(UserRepositoryParameterNames.GENDER, 1)
+                .containsEntry(UserRepositoryParameterNames.DIGILOCKER_ID, "DL-1")
+                .containsEntry(UserRepositoryParameterNames.IS_IDENTITY_VERIFIED, true);
     }
 
     @Test
@@ -89,11 +90,12 @@ class UserUpdateInputsBuilderTest {
 
         Map<String, Object> inputs = UserUpdateInputsBuilder.build(user, oldUser, 3L, false);
 
-        assertThat(inputs.get(UserRepositoryParameterNames.BLOOD_GROUP)).isEqualTo("A_POSITIVE");
-        assertThat(inputs.get(UserRepositoryParameterNames.GUARDIAN_RELATION)).isEqualTo("");
-        assertThat(inputs.get(UserRepositoryParameterNames.GENDER)).isEqualTo(3);
-        assertThat(inputs.get(UserRepositoryParameterNames.PASSWORD)).isEqualTo("pw");
-        assertThat(inputs.get(UserRepositoryParameterNames.PHOTO)).isEqualTo(oldUser.getPhoto());
+        assertThat(inputs)
+                .containsEntry(UserRepositoryParameterNames.BLOOD_GROUP, "A_POSITIVE")
+                .containsEntry(UserRepositoryParameterNames.GUARDIAN_RELATION, "")
+                .containsEntry(UserRepositoryParameterNames.GENDER, 3)
+                .containsEntry(UserRepositoryParameterNames.PASSWORD, "pw")
+                .containsEntry(UserRepositoryParameterNames.PHOTO, oldUser.getPhoto());
     }
 
     @Test

@@ -18,6 +18,7 @@ import org.egov.user.domain.model.enums.AddressType;
 import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.NotificationUtil;
+import org.egov.user.config.OAuthTokenConstants;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.util.MaskUtils;
 import org.egov.user.persistence.dto.FailedLoginAttempt;
@@ -57,11 +58,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
-
-// REMOVED DEPRECATED IMPORTS:
-// import org.springframework.security.oauth2.common.OAuth2AccessToken;
-// import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
-// import org.springframework.security.oauth2.provider.token.TokenStore;
 
 /**
  * Core domain service orchestrating the complete lifecycle of User entities in the UPYOG platform.
@@ -509,7 +505,6 @@ public class UserService {
             log.error("Mobile Number is mandatory");
             throw new UserNotFoundException(userSearchCriteria);
         }
-        //userSearchCriteria.setDigilockersearch(isDigiLockerSearch);
         List<User> users = userRepository.findAll(userSearchCriteria);
 
         if (users.isEmpty())
@@ -607,7 +602,6 @@ public class UserService {
             // allowing the request to succeed even with corrupted ciphertext in database
         }
 
-        //setFileStoreUrlsByFileStoreIds(list);
         return list;
     }
 
@@ -652,7 +646,7 @@ public class UserService {
         user.setTenantId(getStateLevelTenantForCitizen(user.getTenantId(), user.getType()));
 
         User persistedNewUser = persistNewUser(user);
-        return encryptionDecryptionUtil.decryptObject(persistedNewUser, "UserSelf", User.class, requestInfo);
+        return encryptionDecryptionUtil.decryptObject(persistedNewUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
 
         /* decrypt here  because encrypted data coming from DB*/
 
@@ -790,11 +784,11 @@ public class UserService {
             map.add("username", user.getUsername());
             
             if (!isEmpty(password))
-                map.add("password", password);
+                map.add(UserConstants.OAUTH_PARAM_PASSWORD, password);
             else
-                map.add("password", user.getPassword());
+                map.add(UserConstants.OAUTH_PARAM_PASSWORD, user.getPassword());
                 
-            map.add("grant_type", "password");
+            map.add(OAuthTokenConstants.GRANT_TYPE, OAuthTokenConstants.GRANT_TYPE_PASSWORD);
             map.add("scope", effectiveScope);
             map.add("tenantId", user.getTenantId());
             map.add("userType", UserType.CITIZEN.name());
@@ -916,7 +910,7 @@ public class UserService {
         User encryptedUpdatedUserfromDB, decryptedupdatedUserfromDB;
 
             encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
-            decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
+            decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
             return decryptedupdatedUserfromDB;
     }
     
@@ -996,10 +990,9 @@ public class UserService {
         User updatedUser = getUserByUuid(user.getUuid());
 
         /* decrypt here */
-        existingUser = encryptionDecryptionUtil.decryptObject(existingUser, "UserSelf", User.class, requestInfo);
-        updatedUser = encryptionDecryptionUtil.decryptObject(updatedUser, "UserSelf", User.class, requestInfo);
+        existingUser = encryptionDecryptionUtil.decryptObject(existingUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
+        updatedUser = encryptionDecryptionUtil.decryptObject(updatedUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
 
-        //setFileStoreUrlsByFileStoreIds(Collections.singletonList(updatedUser));
         String oldEmail = existingUser.getEmailId();
         String newEmail = updatedUser.getEmailId();
         if((oldEmail != null && !oldEmail.isEmpty()) && newEmail != null && !(newEmail.equalsIgnoreCase(oldEmail))) {
@@ -1064,7 +1057,6 @@ public class UserService {
      */
     public void updatePasswordForNonLoggedInUser(NonLoggedInUserUpdatePasswordRequest request, RequestInfo requestInfo) {
         request.validate();
-        // validateOtp(request.getOtpValidationRequest());
         User user = getUniqueUser(request.getUserName(), request.getTenantId(), request.getType(), requestInfo);
         if (user.getType().toString().equals(UserType.CITIZEN.toString()) && isCitizenLoginOtpBased()) {
             log.info("CITIZEN forgot password flow is disabled");
@@ -1143,10 +1135,7 @@ public class UserService {
                         .build();
 
                 user = updateWithoutOtpValidation(userToBeUpdated, requestInfo);
-                
-                // REMOVED: removeTokensByUser(user); 
-                // Token removal will be handled when user tries to use expired/invalid tokens
-                
+
                 log.info("Locked account with uuid {} for {} minutes as exceeded max allowed attempts of {} within {} minutes",
                         user.getUuid(), getAccountUnlockCoolDownPeriod(), getMaxInvalidLoginAttempts(), getMaxInvalidLoginAttemptsPeriod());
                 
@@ -1172,18 +1161,6 @@ public class UserService {
             throw new PasswordMismatchException("Invalid username or password");
         }
     }
-
-//    /**
-//     * this api will check user is exist or not, If not exist it will throw
-//     * exception.
-//     *
-//     * @param user
-//     */
-//    private void validateUserPresent(User user) {
-//        if (user == null) {
-//            throw new UserNotFoundException(null);
-//        }
-//    }
 
     /**
      * this api will validate, updating the profile for same logged-in user or
@@ -1230,7 +1207,7 @@ public class UserService {
      */
     private void setFileStoreUrlsByFileStoreIds(List<User> userList) {
         List<String> fileStoreIds = userList.parallelStream().filter(p -> p.getPhoto() != null).map(User::getPhoto)
-                .collect(Collectors.toList());
+                .toList();
         if (!isEmpty(fileStoreIds)) {
             Map<String, String> fileStoreUrlList = null;
             try {
@@ -1319,7 +1296,6 @@ public class UserService {
     	user = encryptionDecryptionUtil.encryptObject(user, "User", User.class);        
     	userRepository.update(user, existingUser, existingUser.getId(), existingUser.getUuid()); 
     	user = encryptionDecryptionUtil.decryptObject(user, null, User.class, requestInfo);
-    	//user = decryptionDecryptionUtil.decryptObject(user, "User", User.class);        
     	return getAccess(user, user.getOtpReference());
     	}
     }
@@ -1525,7 +1501,7 @@ public class UserService {
         User persistedNewUser = persistNewUserWithAddressV2(user);
 
         // Decrypt the persisted user before returning the response
-        return encryptionDecryptionUtil.decryptObject(persistedNewUser, "UserSelf", User.class, requestInfo);
+        return encryptionDecryptionUtil.decryptObject(persistedNewUser, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
     }
 
     /**
@@ -1602,7 +1578,7 @@ public class UserService {
 
         User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
 
-        User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
+        User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, UserConstants.USER_SELF_ENCRYPTION_KEY, User.class, requestInfo);
         return decryptedupdatedUserfromDB;
     }
 
@@ -2039,13 +2015,13 @@ public class UserService {
                     else u.setMobileNumber(v);
                     return u;
                 })
-                .collect(Collectors.toList());
+                .toList();
 
         List<User> encrypted = (List<User>) encryptionDecryptionUtil
                 .encryptObject(wrappers, "User", User.class);
 
         return encrypted.stream()
                 .map(u -> field == UserField.USERNAME ? u.getUsername() : u.getMobileNumber())
-                .collect(Collectors.toList());
+                .toList();
     }
 }

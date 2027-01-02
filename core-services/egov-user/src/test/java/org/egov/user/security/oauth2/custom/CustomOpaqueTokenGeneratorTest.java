@@ -87,7 +87,7 @@ class CustomOpaqueTokenGeneratorTest {
         Map<String, Object> metadata = (Map<String, Object>) valueCaptor.getValue();
         @SuppressWarnings("unchecked")
         Map<String, Object> userRequest = (Map<String, Object>) metadata.get("UserRequest");
-        assertThat(userRequest.get("mobileNumber")).isEqualTo("9876543210");
+        assertThat(userRequest).containsEntry("mobileNumber", "9876543210");
         assertThat(userRequest.get("roles")).isInstanceOf(List.class);
     }
 
@@ -136,7 +136,7 @@ class CustomOpaqueTokenGeneratorTest {
         Map<String, Object> metadata = (Map<String, Object>) valueCaptor.getValue();
         @SuppressWarnings("unchecked")
         Map<String, Object> userRequest = (Map<String, Object>) metadata.get("UserRequest");
-        assertThat(userRequest.get("roles")).isEqualTo(List.of());
+        assertThat(userRequest).containsEntry("roles", List.of());
     }
 
     @Test

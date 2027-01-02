@@ -1,7 +1,9 @@
 package org.egov.user.security.oauth2.custom;
 
 import lombok.extern.slf4j.Slf4j;
+import org.egov.user.config.OAuthTokenConstants;
 import org.egov.user.domain.model.SecureUser;
+import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.util.MaskUtils;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -56,8 +58,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
         Map<String, Object> tokenMetadata = new HashMap<>();
 
         Authentication principal = context.getPrincipal();
-        if (principal.getPrincipal() instanceof SecureUser) {
-            SecureUser secureUser = (SecureUser) principal.getPrincipal();
+        if (principal.getPrincipal() instanceof SecureUser secureUser) {
 
             // CRITICAL FIX: Decrypt user data BEFORE storing in Redis
             // This ensures CITIZEN users get decrypted mobile numbers in token metadata
@@ -105,7 +106,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             userInfo.put("emailId", userToStore.getEmailId());
             userInfo.put("locale", userToStore.getLocale());
             userInfo.put("type", userToStore.getType());
-            userInfo.put("tenantId", userToStore.getTenantId());
+            userInfo.put(UserConstants.PARAM_TENANT_ID, userToStore.getTenantId());
             userInfo.put("active", userToStore.isActive());
 
             // CRITICAL FIX: Convert roles to serializable format for Redis
@@ -117,15 +118,15 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
                         Map<String, String> roleMap = new HashMap<>();
                         roleMap.put("code", role.getCode());
                         roleMap.put("name", role.getName());
-                        roleMap.put("tenantId", role.getTenantId());
+                        roleMap.put(UserConstants.PARAM_TENANT_ID, role.getTenantId());
                         return roleMap;
                     })
-                    .collect(Collectors.toList());
+                    .toList();
                 userInfo.put("roles", rolesList);
                 log.info("REDIS STORE: Converted {} roles to Map format for Redis storage", rolesList.size());
                 rolesList.forEach(roleMap ->
                     log.info("  REDIS STORE: Storing role - code: {}, name: {}, tenantId: {}",
-                        roleMap.get("code"), roleMap.get("name"), roleMap.get("tenantId"))
+                        roleMap.get("code"), roleMap.get("name"), roleMap.get(UserConstants.PARAM_TENANT_ID))
                 );
             } else {
                 userInfo.put("roles", new ArrayList<>());
@@ -136,7 +137,7 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
             tokenMetadata.put("userId", userToStore.getId());
             tokenMetadata.put("userName", userToStore.getUserName());
             tokenMetadata.put("userType", userToStore.getType());
-            tokenMetadata.put("tenantId", userToStore.getTenantId());
+            tokenMetadata.put(UserConstants.PARAM_TENANT_ID, userToStore.getTenantId());
         }
 
         // Add ResponseInfo
@@ -150,18 +151,18 @@ public class CustomOpaqueTokenGenerator implements OAuth2TokenGenerator<OAuth2Ac
         tokenMetadata.put("ResponseInfo", responseInfo);
 
         // Store in Redis with expiration - using access_token: prefix to match RedisOAuth2AuthorizationService
-        String key = "access_token:" + tokenValue;
+        String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + tokenValue;
         redisTemplate.opsForValue().set(key, tokenMetadata, 604800, TimeUnit.MINUTES);
         log.debug("REDIS STORE: Token metadata stored in Redis with key: {}", key);
     }
 
     public Map<String, Object> getTokenMetadata(String tokenValue) {
-        String key = "access_token:" + tokenValue;
+        String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + tokenValue;
         return (Map<String, Object>) redisTemplate.opsForValue().get(key);
     }
 
     public void revokeToken(String tokenValue) {
-        String key = "access_token:" + tokenValue;
+        String key = OAuthTokenConstants.ACCESS_TOKEN_KEY_PREFIX + tokenValue;
         redisTemplate.delete(key);
     }
 

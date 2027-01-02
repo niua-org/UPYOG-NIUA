@@ -106,7 +106,6 @@ public class DigiLockerService {
      */
     public Object authDigiLocker(CreateUserRequest createUserRequest, HttpHeaders headers) {
         RestTemplate restTemplate = new RestTemplate();
-        // String url = "http://localhost:8270/requester-services-dx/user/details";
 
         UserSearchRequest request = new UserSearchRequest();
 
@@ -124,7 +123,6 @@ public class DigiLockerService {
         ResponseEntity<String> validationApiResponse;
         try {
             validationApiResponse = restTemplate.exchange(getRequesterServiceHost() + getRequesterServiceEndpoint(), HttpMethod.POST, entity, String.class);
-            //validationApiResponse = restTemplate.exchange(url, HttpMethod.POST, entity, Strings.class);
         } catch (HttpClientErrorException e) {
             throw new RuntimeException("Validation failed: " + e.getResponseBodyAsString(), e);
         }
@@ -195,7 +193,7 @@ public class DigiLockerService {
 
         List<User> userModels = userService.searchUsers(searchCriteria, isInterServiceCall(headers), request.getRequestInfo());
         List<UserSearchResponseContent> userContracts = userModels.stream().map(UserSearchResponseContent::new)
-                .collect(Collectors.toList());
+                .toList();
         ResponseInfo responseInfo = ResponseInfo.builder().status(String.valueOf(HttpStatus.OK.value())).build();
         return new UserSearchResponse(responseInfo, userContracts);
     }

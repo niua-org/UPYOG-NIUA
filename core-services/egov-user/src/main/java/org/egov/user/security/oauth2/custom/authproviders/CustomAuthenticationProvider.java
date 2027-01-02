@@ -198,7 +198,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
                             List<UserAccountSummary> summaries = (decryptedUsers != null ? decryptedUsers : matchedUsers)
                                     .stream()
                                     .map(UserAccountSummary::fromUser)
-                                    .collect(Collectors.toList());
+                                    .toList();
 
                             log.info("Prompting user to select from {} accounts linked to mobile: {}", summaries.size(), MaskUtils.maskMobile(username));
                             throw new MultipleUsersFoundException(username, summaries);
@@ -471,7 +471,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
                 .mobileNumber(user.getMobileNumber())
                 .emailId(user.getEmailId())
                 .locale(user.getLocale())
-                .active(user.getActive() != null ? user.getActive() : false)
+                .active(Boolean.TRUE.equals(user.getActive()))
                 .type(user.getType() != null ? user.getType().name() : null)
                 .roles(authRoles)
                 .tenantId(user.getTenantId());

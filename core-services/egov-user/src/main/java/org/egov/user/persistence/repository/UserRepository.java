@@ -59,6 +59,11 @@ import static org.springframework.util.StringUtils.isEmpty;
 @Slf4j
 public class UserRepository {
 
+    private static final String COL_USER_UUID = "user_uuid";
+    private static final String COL_GENDER = "gender";
+    private static final String COL_BLOODGROUP = "bloodgroup";
+    private static final String COL_GUARDIAN_RELATION = "guardianrelation";
+
     private AddressRepository addressRepository;
     private AuditRepository auditRepository;
     private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
@@ -167,7 +172,7 @@ public class UserRepository {
                 if (CollectionUtils.isEmpty(userSearch.getId()))
                     userSearch.setId(userIds);
                 else {
-                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).collect(Collectors.toList()));
+                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).toList());
                     if (CollectionUtils.isEmpty(userSearch.getId()))
                         return users;
                 }
@@ -220,7 +225,7 @@ public class UserRepository {
 
         String query = USER_PRESENT_BY_USERNAME_AND_TENANT_SQL;
 
-        final Map<String, Object> parametersMap = new HashMap<String, Object>();
+        final Map<String, Object> parametersMap = new HashMap<>();
         parametersMap.put("userName", userName);
         parametersMap.put("tenantId", tenantId);
         parametersMap.put("userType", userType.toString());
@@ -313,17 +318,9 @@ public class UserRepository {
      * @return list of matching {@link FailedLoginAttempt} records
      */
     public List<FailedLoginAttempt> fetchFailedAttemptsByUserAndTime(String uuid, long attemptStartDate) {
-        Map<String, Object> params = new HashMap<String, Object>();
-        params.put("user_uuid", uuid);
+        Map<String, Object> params = new HashMap<>();
+        params.put(COL_USER_UUID, uuid);
         params.put("attempt_date", attemptStartDate);
-
-//		RowMapper<FailedLoginAttempt> rowMapper = (rs, rowNum) -> {
-//			FailedLoginAttempt failedLoginAttempt = new FailedLoginAttempt();
-//			failedLoginAttempt.setUserUuid(rs.getString("user_uuid"));
-//			failedLoginAttempt.setIp(rs.getString("ip"));
-//			failedLoginAttempt.setAttemptDate(rs.getLong("attempt_date"));
-//			return failedLoginAttempt;
-//		};
 
         return namedParameterJdbcTemplate.query(SELECT_FAILED_ATTEMPTS_BY_USER_SQL, params,
                 new BeanPropertyRowMapper<>(FailedLoginAttempt.class));
@@ -338,7 +335,7 @@ public class UserRepository {
      */
     public FailedLoginAttempt insertFailedLoginAttempt(FailedLoginAttempt failedLoginAttempt) {
         Map<String, Object> inputs = new HashMap<>();
-        inputs.put("user_uuid", failedLoginAttempt.getUserUuid());
+        inputs.put(COL_USER_UUID, failedLoginAttempt.getUserUuid());
         inputs.put("ip", failedLoginAttempt.getIp());
         inputs.put("attempt_date", failedLoginAttempt.getAttemptDate());
         inputs.put("active", failedLoginAttempt.isActive());
@@ -356,7 +353,7 @@ public class UserRepository {
     public void resetFailedLoginAttemptsForUser(String uuid) {
 
         namedParameterJdbcTemplate.update(UserTypeQueryBuilder.UPDATE_FAILED_ATTEMPTS_SQL,
-                Collections.singletonMap("user_uuid", uuid));
+                Collections.singletonMap(COL_USER_UUID, uuid));
     }
 
 
@@ -506,7 +503,7 @@ public class UserRepository {
      */
     private User save(User entityUser) {
 
-        Map<String, Object> userInputs = new HashMap<String, Object>();
+        Map<String, Object> userInputs = new HashMap<>();
 
         userInputs.put("id", entityUser.getId());
         userInputs.put("uuid", entityUser.getUuid());
@@ -525,15 +522,15 @@ public class UserRepository {
         userInputs.put("name", entityUser.getName());
 
         if (Gender.FEMALE.equals(entityUser.getGender())) {
-            userInputs.put("gender", 1);
+            userInputs.put(COL_GENDER, 1);
         } else if (Gender.MALE.equals(entityUser.getGender())) {
-            userInputs.put("gender", 2);
+            userInputs.put(COL_GENDER, 2);
         } else if (Gender.OTHERS.equals(entityUser.getGender())) {
-            userInputs.put("gender", 3);
+            userInputs.put(COL_GENDER, 3);
         } else if (Gender.TRANSGENDER.equals(entityUser.getGender())) {
-            userInputs.put("gender", 4);
+            userInputs.put(COL_GENDER, 4);
         } else {
-            userInputs.put("gender", 0);
+            userInputs.put(COL_GENDER, 0);
         }
 
         userInputs.put("pan", entityUser.getPan());
@@ -555,13 +552,13 @@ public class UserRepository {
         userInputs.put("guardian", entityUser.getGuardian());
         if (entityUser.getGuardianRelation() != null) {
             if (enumValues.contains(entityUser.getGuardianRelation()))
-                userInputs.put("guardianrelation", entityUser.getGuardianRelation().toString());
+                userInputs.put(COL_GUARDIAN_RELATION, entityUser.getGuardianRelation().toString());
             else {
-                userInputs.put("guardianrelation", "");
+                userInputs.put(COL_GUARDIAN_RELATION, "");
             }
         }
         else {
-            userInputs.put("guardianrelation", "");
+            userInputs.put(COL_GUARDIAN_RELATION, "");
         }
         userInputs.put("signature", entityUser.getSignature());
         userInputs.put("accountlocked", entityUser.getAccountLocked());
@@ -570,13 +567,13 @@ public class UserRepository {
         List<Enum> bloodGroupEnumValues = Arrays.asList(BloodGroup.values());
         if(entityUser.getBloodGroup() != null){
             if (bloodGroupEnumValues.contains(entityUser.getBloodGroup()))
-                userInputs.put("bloodgroup", entityUser.getBloodGroup().toString());
+                userInputs.put(COL_BLOODGROUP, entityUser.getBloodGroup().toString());
             else {
-                userInputs.put("bloodgroup", "");
+                userInputs.put(COL_BLOODGROUP, "");
             }
         }
         else {
-            userInputs.put("bloodgroup", "");
+            userInputs.put(COL_BLOODGROUP, "");
         }
 
         userInputs.put("photo", entityUser.getPhoto());
@@ -591,8 +588,8 @@ public class UserRepository {
         userInputs.put("mother_name", entityUser.getMotherName());
         userInputs.put("spouse_name", entityUser.getSpouseName());
         userInputs.put("caste", entityUser.getCaste());
-        userInputs.put("is_specially_abled", entityUser.getIsSpeciallyAbled() != null ? entityUser.getIsSpeciallyAbled() : false);
-        userInputs.put("is_identity_verified", entityUser.getIsIdentityVerified() != null ? entityUser.getIsIdentityVerified() : false);
+        userInputs.put("is_specially_abled", Boolean.TRUE.equals(entityUser.getIsSpeciallyAbled()));
+        userInputs.put("is_identity_verified", Boolean.TRUE.equals(entityUser.getIsIdentityVerified()));
         userInputs.put("identity_verified_date", entityUser.getIdentityVerifiedDate());
         userInputs.put("identity_verified_source", entityUser.getIdentityVerifiedSource());
         userInputs.put("last_resync_date", entityUser.getLastResyncDate());
@@ -635,7 +632,7 @@ public class UserRepository {
      * @param user
      */
     private void updateRoles(User user) {
-        Map<String, Object> roleInputs = new HashMap<String, Object>();
+        Map<String, Object> roleInputs = new HashMap<>();
         roleInputs.put("user_id", user.getId());
         roleInputs.put("user_tenantid", user.getTenantId());
         namedParameterJdbcTemplate.update(RoleQueryBuilder.DELETE_USER_ROLES, roleInputs);
@@ -781,7 +778,7 @@ public class UserRepository {
                 if (CollectionUtils.isEmpty(userSearch.getId()))
                     userSearch.setId(userIds);
                 else {
-                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).collect(Collectors.toList()));
+                    userSearch.setId(userSearch.getId().stream().filter(userIds::contains).toList());
                     if (CollectionUtils.isEmpty(userSearch.getId()))
                         return users;
                 }
@@ -812,7 +809,7 @@ public class UserRepository {
         if (CollectionUtils.isEmpty(userIds)) {
             return Collections.emptyMap();
         }
-        List<Long> distinctIds = userIds.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        List<Long> distinctIds = userIds.stream().filter(Objects::nonNull).distinct().toList();
         if (distinctIds.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -942,7 +939,7 @@ public class UserRepository {
      * @param addressType address classification (e.g. correspondence or permanent)
      */
     private void saveAddressIfValid(Address address, User savedUser, String addressType) {
-        if (address != null && (isAddressMandatoryFieldsEnabled() ? address.isNotEmpty() : true)) {
+        if (address != null && (!isAddressMandatoryFieldsEnabled() || address.isNotEmpty())) {
             log.info("Saving {} address for user: {}", addressType, MaskUtils.maskIdentifier(savedUser.getUsername()));
             Address savedAddress = saveAddress(address, savedUser.getId(), savedUser.getTenantId());
             if ("correspondence".equals(addressType)) {
@@ -963,7 +960,7 @@ public class UserRepository {
      * @param savedUser the parent user entity
      */
     private void saveAddressV2IfValid(Address address, User savedUser) {
-        if (address != null && (isAddressMandatoryFieldsEnabled() ? address.isNotEmpty() : true)) {
+        if (address != null && (!isAddressMandatoryFieldsEnabled() || address.isNotEmpty())) {
             log.info("Saving address with type: {} for user: {}", address.getType(), MaskUtils.maskIdentifier(savedUser.getUsername()));
             Address responseAddress = saveAddressV2(address, savedUser.getId(), savedUser.getTenantId());
             savedUser.addAddressItem(responseAddress);

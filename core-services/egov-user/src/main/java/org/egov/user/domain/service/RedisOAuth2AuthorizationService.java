@@ -95,8 +95,8 @@ public class RedisOAuth2AuthorizationService implements OAuth2AuthorizationServi
 
         if (tokenValue != null) {
             String authorizationId;
-            if (tokenValue instanceof String) {
-                authorizationId = (String) tokenValue;
+            if (tokenValue instanceof String string) {
+                authorizationId = string;
             } else {
                 authorizationId = tokenValue.toString();
             }

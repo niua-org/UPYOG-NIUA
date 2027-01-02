@@ -213,9 +213,7 @@ public class ProfileServiceImpl implements ProfileService {
             }
         }
 
-        Boolean incomingIsVerified = request.getIsIdentityVerified() != null
-                ? request.getIsIdentityVerified()
-                : false;
+        Boolean incomingIsVerified = Boolean.TRUE.equals(request.getIsIdentityVerified());
 
         if (userType == UserType.CITIZEN) {
             // 1. Check if user already exists or if Aadhaar is linked to another citizen
@@ -491,7 +489,7 @@ public class ProfileServiceImpl implements ProfileService {
         }
 
         // 2. Provision lightweight citizen profile
-        String defaultName = StringUtils.isNotBlank(request.getName()) ? request.getName().trim() : "Citizen";
+        String defaultName = StringUtils.isNotBlank(request.getName()) ? request.getName().trim() : UserConstants.DEFAULT_CITIZEN_NAME;
         String username = !userRepository.isUserPresent(mobile, stateTenant, UserType.CITIZEN)
                 ? mobile
                 : mobile + "_" + UUID.randomUUID().toString().substring(0, 8);
@@ -536,7 +534,7 @@ public class ProfileServiceImpl implements ProfileService {
     @Override
     public User updateProfile(ProfileUpdateRequest request, boolean isInterServiceCall) {
         log.info("[PROFILE-SERVICE] Processing profile update. isResync: {}, interService: {}",
-                request != null ? request.getIsResync() : false, isInterServiceCall);
+                request != null && Boolean.TRUE.equals(request.getIsResync()), isInterServiceCall);
 
         if (request == null || request.getEffectiveProfile() == null) {
             throw new CustomException(UserConstants.ERROR_INVALID_UPDATE_REQUEST, UserConstants.MSG_UPDATE_BODY_NULL);
@@ -733,7 +731,7 @@ public class ProfileServiceImpl implements ProfileService {
                 .uuid(!CollectionUtils.isEmpty(targetUuids) ? targetUuids : null)
                 .mobileNumber(request.getMobileNumber())
                 .name(request.getName())
-                .active(request.getActive() != null ? request.getActive() : true)
+                .active(!Boolean.FALSE.equals(request.getActive()))
                 .type(UserType.CITIZEN)
                 .excludeAddressDetails(true)
                 .build();
@@ -808,11 +806,11 @@ public class ProfileServiceImpl implements ProfileService {
                     if (Boolean.TRUE.equals(active)) {
                         addresses = addresses.stream()
                                 .filter(a -> a.getStatus() == null || UserConstants.ADDRESS_ACTIVE_STATUS.equalsIgnoreCase(a.getStatus()))
-                                .collect(Collectors.toList());
+                                .toList();
                     } else if (Boolean.FALSE.equals(active)) {
                         addresses = addresses.stream()
                                 .filter(a -> UserConstants.ADDRESS_INACTIVE_STATUS.equalsIgnoreCase(a.getStatus()))
-                                .collect(Collectors.toList());
+                                .toList();
                     }
 
                     for (Address addr : addresses) {
@@ -832,8 +830,8 @@ public class ProfileServiceImpl implements ProfileService {
                     err.setDescription(e.getMessage());
                     errors.add(err);
                 } else {
-                    if (e instanceof CustomException) {
-                        throw (CustomException) e;
+                    if (e instanceof CustomException customException) {
+                        throw customException;
                     }
                     throw new CustomException("ADDRESS_ENRICHMENT_FAILED", "Failed to enrich address details for citizen profile search: " + e.getMessage());
                 }
@@ -859,11 +857,11 @@ public class ProfileServiceImpl implements ProfileService {
                     if (Boolean.TRUE.equals(active)) {
                         documents = documents.stream()
                                 .filter(d -> d.getActive() == null || Boolean.TRUE.equals(d.getActive()))
-                                .collect(Collectors.toList());
+                                .toList();
                     } else if (Boolean.FALSE.equals(active)) {
                         documents = documents.stream()
                                 .filter(d -> Boolean.FALSE.equals(d.getActive()))
-                                .collect(Collectors.toList());
+                                .toList();
                     }
 
                     for (UserDocument doc : documents) {
@@ -883,8 +881,8 @@ public class ProfileServiceImpl implements ProfileService {
                     err.setDescription(e.getMessage());
                     errors.add(err);
                 } else {
-                    if (e instanceof CustomException) {
-                        throw (CustomException) e;
+                    if (e instanceof CustomException customException) {
+                        throw customException;
                     }
                     throw new CustomException("DOCUMENT_ENRICHMENT_FAILED", "Failed to enrich document proofs for citizen profile search: " + e.getMessage());
                 }
@@ -1599,7 +1597,7 @@ public class ProfileServiceImpl implements ProfileService {
                 // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
                 existingUser.setAadhaarNumber(effectiveAadhaar);
             }
-            if (StringUtils.isNotBlank(eKyc.getName()) && ("Citizen".equalsIgnoreCase(existingUser.getName()) || StringUtils.isBlank(existingUser.getName()))) {
+            if (StringUtils.isNotBlank(eKyc.getName()) && (UserConstants.DEFAULT_CITIZEN_NAME.equalsIgnoreCase(existingUser.getName()) || StringUtils.isBlank(existingUser.getName()))) {
                 existingUser.setName(eKyc.getName());
             }
             if (existingUser.getDob() == null && eKyc.getDob() != null) {
@@ -1868,7 +1866,7 @@ public class ProfileServiceImpl implements ProfileService {
         if (StringUtils.isNotBlank(requestName)) {
             return requestName;
         }
-        return "Citizen";
+        return UserConstants.DEFAULT_CITIZEN_NAME;
     }
 
     /**
