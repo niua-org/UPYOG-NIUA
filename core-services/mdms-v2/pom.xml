@@ -24,6 +24,16 @@
         <!-- CI often passes -DskipTests; bind Surefire to this property so tests still run for Sonar/JaCoCo unless opted out (e.g. Docker image-only: -Dmdms.v2.skipTests=true). -->
         <mdms.v2.skipTests>false</mdms.v2.skipTests>
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- Mirror JaCoCo plugin excludes so Sonar new-code coverage is not counted on classes absent from jacoco.xml (otherwise new_coverage stays at 0%). -->
+        <sonar.coverage.exclusions>
+            **/model/**,
+            **/config/**,
+            **/rowmapper/**,
+            **/constants/**,
+            **/producer/**,
+            **/errors/**,
+            **/*Application*
+        </sonar.coverage.exclusions>
     </properties>
     <dependencies>
         <dependency>
