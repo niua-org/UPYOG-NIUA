@@ -1,4 +1,4 @@
-import { Card, CardSubHeader, Row, StatusTable, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, CardSubHeader, SubmitBar, Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -99,12 +99,16 @@ const AdsApplication = ({ application, tenantId, buttonLabel }) => {
         )}
       </div>
 
-      <div className="ads-flow-panel ads-booking-facts">
-        <StatusTable>
-          <Row label={t("ADS_APPLICANT_NAME")} text={application?.applicantDetail?.applicantName || t("CS_NA")} />
-          <Row label={t("ADS_BOOKING_DATE")} text={getBookingDateRange(application?.cartDetails)} last />
-        </StatusTable>
-      </div>
+      <dl className="ads-flow-panel ads-booking-facts">
+        <div>
+          <dt>{t("ADS_APPLICANT_NAME")}</dt>
+          <dd>{application?.applicantDetail?.applicantName || t("CS_NA")}</dd>
+        </div>
+        <div>
+          <dt>{t("ADS_BOOKING_DATE")}</dt>
+          <dd>{getBookingDateRange(application?.cartDetails)}</dd>
+        </div>
+      </dl>
 
       <div className="ads-flow-panel ads-flow-buttons ads-booking-result-actions">
         <Link className="ads-flow-button" to={`/upyog-ui/citizen/ads/application/${application?.bookingNo}/${application?.tenantId}`}>

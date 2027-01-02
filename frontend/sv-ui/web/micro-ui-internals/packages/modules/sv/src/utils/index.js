@@ -180,6 +180,54 @@ export const transformDocuments = (documents) => {
  */
 
 
+const buildSvAddressDetails = (data, { isEdit = false, draftID = null } = {}) => {
+  const buildEntry = (addr, type, { addressId = "", localityCode, extra = {} } = {}) => ({
+    addressId,
+    vendorId: isEdit ? sessionStorage.getItem("vendorIds") : "",
+    ...extra,
+    ...Digit.Utils.getAddressPayload({
+      ...addr,
+      city: { city: { name: addr?.city?.city?.name || addr?.city?.name } },
+      locality: { code: localityCode || addr?.locality?.code },
+      type,
+    }),
+  });
+
+  return [
+    buildEntry(
+      {
+        ...data?.address,
+        addressLine1: data?.address?.addressline1,
+        addressLine2: data?.address?.addressline2,
+        landmark: data?.address?.landmark?.trim(),
+      },
+      "PERMANENT",
+      {
+        addressId: isEdit ? sessionStorage.getItem("addressIdOne") : "",
+        localityCode: !isEdit ? draftID?.SVDetail?.[0]?.addressDetails?.[0]?.localityCode : undefined,
+      }
+    ),
+    buildEntry(
+      {
+        houseNo: data?.correspondenceAddress?.chouseNo,
+        addressLine1: data?.correspondenceAddress?.caddressline1,
+        addressLine2: data?.correspondenceAddress?.caddressline2,
+        landmark: data?.correspondenceAddress?.clandmark?.trim(),
+        streetName: data?.correspondenceAddress?.cstreetName,
+        city: data?.correspondenceAddress?.ccity,
+        pincode: data?.correspondenceAddress?.cpincode,
+        locality: data?.correspondenceAddress?.clocality,
+      },
+      "CORRESPONDENCE",
+      {
+        addressId: isEdit ? sessionStorage.getItem("addressIdTwo") : "",
+        localityCode: !isEdit ? draftID?.SVDetail?.[0]?.addressDetails?.[1]?.localityCode : undefined,
+        extra: { isAddressSame: data?.correspondenceAddress?.isAddressSame },
+      }
+    ),
+  ];
+};
+
 export const svPayloadData = (data) =>{
   let vendordetails = [];
 
@@ -303,41 +351,7 @@ export const svPayloadData = (data) =>{
 
   const formdata={
     streetVendingDetail: {
-    addressDetails: [
-      {
-        addressId: "",
-        addressLine1: data?.address?.addressline1,
-        addressLine2: data?.address?.addressline2,
-        addressType: "PERMANENT",
-        city: data?.address?.city?.name||data?.address?.city?.code,
-        cityCode: data?.address?.city?.code||data?.tenantId,
-        doorNo: "",
-        houseNo: data?.address?.houseNo,
-        landmark: data?.address?.landmark?.trim(),
-        locality: draftID?.SVDetail?.[0]?.addressDetails?.[0]?.locality||data?.address?.locality?.i18nKey,
-        localityCode: draftID?.SVDetail?.[0]?.addressDetails?.[0]?.localityCode||data?.address?.locality?.code,
-        pincode: data?.address?.pincode,
-        streetName: data?.address?.streetName ?? "",
-        vendorId: ""
-      },
-      { // sending correspondence address here
-        addressId: "",
-        addressLine1: data?.correspondenceAddress?.caddressline1,
-        addressLine2: data?.correspondenceAddress?.caddressline2,
-        addressType: "CORRESPONDENCE",
-        city: data?.correspondenceAddress?.ccity?.name||data?.correspondenceAddress?.ccity?.code,
-        cityCode:  data?.correspondenceAddress?.ccity?.code||data?.tenantId,
-        doorNo: "",
-        houseNo: data?.correspondenceAddress?.chouseNo,
-        landmark: data?.correspondenceAddress?.clandmark?.trim(),
-        locality: draftID?.SVDetail?.[0]?.addressDetails?.[1]?.locality||data?.correspondenceAddress?.clocality?.i18nKey,
-        localityCode: draftID?.SVDetail?.[0]?.addressDetails?.[1]?.localityCode||data?.correspondenceAddress?.clocality?.code,
-        pincode: data?.correspondenceAddress?.cpincode,
-        streetName: data?.correspondenceAddress?.cstreetName ?? "",
-        vendorId: "",
-        isAddressSame: data?.correspondenceAddress?.isAddressSame
-      }
-    ],
+    addressDetails: buildSvAddressDetails(data, { draftID }),
     applicationDate: 0,
     applicationId: "",
     applicationNo: "",
@@ -567,41 +581,7 @@ export const svUpdatePayload = (data) =>{
 
   const formdata={
     streetVendingDetail: {
-    addressDetails: [
-      {
-        addressId: sessionStorage.getItem("addressIdOne"),
-        addressLine1: data?.address?.addressline1,
-        addressLine2: data?.address?.addressline2,
-        addressType: "PERMANENT",
-        city: data?.address?.city?.name||data?.address?.city?.code,
-        cityCode: data?.address?.city?.code,
-        doorNo: "",
-        houseNo: data?.address?.houseNo,
-        landmark: data?.address?.landmark?.trim(),
-        locality: data?.address?.locality?.i18nKey,
-        localityCode: data?.address?.locality?.code,
-        pincode: data?.address?.pincode,
-        streetName: data?.address?.streetName ?? "",
-        vendorId: sessionStorage.getItem("vendorIds")
-      },
-      { // sending correspondence address here
-        addressId: sessionStorage.getItem("addressIdTwo"),
-        addressLine1: data?.correspondenceAddress?.caddressline1,
-        addressLine2: data?.correspondenceAddress?.caddressline2,
-        addressType: "CORRESPONDENCE",
-        city: data?.correspondenceAddress?.ccity?.name||data?.correspondenceAddress?.ccity?.code,
-        cityCode: data?.correspondenceAddress?.ccity?.code,
-        doorNo: "",
-        houseNo: data?.correspondenceAddress?.chouseNo,
-        landmark: data?.correspondenceAddress?.clandmark?.trim(),
-        locality: data?.correspondenceAddress?.clocality?.i18nKey,
-        localityCode: data?.correspondenceAddress?.clocality?.code,
-        pincode: data?.correspondenceAddress?.cpincode,
-        streetName: data?.correspondenceAddress?.cstreetName ?? "",
-        vendorId: sessionStorage.getItem("vendorIds"),
-        isAddressSame: data?.correspondenceAddress?.isAddressSame
-      }
-    ],
+    addressDetails: buildSvAddressDetails(data, { isEdit: true }),
     applicationDate: 0,
     applicationId: sessionStorage.getItem("ApplicationId"),
     applicationNo: sessionStorage.getItem("vendingApplicationID"),

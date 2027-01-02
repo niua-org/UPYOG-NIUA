@@ -29,16 +29,7 @@ export const CHBDataConvert = (data) => {
   const draftId = slotlist?.existingDataSet?.draftId || "";
   const searchData = slotlist?.searchData;
 
-  const addressPayload = {
-    pincode: address?.pincode,
-    city: address?.city?.city?.name,
-    cityCode: address?.city?.city?.code,
-    locality: address?.locality?.name,
-    localityCode: address?.locality?.code,
-    streetName: address?.streetName,
-    houseNo: address?.houseNo,
-    landmark: address?.landmark,
-  };
+  const addressPayload = Digit.Utils.getAddressPayload(address);
 
   const applicantDetail = {
     accountNumber: bankdetails?.accountNumber,

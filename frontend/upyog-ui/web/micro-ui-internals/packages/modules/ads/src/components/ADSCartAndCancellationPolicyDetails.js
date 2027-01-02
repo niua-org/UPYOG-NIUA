@@ -7,7 +7,7 @@ import ApplicationTable from "./ApplicationTable";
 
 const CloseBtn = ({
   onClick
-}) => <div className="icon-bg-secondary" onClick={onClick}>
+}) => <div className="icon-bg-secondary ads-venue-details-close" onClick={onClick}>
     <CloseSvg />
   </div>;
 

@@ -32,7 +32,7 @@ const EmployeeApp = ({ path, url, userType }) => {
     <AppContainer>
       <React.Fragment>
         <div className="ground-container">
-          {!isRes ? (
+          {!isRes && !window.location.href.includes("bookad") ? (
             <div className={isNewRegistration ? "ads-employee-back-wrap ads-employee-back-wrap--wide" : "ads-employee-back-wrap"}>
               <BackButton location={location} />
             </div>

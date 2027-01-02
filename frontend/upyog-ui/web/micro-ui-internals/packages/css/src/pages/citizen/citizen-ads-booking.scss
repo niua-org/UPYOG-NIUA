@@ -39,11 +39,11 @@
 }
 
 .ads-booking-flow h1,
+.ads-booking-flow .h1,
 .ads-booking-flow .card-header {
-  font-size: clamp(24px, 3vw, 30px);
+  font-size: 30px;
   line-height: 1.25;
   font-weight: 500;
-  color: inherit;
 }
 
 .ads-booking-flow h2,
@@ -310,6 +310,24 @@
   text-decoration: none;
 }
 
+.ads-declaration-checkbox {
+  margin-bottom: 16px;
+}
+
+.ads-search-btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ads-search-btn-label svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
 .ads-booking-flow .ads-flow-primary,
 .ads-address-modal .ads-flow-primary {
   border: 1px solid var(--ads-accent);
@@ -488,7 +506,7 @@
 
 .ads-sidebar-policy {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ads-sidebar-amount-btn {
@@ -497,10 +515,10 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--ads-divider);
-  border-radius: 6px;
-  background: var(--ads-accent-soft);
+  padding: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--ads-divider);
+  background: transparent;
   color: var(--ads-text);
   font: inherit;
   font-size: 13px;
@@ -510,38 +528,43 @@
 
 .ads-sidebar-amount-btn strong {
   color: var(--ads-accent);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .ads-sidebar-actions {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .ads-sidebar-action-btn {
-  display: flex;
+  display: inline-flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--ads-border);
-  border-radius: 6px;
-  background: var(--ads-surface);
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
   color: var(--ads-accent);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .ads-sidebar-action-btn:is(:hover, :focus-visible) {
-  border-color: var(--ads-accent);
-  background: var(--ads-accent-soft);
+  text-decoration: underline;
+}
+
+.ads-flow-aside .ads-flow-notice {
+  margin: 8px 0 12px;
+  padding: 0;
+  background: transparent;
+  color: var(--ads-muted);
+  font-size: 13px;
 }
 
 .ads-sidebar-count {
@@ -624,6 +647,19 @@
 
 .ads-search-fields {
   margin-bottom: 16px;
+}
+
+.ads-search-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ads-flow-intro {
+  margin-bottom: 22px !important;
+  color: var(--ads-muted);
+}
+
+.ads-booking-flow [role="heading"][aria-level="1"] + .ads-flow-intro {
+  margin-top: 8px;
 }
 
 .ads-flow-wide {
@@ -1066,11 +1102,17 @@
 
 .ads-documents-grid .ads-wizard-dropdown > :is(.select, .select-active) {
   padding-inline: 10px 8px;
+  gap: 6px;
 }
 
 .ads-documents-grid .ads-wizard-dropdown > :is(.select, .select-active) > input[type="text"] {
   font-size: 12.5px !important;
   padding-inline: 0 !important;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ads-documents-grid .ads-wizard-dropdown > :is(.select, .select-active) > svg {
@@ -1103,57 +1145,106 @@
 }
 
 .ads-section-form .ads-document-upload .upload-file {
-  --ads-upload-button-width: 100%;
+  --ads-upload-button-width: min(11rem, calc(100% - 24px));
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   max-width: none;
-  min-height: 108px;
-  padding: 11px;
-  border: 1px dashed var(--ads-accent);
-  border-radius: 8px;
-  background: var(--ads-accent-soft);
+  min-height: 96px;
+  padding: 16px 14px;
+  border: 1.5px dashed var(--ads-border);
+  border-radius: 10px;
+  background: var(--ads-surface);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .ads-section-form .ads-document-upload .upload-file > div {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 40px;
   padding: 0;
   text-align: center;
+  box-sizing: border-box;
 }
 
 .ads-section-form .ads-document-upload .selector-button-border {
-  flex: 0 0 var(--ads-upload-button-width);
+  flex: 0 0 auto;
   width: var(--ads-upload-button-width) !important;
-  min-height: 40px !important;
+  max-width: 100%;
+  min-height: 36px !important;
   height: auto !important;
   max-height: none !important;
   margin: 0 !important;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border: 1px solid var(--ads-accent);
   border-radius: 6px;
   background: var(--ads-surface);
   color: var(--ads-accent);
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  box-sizing: border-box;
 }
 
 .ads-section-form .ads-document-upload :is(.selector-button-border h2, .file-upload-status) {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.4;
   color: inherit;
 }
 
 .ads-section-form .ads-document-upload .file-upload-status {
+  width: 100%;
+  text-align: center;
+  font-size: 12.5px;
   color: var(--ads-muted);
 }
 
+.ads-section-form .ads-document-upload .tag-container {
+  width: 100%;
+  max-width: 100%;
+}
+
 .ads-section-form .ads-document-upload .tag-container .tag {
-  background: transparent;
+  background: var(--ads-surface);
+  border: 1px solid var(--ads-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ads-text);
+  box-sizing: border-box;
+}
+
+.ads-section-form .ads-document-upload .tag-container .tag .text {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-align: left;
+}
+
+.ads-section-form .ads-document-upload .tag-container .tag > *:not(.text) {
+  flex: 0 0 auto;
 }
 
 .ads-section-form .ads-document-upload input[type="file"] {
@@ -1174,8 +1265,10 @@
 }
 
 .ads-section-form .ads-document-upload .upload-file.disabled {
-  border-color: var(--ads-border);
+  border: 1.5px dashed var(--ads-divider);
   background: var(--ads-subtle);
+  opacity: 0.72;
+  cursor: not-allowed;
 }
 
 .ads-section-form .ads-document-upload .upload-file.disabled .selector-button-border {
@@ -1298,6 +1391,49 @@
   justify-content: flex-end;
   margin-top: 16px;
   padding-right: 16px;
+}
+
+.ads-booking-popup-card-col-flex-center {
+  display: flex;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+:is(.ads-search-cart-actions, .ads-booking-popup-card-col-flex-center) .ads-flow-button:is(.submit-bar, .submit-bar-disabled) {
+  width: auto;
+  border: 1px solid var(--ads-border);
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 9px 16px;
+  color: var(--ads-accent) !important;
+  background: var(--ads-surface) !important;
+  font: inherit;
+  font-weight: 650;
+
+  > header {
+    margin: 0;
+    color: inherit !important;
+    font: inherit;
+  }
+}
+
+:is(.ads-search-cart-actions, .ads-booking-popup-card-col-flex-center) .ads-flow-primary:is(.submit-bar, .submit-bar-disabled) {
+  width: auto;
+  border: 1px solid var(--ads-accent);
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 9px 18px;
+  color: var(--ads-on-accent);
+  background: var(--ads-accent);
+  font: inherit;
+  font-weight: 650;
+}
+
+.ads-cart-details-table-container th {
+  white-space: nowrap;
 }
 
 .ads-mandatory-fields-note {
@@ -1524,13 +1660,21 @@
   padding-inline: 8px !important;
 }
 
+.ads-ad-search-card-scrollable thead th,
+.ads-flow-table thead th,
+.ads-cart-details-table-container thead th {
+  background: var(--ads-accent-soft);
+}
+
 .ads-ad-search-card-scrollable :is(.sla-cell-success, .sla-cell-error) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 92px;
-  padding: 4px 14px;
-  border-radius: 999px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
   margin: 0 auto;
   text-align: center;
 }
@@ -1559,6 +1703,13 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.ads-flow-search-icon {
+  display: inline-flex;
+  flex: none;
 }
 
 .ads-flow-results {
@@ -1591,7 +1742,7 @@
 
 .ads-booking-results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -1605,11 +1756,13 @@
 
 .ads-booking-status {
   display: inline-block;
-  border-radius: 999px;
-  padding: 4px 10px;
-  background: var(--ads-surface);
+  border-radius: 9999px;
+  padding: 4px 12px;
+  background: var(--ads-subtle);
+  color: var(--ads-muted);
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .ads-booking-status.ads-flow-success {
@@ -1654,10 +1807,19 @@
   .ads-flow-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .ads-flow-columns > .ads-flow-wide {
+    order: 2;
+  }
+
+  .ads-flow-columns > .ads-flow-aside {
+    order: 3;
+  }
 }
 
 @media (max-width: 900px) {
   .ads-search-fields,
+  .ads-search-three,
   .ads-documents-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1667,6 +1829,7 @@
   .ads-detail-fields,
   .ads-summary-fields,
   .ads-search-fields,
+  .ads-search-three,
   .ads-documents-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1691,5 +1854,31 @@
   .ads-acknowledgement .ads-ack-buttons-row > a,
   .ads-acknowledgement .submit-bar {
     width: 100%;
+  }
+
+  .ads-detail-fields .ads-flow-wide > div > div {
+    flex-wrap: wrap !important;
+  }
+
+  .ads-detail-fields .ads-flow-wide > div > div > div:first-child {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .ads-summary-fields .row,
+  .ads-flow-card .row {
+    gap: 6px 12px;
+  }
+
+  .ads-flow-steps .timeline-checkpoint .secondary-color {
+    font-size: 11px;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .ads-flow-table th,
+  .ads-cart-modal-body th {
+    white-space: nowrap;
   }
 }

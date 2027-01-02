@@ -23,7 +23,7 @@ import { queryTemplate } from "../../common/queryTemplate";
  *    - `revalidate`: Function to invalidate and refetch the query.
  */
 const useChbSearch = (
-  { tenantId, filters, auth },
+  { tenantId, filters, auth, isDetailSearch = false },
   config = {}
 ) => {
   const client = useQueryClient();
@@ -37,9 +37,13 @@ const useChbSearch = (
     tenantId,
     JSON.stringify(filters),
     auth,
+    isDetailSearch,
   ];
 
-  const queryFn = () => Digit.CHBServices.search(args);
+  const queryFn = () =>
+    isDetailSearch
+      ? Digit.CHBServices.detailSearch(args)
+      : Digit.CHBServices.search(args);
 
   const select = (data) => {
     if (data?.hallsBookingApplication?.length > 0) {

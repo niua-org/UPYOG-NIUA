@@ -116,15 +116,7 @@ const SvApplicationDetails = () => {
       ["SV_DATE_OF_BIRTH", vendor.dob],
       ["SV_EMAIL", vendor.emailId],
     ]],
-    ["SV_ADDRESS_DETAILS", [
-      ["SV_HOUSE_NO", address.houseNo],
-      ["SV_ADDRESS_LINE1", address.addressLine1],
-      ["SV_ADDRESS_LINE2", address.addressLine2],
-      ["STREET_NAME", address.streetName],
-      ["SV_ADDRESS_PINCODE", address.pincode],
-      ["SV_CITY", address.city],
-      ["SV_LOCALITY", address.locality],
-    ]],
+    ["SV_ADDRESS_DETAILS", Digit.Utils.getAddressDisplayRows(address, t).map(({ title, value }) => [title, value])],
     ["SV_VENDOR_BUSINESS_DETAILS", [
       ["SV_VENDING_ZONES", application?.vendingZoneValue],
       ["SV_VENDING_LOCALITY", application?.localityValue],

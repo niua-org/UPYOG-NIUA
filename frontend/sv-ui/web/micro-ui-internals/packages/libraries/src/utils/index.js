@@ -4,6 +4,7 @@ import * as locale from "./locale";
 import * as privacy from "./privacy";
 import PDFUtil, { downloadReceipt ,downloadPDFFromLink,downloadBill ,getFileUrl} from "./pdf";
 import getFileTypeFromFileStoreURL from "./fileType";
+import { getAddressPayload, getAddressDisplayRows } from "./address";
 
 const GetParamFromUrl = (key, fallback, search) => {
   if (typeof window !== "undefined") {
@@ -142,5 +143,7 @@ export default {
   getPattern,
   getUnique,
   svAccess,
+  getAddressPayload,
+  getAddressDisplayRows,
   ...privacy
 };

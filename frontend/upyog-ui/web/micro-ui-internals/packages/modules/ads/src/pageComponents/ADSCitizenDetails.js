@@ -28,10 +28,10 @@ const ADSCitizenDetails = ({
 }) => {
   const user = Digit.UserService.getUser().info;
   const isEmployee = user?.type === "EMPLOYEE";
-  const [applicantName, setName] = useState(formData?.applicant?.applicantName || value?.existingDataSet?.applicant?.applicantName || (!isEmployee ? user?.name : ""));
-  const [emailId, setEmail] = useState(formData?.applicant?.emailId || value?.existingDataSet?.applicant?.emailId || (!isEmployee ? user?.emailId : ""));
-  const [mobileNumber, setMobileNumber] = useState(value?.existingDataSet?.applicant?.mobileNumber || formData?.applicant?.mobileNumber || (!isEmployee ? user?.mobileNumber : ""));
-  const [alternateNumber, setAltMobileNumber] = useState(formData?.applicant?.alternateNumber || value?.existingDataSet?.applicant?.alternateNumber);
+  const [applicantName, setName] = useState(formData?.applicant?.applicantName || value?.existingDataSet?.applicant?.applicantName || (!isEmployee ? user?.name : "") || "");
+  const [emailId, setEmail] = useState(formData?.applicant?.emailId || value?.existingDataSet?.applicant?.emailId || (!isEmployee ? user?.emailId : "") || "");
+  const [mobileNumber, setMobileNumber] = useState(value?.existingDataSet?.applicant?.mobileNumber || formData?.applicant?.mobileNumber || (!isEmployee ? user?.mobileNumber : "") || "");
+  const [alternateNumber, setAltMobileNumber] = useState(formData?.applicant?.alternateNumber || value?.existingDataSet?.applicant?.alternateNumber || "");
   const [citizenUuid, setCitizenUuid] = useState(formData?.applicant?.userUuid || (!isEmployee ? user?.uuid : null));
   const [citizenUserInfo, setCitizenUserInfo] = useState(formData?.applicant?.userInfo || (!isEmployee ? user : null));
   const [citizenAccessToken, setCitizenAccessToken] = useState(formData?.applicant?.accessToken || null);

@@ -3,8 +3,11 @@ import { Controller, useForm } from "react-hook-form";
 import { useLocation } from "react-router-dom";
 import ApplicationTable from "../components/ApplicationTable";
 import {
-  FormStep,
-  CardHeader,
+  Header,
+  CardText,
+  CardSectionHeader,
+  SectionAccordion,
+  SearchIconSvg,
   CardLabel,
   Dropdown,
   SubmitBar,
@@ -676,10 +679,19 @@ const ADSSearch = ({
     }
   }, [Searchdata]);
   return <React.Fragment>
-    {window.location.href.includes("/citizen")}
-    <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t}>
-      <CardHeader>{t("ADS_SEARCH_HEADER")}</CardHeader>
-      <div className="ads-search-fields">
+    <div role="heading" aria-level={1}><Header>{t("ADS_SEARCH_HEADER")}</Header></div>
+    <CardText className="ads-flow-intro">{t("ADS_SEARCH_INTRO")}</CardText>
+    <SectionAccordion
+      collapsible={false}
+      className="ads-flow-card"
+      headerClassName="ads-flow-card-heading ads-flow-actions"
+      summary={<>
+        <CardSectionHeader>{t("ADS_AVAILABILITY_HEADER")}</CardSectionHeader>
+        <small>{t("ADS_FIELDS_MANDATORY")}</small>
+      </>}
+    >
+      <div className="ads-flow-panel">
+        <div className="ads-search-fields ads-search-three">
         <div>
           <CardLabel>
             {`${t("ADS_TYPE")}`} <span className="check-page-link-button">*</span>
@@ -810,12 +822,15 @@ const ADSSearch = ({
             <RadioButtons t={t} options={ABmenu} optionsKey="code" name="selectNight" value={selectNight} selectedOption={selectNight} onSelect={setselectNight} isDependent={true} />
           </div>
         </div>
+        </div>
+        <div className="ads-flow-actions">
+          <small>{t("ADS_SELECT_AVAILABLE_DATE")}</small>
+          <button type="button" className="ads-flow-primary" onClick={handleSearch}>
+            <span className="ads-flow-search-icon" aria-hidden="true"><SearchIconSvg /></span>{t("ES_COMMON_SEARCH")}
+          </button>
+        </div>
       </div>
-      <div className="ads-search-actions">
-        <SubmitBar label={t("ES_COMMON_SEARCH")} onSubmit={handleSearch} />
-      </div>
-
-    </FormStep>
+    </SectionAccordion>
     {showTable && (
       <div ref={resultsRef}>
         <Card className="ads-ad-search-card-scrollable">
@@ -825,9 +840,9 @@ const ADSSearch = ({
         </Card>
         {/* Keep cart/booking actions right-aligned directly below the slot results table. */}
         <div className="ads-search-cart-actions">
-          <SubmitBar label={t("ADS_ADD_TO_CART")} onSubmit={handleCartClick} />
-          <SubmitBar label={`${t("ADS_VIEW_CART")} (${cartDetails.length})`} onSubmit={handleViewCart} />
-          <SubmitBar label={t("ADS_BOOK_NOW")} onSubmit={handleBookClick} />
+          <SubmitBar className="ads-flow-button" label={t("ADS_ADD_TO_CART")} onSubmit={handleCartClick} />
+          <SubmitBar className="ads-flow-button" label={`${t("ADS_VIEW_CART")} (${cartDetails.length})`} onSubmit={handleViewCart} />
+          <SubmitBar className="ads-flow-primary" label={t("ADS_BOOK_NOW")} onSubmit={handleBookClick} />
         </div>
       </div>
     )}

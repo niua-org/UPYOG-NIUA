@@ -77,7 +77,7 @@ const CHBAcknowledgement = ({ data, onSuccess, mutation }) => {
   const handleDownloadPdf = async () => {
     try {
       const bookingNo = mutation?.data?.hallsBookingApplication?.[0]?.bookingNo;
-      const applicationDetails = await Digit.CHBServices.search({
+      const applicationDetails = await Digit.CHBServices.detailSearch({
         tenantId: mutation?.data?.hallsBookingApplication?.[0]?.tenantId,
         filters: { bookingNo: bookingNo },
       });

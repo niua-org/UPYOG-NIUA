@@ -166,11 +166,7 @@ function ADSSelectDocument({
         }} id={id} message={isUploading ? <div className="ads-document-details-row-center-flex">
                 <Loader />
                 <span>Uploading...</span>
-              </div> : uploadedFile ? `1 ${t("CS_ACTION_FILEUPLOADED")}` : t("CS_ACTION_NO_FILEUPLOADED")} textStyles={{
-          width: "100%"
-        }} inputStyles={{
-          width: "280px"
-        }} accept=".pdf, .jpeg, .jpg, .png" //  to accept document of all kind
+              </div> : uploadedFile ? `1 ${t("CS_ACTION_FILEUPLOADED")}` : t("CS_ACTION_NO_FILEUPLOADED")} accept=".pdf, .jpeg, .jpg, .png" //  to accept document of all kind
         buttonType="button" error={!uploadedFile} />
         </div>
       </LabelFieldPair>

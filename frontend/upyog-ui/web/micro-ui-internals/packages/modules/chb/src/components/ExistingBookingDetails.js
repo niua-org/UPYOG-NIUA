@@ -136,7 +136,7 @@ export const ExistingBookingDetails = ({ onSubmit,setExistingDataSet,Searchdata 
   }, [filter]);
 
   // Use the search hook with dynamic filters
-  const { isLoading, data } = Digit.Hooks.chb.useChbSearch({ filters });
+  const { isLoading, data } = Digit.Hooks.chb.useChbSearch({ filters, isDetailSearch: true });
 
   if (isLoading) {
     return <Loader />;
