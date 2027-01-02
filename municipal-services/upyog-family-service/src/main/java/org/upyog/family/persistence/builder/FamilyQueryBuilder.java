@@ -161,24 +161,7 @@ public class FamilyQueryBuilder {
 
         query.append("ORDER BY f.created_time DESC ");
 
-        if (configuration == null || configuration.getMaxLimit() == null || configuration.getDefaultLimit() == null || configuration.getDefaultOffset() == null) {
-            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Family pagination configurations are missing");
-        }
-
-        int limit = (criteria.getLimit() != null && criteria.getLimit() > 0)
-                ? Math.min(criteria.getLimit(), configuration.getMaxLimit())
-                : configuration.getDefaultLimit();
-
-        int offset = (criteria.getOffset() != null && criteria.getOffset() >= 0)
-                ? criteria.getOffset()
-                : configuration.getDefaultOffset();
-
-        query.append("LIMIT ? OFFSET ?) f ")
-             .append("LEFT JOIN ug_family_member m ON f.family_id = m.family_id ")
-             .append("ORDER BY f.created_time DESC, m.created_time ASC ");
-
-        preparedStmtList.add(limit);
-        preparedStmtList.add(offset);
+        appendFamilyPagination(query, preparedStmtList, criteria);
 
         return query.toString();
     }
@@ -225,6 +208,24 @@ public class FamilyQueryBuilder {
             preparedStmtList.add(familyIds.get(i));
         }
         whereClause.append(") ");
+    }
+
+    private void appendFamilyPagination(StringBuilder query, List<Object> preparedStmtList, FamilySearchCriteria criteria) {
+        if (configuration == null || configuration.getMaxLimit() == null
+                || configuration.getDefaultLimit() == null || configuration.getDefaultOffset() == null) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, "Family pagination configurations are missing");
+        }
+        int limit = (criteria.getLimit() != null && criteria.getLimit() > 0)
+                ? Math.min(criteria.getLimit(), configuration.getMaxLimit())
+                : configuration.getDefaultLimit();
+        int offset = (criteria.getOffset() != null && criteria.getOffset() >= 0)
+                ? criteria.getOffset()
+                : configuration.getDefaultOffset();
+        query.append("LIMIT ? OFFSET ?) f ")
+             .append("LEFT JOIN ug_family_member m ON f.family_id = m.family_id ")
+             .append("ORDER BY f.created_time DESC, m.created_time ASC ");
+        preparedStmtList.add(limit);
+        preparedStmtList.add(offset);
     }
 
     private void addClause(StringBuilder whereClause) {

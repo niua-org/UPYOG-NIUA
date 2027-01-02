@@ -164,65 +164,62 @@ public class UserPropertyQueryBuilder {
     public String buildRuralPropertySearchQuery(RuralPropertySearchCriteria criteria, Map<String, Object> params) {
         StringBuilder query = new StringBuilder(SELECT_RURAL_PROPERTY_BASE_SQL);
 
-        if (criteria != null) {
-            if (StringUtils.isNotBlank(criteria.getUserUuid())) {
-                query.append(" AND p.user_uuid = :user_uuid");
-                params.put("user_uuid", criteria.getUserUuid().trim());
-            }
-
-            if (criteria.getUserUuids() != null && !criteria.getUserUuids().isEmpty()) {
-                query.append(" AND p.user_uuid IN (:user_uuids)");
-                params.put("user_uuids", criteria.getUserUuids());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getPropertyId())) {
-                query.append(" AND (p.id = :property_id OR r.property_id = :property_id)");
-                params.put("property_id", criteria.getPropertyId().trim());
-            }
-
-            if (criteria.getPropertyIds() != null && !criteria.getPropertyIds().isEmpty()) {
-                query.append(" AND (p.id IN (:property_ids) OR r.property_id IN (:property_ids))");
-                params.put("property_ids", criteria.getPropertyIds());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getTenantId())) {
-                query.append(" AND p.tenant_id = :tenant_id");
-                params.put("tenant_id", criteria.getTenantId().trim());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getGramPanchayat())) {
-                query.append(" AND LOWER(r.gram_panchayat) = LOWER(:gram_panchayat)");
-                params.put("gram_panchayat", criteria.getGramPanchayat().trim());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getVillageName())) {
-                query.append(" AND LOWER(r.village_name) = LOWER(:village_name)");
-                params.put("village_name", criteria.getVillageName().trim());
-            }
-
-            if (StringUtils.isNotBlank(criteria.getSurveyNumber())) {
-                query.append(" AND r.survey_number = :survey_number");
-                params.put("survey_number", criteria.getSurveyNumber().trim());
-            }
-
-            boolean allStatus = Boolean.TRUE.equals(criteria.getIncludeDeactivated())
-                    || AssetConstants.STATUS_ALL.equalsIgnoreCase(criteria.getStatus());
-
-            if (!allStatus) {
-                if (StringUtils.isNotBlank(criteria.getStatus())) {
-                    query.append(" AND p.status = :status");
-                    params.put("status", criteria.getStatus().trim().toUpperCase());
-                } else {
-                    query.append(" AND p.status = :status");
-                    params.put("status", AssetConstants.STATUS_ACTIVE_UPPERCASE);
-                }
-            }
-        } else {
-            query.append(AND_P_STATUS_ACTIVE);
-        }
-
+        appendRuralSearchFilters(query, params, criteria);
         query.append(ORDER_BY_P_CREATED_TIME_DESC);
+        appendRuralLimitOffset(query, params, criteria);
+        return query.toString();
+    }
 
+    private void appendRuralSearchFilters(StringBuilder query, Map<String, Object> params,
+                                          RuralPropertySearchCriteria criteria) {
+        if (criteria == null) {
+            query.append(AND_P_STATUS_ACTIVE);
+            return;
+        }
+        appendRuralEquals(query, params, " AND p.user_uuid = :user_uuid", "user_uuid", criteria.getUserUuid());
+        if (criteria.getUserUuids() != null && !criteria.getUserUuids().isEmpty()) {
+            query.append(" AND p.user_uuid IN (:user_uuids)");
+            params.put("user_uuids", criteria.getUserUuids());
+        }
+        appendRuralEquals(query, params, " AND (p.id = :property_id OR r.property_id = :property_id)",
+                "property_id", criteria.getPropertyId());
+        if (criteria.getPropertyIds() != null && !criteria.getPropertyIds().isEmpty()) {
+            query.append(" AND (p.id IN (:property_ids) OR r.property_id IN (:property_ids))");
+            params.put("property_ids", criteria.getPropertyIds());
+        }
+        appendRuralEquals(query, params, " AND p.tenant_id = :tenant_id", "tenant_id", criteria.getTenantId());
+        appendRuralEquals(query, params, " AND LOWER(r.gram_panchayat) = LOWER(:gram_panchayat)",
+                "gram_panchayat", criteria.getGramPanchayat());
+        appendRuralEquals(query, params, " AND LOWER(r.village_name) = LOWER(:village_name)",
+                "village_name", criteria.getVillageName());
+        appendRuralEquals(query, params, " AND r.survey_number = :survey_number",
+                "survey_number", criteria.getSurveyNumber());
+        appendRuralStatusFilter(query, params, criteria);
+    }
+
+    private void appendRuralEquals(StringBuilder query, Map<String, Object> params, String sql, String param, String value) {
+        if (StringUtils.isBlank(value)) {
+            return;
+        }
+        query.append(sql);
+        params.put(param, value.trim());
+    }
+
+    private void appendRuralStatusFilter(StringBuilder query, Map<String, Object> params,
+                                         RuralPropertySearchCriteria criteria) {
+        boolean allStatus = Boolean.TRUE.equals(criteria.getIncludeDeactivated())
+                || AssetConstants.STATUS_ALL.equalsIgnoreCase(criteria.getStatus());
+        if (allStatus) {
+            return;
+        }
+        query.append(" AND p.status = :status");
+        params.put("status", StringUtils.isNotBlank(criteria.getStatus())
+                ? criteria.getStatus().trim().toUpperCase()
+                : AssetConstants.STATUS_ACTIVE_UPPERCASE);
+    }
+
+    private void appendRuralLimitOffset(StringBuilder query, Map<String, Object> params,
+                                        RuralPropertySearchCriteria criteria) {
         int limit = getDefaultSearchLimit();
         if (criteria != null && criteria.getLimit() != null && criteria.getLimit() > 0) {
             limit = Math.min(criteria.getLimit(), getMaxSearchLimit());
@@ -231,12 +228,9 @@ public class UserPropertyQueryBuilder {
         if (criteria != null && criteria.getOffset() != null && criteria.getOffset() >= 0) {
             offset = criteria.getOffset();
         }
-
         query.append(" LIMIT :limit OFFSET :offset");
         params.put("limit", limit);
         params.put("offset", offset);
-
-        return query.toString();
     }
 
     /**

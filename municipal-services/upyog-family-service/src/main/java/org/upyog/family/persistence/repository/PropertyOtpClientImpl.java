@@ -100,29 +100,36 @@ public class PropertyOtpClientImpl implements PropertyOtpClient {
 
         try {
             Map<String, Object> response = (Map<String, Object>) serviceRequestRepository.fetchResult(url, entity);
-            if (response == null || !response.containsKey(AssetConstants.OTP_JSON_OTP)) {
-                log.error("[PROPERTY-OTP-CLIENT] OTP service returned null or missing OTP response object at {}", url);
-                throw new CustomException(AssetConstants.ERROR_OTP_DISPATCH_FAILED, AssetConstants.MSG_OTP_DISPATCH_FAILED);
-            }
-            Object otpObj = response.get(AssetConstants.OTP_JSON_OTP);
-            if (otpObj instanceof Map) {
-                Map<String, Object> otpMap = (Map<String, Object>) otpObj;
-                String otpVal = otpMap.get(AssetConstants.OTP_JSON_OTP) != null ? String.valueOf(otpMap.get(AssetConstants.OTP_JSON_OTP)) : null;
-
-                if (StringUtils.isNotBlank(familyConfiguration.getSmsNotifTopic()) && kafkaProducer != null && otpVal != null) {
-                    Map<String, Object> smsPayload = new HashMap<>();
-                    smsPayload.put(AssetConstants.PT_JSON_MOBILE_NUMBER, mobileNumber);
-                    smsPayload.put("message", AssetConstants.OTP_SMS_TEMPLATE_PREFIX + otpVal + AssetConstants.OTP_SMS_TEMPLATE_SUFFIX);
-                    smsPayload.put("category", "OTP");
-                    kafkaProducer.push(familyConfiguration.getSmsNotifTopic(), smsPayload);
-                }
-            }
+            publishOtpSmsIfPresent(response, url, mobileNumber);
         } catch (CustomException ce) {
             throw ce;
         } catch (Exception e) {
             log.error("[PROPERTY-OTP-CLIENT] Failed to dispatch OTP via egov-otp at {}: {}", url, e.getMessage());
             throw new CustomException(AssetConstants.ERROR_OTP_DISPATCH_FAILED, AssetConstants.MSG_OTP_DISPATCH_FAILED);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void publishOtpSmsIfPresent(Map<String, Object> response, String url, String mobileNumber) {
+        if (response == null || !response.containsKey(AssetConstants.OTP_JSON_OTP)) {
+            log.error("[PROPERTY-OTP-CLIENT] OTP service returned null or missing OTP response object at {}", url);
+            throw new CustomException(AssetConstants.ERROR_OTP_DISPATCH_FAILED, AssetConstants.MSG_OTP_DISPATCH_FAILED);
+        }
+        Object otpObj = response.get(AssetConstants.OTP_JSON_OTP);
+        if (!(otpObj instanceof Map)) {
+            return;
+        }
+        Map<String, Object> otpMap = (Map<String, Object>) otpObj;
+        String otpVal = otpMap.get(AssetConstants.OTP_JSON_OTP) != null
+                ? String.valueOf(otpMap.get(AssetConstants.OTP_JSON_OTP)) : null;
+        if (StringUtils.isBlank(familyConfiguration.getSmsNotifTopic()) || kafkaProducer == null || otpVal == null) {
+            return;
+        }
+        Map<String, Object> smsPayload = new HashMap<>();
+        smsPayload.put(AssetConstants.PT_JSON_MOBILE_NUMBER, mobileNumber);
+        smsPayload.put("message", AssetConstants.OTP_SMS_TEMPLATE_PREFIX + otpVal + AssetConstants.OTP_SMS_TEMPLATE_SUFFIX);
+        smsPayload.put("category", "OTP");
+        kafkaProducer.push(familyConfiguration.getSmsNotifTopic(), smsPayload);
     }
 
     /**

@@ -83,26 +83,7 @@ public class UserVehicleRepository {
      * @param vehicle vehicle declaration entity
      */
     public void saveVehicle(UserVehicle vehicle) {
-        // Natural key deduplication: if id is blank, lookup existing active vehicle by (user_uuid, vehicle_number)
-        if (StringUtils.isBlank(vehicle.getId())) {
-            if (StringUtils.isNotBlank(vehicle.getVehicleNumber())) {
-                String existingId = findVehicleIdByUserAndNumber(vehicle.getUserUuid(), vehicle.getVehicleNumber());
-                if (existingId != null) {
-                    vehicle.setId(existingId);
-                }
-            }
-            if (StringUtils.isBlank(vehicle.getId())) {
-                vehicle.setId(UUID.randomUUID().toString());
-            }
-        } else {
-            // Ownership boundary check: verify client-supplied id does not belong to another citizen
-            String existingOwner = findUserUuidByVehicleId(vehicle.getId());
-            if (existingOwner != null && !existingOwner.equals(vehicle.getUserUuid())) {
-                log.warn("[USER-VEHICLE-REPO] Blocked attempt to overwrite foreign vehicle ID {} owned by {} with data for {}",
-                        vehicle.getId(), existingOwner, vehicle.getUserUuid());
-                vehicle.setId(UUID.randomUUID().toString());
-            }
-        }
+        assignVehiclePersistenceId(vehicle);
         long now = System.currentTimeMillis();
         if (vehicle.getCreatedTime() == null) {
             vehicle.setCreatedTime(now);
@@ -129,6 +110,31 @@ public class UserVehicleRepository {
         }
         log.info("[USER-VEHICLE-REPO] Queued vehicle id: {} for user: {} to Kafka topic: {}",
                 vehicle.getId(), vehicle.getUserUuid(), topic);
+    }
+
+    private void assignVehiclePersistenceId(UserVehicle vehicle) {
+        if (StringUtils.isBlank(vehicle.getId())) {
+            assignNewOrExistingVehicleId(vehicle);
+            return;
+        }
+        String existingOwner = findUserUuidByVehicleId(vehicle.getId());
+        if (existingOwner != null && !existingOwner.equals(vehicle.getUserUuid())) {
+            log.warn("[USER-VEHICLE-REPO] Blocked attempt to overwrite foreign vehicle ID {} owned by {} with data for {}",
+                    vehicle.getId(), existingOwner, vehicle.getUserUuid());
+            vehicle.setId(UUID.randomUUID().toString());
+        }
+    }
+
+    private void assignNewOrExistingVehicleId(UserVehicle vehicle) {
+        if (StringUtils.isNotBlank(vehicle.getVehicleNumber())) {
+            String existingId = findVehicleIdByUserAndNumber(vehicle.getUserUuid(), vehicle.getVehicleNumber());
+            if (existingId != null) {
+                vehicle.setId(existingId);
+            }
+        }
+        if (StringUtils.isBlank(vehicle.getId())) {
+            vehicle.setId(UUID.randomUUID().toString());
+        }
     }
 
     /**

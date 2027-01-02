@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -83,31 +85,7 @@ public class UserPropertyRepository {
      * @param property property entity to persist
      */
     public void saveProperty(UserProperty property) {
-        // Natural key deduplication: if id is blank, attempt to reuse existing property id for the citizen
-        if (StringUtils.isBlank(property.getId())) {
-            if (property.getUrbanPropertyDetail() != null && StringUtils.isNotBlank(property.getUrbanPropertyDetail().getUpyogPropertyId())) {
-                String existingId = findUrbanPropertyId(property.getUserUuid(), property.getUrbanPropertyDetail().getUpyogPropertyId());
-                if (existingId != null) {
-                    property.setId(existingId);
-                }
-            } else if (property.getRuralPropertyDetail() != null && StringUtils.isNotBlank(property.getRuralPropertyDetail().getSurveyNumber())) {
-                String existingId = findRuralPropertyId(property.getUserUuid(), property.getRuralPropertyDetail().getSurveyNumber());
-                if (existingId != null) {
-                    property.setId(existingId);
-                }
-            }
-            if (StringUtils.isBlank(property.getId())) {
-                property.setId(UUID.randomUUID().toString());
-            }
-        } else {
-            // Ownership boundary check: verify client-supplied id does not belong to another citizen
-            String existingOwner = findUserUuidByPropertyId(property.getId());
-            if (existingOwner != null && !existingOwner.equals(property.getUserUuid())) {
-                log.warn("[USER-PROP-REPO] Blocked attempt to overwrite foreign property ID {} owned by {} with data for {}",
-                        property.getId(), existingOwner, property.getUserUuid());
-                property.setId(UUID.randomUUID().toString());
-            }
-        }
+        resolvePersistedPropertyId(property);
 
         long now = System.currentTimeMillis();
         if (property.getCreatedTime() == null) {
@@ -137,103 +115,159 @@ public class UserPropertyRepository {
                 property.getId(), property.getUserUuid(), topic);
     }
 
+    private void resolvePersistedPropertyId(UserProperty property) {
+        if (StringUtils.isBlank(property.getId())) {
+            assignExistingNaturalKey(property);
+            if (StringUtils.isBlank(property.getId())) {
+                property.setId(UUID.randomUUID().toString());
+            }
+            return;
+        }
+        String existingOwner = findUserUuidByPropertyId(property.getId());
+        if (existingOwner != null && !existingOwner.equals(property.getUserUuid())) {
+            log.warn("[USER-PROP-REPO] Blocked attempt to overwrite foreign property ID {} owned by {} with data for {}",
+                    property.getId(), existingOwner, property.getUserUuid());
+            property.setId(UUID.randomUUID().toString());
+        }
+    }
+
+    private void assignExistingNaturalKey(UserProperty property) {
+        if (property.getUrbanPropertyDetail() != null
+                && StringUtils.isNotBlank(property.getUrbanPropertyDetail().getUpyogPropertyId())) {
+            String existingId = findUrbanPropertyId(property.getUserUuid(),
+                    property.getUrbanPropertyDetail().getUpyogPropertyId());
+            if (existingId != null) {
+                property.setId(existingId);
+            }
+            return;
+        }
+        if (property.getRuralPropertyDetail() != null
+                && StringUtils.isNotBlank(property.getRuralPropertyDetail().getSurveyNumber())) {
+            String existingId = findRuralPropertyId(property.getUserUuid(),
+                    property.getRuralPropertyDetail().getSurveyNumber());
+            if (existingId != null) {
+                property.setId(existingId);
+            }
+        }
+    }
+
     private void normalizePropertyChildren(UserProperty property, long now) {
         String actorFallback = StringUtils.isNotBlank(property.getLastModifiedBy())
                 ? property.getLastModifiedBy()
                 : property.getCreatedBy();
+        stampUrbanDetail(property, actorFallback, now);
+        stampRuralDetail(property, actorFallback, now);
+        stampOwners(property, actorFallback, now);
+    }
 
+    private void stampUrbanDetail(UserProperty property, String actorFallback, long now) {
         UrbanPropertyDetail urban = property.getUrbanPropertyDetail();
-        if (urban != null) {
-            urban.setPropertyRecordId(property.getId());
-            urban.setId(property.getId());
-            if (StringUtils.isBlank(urban.getTenantId())) {
-                urban.setTenantId(property.getTenantId());
-            }
-            if (StringUtils.isBlank(urban.getUserUuid())) {
-                urban.setUserUuid(property.getUserUuid());
-            }
-            if (StringUtils.isBlank(urban.getCreatedBy())) {
-                urban.setCreatedBy(property.getCreatedBy());
-            }
-            if (urban.getCreatedTime() == null) {
-                urban.setCreatedTime(now);
-            }
-            if (StringUtils.isBlank(urban.getLastModifiedBy())) {
-                urban.setLastModifiedBy(actorFallback);
-            }
-            urban.setLastModifiedTime(now);
+        if (urban == null) {
+            return;
         }
+        urban.setPropertyRecordId(property.getId());
+        urban.setId(property.getId());
+        if (StringUtils.isBlank(urban.getTenantId())) {
+            urban.setTenantId(property.getTenantId());
+        }
+        if (StringUtils.isBlank(urban.getUserUuid())) {
+            urban.setUserUuid(property.getUserUuid());
+        }
+        if (StringUtils.isBlank(urban.getCreatedBy())) {
+            urban.setCreatedBy(property.getCreatedBy());
+        }
+        if (urban.getCreatedTime() == null) {
+            urban.setCreatedTime(now);
+        }
+        if (StringUtils.isBlank(urban.getLastModifiedBy())) {
+            urban.setLastModifiedBy(actorFallback);
+        }
+        urban.setLastModifiedTime(now);
+    }
 
+    private void stampRuralDetail(UserProperty property, String actorFallback, long now) {
         RuralPropertyDetail rural = property.getRuralPropertyDetail();
-        if (rural != null) {
-            rural.setPropertyRecordId(property.getId());
-            rural.setId(property.getId());
-            if (StringUtils.isBlank(rural.getTenantId())) {
-                rural.setTenantId(property.getTenantId());
-            }
-            if (StringUtils.isBlank(rural.getUserUuid())) {
-                rural.setUserUuid(property.getUserUuid());
-            }
-            if (StringUtils.isBlank(rural.getCreatedBy())) {
-                rural.setCreatedBy(property.getCreatedBy());
-            }
-            if (rural.getCreatedTime() == null) {
-                rural.setCreatedTime(now);
-            }
-            if (StringUtils.isBlank(rural.getLastModifiedBy())) {
-                rural.setLastModifiedBy(actorFallback);
-            }
-            rural.setLastModifiedTime(now);
+        if (rural == null) {
+            return;
         }
+        rural.setPropertyRecordId(property.getId());
+        rural.setId(property.getId());
+        if (StringUtils.isBlank(rural.getTenantId())) {
+            rural.setTenantId(property.getTenantId());
+        }
+        if (StringUtils.isBlank(rural.getUserUuid())) {
+            rural.setUserUuid(property.getUserUuid());
+        }
+        if (StringUtils.isBlank(rural.getCreatedBy())) {
+            rural.setCreatedBy(property.getCreatedBy());
+        }
+        if (rural.getCreatedTime() == null) {
+            rural.setCreatedTime(now);
+        }
+        if (StringUtils.isBlank(rural.getLastModifiedBy())) {
+            rural.setLastModifiedBy(actorFallback);
+        }
+        rural.setLastModifiedTime(now);
+    }
 
+    private void stampOwners(UserProperty property, String actorFallback, long now) {
         if (property.getOwners() == null) {
             property.setOwners(Collections.emptyList());
             return;
         }
         for (PropertyOwner owner : property.getOwners()) {
-            if (owner == null) {
-                continue;
-            }
+            stampOwner(property, owner, actorFallback, now);
+        }
+    }
+
+    private void stampOwner(UserProperty property, PropertyOwner owner, String actorFallback, long now) {
+        if (owner == null) {
+            return;
+        }
+        if (StringUtils.isBlank(owner.getId())) {
+            assignExistingOwnerId(property, owner);
             if (StringUtils.isBlank(owner.getId())) {
-                if (StringUtils.isNotBlank(owner.getUserUuid())) {
-                    try {
-                        Map<String, Object> lookupParams = new HashMap<>();
-                        lookupParams.put("property_id", property.getId());
-                        lookupParams.put("user_uuid", owner.getUserUuid());
-                        List<String> existingIds = namedParameterJdbcTemplate.query(
-                                UserPropertyQueryBuilder.SELECT_PROPERTY_OWNER_ID_BY_PROPERTY_AND_USER_SQL,
-                                lookupParams,
-                                (rs, rowNum) -> rs.getString("id")
-                        );
-                        if (existingIds != null && !existingIds.isEmpty()) {
-                            owner.setId(existingIds.get(0));
-                        }
-                    } catch (Exception e) {
-                        log.debug("[USER-PROP-REPO] Unable to lookup existing property owner ID: {}", e.getMessage());
-                    }
-                }
-                if (StringUtils.isBlank(owner.getId())) {
-                    owner.setId(UUID.randomUUID().toString());
-                }
+                owner.setId(UUID.randomUUID().toString());
             }
-            owner.setAuditId(UUID.randomUUID().toString());
-            owner.setPropertyId(property.getId());
-            if (StringUtils.isBlank(owner.getTenantId())) {
-                owner.setTenantId(property.getTenantId());
+        }
+        owner.setAuditId(UUID.randomUUID().toString());
+        owner.setPropertyId(property.getId());
+        if (StringUtils.isBlank(owner.getTenantId())) {
+            owner.setTenantId(property.getTenantId());
+        }
+        if (owner.getActive() == null) {
+            owner.setActive(true);
+        }
+        if (StringUtils.isBlank(owner.getCreatedBy())) {
+            owner.setCreatedBy(property.getCreatedBy());
+        }
+        if (owner.getCreatedTime() == null) {
+            owner.setCreatedTime(now);
+        }
+        if (StringUtils.isBlank(owner.getLastModifiedBy())) {
+            owner.setLastModifiedBy(actorFallback);
+        }
+        owner.setLastModifiedTime(now);
+    }
+
+    private void assignExistingOwnerId(UserProperty property, PropertyOwner owner) {
+        if (StringUtils.isBlank(owner.getUserUuid())) {
+            return;
+        }
+        try {
+            Map<String, Object> lookupParams = new HashMap<>();
+            lookupParams.put("property_id", property.getId());
+            lookupParams.put("user_uuid", owner.getUserUuid());
+            List<String> existingIds = namedParameterJdbcTemplate.query(
+                    UserPropertyQueryBuilder.SELECT_PROPERTY_OWNER_ID_BY_PROPERTY_AND_USER_SQL,
+                    lookupParams,
+                    (rs, rowNum) -> rs.getString("id")
+            );
+            if (existingIds != null && !existingIds.isEmpty()) {
+                owner.setId(existingIds.get(0));
             }
-            if (owner.getActive() == null) {
-                owner.setActive(true);
-            }
-            if (StringUtils.isBlank(owner.getCreatedBy())) {
-                owner.setCreatedBy(property.getCreatedBy());
-            }
-            if (owner.getCreatedTime() == null) {
-                owner.setCreatedTime(now);
-            }
-            if (StringUtils.isBlank(owner.getLastModifiedBy())) {
-                owner.setLastModifiedBy(actorFallback);
-            }
-            owner.setLastModifiedTime(now);
+        } catch (Exception e) {
+            log.debug("[USER-PROP-REPO] Unable to lookup existing property owner ID: {}", e.getMessage());
         }
     }
 
@@ -392,59 +426,7 @@ public class UserPropertyRepository {
         String sql = queryBuilder.buildRuralPropertySearchQuery(criteria, params);
         log.debug("[USER-PROP-REPO] Executing rural property search SQL: {} with params: {}", sql, params);
 
-        List<UserProperty> properties = namedParameterJdbcTemplate.query(sql, params, (rs, rowNum) -> {
-            RuralPropertyDetail rural = RuralPropertyDetail.builder()
-                    .propertyRecordId(rs.getString("r_property_record_id"))
-                    .id(rs.getString("r_property_record_id"))
-                    .propertyId(rs.getString("r_property_id"))
-                    .tenantId(rs.getString("r_tenant_id"))
-                    .gramPanchayat(rs.getString("r_gram_panchayat"))
-                    .villageName(rs.getString("r_village_name"))
-                    .wardNumber(rs.getString("r_ward_number"))
-                    .propertyAddress(rs.getString("r_property_address"))
-                    .propertyType(rs.getString("r_property_type"))
-                    .propertyUsage(rs.getString("r_property_usage"))
-                    .surveyNumber(rs.getString("r_survey_number"))
-                    .createdBy(rs.getString("r_created_by"))
-                    .createdTime(rs.getLong("r_created_time"))
-                    .lastModifiedBy(rs.getString("r_last_modified_by"))
-                    .lastModifiedTime(rs.getLong("r_last_modified_time"))
-                    .build();
-
-            String docId = rs.getString("p_document_id");
-            UserDocument doc = StringUtils.isNotBlank(docId)
-                    ? UserDocument.builder().id(docId).build()
-                    : null;
-
-            Object additionalDetails = null;
-            String jsonStr = rs.getString("p_additional_details");
-            if (StringUtils.isNotBlank(jsonStr)) {
-                try {
-                    additionalDetails = objectMapper.readValue(jsonStr, Object.class);
-                } catch (Exception e) {
-                    log.debug("[USER-PROP-REPO] Unable to deserialize additional_details: {}", e.getMessage());
-                }
-            }
-
-            return UserProperty.builder()
-                    .id(rs.getString("p_id"))
-                    .userUuid(rs.getString("p_user_uuid"))
-                    .tenantId(rs.getString("p_tenant_id"))
-                    .localityType(rs.getString("p_locality_type"))
-                    .ownershipType(rs.getString("p_ownership_type"))
-                    .declarationConfirmed(rs.getBoolean("p_declaration_confirmed"))
-                    .documentId(rs.getString("p_document_id"))
-                    .document(doc)
-                    .status(rs.getString("p_status"))
-                    .additionalDetails(additionalDetails)
-                    .ruralPropertyDetail(rural)
-                    .owners(new ArrayList<>())
-                    .createdBy(rs.getString("p_created_by"))
-                    .createdTime(rs.getLong("p_created_time"))
-                    .lastModifiedBy(rs.getString("p_last_modified_by"))
-                    .lastModifiedTime(rs.getLong("p_last_modified_time"))
-                    .build();
-        });
+        List<UserProperty> properties = namedParameterJdbcTemplate.query(sql, params, this::mapRuralSearchRow);
 
         if (properties.isEmpty()) {
             return Collections.emptyList();
@@ -461,6 +443,62 @@ public class UserPropertyRepository {
         }
 
         return properties;
+    }
+
+    private UserProperty mapRuralSearchRow(ResultSet rs, int rowNum) throws SQLException {
+        RuralPropertyDetail rural = RuralPropertyDetail.builder()
+                .propertyRecordId(rs.getString("r_property_record_id"))
+                .id(rs.getString("r_property_record_id"))
+                .propertyId(rs.getString("r_property_id"))
+                .tenantId(rs.getString("r_tenant_id"))
+                .gramPanchayat(rs.getString("r_gram_panchayat"))
+                .villageName(rs.getString("r_village_name"))
+                .wardNumber(rs.getString("r_ward_number"))
+                .propertyAddress(rs.getString("r_property_address"))
+                .propertyType(rs.getString("r_property_type"))
+                .propertyUsage(rs.getString("r_property_usage"))
+                .surveyNumber(rs.getString("r_survey_number"))
+                .createdBy(rs.getString("r_created_by"))
+                .createdTime(rs.getLong("r_created_time"))
+                .lastModifiedBy(rs.getString("r_last_modified_by"))
+                .lastModifiedTime(rs.getLong("r_last_modified_time"))
+                .build();
+
+        String docId = rs.getString("p_document_id");
+        UserDocument doc = StringUtils.isNotBlank(docId)
+                ? UserDocument.builder().id(docId).build()
+                : null;
+
+        return UserProperty.builder()
+                .id(rs.getString("p_id"))
+                .userUuid(rs.getString("p_user_uuid"))
+                .tenantId(rs.getString("p_tenant_id"))
+                .localityType(rs.getString("p_locality_type"))
+                .ownershipType(rs.getString("p_ownership_type"))
+                .declarationConfirmed(rs.getBoolean("p_declaration_confirmed"))
+                .documentId(rs.getString("p_document_id"))
+                .document(doc)
+                .status(rs.getString("p_status"))
+                .additionalDetails(readAdditionalDetails(rs.getString("p_additional_details")))
+                .ruralPropertyDetail(rural)
+                .owners(new ArrayList<>())
+                .createdBy(rs.getString("p_created_by"))
+                .createdTime(rs.getLong("p_created_time"))
+                .lastModifiedBy(rs.getString("p_last_modified_by"))
+                .lastModifiedTime(rs.getLong("p_last_modified_time"))
+                .build();
+    }
+
+    private Object readAdditionalDetails(String jsonStr) {
+        if (StringUtils.isBlank(jsonStr)) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(jsonStr, Object.class);
+        } catch (Exception e) {
+            log.debug("[USER-PROP-REPO] Unable to deserialize additional_details: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**

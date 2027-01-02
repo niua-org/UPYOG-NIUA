@@ -109,20 +109,22 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         );
 
         jdbcTemplate.update(FamilyQueryBuilder.INSERT_FAMILY_AUDIT_SQL, family.getFamilyId());
-
-        if (family.getMembers() != null) {
-            for (FamilyMember member : family.getMembers()) {
-                if (StringUtils.isBlank(member.getId())) {
-                    member.setId(UUID.randomUUID().toString());
-                }
-                member.setFamilyId(family.getFamilyId());
-                member.setTenantId(family.getTenantId());
-
-                insertMember(member);
-            }
-        }
-
+        persistMembersOnSave(family);
         return family;
+    }
+
+    private void persistMembersOnSave(Family family) {
+        if (family.getMembers() == null) {
+            return;
+        }
+        for (FamilyMember member : family.getMembers()) {
+            if (StringUtils.isBlank(member.getId())) {
+                member.setId(UUID.randomUUID().toString());
+            }
+            member.setFamilyId(family.getFamilyId());
+            member.setTenantId(family.getTenantId());
+            insertMember(member);
+        }
     }
 
     /**
@@ -153,25 +155,31 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         );
 
         jdbcTemplate.update(FamilyQueryBuilder.INSERT_FAMILY_AUDIT_SQL, family.getFamilyId());
-
-        if (family.getMembers() != null) {
-            for (FamilyMember member : family.getMembers()) {
-                String memberDetailsJson = convertToJsonString(member.getAdditionalDetails());
-
-                if (StringUtils.isNotBlank(member.getId()) && existsMember(member.getId())) {
-                    updateMember(member, memberDetailsJson);
-                } else {
-                    if (StringUtils.isBlank(member.getId())) {
-                        member.setId(UUID.randomUUID().toString());
-                    }
-                    member.setFamilyId(family.getFamilyId());
-                    member.setTenantId(family.getTenantId());
-                    insertMember(member);
-                }
-            }
-        }
-
+        persistMembersOnUpdate(family);
         return family;
+    }
+
+    private void persistMembersOnUpdate(Family family) {
+        if (family.getMembers() == null) {
+            return;
+        }
+        for (FamilyMember member : family.getMembers()) {
+            upsertMemberOnUpdate(family, member);
+        }
+    }
+
+    private void upsertMemberOnUpdate(Family family, FamilyMember member) {
+        String memberDetailsJson = convertToJsonString(member.getAdditionalDetails());
+        if (StringUtils.isNotBlank(member.getId()) && existsMember(member.getId())) {
+            updateMember(member, memberDetailsJson);
+            return;
+        }
+        if (StringUtils.isBlank(member.getId())) {
+            member.setId(UUID.randomUUID().toString());
+        }
+        member.setFamilyId(family.getFamilyId());
+        member.setTenantId(family.getTenantId());
+        insertMember(member);
     }
 
     /**
@@ -222,7 +230,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     public List<String> findActiveFamilyIdsByMemberUuid(String userUuid) {
         List<Object> preparedStmtList = new ArrayList<>();
         String sql = queryBuilder.getActiveFamilyByMemberUuidQuery(userUuid, preparedStmtList);
-        return jdbcTemplate.queryForList(sql, preparedStmtList.toArray(), String.class);
+        return jdbcTemplate.queryForList(sql, String.class, preparedStmtList.toArray());
     }
 
     /**
