@@ -206,7 +206,7 @@ public class FamilyQueryBuilder {
             addMemberUserUuidsClause(whereClause, criteria.getMemberUserUuids(), preparedStmtList);
         }
 
-        if (whereClause.length() > 0) {
+        if (!whereClause.isEmpty()) {
             query.append("WHERE ").append(whereClause);
         }
 
@@ -254,7 +254,7 @@ public class FamilyQueryBuilder {
      * @param whereClause StringBuilder accumulating WHERE conditions
      */
     private void addClause(StringBuilder whereClause) {
-        if (whereClause.length() > 0) {
+        if (!whereClause.isEmpty()) {
             whereClause.append("AND ");
         }
     }

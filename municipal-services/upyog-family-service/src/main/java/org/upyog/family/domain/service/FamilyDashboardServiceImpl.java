@@ -100,65 +100,72 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
                         FamilyConstants.MSG_FAMILY_ID_PREFIX + familyId + FamilyConstants.MSG_NOT_FOUND_SUFFIX));
         enrichCitizenDemographics(Collections.singletonList(family), requestInfo);
 
-        List<FamilyMember> members = family.getMembers() != null ? new ArrayList<>(family.getMembers()) : new ArrayList<>();
+        List<FamilyMember> members = ensureHeadInMemberRoster(family, tenantId, requestInfo);
+        enrichMemberAssetsIfAvailable(family, requestInfo);
 
-        // Ensure the Head of Family is present in the members roster
+        FamilyDashboardMetrics metrics = buildDashboardMetrics(family, members, familyId);
+        ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
+        return FamilyDashboardResponse.builder()
+                .responseInfo(responseInfo)
+                .dashboard(metrics)
+                .build();
+    }
+
+    private List<FamilyMember> ensureHeadInMemberRoster(Family family, String tenantId, RequestInfo requestInfo) {
+        List<FamilyMember> members = family.getMembers() != null ? new ArrayList<>(family.getMembers()) : new ArrayList<>();
         boolean headPresentInMembers = members.stream()
                 .anyMatch(m -> StringUtils.isNotBlank(family.getHeadUserUuid()) && family.getHeadUserUuid().equals(m.getUserUuid()));
-
-        if (!headPresentInMembers && StringUtils.isNotBlank(family.getHeadUserUuid())) {
-            Map<String, CitizenProfile> headProfileMap = CitizenProfileEnricher.resolveProfilesByUuids(
-                    userClient, Collections.singletonList(family.getHeadUserUuid()), tenantId, requestInfo, true);
-            CitizenProfile headProfile = headProfileMap != null ? headProfileMap.get(family.getHeadUserUuid()) : null;
-
-            FamilyMember headMember = FamilyMember.builder()
-                    .id(null)
-                    .familyId(family.getFamilyId())
-                    .tenantId(family.getTenantId())
-                    .userUuid(family.getHeadUserUuid())
-                    .relationshipWithHead(FamilyConstants.RELATIONSHIP_SELF)
-                    .isHead(true)
-                    .isVerified(headProfile != null && Boolean.TRUE.equals(headProfile.getIsIdentityVerified()))
-                    .active(true)
-                    .status(MemberStatus.ACTIVE)
-                    .name(headProfile != null ? headProfile.getName() : null)
-                    .mobileNumber(headProfile != null ? headProfile.getMobileNumber() : null)
-                    .gender(headProfile != null ? headProfile.getGender() : null)
-                    .photo(headProfile != null ? headProfile.getPhoto() : null)
-                    .dob(headProfile != null ? headProfile.getDob() : null)
-                    .citizenDetails(headProfile)
-                    .build();
-
-            members.add(0, headMember);
-            family.setMembers(members);
-            if (headProfile != null && StringUtils.isNotBlank(headProfile.getName())) {
-                family.setHeadName(headProfile.getName());
-            }
+        if (headPresentInMembers || StringUtils.isBlank(family.getHeadUserUuid())) {
+            return members;
         }
+        Map<String, CitizenProfile> headProfileMap = CitizenProfileEnricher.resolveProfilesByUuids(
+                userClient, Collections.singletonList(family.getHeadUserUuid()), tenantId, requestInfo, true);
+        CitizenProfile headProfile = headProfileMap != null ? headProfileMap.get(family.getHeadUserUuid()) : null;
+        FamilyMember headMember = buildSyntheticHeadMember(family, headProfile);
+        members.add(0, headMember);
+        family.setMembers(members);
+        if (headProfile != null && StringUtils.isNotBlank(headProfile.getName())) {
+            family.setHeadName(headProfile.getName());
+        }
+        return members;
+    }
 
+    private FamilyMember buildSyntheticHeadMember(Family family, CitizenProfile headProfile) {
+        return FamilyMember.builder()
+                .id(null)
+                .familyId(family.getFamilyId())
+                .tenantId(family.getTenantId())
+                .userUuid(family.getHeadUserUuid())
+                .relationshipWithHead(FamilyConstants.RELATIONSHIP_SELF)
+                .isHead(true)
+                .isVerified(headProfile != null && Boolean.TRUE.equals(headProfile.getIsIdentityVerified()))
+                .active(true)
+                .status(MemberStatus.ACTIVE)
+                .name(headProfile != null ? headProfile.getName() : null)
+                .mobileNumber(headProfile != null ? headProfile.getMobileNumber() : null)
+                .gender(headProfile != null ? headProfile.getGender() : null)
+                .photo(headProfile != null ? headProfile.getPhoto() : null)
+                .dob(headProfile != null ? headProfile.getDob() : null)
+                .citizenDetails(headProfile)
+                .build();
+    }
+
+    private void enrichMemberAssetsIfAvailable(Family family, RequestInfo requestInfo) {
         if (memberAssetService != null) {
             memberAssetService.enrichFamilyMemberAssets(Collections.singletonList(family), requestInfo);
         }
+    }
 
+    private FamilyDashboardMetrics buildDashboardMetrics(Family family, List<FamilyMember> members, String familyId) {
         int totalMembers = members.size();
         List<FamilyMember> activeMembers = members.stream()
                 .filter(m -> Boolean.TRUE.equals(m.getActive()))
                 .sorted((m1, m2) -> Boolean.compare(Boolean.TRUE.equals(m2.getIsHead()), Boolean.TRUE.equals(m1.getIsHead())))
                 .toList();
-        int activeCount = activeMembers.size();
         int verifiedCount = (int) members.stream()
                 .filter(m -> Boolean.TRUE.equals(m.getIsVerified()))
                 .count();
-
-        int documentsCount = (family.getDocuments() != null
-                ? (int) family.getDocuments().stream().filter(d -> Boolean.TRUE.equals(d.getActive())).count()
-                : 0)
-                + (int) members.stream()
-                        .filter(m -> m.getDocuments() != null)
-                        .flatMap(m -> m.getDocuments().stream())
-                        .filter(d -> Boolean.TRUE.equals(d.getActive()))
-                        .count();
-
+        int documentsCount = countActiveDocuments(family, members);
         int totalPropertiesCount = members.stream()
                 .mapToInt(m -> m.getProperties() != null ? m.getProperties().size() : 0)
                 .sum();
@@ -171,27 +178,9 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
                 .filter(inc -> inc != null && inc.getAnnualIncome() != null)
                 .map(UserIncomeDetail::getAnnualIncome)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-
         List<FamilyLineage> lineages = familyRepository.findLineageByFamilyId(familyId);
-        int lineageCount = lineages.size();
-
-        String headName = StringUtils.isNotBlank(family.getHeadName())
-                ? family.getHeadName()
-                : null;
-        if (StringUtils.isBlank(headName) && StringUtils.isNotBlank(family.getHeadUserUuid())) {
-            for (FamilyMember m : members) {
-                if (family.getHeadUserUuid().equals(m.getUserUuid())) {
-                    if (StringUtils.isNotBlank(m.getName())) {
-                        headName = m.getName();
-                    } else if (m.getCitizenDetails() != null && StringUtils.isNotBlank(m.getCitizenDetails().getName())) {
-                        headName = m.getCitizenDetails().getName();
-                    }
-                    break;
-                }
-            }
-        }
-
-        FamilyDashboardMetrics metrics = FamilyDashboardMetrics.builder()
+        String headName = resolveDashboardHeadName(family, members);
+        return FamilyDashboardMetrics.builder()
                 .id(family.getId())
                 .familyId(family.getFamilyId())
                 .tenantId(family.getTenantId())
@@ -208,10 +197,10 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
                 .headUserUuid(family.getHeadUserUuid())
                 .headName(headName)
                 .totalMembersCount(totalMembers)
-                .activeMembersCount(activeCount)
+                .activeMembersCount(activeMembers.size())
                 .verifiedMembersCount(verifiedCount)
                 .documentsCount(documentsCount)
-                .lineageEventsCount(lineageCount)
+                .lineageEventsCount(lineages.size())
                 .totalPropertiesCount(totalPropertiesCount)
                 .totalVehiclesCount(totalVehiclesCount)
                 .totalAnnualIncome(totalAnnualIncome)
@@ -222,12 +211,39 @@ public class FamilyDashboardServiceImpl implements FamilyDashboardService {
                 .additionalDetails(family.getAdditionalDetails())
                 .auditDetails(family.getAuditDetails())
                 .build();
+    }
 
-        ResponseInfo responseInfo = responseInfoFactory.createResponseInfoFromRequestInfo(requestInfo, true);
-        return FamilyDashboardResponse.builder()
-                .responseInfo(responseInfo)
-                .dashboard(metrics)
-                .build();
+    private int countActiveDocuments(Family family, List<FamilyMember> members) {
+        int familyDocs = family.getDocuments() != null
+                ? (int) family.getDocuments().stream().filter(d -> Boolean.TRUE.equals(d.getActive())).count()
+                : 0;
+        int memberDocs = (int) members.stream()
+                .filter(m -> m.getDocuments() != null)
+                .flatMap(m -> m.getDocuments().stream())
+                .filter(d -> Boolean.TRUE.equals(d.getActive()))
+                .count();
+        return familyDocs + memberDocs;
+    }
+
+    private String resolveDashboardHeadName(Family family, List<FamilyMember> members) {
+        if (StringUtils.isNotBlank(family.getHeadName())) {
+            return family.getHeadName();
+        }
+        if (StringUtils.isBlank(family.getHeadUserUuid())) {
+            return null;
+        }
+        for (FamilyMember m : members) {
+            if (family.getHeadUserUuid().equals(m.getUserUuid())) {
+                if (StringUtils.isNotBlank(m.getName())) {
+                    return m.getName();
+                }
+                if (m.getCitizenDetails() != null && StringUtils.isNotBlank(m.getCitizenDetails().getName())) {
+                    return m.getCitizenDetails().getName();
+                }
+                break;
+            }
+        }
+        return null;
     }
 
     /**

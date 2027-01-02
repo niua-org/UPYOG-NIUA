@@ -24,6 +24,7 @@ import org.upyog.family.util.RedisSessionStore;
 import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -175,9 +176,9 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         String trimmedToken = consentToken.trim();
 
         // 0. Registered HoF consent token check: Issued during verified family OTP workflow
-        Boolean registeredOutcome = verifyRegisteredToken(trimmedToken, memberUuidOrAadhaar, familyId);
-        if (registeredOutcome != null) {
-            return registeredOutcome;
+        Optional<Boolean> registeredOutcome = verifyRegisteredToken(trimmedToken, memberUuidOrAadhaar, familyId);
+        if (registeredOutcome.isPresent()) {
+            return registeredOutcome.get();
         }
 
         // 1. Mock Prefix Handling: Strictly gated behind family.consent.mock.enabled flag
@@ -307,7 +308,7 @@ public class RequesterDxClientImpl implements RequesterDxClient {
         }
     }
 
-    private Boolean verifyRegisteredToken(String trimmedToken, String memberUuidOrAadhaar, String familyId) {
+    private Optional<Boolean> verifyRegisteredToken(String trimmedToken, String memberUuidOrAadhaar, String familyId) {
         RedisSessionStore.ReadResult<TokenBinding> redisResult =
                 redisStore.get(consentRedisKey(trimmedToken), TokenBinding.class);
         TokenBinding registeredBinding = redisResult.getValue();
@@ -319,7 +320,7 @@ public class RequesterDxClientImpl implements RequesterDxClient {
             }
         }
         if (registeredBinding == null) {
-            return null;
+            return Optional.empty();
         }
         if (configuration == null) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_FAMILY_CONFIGURATION_REQUIRED);
@@ -331,19 +332,19 @@ public class RequesterDxClientImpl implements RequesterDxClient {
             redisStore.delete(consentRedisKey(trimmedToken));
             log.warn("[UPYOG-DX-CLIENT] Registered consent token expired after {} ms (TTL limit: {} ms) for family '{}'",
                     elapsed, ttlMs, familyId);
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
         if (StringUtils.isNotBlank(familyId) && StringUtils.isNotBlank(registeredBinding.getFamilyId())
                 && !registeredBinding.getFamilyId().equals(familyId)) {
             log.warn("[UPYOG-DX-CLIENT] Registered consent token family mismatch: token bound to '{}', requested family '{}'",
                     registeredBinding.getFamilyId(), familyId);
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
         if (StringUtils.isNotBlank(registeredBinding.getMemberId()) && StringUtils.isNotBlank(memberUuidOrAadhaar)
                 && !registeredBinding.getMemberId().equals(memberUuidOrAadhaar)) {
             log.warn("[UPYOG-DX-CLIENT] Registered consent token applicant mismatch: token bound to applicant '{}', requested member '{}'",
                     MaskUtils.maskIdentifier(registeredBinding.getMemberId()), MaskUtils.maskIdentifier(memberUuidOrAadhaar));
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
 
         // Atomically consume single-use token in Redis (and local cache) to prevent concurrent replay
@@ -351,13 +352,13 @@ public class RequesterDxClientImpl implements RequesterDxClient {
                 redisStore.getAndDelete(consentRedisKey(trimmedToken), TokenBinding.class);
         registeredFamilyConsentTokens.remove(trimmedToken);
         if (deleted.isQueried() && deleted.getValue() == null) {
-            return Boolean.FALSE;
+            return Optional.of(Boolean.FALSE);
         }
 
         log.info("[UPYOG-DX-CLIENT] Token '{}' successfully verified and consumed for family '{}'",
                 MaskUtils.maskToken(trimmedToken), familyId);
         recordTokenBinding(trimmedToken, memberUuidOrAadhaar, familyId);
-        return Boolean.TRUE;
+        return Optional.of(Boolean.TRUE);
     }
 
     private TokenBinding resolveConsumedToken(String tokenKey) {
