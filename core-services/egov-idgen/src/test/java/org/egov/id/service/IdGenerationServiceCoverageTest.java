@@ -8,9 +8,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.InvalidDataAccessResourceUsageException;
 import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
@@ -20,7 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -114,13 +122,21 @@ class IdGenerationServiceCoverageTest {
 	}
 
 	@Test
-	void generateIdResponse_autoCreatesSequenceWhenEnabled() {
+	void generateIdResponse_autoCreatesSequenceWhenEnabled() throws Exception {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, true);
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_new]");
 		BadSqlGrammarException missingSeq = new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01"));
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(missingSeq)
 				.thenReturn(List.of("9"));
+		Connection connection = mock(Connection.class);
+		PreparedStatement ddlStatement = mock(PreparedStatement.class);
+		when(connection.prepareStatement(contains("CREATE SEQUENCE"))).thenReturn(ddlStatement);
+		doAnswer(invocation -> {
+			ConnectionCallback<?> callback = invocation.getArgument(0);
+			callback.doInConnection(connection);
+			return null;
+		}).when(jdbcTemplate).execute(any(ConnectionCallback.class));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);
 		IdGenerationRequest request = new IdGenerationRequest();
 		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());
@@ -129,7 +145,19 @@ class IdGenerationServiceCoverageTest {
 		IdGenerationResponse response = service.generateIdResponse(request);
 
 		assertThat(response.getIdResponses().get(0).getId()).isEqualTo("000009");
-		verify(jdbcTemplate).execute("CREATE SEQUENCE seq_new");
+		verify(ddlStatement).setString(1, "seq_new");
+		verify(ddlStatement).execute();
+	}
+
+	@Test
+	void generateIdResponse_mdmsCustomExceptionPropagatesWithoutSwallowing() {
+		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
+		when(mdmsService.getIdFormat(any(), any()))
+				.thenThrow(new CustomException("PARSING ERROR", "Failed to get formatid from MDMS"));
+		IdGenerationRequest request = requestWith(
+				IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
+		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(request));
+		assertThat(ex.getCode()).isEqualTo("PARSING ERROR");
 	}
 
 	@Test
@@ -223,7 +251,7 @@ class IdGenerationServiceCoverageTest {
 	void generateIdResponse_genericJdbcFailure() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
-				.thenThrow(new RuntimeException("jdbc"));
+				.thenThrow(new UncategorizedSQLException("task", "sql", new SQLException("jdbc")));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1);
 		IdGenerationRequest request = new IdGenerationRequest();
 		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());
@@ -249,7 +277,8 @@ class IdGenerationServiceCoverageTest {
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_fail]");
 		BadSqlGrammarException missingSeq = new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01"));
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1))).thenThrow(missingSeq);
-		doThrow(new RuntimeException("create failed")).when(jdbcTemplate).execute(anyString());
+		doThrow(new InvalidDataAccessResourceUsageException("create failed")).when(jdbcTemplate)
+				.execute(any(ConnectionCallback.class));
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);
 		IdGenerationRequest request = new IdGenerationRequest();
 		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());

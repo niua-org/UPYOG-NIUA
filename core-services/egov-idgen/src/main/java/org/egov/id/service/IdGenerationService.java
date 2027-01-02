@@ -1,5 +1,6 @@
 package org.egov.id.service;
 
+import java.sql.PreparedStatement;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -22,9 +23,11 @@ import org.egov.id.model.IdResponse;
 import org.egov.id.model.RequestInfo;
 import org.egov.id.model.ResponseInfoFactory;
 import org.egov.tracer.model.CustomException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -143,6 +146,8 @@ public class IdGenerationService {
 		try {
 			idFormat = loadIdFormat(idRequest, requestInfo);
 			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
+		} catch (CustomException ex) {
+			throw ex;
 		} catch (RuntimeException ex) {
 			handleIdFormatResolveException(ex, idFormat);
 		}
@@ -392,10 +397,16 @@ public class IdGenerationService {
 	 */
 	private void createSequenceInDb(String sequenceName) {
 		String safeName = requireSafeSequenceName(sequenceName);
-		String query = "CREATE SEQUENCE " + safeName;
 		try {
-			jdbcTemplate.execute(query);
-		} catch (RuntimeException ex) {
+			jdbcTemplate.execute((ConnectionCallback<Void>) connection -> {
+				try (PreparedStatement statement = connection.prepareStatement(
+						"DO $idgen$ BEGIN EXECUTE format('CREATE SEQUENCE %I', ?); END $idgen$")) {
+					statement.setString(1, safeName);
+					statement.execute();
+				}
+				return null;
+			});
+		} catch (DataAccessException ex) {
 			log.error("Error creating new sequence", ex);
 		}
 	}
@@ -423,7 +434,7 @@ public class IdGenerationService {
 			return recoverSequenceValuesOnMissingRelation(safeName, autoCreateNewSeqFlag, sequenceSql, count, ex);
 		} catch (CustomException ex) {
 			throw ex;
-		} catch (RuntimeException ex) {
+		} catch (DataAccessException ex) {
 			log.error("Error retrieving seq number from DB", ex);
 			throw new CustomException("SEQ_NUMBER_ERROR", "Error retrieving seq number from existing seq in DB");
 		}
@@ -445,7 +456,7 @@ public class IdGenerationService {
 			return List.of();
 		} catch (CustomException e) {
 			throw e;
-		} catch (RuntimeException e) {
+		} catch (DataAccessException e) {
 			throw new CustomException("ERROR_CREATING_SEQ", "Error occurred while auto creating seq in DB");
 		}
 	}

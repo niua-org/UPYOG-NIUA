@@ -12,7 +12,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.InvalidDataAccessResourceUsageException;
 import org.springframework.jdbc.BadSqlGrammarException;
+import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.lang.reflect.Method;
@@ -214,7 +217,8 @@ class IdGenerationServiceGapCoverageTest {
 		when(mdmsService.getIdFormat(any(), any())).thenReturn("[seq_log]");
 		BadSqlGrammarException missingSeq = new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01"));
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1))).thenThrow(missingSeq);
-		doThrow(new RuntimeException("ddl failed")).when(jdbcTemplate).execute(anyString());
+		doThrow(new InvalidDataAccessResourceUsageException("ddl failed")).when(jdbcTemplate)
+				.execute(any(ConnectionCallback.class));
 		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1));
 		assertThrows(CustomException.class, () -> service.generateIdResponse(request));
 	}
@@ -296,7 +300,7 @@ class IdGenerationServiceGapCoverageTest {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, true);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
 				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01")))
-				.thenThrow(new RuntimeException("retry failed"));
+				.thenThrow(new UncategorizedSQLException("task", "sql", new SQLException("retry failed")));
 		Method method = IdGenerationService.class.getDeclaredMethod("generateSequenceNumber", String.class,
 				IdRequest.class, boolean.class);
 		method.setAccessible(true);
@@ -364,7 +368,7 @@ class IdGenerationServiceGapCoverageTest {
 	void generateIdResponse_genericJdbcErrorUsesExistingSeqMessage() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), anyString(), eq(1)))
-				.thenThrow(new RuntimeException("connection reset"));
+				.thenThrow(new UncategorizedSQLException("task", "sql", new SQLException("connection reset")));
 		IdGenerationRequest jdbcErrorRequest = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1));
 		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(jdbcErrorRequest));
 		assertThat(ex.getCode()).isEqualTo("SEQ_NUMBER_ERROR");
