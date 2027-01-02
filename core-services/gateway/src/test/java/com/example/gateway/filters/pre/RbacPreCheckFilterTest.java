@@ -28,8 +28,6 @@ import static org.mockito.Mockito.when;
 class RbacPreCheckFilterTest {
 
     @Mock
-    private ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilterFactory;
-    @Mock
     private ServerWebExchange exchange;
     @Mock
     private ServerHttpRequest request;
