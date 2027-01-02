@@ -214,7 +214,7 @@ class ExceptionUtilsTest {
     }
 
     @Test
-    void raiseErrorFilterException_rbacMissingUser_responseBodyMatchesRuntimeException() throws Exception {
+    void raiseErrorFilterException_rbacMissingUser_responseBodyMatchesRuntimeException() {
         String message = "User information not found. Can't execute RBAC filter";
         Fixture rbacFixture = fixture(HttpStatus.OK);
         Fixture runtimeFixture = fixture(HttpStatus.OK);

@@ -3,18 +3,17 @@ package com.example.gateway.testsupport;
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.filters.pre.helpers.RbacPreCheckFilterHelper;
 import com.example.gateway.filters.pre.helpers.RbacPreCheckFormDataFilterHelper;
+import org.junit.jupiter.params.provider.Arguments;
 import org.springframework.http.server.RequestPath;
-import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import org.junit.jupiter.params.provider.Arguments;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import static com.example.gateway.constants.GatewayConstants.RBAC_BOOLEAN_FLAG_NAME;
@@ -36,41 +35,59 @@ public final class RbacPreCheckAssertions {
     public static void assertJsonBodyRbacFlag(
             RbacPreCheckFilterHelper helper,
             ServerWebExchange exchange,
-            ServerHttpRequest request,
             RequestPath requestPath,
             ApplicationProperties applicationProperties,
             String path,
             List<String> openWhitelist,
             boolean expectedFlag) {
-        when(requestPath.value()).thenReturn(path);
-        when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(openWhitelist);
-        Map<String, Object> attributes = new HashMap<>();
-        when(exchange.getAttributes()).thenReturn(attributes);
-
-        Mono.from(helper.apply(exchange, Map.of())).block();
-
-        assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, expectedFlag);
+        assertRbacFlag(
+                exchange,
+                requestPath,
+                applicationProperties,
+                path,
+                openWhitelist,
+                expectedFlag,
+                (ex, attributes) -> Mono.from(helper.apply(ex, Map.of())).block());
     }
 
     public static void assertFormDataRbacFlag(
             RbacPreCheckFormDataFilterHelper helper,
             ServerWebExchange exchange,
-            ServerHttpRequest request,
             RequestPath requestPath,
             ApplicationProperties applicationProperties,
             String path,
             List<String> openWhitelist,
             boolean expectedFlag) {
+        assertRbacFlag(
+                exchange,
+                requestPath,
+                applicationProperties,
+                path,
+                openWhitelist,
+                expectedFlag,
+                (ex, attributes) -> {
+                    MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+                    MultiValueMap<String, String> result =
+                            Mono.from(helper.apply(ex, body)).block();
+                    assertThat(result).isSameAs(body);
+                });
+    }
+
+    private static void assertRbacFlag(
+            ServerWebExchange exchange,
+            RequestPath requestPath,
+            ApplicationProperties applicationProperties,
+            String path,
+            List<String> openWhitelist,
+            boolean expectedFlag,
+            BiConsumer<ServerWebExchange, Map<String, Object>> runApply) {
         when(requestPath.value()).thenReturn(path);
         when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(openWhitelist);
         Map<String, Object> attributes = new HashMap<>();
         when(exchange.getAttributes()).thenReturn(attributes);
-        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
 
-        MultiValueMap<String, String> result =
-                Mono.from(helper.apply(exchange, body)).block();
+        runApply.accept(exchange, attributes);
 
-        assertThat(result).isSameAs(body);
         assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, expectedFlag);
     }
 }
