@@ -126,7 +126,7 @@ class UpdateRequestTest {
     }
 
     private static User sampleUser() {
-        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        Calendar c = org.egov.user.testsupport.FixedTestTime.utcCalendar();
         c.set(1990, Calendar.JANUARY, 15, 10, 0, 0);
         Date date = c.getTime();
         Set<Role> roles = new HashSet<>();

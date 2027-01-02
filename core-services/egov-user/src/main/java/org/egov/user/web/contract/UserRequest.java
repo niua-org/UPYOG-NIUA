@@ -83,6 +83,7 @@ public class UserRequest {
      *
      * @return alternate mobile number
      */
+    @SuppressWarnings("java:S1845")
     public String getAlternateMobileNumber() {
         return this.alternatemobilenumber;
     }
@@ -92,6 +93,7 @@ public class UserRequest {
      *
      * @param alternateMobileNumber alternate mobile number
      */
+    @SuppressWarnings("java:S1845")
     public void setAlternateMobileNumber(String alternateMobileNumber) {
         this.alternatemobilenumber = alternateMobileNumber;
     }

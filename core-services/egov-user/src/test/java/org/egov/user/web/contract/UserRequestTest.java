@@ -61,7 +61,7 @@ public class UserRequestTest {
         final long loggedInUserId = 345L;
         User userForCreate = userRequest.toDomain(loggedInUserId, loggedInUserUuid, true);
 
-        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
+        Calendar c = org.egov.user.testsupport.FixedTestTime.gmtCalendar();
         c.set(2017, 1, 1, 1, 1, 1);
         String expectedDate = c.getTime().toString();
 
@@ -105,7 +105,7 @@ public class UserRequestTest {
     }
 
     private UserRequest.UserRequestBuilder getUserBuilder(Set<RoleRequest> roles) {
-        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("GMT"));
+        Calendar c = org.egov.user.testsupport.FixedTestTime.gmtCalendar();
         c.set(2017, 1, 1, 1, 1, 1);
         Date dateToTest = c.getTime();
         return UserRequest.builder()
@@ -137,7 +137,7 @@ public class UserRequestTest {
     }
 
     private User getUser() {
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = org.egov.user.testsupport.FixedTestTime.utcCalendar();
         calendar.set(1990, Calendar.JULY, 1);
         Date date = calendar.getTime();
 
@@ -193,7 +193,7 @@ public class UserRequestTest {
     }
 
     private Set<Role> getListOfRoles() {
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = org.egov.user.testsupport.FixedTestTime.utcCalendar();
         calendar.set(1990, Calendar.JULY, 1);
 
         Role role1 = Role.builder()

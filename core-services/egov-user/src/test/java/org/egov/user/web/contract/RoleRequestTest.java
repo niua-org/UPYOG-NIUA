@@ -10,7 +10,7 @@ public class RoleRequestTest {
 
     @Test
     void test_model_to_contract_conversion() throws Exception {
-        Calendar calendar = Calendar.getInstance();
+        Calendar calendar = org.egov.user.testsupport.FixedTestTime.utcCalendar();
         calendar.set(1990, Calendar.JULY, 1);
         Date date = calendar.getTime();
 

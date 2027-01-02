@@ -42,7 +42,7 @@ class AuthorizationServerConfigurationTest {
         ReflectionTestUtils.setField(configuration, "accessTokenValidityInMinutes", 20);
         ReflectionTestUtils.setField(configuration, "refreshTokenValidityInMinutes", 40);
         ReflectionTestUtils.setField(configuration, "userHost", "http://localhost:8081");
-        ReflectionTestUtils.setField(configuration, "oauthClientSecret", "egov-user-secret");
+        ReflectionTestUtils.setField(configuration, "oauthClientSecret", "test-oauth-client-secret");
     }
 
     @Test

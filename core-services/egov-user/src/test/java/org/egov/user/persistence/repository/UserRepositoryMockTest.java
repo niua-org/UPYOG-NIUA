@@ -302,6 +302,7 @@ class UserRepositoryMockTest {
         userRepository.updateV2(updated, oldUser, 2L, "uuid-2");
 
         verify(namedParameterJdbcTemplate).update(eq(UserTypeQueryBuilder.UPDATE_USER_SQL), anyMap());
+        assertThat(updated.getName()).isEqualTo("v2");
     }
 
     @Test

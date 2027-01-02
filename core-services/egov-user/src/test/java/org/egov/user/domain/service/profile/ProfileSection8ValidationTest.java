@@ -38,10 +38,7 @@ public class ProfileSection8ValidationTest {
     }
 
     private Date createDate(int year, int month, int day) {
-        Calendar cal = Calendar.getInstance();
-        cal.set(year, month - 1, day, 0, 0, 0);
-        cal.set(Calendar.MILLISECOND, 0);
-        return cal.getTime();
+        return org.egov.user.testsupport.FixedTestTime.dateUtc(year, month, day);
     }
 
     @Nested

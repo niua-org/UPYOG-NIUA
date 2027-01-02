@@ -61,6 +61,8 @@ class AddressRepositoryExtendedMockTest {
                 .thenReturn(Collections.emptyList());
 
         assertThat(repository.find(1L, "pb")).isEmpty();
+
+        verify(namedParameterJdbcTemplate).query(anyString(), any(Map.class), any(RowMapper.class));
     }
 
     @Test
@@ -156,5 +158,6 @@ class AddressRepositoryExtendedMockTest {
         repository.update(Collections.emptyList(), 1L, "pb");
 
         verify(namedParameterJdbcTemplate).query(anyString(), any(Map.class), any(RowMapper.class));
+        assertThat(repository.find(1L, "pb")).isEmpty();
     }
 }
