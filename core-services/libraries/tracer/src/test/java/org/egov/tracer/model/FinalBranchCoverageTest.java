@@ -120,10 +120,10 @@ class FinalBranchCoverageTest {
     void equalsIdentityBranches() {
         ErrorEntity entityRef = new ErrorEntity();
         ErrorEntity sameEntity = entityRef;
-        assertTrue(entityRef.equals(sameEntity));
+        assertEquals(entityRef, sameEntity);
         ErrorDetail detailRef = new ErrorDetail();
         ErrorDetail sameDetail = detailRef;
-        assertTrue(detailRef.equals(sameDetail));
+        assertEquals(detailRef, sameDetail);
     }
 
     @Test
