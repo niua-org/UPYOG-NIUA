@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.upyog.family.domain.model.LineageActionType;
 import org.upyog.family.persistence.builder.FamilyQueryBuilder;
+import org.upyog.family.persistence.support.JdbcClientSupport;
 import org.upyog.family.persistence.rowmapper.FamilyRowMapper;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.FamilyJsonConverter;
@@ -193,7 +194,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         List<Object> preparedStmtList = new ArrayList<>();
         String sql = queryBuilder.getFamilySearchQuery(criteria, preparedStmtList);
         log.debug("[UPYOG-FAMILY-REPO] Executing search SQL: {} with params: {}", sql, preparedStmtList);
-        List<Family> families = jdbcTemplate.query(sql, rowMapper, preparedStmtList.toArray());
+        List<Family> families = JdbcClientSupport.query(jdbcTemplate, sql, rowMapper, preparedStmtList.toArray());
         hydrateAddressesAndDocuments(families);
         return families;
     }
@@ -230,7 +231,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     public List<String> findActiveFamilyIdsByMemberUuid(String userUuid) {
         List<Object> preparedStmtList = new ArrayList<>();
         String sql = queryBuilder.getActiveFamilyByMemberUuidQuery(userUuid, preparedStmtList);
-        return jdbcTemplate.queryForList(sql, String.class, preparedStmtList.toArray());
+        return JdbcClientSupport.queryStrings(jdbcTemplate, sql, preparedStmtList);
     }
 
     /**
@@ -267,7 +268,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     @Override
     public List<FamilyLineage> findLineageByFamilyId(String familyId) {
         String sql = FamilyQueryBuilder.SELECT_LINEAGE_BY_FAMILY_ID_SQL;
-        return jdbcTemplate.query(sql, (rs, rowNum) -> FamilyLineage.builder()
+        return JdbcClientSupport.query(jdbcTemplate, sql, (rs, rowNum) -> FamilyLineage.builder()
                 .id(rs.getString("id"))
                 .parentFamilyId(rs.getString("parent_family_id"))
                 .childFamilyId(rs.getString("child_family_id"))
@@ -391,7 +392,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         String addrSql = queryBuilder.buildBatchInQuery(
                 FamilyQueryBuilder.SELECT_ADDRESS_BY_FAMILY_IDS_PREFIX, familyIds.size(), FamilyQueryBuilder.ORDER_BY_CREATED_TIME_ASC);
         try {
-            List<FamilyAddressDetail> addrRows = jdbcTemplate.query(addrSql, (rs, rowNum) -> mapAddressRow(rs), familyIds.toArray());
+            List<FamilyAddressDetail> addrRows = JdbcClientSupport.query(jdbcTemplate, addrSql, (rs, rowNum) -> mapAddressRow(rs), familyIds.toArray());
             if (addrRows == null || addrRows.isEmpty()) {
                 return;
             }
@@ -424,7 +425,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
         String docSql = queryBuilder.buildBatchInQuery(
                 FamilyQueryBuilder.SELECT_DOCS_BY_OWNER_IDS_PREFIX, ownerIds.size(), FamilyQueryBuilder.ORDER_BY_CREATED_TIME_ASC);
         try {
-            List<FamilyDocument> docRows = jdbcTemplate.query(docSql, (rs, rowNum) -> mapDocumentRow(rs), ownerIds.toArray());
+            List<FamilyDocument> docRows = JdbcClientSupport.query(jdbcTemplate, docSql, (rs, rowNum) -> mapDocumentRow(rs), ownerIds.toArray());
             if (docRows == null || docRows.isEmpty()) {
                 return;
             }

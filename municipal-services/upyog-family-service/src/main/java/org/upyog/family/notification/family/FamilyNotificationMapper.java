@@ -59,16 +59,6 @@ public class FamilyNotificationMapper implements NotificationContextMapper<Famil
         return fromInternal(request);
     }
 
-    /**
-     * @param request family event published on the create or update topic
-     * @return context when the event is a workflow transition with at least one recipient
-     * @deprecated use {@link #map(FamilyRequest)}
-     */
-    @Deprecated(since = "1.0.0", forRemoval = false)
-    public Optional<NotificationContext> from(FamilyRequest request) {
-        return map(request);
-    }
-
     private Optional<NotificationContext> fromInternal(FamilyRequest request) {
         if (request == null || request.getFamily() == null) {
             return Optional.empty();

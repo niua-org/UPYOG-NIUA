@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.upyog.family.persistence.builder.FamilyMemberDetailQueryBuilder;
+import org.upyog.family.persistence.support.JdbcClientSupport;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.FamilyJsonConverter;
 import org.upyog.family.web.contract.AuditDetails;
@@ -143,7 +144,7 @@ public class FamilyMemberDetailRepository {
         }
         String sql = queryBuilder.buildBatchSelectByMemberIdsQuery(selectFromSql, distinctIds.size());
         try {
-            List<T> rows = jdbcTemplate.query(sql, rowMapper, distinctIds.toArray());
+            List<T> rows = JdbcClientSupport.query(jdbcTemplate, sql, rowMapper, distinctIds.toArray());
             Map<String, List<T>> grouped = new HashMap<>();
             if (rows != null) {
                 for (T row : rows) {
