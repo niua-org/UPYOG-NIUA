@@ -34,13 +34,6 @@
             <version>1.18.22</version>
             <scope>provided</scope>
         </dependency>
-        <!-- TYPE_USE @NonNull on ResultSetExtractor overrides (Sonar java:S2638); compile-only for rowmapper signatures. -->
-        <dependency>
-            <groupId>org.jspecify</groupId>
-            <artifactId>jspecify</artifactId>
-            <version>1.0.0</version>
-            <scope>provided</scope>
-        </dependency>
         <dependency>
             <groupId>com.jayway.jsonpath</groupId>
             <artifactId>json-path</artifactId>

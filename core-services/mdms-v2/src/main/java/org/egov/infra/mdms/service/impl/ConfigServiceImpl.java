@@ -268,9 +268,8 @@ public class ConfigServiceImpl implements ConfigService {
         String searchId = isBlank(criteria.getId()) ? null : validateSearchId(criteria.getId());
         boolean theme = THEME_CONFIG_TYPE.equalsIgnoreCase(criteria.getConfigType());
 
-        List<Config> themeIdResults = directThemeIdSearch(criteria, paging, theme, searchId, safeStatus);
-        if (themeIdResults != null) {
-            return themeIdResults;
+        if (theme && searchId != null) {
+            return directThemeIdSearch(criteria, paging, searchId, safeStatus);
         }
 
         SearchAccess access = resolveSearchAccess(criteria, requestInfo, origin, theme, searchId, safeStatus);
@@ -312,14 +311,7 @@ public class ConfigServiceImpl implements ConfigService {
     }
 
     private List<Config> directThemeIdSearch(
-            ConfigCriteria criteria,
-            SearchPaging paging,
-            boolean theme,
-            String searchId,
-            String safeStatus) {
-        if (!theme || searchId == null) {
-            return null;
-        }
+            ConfigCriteria criteria, SearchPaging paging, String searchId, String safeStatus) {
         String resolvedStatus = safeStatus;
         if (resolvedStatus == null) {
             Config existing = configRepository.findByIdAndTenantId(searchId, criteria.getTenantId());
@@ -347,9 +339,7 @@ public class ConfigServiceImpl implements ConfigService {
         boolean unpublished = preview || APPROVED.equals(safeStatus) || themeSelection;
         boolean verifyLogin = theme && (unpublished || (searchId == null && safeStatus == null
                 && !Boolean.TRUE.equals(criteria.getIsActive())));
-        User verifiedUser = verifyLogin && requestInfo != null && !isBlank(requestInfo.getAuthToken())
-                ? configAuthService.authenticate(requestInfo.getAuthToken())
-                : null;
+        User verifiedUser = resolveVerifiedSearchUser(verifyLogin, requestInfo);
         boolean admin = theme
                 ? verifiedUser != null && hasConfigAdminRole(verifiedUser)
                 : hasConfigAdminRole(requestInfo);
@@ -359,6 +349,13 @@ public class ConfigServiceImpl implements ConfigService {
         boolean authenticatedPreview = preview && !admin && !isBlank(actorId)
                 && (allowedOrigin || isBlank(origin));
         return new SearchAccess(admin, themeAdmin, themeSelection, verifiedUser, authenticatedPreview, actorId);
+    }
+
+    private User resolveVerifiedSearchUser(boolean verifyLogin, RequestInfo requestInfo) {
+        if (!verifyLogin || requestInfo == null || isBlank(requestInfo.getAuthToken())) {
+            return null;
+        }
+        return configAuthService.authenticate(requestInfo.getAuthToken());
     }
 
     private String applyNonAdminStatusPolicy(SearchAccess access, String safeStatus) {

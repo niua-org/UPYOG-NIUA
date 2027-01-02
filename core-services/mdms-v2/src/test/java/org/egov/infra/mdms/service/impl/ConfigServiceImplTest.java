@@ -36,8 +36,6 @@ class ConfigServiceImplTest {
     private static final String THEME_ID = "11111111-1111-4111-8111-111111111111";
     private static final String DRAFT_ID = "22222222-2222-4222-8222-222222222222";
     private static final String TENANT_ID_CITY = "pg.citya";
-    private static final String ALLOWED_ORIGIN_STAGING = "https://niuatt.niua.in";
-    private static final String ALLOWED_ORIGIN_LOCAL = "http://localhost";
 
     @Mock
     private ConfigRepository configRepository;

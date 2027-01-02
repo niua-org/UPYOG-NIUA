@@ -10,8 +10,7 @@ import org.egov.tracer.model.CustomException;
 import org.postgresql.util.PGobject;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
-import org.jspecify.annotations.NonNull;
-import org.springframework.lang.Nullable;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -32,8 +31,8 @@ public class MdmsDataRowMapperV2 implements ResultSetExtractor<List<Mdms>> {
     private final ObjectMapper objectMapper;
 
     @Override
-    @Nullable
-    public List<@NonNull Mdms> extractData(ResultSet resultSet) throws SQLException, DataAccessException {
+    @NonNull
+    public List<Mdms> extractData(@NonNull ResultSet resultSet) throws SQLException, DataAccessException {
 
         List<Mdms> mdmsList = new ArrayList<>();
 
