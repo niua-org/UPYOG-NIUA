@@ -22,7 +22,7 @@ export const MyRequests = () => {
   }
   let filter1 = !isNaN(parseInt(filter))
     ? { limit: "50", sortOrder: "ASC", sortBy: "createdTime", offset: off, tenantId }
-    : { limit: "4", sortOrder: "ASC", sortBy: "createdTime", offset: "0",mobileNumber:user?.mobileNumber, tenantId };
+    : { limit: "4", sortOrder: "ASC", sortBy: "createdTime", offset: "0", tenantId };
 
   const { isLoading, isError, error, data } = Digit.Hooks.cnd.useCndSearchApplication({ filters: filter1 }, { filters: filter1 });
   const {cndApplicationDetail: applicationsList } = data || {};
@@ -39,7 +39,7 @@ export const MyRequests = () => {
         {applicationsList?.length > 0 &&
           applicationsList.map((application, index) => (
             <div key={index}>
-              <CndApplicationData application={application} tenantId={user?.permanentCity} buttonLabel={t("CS_CF_TRACK")}/>
+              <CndApplicationData application={application} tenantId={tenantId} buttonLabel={t("CS_CF_TRACK")}/>
             </div>
           ))}
         {!applicationsList?.length > 0 && <p style={cndStyles.applicationList}>{t("CND_NO_APPLICATION_FOUND")}</p>}

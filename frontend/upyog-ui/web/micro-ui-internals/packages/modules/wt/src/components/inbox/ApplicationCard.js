@@ -1,9 +1,17 @@
+/**
+ * @fileoverview Renders a mobile inbox card for a WT application.
+ * @module wt/components/inbox/ApplicationCard
+ */
 import React, { useCallback, useEffect, useState } from "react";
 
 import { Card, DetailsCard, Loader, PopUp, SearchAction, FilterAction } from "@nudmcdgnpm/digit-ui-react-components";
 import SearchApplication from "./search";
 import SortBy from "./SortBy";
 
+/**
+ * Renders a mobile inbox card for a WT application.
+ * @returns {JSX.Element} The rendered WT module UI.
+ */
 export const ApplicationCard = ({
   t,
   data,

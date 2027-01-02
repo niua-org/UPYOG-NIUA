@@ -1,5 +1,6 @@
 package org.egov.ewst.repository;
 
+import digit.models.coremodels.user.AddressV2;
 import org.egov.ewst.config.EwasteConfiguration;
 import org.egov.ewst.models.EwasteApplication;
 import org.egov.ewst.models.EwasteApplicationSearchCriteria;

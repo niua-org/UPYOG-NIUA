@@ -16,6 +16,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 
+/**
+ * Workflow process instance payload sent to and returned from {@code egov-workflow-v2}.
+ */
 @Getter
 @Setter
 @AllArgsConstructor

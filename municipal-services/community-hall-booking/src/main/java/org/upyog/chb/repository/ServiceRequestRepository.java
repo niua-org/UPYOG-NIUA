@@ -1,6 +1,7 @@
 package org.upyog.chb.repository;
 
 
+import java.util.List;
 import java.util.Map;
 
 import org.egov.tracer.model.ServiceCallException;
@@ -76,6 +77,26 @@ public class ServiceRequestRepository {
         }
 
         return response;
+    }
+
+    /**
+     * Sends a POST request expecting a JSON array response from an external service.
+     *
+     * @param uri     target endpoint URI
+     * @param request request body to serialize as JSON
+     * @return deserialized list response, or {@code null} on failure
+     */
+    public List<?> fetchListResult(StringBuilder uri, Object request) {
+        mapper.configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
+        try {
+            return restTemplate.postForObject(uri.toString(), request, List.class);
+        } catch (HttpClientErrorException e) {
+            log.error("External Service threw an Exception: ", e);
+            throw new ServiceCallException(e.getResponseBodyAsString());
+        } catch (Exception e) {
+            log.error("Exception while fetching list from external service: ", e);
+        }
+        return null;
     }
     
     public String getShorteningURL(StringBuilder uri, Object request) {
