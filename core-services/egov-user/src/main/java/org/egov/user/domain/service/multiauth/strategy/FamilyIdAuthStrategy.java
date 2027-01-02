@@ -243,8 +243,14 @@ public class FamilyIdAuthStrategy implements MultiAuthStrategy {
                                                                 String stateTenant, String mobileNumber) {
         log.info("[FAMILY-AUTH-STRATEGY] Citizen account not found for identifier: {}. Auto-provisioning citizen profile.",
                 MaskUtils.maskIdentifier(effectiveIdentifier));
-        String defaultName = StringUtils.isNotBlank(mobileNumber) ? "Family Member"
-                : (StringUtils.isNotBlank(request.getAadhaarNumber()) ? "Aadhaar Citizen" : "Family Citizen");
+        String defaultName;
+        if (StringUtils.isNotBlank(mobileNumber)) {
+            defaultName = "Family Member";
+        } else if (StringUtils.isNotBlank(request.getAadhaarNumber())) {
+            defaultName = "Aadhaar Citizen";
+        } else {
+            defaultName = "Family Citizen";
+        }
         String name = StringUtils.isNotBlank(request.getName()) ? request.getName().trim() : defaultName;
         boolean hasAadhaar = StringUtils.isNotBlank(request.getAadhaarNumber());
 

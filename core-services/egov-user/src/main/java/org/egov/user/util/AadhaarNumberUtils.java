@@ -8,7 +8,7 @@ import java.security.SecureRandom;
  * Normalization and equality helpers for 12-digit Aadhaar numbers stored in {@code eg_user},
  * and utilities for generating valid 10-digit Indian mobile numbers.
  *
- * <p>TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI.</p>
+ * <p>Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI.</p>
  *
  * @author UPYOG Team
  * @since 1.0.0

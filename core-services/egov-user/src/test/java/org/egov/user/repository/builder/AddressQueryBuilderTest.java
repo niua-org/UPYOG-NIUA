@@ -59,9 +59,10 @@ class AddressQueryBuilderTest {
                         .build(),
                 values);
 
-        assertThat(sql).contains("uadd.user_uuid = ?");
-        assertThat(sql).contains("uadd.tenantid = ?");
-        assertThat(sql).contains("uadd.type = ?");
+        assertThat(sql)
+                .contains("uadd.user_uuid = ?")
+                .contains("uadd.tenantid = ?")
+                .contains("uadd.type = ?");
         assertThat(values).contains("uuid-1", "pb.city", "pb", AddressType.PERMANENT.toString(), "Chandigarh", "160001", 9L, "active");
     }
 

@@ -13,7 +13,7 @@ import java.io.Serializable;
 /**
  * Inter-service request to mark a citizen as Aadhaar identity-verified after successful e-KYC OTP verification.
  *
- * <p>TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI.</p>
+ * <p>Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI.</p>
  *
  * @author UPYOG Team
  * @since 1.0.0

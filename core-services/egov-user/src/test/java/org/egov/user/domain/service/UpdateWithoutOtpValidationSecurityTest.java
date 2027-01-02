@@ -9,7 +9,6 @@ import org.egov.user.domain.model.enums.UserType;
 import org.egov.user.domain.service.utils.EncryptionDecryptionUtil;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.persistence.repository.UserRepository;
-import org.egov.user.web.controller.UserController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +39,6 @@ class UpdateWithoutOtpValidationSecurityTest {
     private PasswordEncoder passwordEncoder;
 
     private UserService userService;
-    private UserController userController;
 
     @BeforeEach
     void setUp() {
@@ -58,7 +56,6 @@ class UpdateWithoutOtpValidationSecurityTest {
                 10,
                 null
         );
-        userController = new UserController(userService, null);
     }
 
     @Test

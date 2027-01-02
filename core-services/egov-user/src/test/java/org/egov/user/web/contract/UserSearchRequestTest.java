@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class UserSearchRequestTest {
 
     @Test
-    void test_to_domain() throws Exception {
+    void test_to_domain() {
         List<Long> ids = Arrays.asList(1L, 2L, 3L);
         UserSearchRequest userSearchRequest = new UserSearchRequest();
         userSearchRequest.setId(ids);

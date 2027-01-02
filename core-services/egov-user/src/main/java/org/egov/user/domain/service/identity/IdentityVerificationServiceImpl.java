@@ -220,9 +220,11 @@ public class IdentityVerificationServiceImpl implements IdentityVerificationServ
     private String buildVerifyUrl() {
         String host = getRequesterServiceHost();
         String endpoint = getRequesterVerifyEndpoint();
-        return host.endsWith("/")
-                ? host + (endpoint.startsWith("/") ? endpoint.substring(1) : endpoint)
-                : host + (endpoint.startsWith("/") ? endpoint : "/" + endpoint);
+        String normalizedEndpoint = endpoint.startsWith("/") ? endpoint.substring(1) : endpoint;
+        if (host.endsWith("/")) {
+            return host + normalizedEndpoint;
+        }
+        return host + "/" + normalizedEndpoint;
     }
 
     /**

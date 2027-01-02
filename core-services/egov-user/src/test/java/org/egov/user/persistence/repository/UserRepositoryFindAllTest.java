@@ -57,7 +57,7 @@ class UserRepositoryFindAllTest {
     void findAll_withoutRoleCodes_queriesJdbcTemplate() {
         UserSearchCriteria criteria = UserSearchCriteria.builder().tenantId("pb").build();
         when(userTypeQueryBuilder.getQuery(any(), any())).thenReturn("SELECT users");
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(UserResultSetExtractor.class)))
+        when(jdbcTemplate.query(anyString(), any(UserResultSetExtractor.class), any(Object[].class)))
                 .thenReturn(List.of(User.builder().id(1L).build()));
 
         List<User> users = userRepository.findAll(criteria);
@@ -72,7 +72,7 @@ class UserRepositoryFindAllTest {
                 .roleCodes(Collections.singletonList("COLL_RECEIPT_CREATOR"))
                 .build();
         when(userTypeQueryBuilder.getQueryUserRoleSearch(any(), any())).thenReturn("SELECT role users");
-        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class)))
+        when(jdbcTemplate.queryForList(anyString(), eq(Long.class), any(Object[].class)))
                 .thenReturn(Collections.emptyList());
 
         assertThat(userRepository.findAll(criteria)).isEmpty();

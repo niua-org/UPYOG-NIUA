@@ -122,7 +122,7 @@ class RowMapperExtractorMockTest {
 
         when(rs.next()).thenReturn(true, false);
 
-        UserResultSetExtractor extractor = new UserResultSetExtractor(new ObjectMapper());
+        UserResultSetExtractor extractor = new UserResultSetExtractor();
         var users = extractor.extractData(rs);
 
         assertThat(users).hasSize(1);
@@ -146,7 +146,7 @@ class RowMapperExtractorMockTest {
                 .build();
         when(rs.next()).thenReturn(true, false);
 
-        var users = new DigilockerUserResultSetExtractor(new ObjectMapper()).extractData(rs);
+        var users = new DigilockerUserResultSetExtractor().extractData(rs);
         assertThat(users.get(0).getDigilockerid()).isEqualTo("DL-ID");
     }
 

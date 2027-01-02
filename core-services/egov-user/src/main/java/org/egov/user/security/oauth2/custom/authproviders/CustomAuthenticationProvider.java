@@ -40,8 +40,6 @@ import java.util.stream.Collectors;
 
 import static java.util.Objects.isNull;
 import static org.egov.user.config.UserServiceConstants.IP_HEADER_NAME;
-import static org.springframework.util.StringUtils.isEmpty;
-
 @Component("customAuthProvider")
 @Slf4j
 public class CustomAuthenticationProvider implements AuthenticationProvider {
@@ -427,7 +425,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         log.debug("TenantId in CustomAuthenticationProvider: {}", detailsMap.get("tenantId"));
 
         final String tenantId = detailsMap.get("tenantId");
-        if (isEmpty(tenantId)) {
+        if (!org.springframework.util.StringUtils.hasText(tenantId)) {
             throw new BadCredentialsException("TenantId is mandatory");
         }
         return tenantId;
@@ -450,7 +448,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         String userType = detailsMap.get("userType");
         
         // Default to CITIZEN if not provided
-        if (isEmpty(userType)) {
+        if (!org.springframework.util.StringUtils.hasText(userType)) {
             userType = "CITIZEN";
         }
         return userType;

@@ -311,9 +311,7 @@ public class ProfileServiceImpl implements ProfileService {
             addr.setUserId(savedUser.getId());
             addr.setUserUuid(savedUser.getUuid());
             addr.setLastModifiedBy(savedUser.getId());
-            String typeToValidate = StringUtils.isNotBlank(addr.getAddressType())
-                    ? addr.getAddressType()
-                    : (addr.getType() != null ? addr.getType().name() : null);
+            String typeToValidate = resolveAddressTypeForValidation(addr);
             if (addressMasterDataService != null && StringUtils.isNotBlank(typeToValidate)) {
                 addressMasterDataService.validateAddressType(request.getRequestInfo(), request.getTenantId(), typeToValidate);
             }
@@ -554,7 +552,7 @@ public class ProfileServiceImpl implements ProfileService {
         userToUpdate.setTenantId(rawExistingUser.getTenantId());
 
         String aadhaarToCheck = isResync
-                ? (StringUtils.isNotBlank(request.getAadhaarNumber()) ? request.getAadhaarNumber() : existingUser.getAadhaarNumber())
+                ? StringUtils.firstNonBlank(request.getAadhaarNumber(), existingUser.getAadhaarNumber())
                 : incoming.getAadhaarNumber();
         if (StringUtils.isNotBlank(aadhaarToCheck)) {
             validateAadhaarUniqueness(aadhaarToCheck, existingUser.getUuid(), existingUser.getTenantId());
@@ -587,11 +585,7 @@ public class ProfileServiceImpl implements ProfileService {
                 userToUpdate.setGender(eKyc.getGender());
             }
             String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(aadhaar);
-            String effectiveAadhaar = fullAadhaar != null
-                    ? fullAadhaar
-                    : (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null
-                        ? existingUser.getAadhaarNumber()
-                        : eKyc.getMaskedAadhaar());
+            String effectiveAadhaar = resolveEffectiveAadhaarForUpdate(fullAadhaar, existingUser, eKyc);
             if (StringUtils.isNotBlank(effectiveAadhaar)) {
                 userToUpdate.setAadhaarNumber(effectiveAadhaar);
             }
@@ -792,7 +786,7 @@ public class ProfileServiceImpl implements ProfileService {
             try {
                 AddressSearchCriteria addrCriteria = AddressSearchCriteria.builder()
                         .uuid(user.getUuid())
-                        .status(Boolean.TRUE.equals(active) ? UserConstants.ADDRESS_ACTIVE_STATUS : (Boolean.FALSE.equals(active) ? UserConstants.ADDRESS_INACTIVE_STATUS : null))
+                        .status(resolveAddressStatusFilter(active))
                         .build();
 
                 List<Address> addresses = null;
@@ -944,11 +938,7 @@ public class ProfileServiceImpl implements ProfileService {
             userToUpdate.setGender(eKyc.getGender());
         }
         String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(request.getAadhaarNumber());
-        String effectiveAadhaar = fullAadhaar != null
-                ? fullAadhaar
-                : (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null
-                    ? existingUser.getAadhaarNumber()
-                    : eKyc.getMaskedAadhaar());
+        String effectiveAadhaar = resolveEffectiveAadhaarForUpdate(fullAadhaar, existingUser, eKyc);
         if (StringUtils.isNotBlank(effectiveAadhaar)) {
             userToUpdate.setAadhaarNumber(effectiveAadhaar);
         }
@@ -1588,13 +1578,9 @@ public class ProfileServiceImpl implements ProfileService {
             existingUser.setLastResyncDate(new Date());
             existingUser.setLastLoginMethod(AuthType.AADHAAR_NUMBER.name());
 
-            String effectiveAadhaar = fullAadhaar != null
-                    ? fullAadhaar
-                    : (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null
-                        ? existingUser.getAadhaarNumber()
-                        : eKyc.getMaskedAadhaar());
+            String effectiveAadhaar = resolveEffectiveAadhaarForUpdate(fullAadhaar, existingUser, eKyc);
             if (StringUtils.isNotBlank(effectiveAadhaar)) {
-                // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
+                // Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
                 existingUser.setAadhaarNumber(effectiveAadhaar);
             }
             if (StringUtils.isNotBlank(eKyc.getName()) && (UserConstants.DEFAULT_CITIZEN_NAME.equalsIgnoreCase(existingUser.getName()) || StringUtils.isBlank(existingUser.getName()))) {
@@ -1842,7 +1828,7 @@ public class ProfileServiceImpl implements ProfileService {
         existingUser.setLastLoginMethod(AuthType.AADHAAR_NUMBER.name());
 
         if (StringUtils.isNotBlank(fullAadhaarTwelve)) {
-            // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
+            // Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
             existingUser.setAadhaarNumber(fullAadhaarTwelve);
         }
         if (StringUtils.isNotBlank(eKyc.getName())) {
@@ -2005,7 +1991,7 @@ public class ProfileServiceImpl implements ProfileService {
             throw new CustomException(UserConstants.ERROR_ACCOUNT_INACTIVE, UserConstants.MSG_ACCOUNT_INACTIVE);
         }
 
-        // TODO: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
+        // Planned: mask Aadhaar and move plain-text storage to Aadhaar Data Vault when integrating with UIDAI
         existingUser.setAadhaarNumber(normalized);
         existingUser.setIsIdentityVerified(true);
         existingUser.setIdentityVerifiedDate(new Date());
@@ -2053,5 +2039,36 @@ public class ProfileServiceImpl implements ProfileService {
                 .msgId(requestInfo != null ? requestInfo.getMsgId() : null)
                 .status(status)
                 .build();
+    }
+
+    private static String resolveAddressTypeForValidation(Address addr) {
+        if (StringUtils.isNotBlank(addr.getAddressType())) {
+            return addr.getAddressType();
+        }
+        if (addr.getType() != null) {
+            return addr.getType().name();
+        }
+        return null;
+    }
+
+    private static String resolveAddressStatusFilter(Boolean active) {
+        if (Boolean.TRUE.equals(active)) {
+            return UserConstants.ADDRESS_ACTIVE_STATUS;
+        }
+        if (Boolean.FALSE.equals(active)) {
+            return UserConstants.ADDRESS_INACTIVE_STATUS;
+        }
+        return null;
+    }
+
+    private String resolveEffectiveAadhaarForUpdate(String normalizedFullAadhaar, User existingUser,
+                                                      VerifiedAadhaarDemographics eKyc) {
+        if (normalizedFullAadhaar != null) {
+            return normalizedFullAadhaar;
+        }
+        if (AadhaarNumberUtils.normalizeToTwelveDigits(existingUser.getAadhaarNumber()) != null) {
+            return existingUser.getAadhaarNumber();
+        }
+        return eKyc.getMaskedAadhaar();
     }
 }

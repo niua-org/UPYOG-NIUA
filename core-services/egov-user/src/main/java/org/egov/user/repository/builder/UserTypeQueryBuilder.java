@@ -72,19 +72,6 @@ public class UserTypeQueryBuilder {
         this.userConfiguration = userConfiguration;
     }
 
-    private static final String SELECT_USER_QUERY = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
-    		".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
-            ".lastmodifieddate,  userdata.createdby,userdata.digilockerid, userdata.lastmodifiedby, userdata.active, userdata.name, userdata.gender, userdata.pan, userdata.aadhaarnumber, userdata" +
-            ".type,  userdata.version, userdata.guardian, userdata.guardianrelation, userdata.signature, userdata.accountlocked, userdata.accountlockeddate, userdata" +
-            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber, " +
-            "userdata.father_name, userdata.mother_name, userdata.spouse_name, userdata.caste, userdata.is_specially_abled, userdata.is_identity_verified, userdata.identity_verified_date, userdata.identity_verified_source, userdata.last_resync_date, userdata.editted_count, userdata.last_login_method, " +
-            "addr.id as addr_id, addr.type as " +
-            "addr_type, addr .address as addr_address,  addr.city as addr_city, addr.pincode as addr_pincode, addr" +
-            ".tenantid as " +
-            "addr_tenantid, addr.userid as addr_userid, ur.role_code as role_code, ur.role_tenantid as role_tenantid \n" +
-            "\tFROM eg_user userdata LEFT OUTER JOIN eg_user_address addr ON userdata.id = addr.userid AND LOWER(addr.status) = 'active' LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
-			
-
     private static final String PAGINATION_WRAPPER = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY id) offset_ FROM " +
             "({baseQuery})" +
@@ -134,7 +121,7 @@ public class UserTypeQueryBuilder {
     private static final String SELECT_USER_ROLE_QUERY = "SELECT distinct(user_id) from eg_userrole_v1 ur";
 
     /**
-     * Sortable eg_user columns: every column in SELECT_USER_QUERY except password, pan,
+     * Sortable eg_user columns: every column in SELECT_USER_QUERY_V2_NO_ADDRESS except password, pan,
      * aadhaarnumber, signature and photo. Those are deliberately excluded — ordering by a
      * sensitive column leaks the relative order of stored values (an extraction oracle in
      * deployments without field-level encryption), bypassing response masking.
@@ -144,21 +131,6 @@ public class UserTypeQueryBuilder {
             "mobilenumber", "countrycode", "alternatemobilenumber", "altcontactnumber", "emailid", "locale", "dob",
             "pwdexpirydate", "version", "guardian", "guardianrelation", "accountlocked", "accountlockeddate",
             "bloodgroup", "identificationmark", "createddate", "lastmodifieddate", "createdby", "lastmodifiedby"));
-
-    // Below is the query to bring the user details along with the addresses and roles part of V2 api endpoints
-    private static final String SELECT_USER_QUERY_V2 = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +
-            ".password, userdata.pwdexpirydate,  userdata.mobilenumber, userdata.altcontactnumber, userdata.emailid, userdata.createddate, userdata" +
-            ".lastmodifieddate,  userdata.createdby, userdata.digilockerid, userdata.lastmodifiedby, userdata.active, userdata.name, userdata.gender, userdata.pan, userdata.aadhaarnumber, userdata" +
-            ".type,  userdata.version, userdata.guardian, userdata.guardianrelation, userdata.signature, userdata.accountlocked, userdata.accountlockeddate, userdata" +
-            ".bloodgroup, userdata.photo, userdata.identificationmark,  userdata.tenantid, userdata.id, userdata.uuid, userdata.alternatemobilenumber, " +
-            "userdata.father_name, userdata.mother_name, userdata.spouse_name, userdata.caste, userdata.is_specially_abled, userdata.is_identity_verified, userdata.identity_verified_date, userdata.identity_verified_source, userdata.last_resync_date, userdata.editted_count, userdata.last_login_method, " +
-            "addr.id as addr_id, addr.type as " +
-            "addr_type, addr .address as addr_address,  addr.city as addr_city, addr.pincode as addr_pincode, addr" +
-            ".tenantid as " +
-            "addr_tenantid, addr.userid as addr_userid, ur.role_code as role_code, ur.role_tenantid as role_tenantid, \n" +
-            // below are the additional columns added for V2 in the address table
-            "addr.address2 as addr_address2, addr.houseNumber as addr_houseNumber, addr.houseName as addr_houseName, addr.streetName as addr_streetName, addr.landmark as addr_landmark, addr.locality as addr_locality, addr.ward as addr_ward, addr.latitude as addr_latitude, addr.longitude as addr_longitude, addr.filestore_id as addr_filestore_id, addr.user_uuid as addr_user_uuid, addr.status as addr_status, addr.additional_info as addr_additional_info" +
-            "\tFROM eg_user userdata LEFT OUTER JOIN eg_user_address addr ON userdata.id = addr.userid AND LOWER(addr.status) = 'active' LEFT OUTER JOIN eg_userrole_v1 ur ON userdata.id = ur.user_id AND userdata.tenantid = ur.user_tenantid  ";
 
     // Below is the query to bring the user details along with the addresses and roles part of V2 api endpoints without address
     private static final String SELECT_USER_QUERY_V2_NO_ADDRESS = "SELECT userdata.title, userdata.salutation, userdata.dob, userdata.locale, userdata.username, userdata" +

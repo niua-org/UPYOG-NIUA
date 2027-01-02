@@ -7,7 +7,6 @@ import org.egov.tracer.model.CustomException;
 import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.UserType;
-import org.egov.user.domain.service.UserService;
 import org.egov.user.config.OAuthTokenConstants;
 import org.egov.user.domain.service.utils.UserConstants;
 import org.egov.user.web.contract.auth.Role;
@@ -40,7 +39,6 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final JwtEncoder jwtEncoder;
-    private final UserService userService;
     private final org.egov.user.config.UserConfiguration userConfiguration;
 
     /**
@@ -48,17 +46,14 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
      *
      * @param redisTemplate     Redis template for caching OAuth tokens
      * @param jwtEncoder        JWT encoder for signed token generation (if configured)
-     * @param userService       core user service for user details
      * @param userConfiguration application properties including token validity TTL
      */
     @Autowired
     public TokenGenerationServiceImpl(RedisTemplate<String, Object> redisTemplate,
                                      @Autowired(required = false) JwtEncoder jwtEncoder,
-                                     UserService userService,
                                      @Autowired(required = false) org.egov.user.config.UserConfiguration userConfiguration) {
         this.redisTemplate = redisTemplate;
         this.jwtEncoder = jwtEncoder;
-        this.userService = userService;
         this.userConfiguration = userConfiguration;
     }
 
@@ -67,12 +62,10 @@ public class TokenGenerationServiceImpl implements TokenGenerationService {
      *
      * @param redisTemplate Redis template for token storage
      * @param jwtEncoder    JWT encoder for token signing
-     * @param userService   core user service
      */
     public TokenGenerationServiceImpl(RedisTemplate<String, Object> redisTemplate,
-                                     JwtEncoder jwtEncoder,
-                                     UserService userService) {
-        this(redisTemplate, jwtEncoder, userService, null);
+                                     JwtEncoder jwtEncoder) {
+        this(redisTemplate, jwtEncoder, null);
     }
 
     private int getAccessTokenValidityInMinutes() {

@@ -348,9 +348,7 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
                 ? mobileNumber
                 : generateUniqueRandomMobile(stateTenant, request.getRequestInfo());
         String username = resolveUniqueCitizenUsername(resolvedMobile, stateTenant);
-        String citizenName = StringUtils.isNotBlank(eKyc.getName())
-                ? eKyc.getName()
-                : (StringUtils.isNotBlank(request.getName()) ? request.getName() : UserConstants.DEFAULT_CITIZEN_NAME);
+        String citizenName = resolveProvisionedCitizenName(eKyc, request);
 
         User newUser = User.builder()
                 .username(username)
@@ -502,11 +500,7 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
         String dobStr = demoNode.hasNonNull(UserConstants.JSON_KEY_DOB)
                 ? demoNode.path(UserConstants.JSON_KEY_DOB).asText()
                 : root.path(UserConstants.JSON_KEY_DOB).asText(null);
-        String mobileStr = demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE)
-                ? demoNode.path(UserConstants.JSON_KEY_MOBILE).asText()
-                : (demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE_NUMBER)
-                ? demoNode.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText()
-                : root.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText(null));
+        String mobileStr = readVerifiedMobile(demoNode, root);
         String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rawAadhaar);
         return VerifiedAadhaarDemographics.builder()
                 .fullAadhaarNumber(fullAadhaar)
@@ -553,7 +547,7 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
         String fullAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rawAadhaar);
         // Fix for PR Comment #16 (MockAadhaarRecordService.java:144):
         // Deterministically select mock citizen persona based on Aadhaar number hash.
-        String aadhaarKey = StringUtils.isNotBlank(fullAadhaar) ? fullAadhaar : (StringUtils.isNotBlank(rawAadhaar) ? rawAadhaar : refId);
+        String aadhaarKey = resolveAadhaarLookupKey(fullAadhaar, rawAadhaar, refId);
         MockCitizenRecord record = MockAadhaarRecordService.getRecordForAadhaar(aadhaarKey);
         Gender gender = UserConstants.GENDER_FEMALE_CODE.equalsIgnoreCase(record.getGender()) ? Gender.FEMALE : Gender.MALE;
         Date dob = parseDob(record.getDob() != null ? record.getDob() : UserConstants.DEFAULT_MOCK_DOB);
@@ -796,6 +790,36 @@ public class AadhaarAuthStrategy implements MultiAuthStrategy {
     /**
      * Inner data carrier holding verified citizen demographics extracted from an upstream Aadhaar e-KYC response.
      */
+    private static String resolveAadhaarLookupKey(String fullAadhaar, String rawAadhaar, String refId) {
+        if (StringUtils.isNotBlank(fullAadhaar)) {
+            return fullAadhaar;
+        }
+        if (StringUtils.isNotBlank(rawAadhaar)) {
+            return rawAadhaar;
+        }
+        return refId;
+    }
+
+    private static String resolveProvisionedCitizenName(VerifiedAadhaarDemographics eKyc, LoginV2Request request) {
+        if (StringUtils.isNotBlank(eKyc.getName())) {
+            return eKyc.getName();
+        }
+        if (StringUtils.isNotBlank(request.getName())) {
+            return request.getName();
+        }
+        return UserConstants.DEFAULT_CITIZEN_NAME;
+    }
+
+    private static String readVerifiedMobile(JsonNode demoNode, JsonNode root) {
+        if (demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE)) {
+            return demoNode.path(UserConstants.JSON_KEY_MOBILE).asText();
+        }
+        if (demoNode.hasNonNull(UserConstants.JSON_KEY_MOBILE_NUMBER)) {
+            return demoNode.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText();
+        }
+        return root.path(UserConstants.JSON_KEY_MOBILE_NUMBER).asText(null);
+    }
+
     @Getter
     @Setter
     @Builder

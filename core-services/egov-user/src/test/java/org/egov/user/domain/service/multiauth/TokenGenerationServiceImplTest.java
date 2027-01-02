@@ -59,7 +59,7 @@ class TokenGenerationServiceImplTest {
                 .oauth2TokenFormat("opaque")
                 .build();
         tokenGenerationService = new TokenGenerationServiceImpl(
-                redisTemplate, jwtEncoder, userService, userConfiguration);
+                redisTemplate, jwtEncoder, userConfiguration);
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
     }
 
@@ -108,7 +108,7 @@ class TokenGenerationServiceImplTest {
     @Test
     void generateTokensAndResponse_missingConfiguration_throwsCustomException() {
         TokenGenerationServiceImpl withoutConfig = new TokenGenerationServiceImpl(
-                redisTemplate, jwtEncoder, userService);
+                redisTemplate, jwtEncoder);
 
         User user = completeUser();
         assertThatThrownBy(() -> withoutConfig.generateTokensAndResponse(

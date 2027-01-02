@@ -99,7 +99,7 @@ class UserRepositoryMockTest {
     void findUsersWithRole_delegatesToJdbc() {
         UserSearchCriteria criteria = UserSearchCriteria.builder().tenantId("pb").roleCodes(List.of("CITIZEN")).build();
         when(userTypeQueryBuilder.getQueryUserRoleSearch(any(), any())).thenReturn("SELECT ids");
-        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(5L));
+        when(jdbcTemplate.queryForList(anyString(), eq(Long.class), any(Object[].class))).thenReturn(List.of(5L));
 
         assertThat(userRepository.findUsersWithRole(criteria)).containsExactly(5L);
     }
@@ -112,9 +112,9 @@ class UserRepositoryMockTest {
                 .roleCodes(Collections.singletonList("CITIZEN"))
                 .build();
         when(userTypeQueryBuilder.getQueryUserRoleSearch(any(), any())).thenReturn("role q");
-        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(5L));
+        when(jdbcTemplate.queryForList(anyString(), eq(Long.class), any(Object[].class))).thenReturn(List.of(5L));
         when(userTypeQueryBuilder.getQuery(any(), any())).thenReturn("user q");
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(UserResultSetExtractor.class))).thenReturn(List.of(user));
+        when(jdbcTemplate.query(anyString(), any(UserResultSetExtractor.class), any(Object[].class))).thenReturn(List.of(user));
         when(roleRepository.findRolesByCode(any(HashSet.class), eq("pb"))).thenReturn(citizenRoleFromMdms());
 
         List<User> result = userRepository.findAll(criteria);
@@ -130,9 +130,9 @@ class UserRepositoryMockTest {
                 .id(Arrays.asList(5L, 9L))
                 .build();
         when(userTypeQueryBuilder.getQueryUserRoleSearch(any(), any())).thenReturn("role q");
-        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(5L, 6L));
+        when(jdbcTemplate.queryForList(anyString(), eq(Long.class), any(Object[].class))).thenReturn(List.of(5L, 6L));
         when(userTypeQueryBuilder.getQuery(any(), any())).thenReturn("user q");
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(UserResultSetExtractor.class)))
+        when(jdbcTemplate.query(anyString(), any(UserResultSetExtractor.class), any(Object[].class)))
                 .thenReturn(List.of(User.builder().id(5L).build()));
 
         assertThat(userRepository.findAll(criteria)).hasSize(1);
@@ -146,7 +146,7 @@ class UserRepositoryMockTest {
                 .id(Collections.singletonList(99L))
                 .build();
         when(userTypeQueryBuilder.getQueryUserRoleSearch(any(), any())).thenReturn("role q");
-        when(jdbcTemplate.queryForList(anyString(), any(Object[].class), eq(Long.class))).thenReturn(List.of(5L));
+        when(jdbcTemplate.queryForList(anyString(), eq(Long.class), any(Object[].class))).thenReturn(List.of(5L));
 
         assertThat(userRepository.findAll(criteria)).isEmpty();
     }
@@ -155,7 +155,7 @@ class UserRepositoryMockTest {
     void findAllV2_usesV2Extractor() {
         UserSearchCriteria criteria = UserSearchCriteria.builder().tenantId("pb").build();
         when(userTypeQueryBuilder.getQueryV2(any(), any())).thenReturn("v2");
-        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(userResultSetExtractorV2)))
+        when(jdbcTemplate.query(anyString(), eq(userResultSetExtractorV2), any(Object[].class)))
                 .thenReturn(Collections.emptyList());
 
         assertThat(userRepository.findAllV2(criteria)).isEmpty();

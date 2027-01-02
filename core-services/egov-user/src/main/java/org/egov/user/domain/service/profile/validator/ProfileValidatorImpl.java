@@ -412,12 +412,7 @@ public class ProfileValidatorImpl implements ProfileValidator {
 
         String callerUuid = (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getUuid()))
                 ? callerDbUser.getUuid() : caller.getUuid();
-        String callerMobile = (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getMobileNumber()))
-                ? callerDbUser.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getMobileNumber())
-                ? caller.getMobileNumber().trim()
-                : (StringUtils.isNotBlank(caller.getUserName()) && StringUtils.isNumeric(caller.getUserName().trim())
-                ? caller.getUserName().trim() : null));
+        String callerMobile = resolveCallerMobile(callerDbUser, caller);
         String callerUserName = (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getUsername()))
                 ? callerDbUser.getUsername() : caller.getUserName();
 
@@ -569,5 +564,19 @@ public class ProfileValidatorImpl implements ProfileValidator {
         Calendar cal = Calendar.getInstance();
         cal.add(Calendar.YEAR, -18);
         return dob.after(cal.getTime());
+    }
+
+    private static String resolveCallerMobile(User callerDbUser, org.egov.common.contract.request.User caller) {
+        if (callerDbUser != null && StringUtils.isNotBlank(callerDbUser.getMobileNumber())) {
+            return callerDbUser.getMobileNumber().trim();
+        }
+        if (StringUtils.isNotBlank(caller.getMobileNumber())) {
+            return caller.getMobileNumber().trim();
+        }
+        String userName = caller.getUserName();
+        if (StringUtils.isNotBlank(userName) && StringUtils.isNumeric(userName.trim())) {
+            return userName.trim();
+        }
+        return null;
     }
 }

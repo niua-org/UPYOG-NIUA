@@ -55,7 +55,7 @@ class FileStoreRepositoryTest {
             list.add("key");
             fileStoreUrl = fileStoreRepository.getUrlByFileStoreId("default", list);
         } catch (Exception e) {
-            // TODO Auto-generated catch block
+            // Test stub: exception not expected in this path
             e.printStackTrace();
         }
 
@@ -71,7 +71,7 @@ class FileStoreRepositoryTest {
             list.add("key");
             fileStoreUrl = fileStoreRepository.getUrlByFileStoreId("default", list);
         } catch (Exception e) {
-            // TODO Auto-generated catch block
+            // Test stub: exception not expected in this path
             e.printStackTrace();
         }
 

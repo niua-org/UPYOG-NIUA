@@ -1,6 +1,6 @@
 package org.egov.user.persistence.repository;
 
-import static org.springframework.util.StringUtils.isEmpty;
+import org.springframework.util.StringUtils;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -11,7 +11,6 @@ import org.egov.user.domain.model.enums.BloodGroup;
 import org.egov.user.domain.model.enums.Gender;
 import org.egov.user.domain.model.enums.GuardianRelation;
 import org.egov.user.domain.model.enums.UserType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.egov.user.repository.builder.AuditQueryBuilder;
 import org.springframework.stereotype.Repository;
@@ -29,17 +28,14 @@ public class AuditRepository {
 	public static final String INSERT_AUDIT_DETAILS = AuditQueryBuilder.INSERT_AUDIT_DETAILS;
 
 	private NamedParameterJdbcTemplate namedParameterJdbcTemplate;
-    private JdbcTemplate jdbcTemplate;
 
     /**
      * Constructs a new {@link AuditRepository} with JDBC templates.
      *
      * @param namedParameterJdbcTemplate named parameter JDBC template for parameterized queries
-     * @param jdbcTemplate               standard Spring JDBC template
      */
-    public AuditRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate, JdbcTemplate jdbcTemplate) {
+    public AuditRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
         this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
-        this.jdbcTemplate = jdbcTemplate;
     }    
 
     /**
@@ -123,7 +119,7 @@ public class AuditRepository {
         auditInputs.put("name", oldUser.getName());
         auditInputs.put("pan", oldUser.getPan());
 
-        if (!isEmpty(oldUser.getPassword()))
+        if (StringUtils.hasText(oldUser.getPassword()))
             auditInputs.put("password", oldUser.getPassword());
         else {
         	auditInputs.put("password", "");

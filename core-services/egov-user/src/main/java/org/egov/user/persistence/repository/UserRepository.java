@@ -35,7 +35,6 @@ import java.util.stream.Collectors;
 
 import static java.util.Objects.isNull;
 import static org.egov.user.repository.builder.UserTypeQueryBuilder.*;
-import static org.springframework.util.StringUtils.isEmpty;
 
 /**
  * Repository layer managing persistence operations for {@link User} entities in the {@code eg_user} database table.
@@ -161,7 +160,7 @@ public class UserRepository {
         final List<Object> preparedStatementValues = new ArrayList<>();
         boolean RoleSearchHappend = false;
         List<Long> userIds = new ArrayList<>();
-        if (!isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
+        if (!CollectionUtils.isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
         	log.info("User with role if condition");
             userIds = findUsersWithRole(userSearch);
             RoleSearchHappend = true;
@@ -188,7 +187,7 @@ public class UserRepository {
         log.info("User search Criteria - UUID: {}, tenantId: {}, active: {}",
                  userSearch.getUuid(), userSearch.getTenantId(), userSearch.getActive());
 
-        users = jdbcTemplate.query(queryStr, preparedStatementValues.toArray(), userResultSetExtractor);
+        users = jdbcTemplate.query(queryStr, userResultSetExtractor, preparedStatementValues.toArray());
         enrichRoles(users);
 
         return users;
@@ -207,7 +206,7 @@ public class UserRepository {
         String queryStr = userTypeQueryBuilder.getQueryUserRoleSearch(userSearch, preparedStatementValues);
         log.debug(queryStr);
 
-        usersIds = jdbcTemplate.queryForList(queryStr, preparedStatementValues.toArray(), Long.class);
+        usersIds = jdbcTemplate.queryForList(queryStr, Long.class, preparedStatementValues.toArray());
 
         return usersIds;
     }
@@ -764,7 +763,7 @@ public class UserRepository {
         final List<Object> preparedStatementValues = new ArrayList<>();
         boolean RoleSearchHappend = false;
         List<Long> userIds = new ArrayList<>();
-        if (!isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
+        if (!CollectionUtils.isEmpty(userSearch.getRoleCodes()) && userSearch.getTenantId() != null) {
             userIds = findUsersWithRole(userSearch);
             RoleSearchHappend = true;
         }
@@ -788,7 +787,7 @@ public class UserRepository {
         String queryStr = userTypeQueryBuilder.getQueryV2(userSearch, preparedStatementValues);
         log.debug(queryStr);
         // using new row mapper to get all new fields of address object in user object
-        users = jdbcTemplate.query(queryStr, preparedStatementValues.toArray(), userResultSetExtractorV2);
+        users = jdbcTemplate.query(queryStr, userResultSetExtractorV2, preparedStatementValues.toArray());
         enrichRoles(users);
 
         return users;

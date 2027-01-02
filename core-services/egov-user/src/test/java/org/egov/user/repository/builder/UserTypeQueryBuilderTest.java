@@ -29,8 +29,9 @@ class UserTypeQueryBuilderTest {
         List<Object> params = new ArrayList<>();
         String sql = builder.getQuery(UserSearchCriteria.builder().build(), params);
 
-        assertThat(sql).contains("FROM eg_user userdata");
-        assertThat(sql).contains("offset_");
+        assertThat(sql)
+                .contains("FROM eg_user userdata")
+                .contains("offset_");
         assertThat(params).containsExactly(0, 500);
     }
 
@@ -58,9 +59,10 @@ class UserTypeQueryBuilderTest {
 
         String sql = builder.getQuery(criteria, params);
 
-        assertThat(sql).contains("WHERE");
-        assertThat(sql).contains("ORDER BY userdata.name desc");
-        assertThat(sql).contains("offset_");
+        assertThat(sql)
+                .contains("WHERE")
+                .contains("ORDER BY userdata.name desc")
+                .contains("offset_");
         assertThat(params).contains("pb", "alice", true, "e@x.com", "999", "888", "1111", "CITIZEN");
         assertThat(params).contains("%fuzzy%");
     }
@@ -87,8 +89,9 @@ class UserTypeQueryBuilderTest {
 
         String sql = builder.getQueryUserRoleSearch(criteria, params);
 
-        assertThat(sql).contains("ur.role_tenantid = ?");
-        assertThat(sql).contains("ur.role_code IN");
+        assertThat(sql)
+                .contains("ur.role_tenantid = ?")
+                .contains("ur.role_code IN");
         assertThat(params).contains("pb", "CITIZEN", "EMPLOYEE");
     }
 

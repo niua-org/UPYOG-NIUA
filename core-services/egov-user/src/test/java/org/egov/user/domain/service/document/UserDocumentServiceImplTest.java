@@ -74,7 +74,7 @@ class UserDocumentServiceImplTest {
         lenient().when(userRepository.getTenantIdByUserId(10L)).thenReturn("pg.citya");
         lenient().when(userRepository.getTenantIdByUuid("user-uuid")).thenReturn("pg.citya");
         doReturn(Collections.singletonMap("fs-1", "http://filestore/fs-1"))
-                .when(fileStoreRepository).getUrlByFileStoreId(eq("pg.citya"), eq(Collections.singletonList("fs-1")));
+                .when(fileStoreRepository).getUrlByFileStoreId("pg.citya", Collections.singletonList("fs-1"));
         when(documentRepository.create(any(UserDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         List<UserDocument> created = service.createDocuments(request);
@@ -124,7 +124,7 @@ class UserDocumentServiceImplTest {
         lenient().when(userRepository.getTenantIdByUserId(10L)).thenReturn("pg.citya");
         lenient().when(userRepository.getTenantIdByUuid("user-uuid")).thenReturn("pg.citya");
         doReturn(Collections.singletonMap("fs-1", "http://filestore/fs-1"))
-                .when(fileStoreRepository).getUrlByFileStoreId(eq("pg.citya"), eq(Collections.singletonList("fs-1")));
+                .when(fileStoreRepository).getUrlByFileStoreId("pg.citya", Collections.singletonList("fs-1"));
         when(documentRepository.create(any(UserDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         List<UserDocument> created = serviceWithIdGen.createDocuments(request);

@@ -146,10 +146,7 @@ public class AddressServiceImpl implements AddressService {
         if (addressMasterDataService == null) {
             return;
         }
-        String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
-                ? address.getAddressType()
-                : (address.getType() != null ? address.getType().name() : null);
-        addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
+        addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, resolveAddressTypeLabel(address));
     }
 
     private List<Address> fetchActiveAddresses(Long userId) {
@@ -237,9 +234,7 @@ public class AddressServiceImpl implements AddressService {
     }
 
     private Long resolveUpdateAddressId(Address address, AddressRequest request) {
-        Long addressId = address.getId() != null
-                ? address.getId()
-                : (StringUtils.isNotBlank(request.getAddressId()) ? Long.valueOf(request.getAddressId()) : null);
+        Long addressId = resolveAddressIdFromRequest(address, request);
         if (addressId == null) {
             log.error("[ADDRESS-SERVICE] Address update failed: addressId is missing");
             throw new CustomException(UserConstants.ERROR_ADDRESS_ID_REQUIRED, UserConstants.MSG_ADDRESS_ID_REQUIRED_UPDATE);
@@ -300,10 +295,7 @@ public class AddressServiceImpl implements AddressService {
         address.validateNonEditableAddressFields(existingDecrypted);
         address.validateAdditionalInfo();
         if (addressMasterDataService != null && (address.getType() != null || StringUtils.isNotBlank(address.getAddressType()))) {
-            String typeToValidate = StringUtils.isNotBlank(address.getAddressType())
-                    ? address.getAddressType()
-                    : (address.getType() != null ? address.getType().name() : null);
-            addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, typeToValidate);
+            addressMasterDataService.validateAddressType(request.getRequestInfo(), tenantId, resolveAddressTypeLabel(address));
         }
         return tenantId;
     }
@@ -417,9 +409,7 @@ public class AddressServiceImpl implements AddressService {
             throw new CustomException(UserConstants.ERROR_INVALID_DELETE_REQUEST, UserConstants.MSG_ADDRESS_DELETE_REQUEST_NULL);
         }
 
-        Long addressId = (request.getAddress() != null && request.getAddress().getId() != null)
-                ? request.getAddress().getId()
-                : (StringUtils.isNotBlank(request.getAddressId()) ? Long.valueOf(request.getAddressId()) : null);
+        Long addressId = resolveDeleteAddressId(request);
 
         if (addressId == null) {
             throw new CustomException(UserConstants.ERROR_ADDRESS_ID_REQUIRED, UserConstants.MSG_ADDRESS_ID_REQUIRED_DELETE);
@@ -670,5 +660,35 @@ public class AddressServiceImpl implements AddressService {
         }
         log.error("[ADDRESS-SERVICE] Tenant ID cannot be determined: state-level tenant ID is not configured");
         throw new CustomException(UserConstants.ERROR_TENANT_ID_REQUIRED, "Tenant ID cannot be determined: state-level tenant ID is not configured");
+    }
+
+    private static String resolveAddressTypeLabel(Address address) {
+        if (StringUtils.isNotBlank(address.getAddressType())) {
+            return address.getAddressType();
+        }
+        if (address.getType() != null) {
+            return address.getType().name();
+        }
+        return null;
+    }
+
+    private static Long resolveAddressIdFromRequest(Address address, AddressRequest request) {
+        if (address.getId() != null) {
+            return address.getId();
+        }
+        if (StringUtils.isNotBlank(request.getAddressId())) {
+            return Long.valueOf(request.getAddressId());
+        }
+        return null;
+    }
+
+    private static Long resolveDeleteAddressId(AddressRequest request) {
+        if (request.getAddress() != null && request.getAddress().getId() != null) {
+            return request.getAddress().getId();
+        }
+        if (StringUtils.isNotBlank(request.getAddressId())) {
+            return Long.valueOf(request.getAddressId());
+        }
+        return null;
     }
 }

@@ -37,7 +37,7 @@ class CustomPreAuthenticatedProviderTest {
 
     @BeforeEach
     void setUp() {
-        provider = new CustomPreAuthenticatedProvider(userService, encryptionDecryptionUtil);
+        provider = new CustomPreAuthenticatedProvider(userService);
     }
 
     @Test
