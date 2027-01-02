@@ -29,6 +29,7 @@ class CitizenProfileEnricherTest {
     CitizenProfileEnricher.enrichFamilies(List.of(), mock(UserClient.class), "t", RequestInfo.builder().build(), true);
     List<Family> families = List.of(Family.builder().members(List.of()).build());
     CitizenProfileEnricher.enrichFamilies(families, null, "t", RequestInfo.builder().build(), true);
+    assertEquals(0, families.get(0).getMembers().size());
   }
 
   @Test
@@ -85,6 +86,6 @@ class CitizenProfileEnricherTest {
     CitizenProfileEnricher.syncMemberProfiles(List.of(member), userClient, "pg.citya", RequestInfo.builder().build());
 
     verify(userClient).updateCitizenProfile(eq(details), eq("pg.citya"), any());
-    assertTrue(details.getUuid().equals("u1"));
+    assertEquals("u1", details.getUuid());
   }
 }

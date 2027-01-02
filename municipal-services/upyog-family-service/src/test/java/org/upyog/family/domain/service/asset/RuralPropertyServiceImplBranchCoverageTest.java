@@ -78,7 +78,7 @@ class RuralPropertyServiceImplBranchCoverageTest {
                 .ruralPropertyDetail(rural)
                 .build();
         RuralPropertyRequest req = RuralPropertyRequest.builder().requestInfo(requestInfo).property(prop).build();
-        when(propertyRepository.findRuralPropertyId(eq("citizen-1"), eq("S-1"))).thenReturn("existing-rec");
+        when(propertyRepository.findRuralPropertyId("citizen-1", "S-1")).thenReturn("existing-rec");
 
         UserProperty result = service.createRuralProperty(req);
         assertEquals("existing-rec", result.getId());

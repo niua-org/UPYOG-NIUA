@@ -66,9 +66,9 @@ class FamilyDocumentRepositoryTest {
         when(rs.getObject("last_modified_time")).thenReturn(1000L);
         when(rs.getLong("last_modified_time")).thenReturn(1000L);
 
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenAnswer(inv -> {
-                    RowMapper<UserDocument> mapper = inv.getArgument(2);
+                    RowMapper<UserDocument> mapper = inv.getArgument(1);
                     return List.of(mapper.mapRow(rs, 0));
                 });
 

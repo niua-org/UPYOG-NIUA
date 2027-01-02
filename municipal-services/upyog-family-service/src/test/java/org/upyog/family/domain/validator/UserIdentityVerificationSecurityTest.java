@@ -18,13 +18,11 @@ import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.ServiceRequestRepository;
 import org.upyog.family.persistence.repository.RequesterDxClient;
-import org.upyog.family.persistence.repository.UserClient;
 import org.upyog.family.persistence.repository.UserClientImpl;
 import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.*;
 import org.springframework.http.HttpEntity;
 
-import java.math.BigDecimal;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;

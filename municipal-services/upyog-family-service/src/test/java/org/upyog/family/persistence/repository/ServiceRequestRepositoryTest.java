@@ -69,7 +69,7 @@ class ServiceRequestRepositoryTest {
     @Test
     @DisplayName("getResult maps generic failures to ServiceCallException")
     void getResult_GenericFailure() {
-        when(restTemplate.getForObject(eq("http://svc/get"), eq(String.class)))
+        when(restTemplate.getForObject("http://svc/get", String.class))
                 .thenThrow(new RuntimeException("down"));
         assertThrows(ServiceCallException.class,
                 () -> repository.getResult("http://svc/get", String.class));

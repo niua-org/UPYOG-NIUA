@@ -81,8 +81,9 @@ class ValidationAndEnhancementChangesTest {
         assertEquals("ABC1234567", valid.getVoterIdNumber());
 
         FamilyMember invalid = FamilyMember.builder().voterIdNumber("INVALID123").build();
+        RequestInfo requestInfo = new RequestInfo();
         assertThrows(CustomException.class,
-                () -> support.validateMemberDetailsAndDocuments(invalid, "pg.citya", new RequestInfo()));
+                () -> support.validateMemberDetailsAndDocuments(invalid, "pg.citya", requestInfo));
     }
 
     @Test
@@ -102,19 +103,19 @@ class ValidationAndEnhancementChangesTest {
                         .aadhaarNumber("234567890123")
                         .build()))
                 .build();
+        RequestInfo requestInfo = new RequestInfo();
         assertThrows(CustomException.class,
-                () -> support.validateMemberDetailsAndDocuments(invalidRelAadhaar, "pg.citya", new RequestInfo()));
+                () -> support.validateMemberDetailsAndDocuments(invalidRelAadhaar, "pg.citya", requestInfo));
     }
 
     @Test
     @DisplayName("Annual income validation: rejects 0 and negative values, allows > 0")
     void annualIncomeMustBeGreaterThanZero() {
-        assertThrows(CustomException.class, () -> support.validateIncomes(
-                List.of(UserIncomeDetail.builder().annualIncome(BigDecimal.ZERO).build()),
-                new RequestInfo(), "pg.citya"));
-        assertThrows(CustomException.class, () -> support.validateIncomes(
-                List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("-50")).build()),
-                new RequestInfo(), "pg.citya"));
+        RequestInfo requestInfo = new RequestInfo();
+        List<UserIncomeDetail> zeroIncome = List.of(UserIncomeDetail.builder().annualIncome(BigDecimal.ZERO).build());
+        assertThrows(CustomException.class, () -> support.validateIncomes(zeroIncome, requestInfo, "pg.citya"));
+        List<UserIncomeDetail> negativeIncome = List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("-50")).build());
+        assertThrows(CustomException.class, () -> support.validateIncomes(negativeIncome, requestInfo, "pg.citya"));
 
         support.validateIncomes(
                 List.of(UserIncomeDetail.builder().annualIncome(new BigDecimal("1")).build()),
@@ -171,8 +172,10 @@ class ValidationAndEnhancementChangesTest {
                 .electricityBillFilestoreId("fs-elec-missing")
                 .build();
 
+        RequestInfo requestInfo = new RequestInfo();
+        List<FamilyAddressDetail> invalidAddresses = List.of(addrWithInvalidElec);
         assertThrows(CustomException.class, () ->
-                support.validateAddressDetails(List.of(addrWithInvalidElec), new RequestInfo(), "pg.citya"));
+                support.validateAddressDetails(invalidAddresses, requestInfo, "pg.citya"));
     }
 
     @Test
@@ -197,11 +200,12 @@ class ValidationAndEnhancementChangesTest {
 
         mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "divorced");
         mdms.validateLandUnit(new RequestInfo(), "pg.citya", "ACRE");
-        assertThrows(CustomException.class, () -> mdms.validateMaritalStatus(new RequestInfo(), "pg.citya", "INVALID_STATUS"));
-        assertThrows(CustomException.class, () -> mdms.validateLandUnit(new RequestInfo(), "pg.citya", "KATHA"));
+        RequestInfo requestInfo = new RequestInfo();
+        assertThrows(CustomException.class, () -> mdms.validateMaritalStatus(requestInfo, "pg.citya", "INVALID_STATUS"));
+        assertThrows(CustomException.class, () -> mdms.validateLandUnit(requestInfo, "pg.citya", "KATHA"));
 
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Map.of("MdmsRes", Map.of()));
-        assertThrows(CustomException.class, () -> mdms.validateDistrict(new RequestInfo(), "pg.citya", "DISTRICT_1"));
+        assertThrows(CustomException.class, () -> mdms.validateDistrict(requestInfo, "pg.citya", "DISTRICT_1"));
     }
 
     @Test

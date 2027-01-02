@@ -86,8 +86,9 @@ class UrbanPropertyOwnershipValidatorTest {
         linked.put("userUuid", "other-user-uuid");
         linked.put("mobileNumber", "9876543210");
 
+        List<Map<String, Object>> linkedUsers = List.of(linked);
         CustomException ex = assertThrows(CustomException.class, () ->
-                validator.validateAndResolveTargetOwnerMobile(property, List.of(linked), "caller-uuid", null));
+                validator.validateAndResolveTargetOwnerMobile(property, linkedUsers, "caller-uuid", null));
         assertEquals("PROPERTY_ALREADY_LINKED", ex.getCode());
     }
 
@@ -110,8 +111,9 @@ class UrbanPropertyOwnershipValidatorTest {
         linked.put("userUuid", "caller-uuid");
         linked.put("mobileNumber", "9876543210");
 
+        List<Map<String, Object>> linkedUsers = List.of(linked);
         CustomException ex = assertThrows(CustomException.class, () ->
-                validator.validateAndResolveTargetOwnerMobile(property, List.of(linked), "caller-uuid", null));
+                validator.validateAndResolveTargetOwnerMobile(property, linkedUsers, "caller-uuid", null));
         assertEquals("PROPERTY_ALREADY_LINKED_TO_CALLER", ex.getCode());
     }
 

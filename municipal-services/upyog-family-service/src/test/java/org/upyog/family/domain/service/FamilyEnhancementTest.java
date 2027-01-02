@@ -121,7 +121,7 @@ class FamilyEnhancementTest {
                 .addressDetails(new java.util.ArrayList<>())
                 .build();
 
-        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(rowMapper)))
+        when(jdbcTemplate.query(anyString(), eq(rowMapper), any(Object[].class)))
                 .thenReturn(List.of(baseFamily));
 
         FamilyAddressDetail addr = FamilyAddressDetail.builder()
@@ -129,7 +129,7 @@ class FamilyEnhancementTest {
                 .city("CityA").locality("Loc1").pincode("110001").ownsResidenceProperty(true)
                 .propertyOwnership("RENTED").electricityConsumerSource("SELF")
                 .build();
-        when(jdbcTemplate.query(contains("FROM ug_family_address_details"), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(contains("FROM ug_family_address_details"), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of(addr));
 
         FamilyDocument famDoc = FamilyDocument.builder()
@@ -144,7 +144,7 @@ class FamilyEnhancementTest {
         FamilyDocument memDeathDoc = FamilyDocument.builder()
                 .id("doc-m3").ownerId("MEM-1").ownerType(FamilyConstants.DOC_OWNER_DEATH_CERT)
                 .documentType("DEATH_CERT").filestoreId("fs-death-1").build();
-        when(jdbcTemplate.query(contains("FROM ug_family_document"), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(contains("FROM ug_family_document"), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of(famDoc, memVoterDoc, memDivyangDoc, memDeathDoc));
 
         FamilyRepositoryImpl repo = new FamilyRepositoryImpl(jdbcTemplate, qb, rowMapper, jsonConverter);
@@ -365,15 +365,16 @@ class FamilyEnhancementTest {
         FamilyMemberDetailRepository repository = new FamilyMemberDetailRepository(
                 jdbcTemplate, jsonConverter, queryBuilder);
 
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenThrow(new DataRetrievalFailureException("connection lost"));
 
+        List<String> memberIds = List.of("MEM-1", "MEM-2");
         CustomException ex = assertThrows(CustomException.class,
-                () -> repository.findBankDetailsByMemberIds(List.of("MEM-1", "MEM-2")));
+                () -> repository.findBankDetailsByMemberIds(memberIds));
         assertEquals(FamilyConstants.ERROR_DB_FETCH_FAILED, ex.getCode());
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jdbcTemplate).query(sqlCaptor.capture(), any(Object[].class), any(RowMapper.class));
+        verify(jdbcTemplate).query(sqlCaptor.capture(), any(RowMapper.class), any(Object[].class));
         assertTrue(sqlCaptor.getValue().contains("FROM ug_family_member_bank_details WHERE member_id IN (?, ?) ORDER BY created_time ASC"));
     }
 
@@ -393,8 +394,10 @@ class FamilyEnhancementTest {
         FamilyMember memberWithoutId = FamilyMember.builder().userUuid("uuid-1").build();
         Family family = Family.builder().familyId("FAM-1").tenantId("pg.citya").members(List.of(memberWithoutId)).build();
 
+        List<Family> families = List.of(family);
+        RequestInfo requestInfo = RequestInfo.builder().build();
         CustomException ex = assertThrows(CustomException.class,
-                () -> service.enrichFamilyMemberAssets(List.of(family), RequestInfo.builder().build()));
+                () -> service.enrichFamilyMemberAssets(families, requestInfo));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(FamilyConstants.MSG_MEMBER_ID_REQUIRED_FOR_HYDRATION, ex.getMessage());
     }

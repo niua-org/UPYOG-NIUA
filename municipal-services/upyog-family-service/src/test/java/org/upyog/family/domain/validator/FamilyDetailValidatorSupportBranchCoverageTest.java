@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -56,8 +55,8 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
         list.add(FamilyAddressDetail.builder().houseNo("1").addressLine1("l").city("c")
                 .locality("loc").pincode("123456").build());
         assertDoesNotThrow(() -> FamilyDetailValidatorSupport.validateAddressDetails(list));
-        assertThrows(CustomException.class, () -> FamilyDetailValidatorSupport.validateAddressDetails(
-                List.of(FamilyAddressDetail.builder().houseNo("").build())));
+        List<FamilyAddressDetail> missingMandatory = List.of(FamilyAddressDetail.builder().houseNo("").build());
+        assertThrows(CustomException.class, () -> FamilyDetailValidatorSupport.validateAddressDetails(missingMandatory));
     }
 
     @Test
@@ -72,16 +71,18 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
         assertDoesNotThrow(() -> support.validateAddressDetails(List.of(addr), requestInfo, "pg"));
         when(fileStoreClient.validateFileExists("pg", "fs-bad")).thenReturn(false);
         addr.setAddressProofFilestoreId("fs-bad");
+        List<FamilyAddressDetail> invalidAddress = List.of(addr);
         assertThrows(CustomException.class,
-                () -> support.validateAddressDetails(List.of(addr), requestInfo, "pg"));
+                () -> support.validateAddressDetails(invalidAddress, requestInfo, "pg"));
     }
 
     @Test
     void validateIncomes_branches() {
         assertDoesNotThrow(() -> support.validateIncomes(null, requestInfo, "pg"));
         UserIncomeDetail badIncome = UserIncomeDetail.builder().annualIncome(BigDecimal.ZERO).build();
+        List<UserIncomeDetail> badIncomes = List.of(badIncome);
         assertThrows(CustomException.class,
-                () -> support.validateIncomes(List.of(badIncome), requestInfo, "pg"));
+                () -> support.validateIncomes(badIncomes, requestInfo, "pg"));
         UserIncomeDetail unemployed = UserIncomeDetail.builder()
                 .sourceOfIncome(AssetConstants.SOURCE_UNEMPLOYED)
                 .build();
@@ -94,8 +95,9 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
                 .annualIncome(new BigDecimal("10"))
                 .salaryProofDocument(UserDocument.builder().build())
                 .build();
+        List<UserIncomeDetail> invalidDocIncomes = List.of(withDocs);
         assertThrows(CustomException.class,
-                () -> support.validateIncomes(List.of(withDocs), requestInfo, "pg"));
+                () -> support.validateIncomes(invalidDocIncomes, requestInfo, "pg"));
     }
 
     @Test
@@ -155,15 +157,16 @@ class FamilyDetailValidatorSupportBranchCoverageTest {
 
     @Test
     void validateFamilyDocuments_andPobAreaInvalid() {
+        List<FamilyDocument> missingFilestore = List.of(FamilyDocument.builder().build());
         assertThrows(CustomException.class,
-                () -> support.validateFamilyDocuments(List.of(FamilyDocument.builder().build()), "pg"));
+                () -> support.validateFamilyDocuments(missingFilestore, "pg"));
         FamilyMember pobBad = FamilyMember.builder()
                 .pobDetails(List.of(FamilyMemberPobDetail.builder().areaType("INVALID").district("D").build()))
                 .build();
         assertThrows(CustomException.class,
                 () -> support.validateMemberDetailsAndDocuments(pobBad, "pg", requestInfo));
-        assertThrows(CustomException.class, () -> support.validateMemberDetailsAndDocuments(
-                FamilyMember.builder().educationalDetails(List.of(FamilyMemberEducationalDetail.builder().build())).build(),
-                "pg", requestInfo));
+        FamilyMember missingEducation = FamilyMember.builder()
+                .educationalDetails(List.of(FamilyMemberEducationalDetail.builder().build())).build();
+        assertThrows(CustomException.class, () -> support.validateMemberDetailsAndDocuments(missingEducation, "pg", requestInfo));
     }
 }

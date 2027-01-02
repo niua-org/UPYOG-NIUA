@@ -51,11 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -150,8 +147,9 @@ class FamilyMemberAssetServiceBranchCoverageTest {
                         .build())
                 .build();
         FamilyMember member = FamilyMember.builder().userUuid("u-1").properties(List.of(urban)).build();
+        List<FamilyMember> members = List.of(member);
         assertThrows(CustomException.class,
-                () -> service.persistMemberAssets(List.of(member), "pg.citya", requestInfo));
+                () -> service.persistMemberAssets(members, "pg.citya", requestInfo));
     }
 
     @Test
@@ -237,10 +235,9 @@ class FamilyMemberAssetServiceBranchCoverageTest {
         service.enrichFamilyMemberAssets(Collections.emptyList(), requestInfo);
         service.enrichFamilyMemberAssets(List.of(Family.builder().members(Collections.emptyList()).build()), requestInfo);
         FamilyMember noKey = FamilyMember.builder().userUuid("").build();
+        List<Family> familiesMissingMemberId = List.of(Family.builder().tenantId("pg").members(List.of(noKey)).build());
         assertThrows(CustomException.class,
-                () -> service.enrichFamilyMemberAssets(
-                        List.of(Family.builder().tenantId("pg").members(List.of(noKey)).build()),
-                        requestInfo));
+                () -> service.enrichFamilyMemberAssets(familiesMissingMemberId, requestInfo));
     }
 
     @Test
@@ -298,7 +295,7 @@ class FamilyMemberAssetServiceBranchCoverageTest {
     }
 
     @Test
-    void hydrateRelationDeathCert_coversMetaMatchingBranches() throws Exception {
+    void hydrateRelationDeathCert_coversMetaMatchingBranches() {
         Map<String, Object> metaId = Map.of(FamilyConstants.META_KEY_RELATION_ID, "rel-1");
         FamilyDocument docIdMatch = FamilyDocument.builder()
                 .ownerType(FamilyConstants.DOC_OWNER_DEATH_CERT)

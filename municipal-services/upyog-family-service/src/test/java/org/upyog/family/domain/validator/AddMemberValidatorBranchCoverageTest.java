@@ -18,7 +18,6 @@ import org.upyog.family.persistence.repository.FamilyRepository;
 import org.upyog.family.persistence.repository.FileStoreClient;
 import org.upyog.family.persistence.repository.RequesterDxClient;
 import org.upyog.family.persistence.repository.UserClient;
-import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.web.contract.*;
 
 import java.util.Collections;
@@ -65,7 +64,8 @@ class AddMemberValidatorBranchCoverageTest {
     void validate_earlyFailureBranches() {
         AddMemberRequest req = AddMemberRequest.builder().familyId("F1").tenantId("pg").requestInfo(hofRi).build();
         assertThrows(CustomException.class, () -> validator.validate(req, null));
-        assertThrows(CustomException.class, () -> validator.validate(req, Family.builder().status(FamilyStatus.MERGED).build()));
+        Family mergedFamily = Family.builder().status(FamilyStatus.MERGED).build();
+        assertThrows(CustomException.class, () -> validator.validate(req, mergedFamily));
         RequestInfo nonHof = RequestInfo.builder().userInfo(User.builder().uuid("other").build()).build();
         req.setRequestInfo(nonHof);
         assertThrows(CustomException.class, () -> validator.validate(req, family));
@@ -149,7 +149,8 @@ class AddMemberValidatorBranchCoverageTest {
                 FamilyMember.builder().citizenDetails(CitizenProfile.builder().caste("OBC").build()).build(),
                 hofRi, "pg");
         when(fileStoreClient.validateFileExists(anyString(), anyString())).thenReturn(false);
+        UserDocument missingDocument = UserDocument.builder().filestoreId("missing").build();
         assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateUserDocument", "pg",
-                UserDocument.builder().filestoreId("missing").build()));
+                missingDocument));
     }
 }

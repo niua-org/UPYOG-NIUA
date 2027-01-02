@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -115,7 +116,8 @@ class UserClientImplBranchCoverageTest {
 
   @Test
   void validateCallerIsVerified_missingUserThrows() {
-    assertThrows(CustomException.class, () -> userClient.validateCallerIsVerified(new RequestInfo()));
+    RequestInfo emptyRequestInfo = new RequestInfo();
+    assertThrows(CustomException.class, () -> userClient.validateCallerIsVerified(emptyRequestInfo));
   }
 
   @Test
@@ -159,10 +161,10 @@ class UserClientImplBranchCoverageTest {
 
   @Test
   void hasUpdatableProfileDetails_branches() {
-    assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(userClient, "hasUpdatableProfileDetails",
-        CitizenProfile.builder().uuid("u").build())));
-    assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(userClient, "hasUpdatableProfileDetails",
-        CitizenProfile.builder().uuid("u").emailId("a@b.com").build())));
+    assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(userClient, "hasUpdatableProfileDetails",
+        CitizenProfile.builder().uuid("u").build()));
+    assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(userClient, "hasUpdatableProfileDetails",
+        CitizenProfile.builder().uuid("u").emailId("a@b.com").build()));
   }
 
   @Test
@@ -190,11 +192,12 @@ class UserClientImplBranchCoverageTest {
     UserClientImpl bareHost = new UserClientImpl(serviceRequestRepository,
         FamilyConfiguration.builder().build());
     CitizenProfile seed = CitizenProfile.builder().mobileNumber("9999999999").build();
-    assertThrows(CustomException.class, () -> bareHost.createCitizenProfile(seed, new RequestInfo()));
+    RequestInfo requestInfo = new RequestInfo();
+    assertThrows(CustomException.class, () -> bareHost.createCitizenProfile(seed, requestInfo));
 
     UserClientImpl noCreatePath = new UserClientImpl(serviceRequestRepository,
         FamilyConfiguration.builder().userHost("http://localhost").build());
-    assertThrows(CustomException.class, () -> noCreatePath.createCitizenProfile(seed, new RequestInfo()));
+    assertThrows(CustomException.class, () -> noCreatePath.createCitizenProfile(seed, requestInfo));
   }
 
   @Test
@@ -247,7 +250,8 @@ class UserClientImplBranchCoverageTest {
 
   @Test
   void validateUserIsVerified_andPropertyConsent() {
-    assertThrows(CustomException.class, () -> userClient.validateUserIsVerified("  ", new RequestInfo()));
+    RequestInfo requestInfo = new RequestInfo();
+    assertThrows(CustomException.class, () -> userClient.validateUserIsVerified("  ", requestInfo));
     assertNull(userClient.validateUserIsVerified(FamilyConstants.SYSTEM_USER, new RequestInfo()));
 
     when(serviceRequestRepository.fetchResult(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(HttpEntity.class)))

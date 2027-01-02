@@ -216,15 +216,9 @@ class RequesterDxClientImplTest {
     @Test
     @DisplayName("Registered token check: Rejected when token exceeds configurable TTL")
     void verifyConsentToken_RegisteredToken_ExpiredTtl() {
-        // Configure short TTL of 1 millisecond
-        when(configuration.getConsentTokenTtlMs()).thenReturn(1L);
+        when(configuration.getConsentTokenTtlMs()).thenReturn(-1L);
 
         client.registerConsentToken("TOKEN-EXPIRED-999", "FAM-001", "user-bob");
-
-        // Sleep briefly to exceed TTL
-        try {
-            Thread.sleep(10);
-        } catch (InterruptedException ignored) {}
 
         boolean verified = client.verifyConsentToken("TOKEN-EXPIRED-999", "user-bob", "FAM-001", "pg.citya", requestInfo);
         assertFalse(verified, "Token must be rejected after exceeding configurable TTL");

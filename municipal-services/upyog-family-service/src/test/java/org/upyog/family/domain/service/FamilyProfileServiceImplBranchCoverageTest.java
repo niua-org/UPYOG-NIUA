@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -120,9 +121,10 @@ class FamilyProfileServiceImplBranchCoverageTest {
         ReflectionTestUtils.invokeMethod(service, "rejectCallerAlreadyInActiveFamily", "emp", employee, false);
 
         when(familyRepository.findActiveFamilyIdsByMemberUuid("caller")).thenReturn(List.of("FAM-X"));
+        RequestInfo callerRequestInfo = RequestInfo.builder()
+                .userInfo(User.builder().uuid("caller").build()).build();
         assertThrows(CustomException.class,
-                () -> ReflectionTestUtils.invokeMethod(service, "rejectCallerAlreadyInActiveFamily", "caller", RequestInfo.builder()
-                        .userInfo(User.builder().uuid("caller").build()).build(), false));
+                () -> ReflectionTestUtils.invokeMethod(service, "rejectCallerAlreadyInActiveFamily", "caller", callerRequestInfo, false));
 
         Family fam = Family.builder().tenantId("pg.citya").build();
         CitizenProfile citizen = CitizenProfile.builder().tenantId("pg.other").build();
@@ -164,10 +166,10 @@ class FamilyProfileServiceImplBranchCoverageTest {
                         .roles(List.of(Role.builder().code("FAMILY_VIEWER").build()))
                         .build())
                 .build();
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "resolveAccessContext", family, "emp", privileged)));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "resolveAccessContext", family, "emp", privileged));
 
         RequestInfo memberRi = RequestInfo.builder().userInfo(User.builder().uuid("member").build()).build();
-        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "resolveAccessContext", family, "member", memberRi)));
+        assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "resolveAccessContext", family, "member", memberRi));
 
         RequestInfo outsider = RequestInfo.builder().userInfo(User.builder().uuid("x").build()).build();
         assertThrows(CustomException.class,
@@ -176,30 +178,30 @@ class FamilyProfileServiceImplBranchCoverageTest {
 
     @Test
     void roleTenantAndMemberHelpers() {
-        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isEmployeeOrSystem", new Object[]{null})));
+        assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isEmployeeOrSystem", new Object[]{null}));
         RequestInfo sys = RequestInfo.builder().userInfo(User.builder().type("SYSTEM").build()).build();
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isEmployeeOrSystem", sys)));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isEmployeeOrSystem", sys));
 
-        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "hasAnyRole",
-                RequestInfo.builder().build(), Set.of("A"))));
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "hasAnyRole",
+        assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "hasAnyRole",
+                RequestInfo.builder().build(), Set.of("A")));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "hasAnyRole",
                 RequestInfo.builder().userInfo(User.builder()
                         .roles(List.of(Role.builder().code("family_viewer").build())).build()).build(),
-                Set.of("FAMILY_VIEWER"))));
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "hasAnyRole",
+                Set.of("FAMILY_VIEWER")));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "hasAnyRole",
                 RequestInfo.builder().userInfo(User.builder()
                         .roles(List.of(Role.builder().code("ANY").build())).build()).build(),
-                Collections.emptySet())));
+                Collections.emptySet()));
 
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isTenantAllowed",
-                RequestInfo.builder().userInfo(User.builder().tenantId("").build()).build(), "pg.citya")));
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isTenantAllowed",
-                RequestInfo.builder().userInfo(User.builder().tenantId("pg").build()).build(), "pg.citya")));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isTenantAllowed",
+                RequestInfo.builder().userInfo(User.builder().tenantId("").build()).build(), "pg.citya"));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isTenantAllowed",
+                RequestInfo.builder().userInfo(User.builder().tenantId("pg").build()).build(), "pg.citya"));
 
-        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isActiveMember",
-                FamilyMember.builder().active(false).build())));
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isActiveMember",
-                FamilyMember.builder().active(true).status(MemberStatus.ACTIVE).build())));
+        assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isActiveMember",
+                FamilyMember.builder().active(false).build()));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isActiveMember",
+                FamilyMember.builder().active(true).status(MemberStatus.ACTIVE).build()));
 
         assertEquals(1, ((List<?>) ReflectionTestUtils.invokeMethod(service, "extractMemberUuids",
                 Family.builder().members(List.of(FamilyMember.builder().userUuid("a").build(),
@@ -247,11 +249,11 @@ class FamilyProfileServiceImplBranchCoverageTest {
         Family found = ReflectionTestUtils.invokeMethod(service, "findHofFamilyForCitizen", "u1", "pg.citya", "pg");
         assertEquals("F1", found.getFamilyId());
 
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isFamilyActive", activeHof)));
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isCitizenHofInFamily", activeHof, "u1")));
-        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(service, "isCitizenHofInFamily",
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isFamilyActive", activeHof));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isCitizenHofInFamily", activeHof, "u1"));
+        assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(service, "isCitizenHofInFamily",
                 Family.builder().members(List.of(FamilyMember.builder().userUuid("u2").isHead(true).active(true).build())).build(),
-                "u2")));
+                "u2"));
     }
 
     @Test

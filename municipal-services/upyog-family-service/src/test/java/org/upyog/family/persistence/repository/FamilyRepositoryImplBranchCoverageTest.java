@@ -40,7 +40,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -110,7 +109,7 @@ class FamilyRepositoryImplBranchCoverageTest {
 
     @Test
     void search_hydrationEarlyExitOnEmptyFamilies() {
-        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(rowMapper))).thenReturn(Collections.emptyList());
+        when(jdbcTemplate.query(anyString(), eq(rowMapper), any(Object[].class))).thenReturn(Collections.emptyList());
         assertTrue(repository.search(FamilySearchCriteria.builder().familyId("X").build()).isEmpty());
     }
 
@@ -198,7 +197,7 @@ class FamilyRepositoryImplBranchCoverageTest {
     @Test
     void findByFamilyIdAndTenantId_findsWhenPresent() {
         Family base = Family.builder().familyId("FAM-9").tenantId("pg.citya").build();
-        when(jdbcTemplate.query(anyString(), any(Object[].class), eq(rowMapper))).thenReturn(List.of(base));
+        when(jdbcTemplate.query(anyString(), eq(rowMapper), any(Object[].class))).thenReturn(List.of(base));
         Optional<Family> found = repository.findByFamilyIdAndTenantId("FAM-9", "pg.citya");
         assertTrue(found.isPresent());
     }

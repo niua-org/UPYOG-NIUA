@@ -49,6 +49,7 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void saveLineage(FamilyLineage lineage) {
+                // no-op stub for interface default coverage
             }
 
             @Override
@@ -130,6 +131,7 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void validateRelationship(RequestInfo requestInfo, String tenantId, String relationship) {
+                // no-op stub for interface default coverage
             }
 
             @Override
@@ -139,6 +141,7 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void validateCategory(RequestInfo requestInfo, String tenantId, String category) {
+                // no-op stub for interface default coverage
             }
 
             @Override
@@ -148,6 +151,7 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void validateOccupation(RequestInfo requestInfo, String tenantId, String occupation) {
+                // no-op stub for interface default coverage
             }
 
             @Override
@@ -157,6 +161,7 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void validateIncomeSource(RequestInfo requestInfo, String tenantId, String sourceOfIncome) {
+                // no-op stub for interface default coverage
             }
 
             @Override
@@ -166,6 +171,7 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void validatePropertyType(RequestInfo requestInfo, String tenantId, String propertyType) {
+                // no-op stub for interface default coverage
             }
 
             @Override
@@ -175,6 +181,7 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void validatePropertyUsage(RequestInfo requestInfo, String tenantId, String propertyUsage) {
+                // no-op stub for interface default coverage
             }
 
             @Override
@@ -184,10 +191,12 @@ class RepositoryInterfaceDefaultsTest {
 
             @Override
             public void validateOwnershipType(RequestInfo requestInfo, String tenantId, String ownershipType) {
+                // no-op stub for interface default coverage
             }
 
             @Override
             public void clearCache() {
+                // no-op stub for interface default coverage
             }
 
             @Override

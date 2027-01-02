@@ -34,7 +34,6 @@ import org.upyog.family.web.contract.workflow.State;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -285,7 +284,7 @@ class FamilyServiceImplBranchCoverageTest {
     }
 
     @Test
-    void isMemberAssetModified_objectMapperBranches() throws Exception {
+    void isMemberAssetModified_objectMapperBranches() {
         ObjectMapper failingMapper = new ObjectMapper() {
             @Override
             public JsonNode valueToTree(Object fromValue) {

@@ -30,6 +30,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -106,7 +107,7 @@ class UserPropertyRepositoryJdbcTest {
                 .build();
         repository.saveProperty(foreign);
         assertNotNull(foreign.getId());
-        assertFalse("prop-foreign".equals(foreign.getId()));
+        assertNotEquals("prop-foreign", foreign.getId());
         verify(kafkaProducer, atLeastOnce()).push(anyString(), any());
     }
 

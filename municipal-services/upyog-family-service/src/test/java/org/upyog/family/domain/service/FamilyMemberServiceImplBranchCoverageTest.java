@@ -228,9 +228,10 @@ class FamilyMemberServiceImplBranchCoverageTest {
     @Test
     void getFamilyByIdAndTenant_throwsWhenMissing() {
         when(familyRepository.findByFamilyIdAndTenantId("X", "pg.citya")).thenReturn(Optional.empty());
-        assertThrows(CustomException.class, () -> memberService.addMember(AddMemberRequest.builder()
+        AddMemberRequest missingFamilyRequest = AddMemberRequest.builder()
                 .familyId("X").tenantId("pg.citya").member(FamilyMember.builder().userUuid("u").build())
-                .requestInfo(requestInfo).build()));
+                .requestInfo(requestInfo).build();
+        assertThrows(CustomException.class, () -> memberService.addMember(missingFamilyRequest));
     }
 
   @Test
@@ -300,12 +301,13 @@ class FamilyMemberServiceImplBranchCoverageTest {
         when(userClient.searchUsersByMobile(anyString(), anyString(), any()))
                 .thenReturn(List.of(CitizenProfile.builder().uuid("dup").build()));
         when(familyRepository.findActiveFamilyIdsByMemberUuid("dup")).thenReturn(Collections.emptyList());
-        assertThrows(CustomException.class, () -> memberService.addMember(AddMemberRequest.builder()
+        AddMemberRequest duplicateMemberRequest = AddMemberRequest.builder()
                 .requestInfo(requestInfo)
                 .familyId("FAM-1")
                 .tenantId("pg.citya")
                 .member(newMember)
-                .build()));
+                .build();
+        assertThrows(CustomException.class, () -> memberService.addMember(duplicateMemberRequest));
     }
 
     @Test
@@ -314,24 +316,26 @@ class FamilyMemberServiceImplBranchCoverageTest {
         when(userClient.searchUsersByMobile(anyString(), anyString(), any()))
                 .thenReturn(List.of(CitizenProfile.builder().uuid("other-fam-user").build()));
         when(familyRepository.findActiveFamilyIdsByMemberUuid("other-fam-user")).thenReturn(List.of("FAM-OTHER"));
-        assertThrows(CustomException.class, () -> memberService.addMember(AddMemberRequest.builder()
+        AddMemberRequest otherFamilyRequest = AddMemberRequest.builder()
                 .requestInfo(requestInfo)
                 .familyId("FAM-1")
                 .tenantId("pg.citya")
                 .member(newMember)
-                .build()));
+                .build();
+        assertThrows(CustomException.class, () -> memberService.addMember(otherFamilyRequest));
     }
 
     @Test
     void addMember_createCitizenFailureThrows() {
         when(userClient.searchUsersByMobile(anyString(), anyString(), any())).thenReturn(Collections.emptyList());
         when(userClient.createCitizenProfile(any(), any())).thenReturn(CitizenProfile.builder().build());
-        assertThrows(CustomException.class, () -> memberService.addMember(AddMemberRequest.builder()
+        AddMemberRequest createFailureRequest = AddMemberRequest.builder()
                 .requestInfo(requestInfo)
                 .familyId("FAM-1")
                 .tenantId("pg.citya")
                 .member(FamilyMember.builder().mobileNumber("9876543210").build())
-                .build()));
+                .build();
+        assertThrows(CustomException.class, () -> memberService.addMember(createFailureRequest));
     }
 
     @Test

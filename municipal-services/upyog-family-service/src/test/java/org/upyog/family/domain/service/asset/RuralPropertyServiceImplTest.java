@@ -27,10 +27,10 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -412,8 +412,9 @@ class RuralPropertyServiceImplTest {
     void testSearchRuralProperties_EmptyCriteria() {
         RuralPropertySearchCriteria criteria = new RuralPropertySearchCriteria();
 
+        RequestInfo requestInfo = createTestRequestInfo();
         CustomException ex = assertThrows(CustomException.class,
-                () -> ruralPropertyService.searchRuralProperties(criteria, createTestRequestInfo()));
+                () -> ruralPropertyService.searchRuralProperties(criteria, requestInfo));
         assertEquals(AssetConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
     }
 
@@ -472,8 +473,9 @@ class RuralPropertyServiceImplTest {
 
         when(propertyRepository.findRuralPropertyById(TEST_PROPERTY_ID)).thenReturn(existing);
 
+        RequestInfo requestInfo = createTestRequestInfo();
         CustomException ex = assertThrows(CustomException.class,
-                () -> ruralPropertyService.deactivateRuralProperty(TEST_PROPERTY_ID, TEST_USER_UUID, createTestRequestInfo()));
+                () -> ruralPropertyService.deactivateRuralProperty(TEST_PROPERTY_ID, TEST_USER_UUID, requestInfo));
         assertEquals(AssetConstants.ERROR_UNAUTHORIZED_ACCESS, ex.getCode());
         verify(propertyRepository, never()).updatePropertyStatus(any(), any(), any(), any());
     }
@@ -526,8 +528,9 @@ class RuralPropertyServiceImplTest {
                 .build();
         when(propertyRepository.findRuralPropertyById(TEST_PROPERTY_ID)).thenReturn(existing);
 
+        RequestInfo callerInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class,
-                () -> ruralPropertyService.deactivateRuralProperty(TEST_PROPERTY_ID, TEST_USER_UUID, new RequestInfo()));
+                () -> ruralPropertyService.deactivateRuralProperty(TEST_PROPERTY_ID, TEST_USER_UUID, callerInfo));
         assertEquals(AssetConstants.ERROR_CALLER_INFO_REQUIRED, ex.getCode());
     }
 
@@ -685,8 +688,8 @@ class RuralPropertyServiceImplTest {
 
         ArgumentCaptor<UserProperty> propCaptor = ArgumentCaptor.forClass(UserProperty.class);
         verify(propertyRepository).saveProperty(propCaptor.capture());
-        assertFalse("foreign-prop-id-attacker-supplied".equals(propCaptor.getValue().getId()));
-        assertFalse("foreign-prop-id-attacker-supplied".equals(propCaptor.getValue().getRuralPropertyDetail().resolvePropertyRecordId()));
+        assertNotEquals("foreign-prop-id-attacker-supplied", propCaptor.getValue().getId());
+        assertNotEquals("foreign-prop-id-attacker-supplied", propCaptor.getValue().getRuralPropertyDetail().resolvePropertyRecordId());
         assertEquals(TEST_USER_UUID, propCaptor.getValue().getRuralPropertyDetail().getUserUuid());
     }
 }

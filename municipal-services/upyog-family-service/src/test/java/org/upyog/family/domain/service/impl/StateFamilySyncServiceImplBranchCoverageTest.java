@@ -26,7 +26,6 @@ import org.upyog.family.web.contract.state.StateFamilyJitProvisionRequest;
 import org.upyog.family.web.contract.state.StateFamilyMember;
 import org.upyog.family.web.contract.state.StateFamilySyncRequest;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -85,8 +83,9 @@ class StateFamilySyncServiceImplBranchCoverageTest {
     @Test
     void syncStateFamily_rejectsInvalidPayload() {
         assertThrows(CustomException.class, () -> service.syncStateFamily(null));
-        assertThrows(CustomException.class, () -> service.syncStateFamily(
-                StateFamilySyncRequest.builder().stateFamily(StateFamily.builder().build()).build()));
+        StateFamilySyncRequest incompleteRequest = StateFamilySyncRequest.builder()
+                .stateFamily(StateFamily.builder().build()).build();
+        assertThrows(CustomException.class, () -> service.syncStateFamily(incompleteRequest));
     }
 
     @Test
@@ -100,7 +99,8 @@ class StateFamilySyncServiceImplBranchCoverageTest {
         assertNotNull(service.getStateFamily("missing", "HR-1", new RequestInfo()));
 
         when(stateFamilySyncRepository.findByStateFamilyId("nope")).thenReturn(null);
-        assertThrows(CustomException.class, () -> service.getStateFamily(null, "nope", new RequestInfo()));
+        RequestInfo requestInfo = new RequestInfo();
+        assertThrows(CustomException.class, () -> service.getStateFamily(null, "nope", requestInfo));
     }
 
     @Test

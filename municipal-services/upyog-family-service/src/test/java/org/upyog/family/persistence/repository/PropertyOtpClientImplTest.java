@@ -71,8 +71,9 @@ class PropertyOtpClientImplTest {
         when(userConfiguration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenThrow(new RuntimeException("Connection refused"));
 
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                client.sendOtp("9876543210", "pb.amritsar", new RequestInfo()));
+                client.sendOtp("9876543210", "pb.amritsar", requestInfo));
         assertEquals(AssetConstants.ERROR_OTP_DISPATCH_FAILED, ex.getCode());
     }
 
@@ -84,8 +85,9 @@ class PropertyOtpClientImplTest {
         when(userConfiguration.getOtpCreatePath()).thenReturn("/otp/v1/_create");
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Collections.emptyMap());
 
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                client.sendOtp("9876543210", "pb.amritsar", new RequestInfo()));
+                client.sendOtp("9876543210", "pb.amritsar", requestInfo));
         assertEquals(AssetConstants.ERROR_OTP_DISPATCH_FAILED, ex.getCode());
     }
 
@@ -94,8 +96,9 @@ class PropertyOtpClientImplTest {
     void sendOtp_MissingOtpConfig_Throws() {
         when(userConfiguration.getPropertyOtpFixedEnabled()).thenReturn(false);
         when(userConfiguration.getOtpHost()).thenReturn("");
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                client.sendOtp("9876543210", "pb.amritsar", new RequestInfo()));
+                client.sendOtp("9876543210", "pb.amritsar", requestInfo));
         assertEquals(AssetConstants.ERROR_OTP_SERVICE_CONFIG_MISSING, ex.getCode());
     }
 
@@ -126,8 +129,9 @@ class PropertyOtpClientImplTest {
         when(userConfiguration.getOtpCreatePath()).thenReturn("otp/v1/_create");
         when(serviceRequestRepository.fetchResult(anyString(), any())).thenReturn(Map.of("other", "x"));
 
+        RequestInfo requestInfo = new RequestInfo();
         assertThrows(CustomException.class, () ->
-                client.sendOtp("9876543210", "pb.amritsar", new RequestInfo()));
+                client.sendOtp("9876543210", "pb.amritsar", requestInfo));
     }
 
     @Test
@@ -188,6 +192,7 @@ class PropertyOtpClientImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any()))
                 .thenReturn(Map.of(AssetConstants.OTP_JSON_OTP, Map.of(AssetConstants.OTP_JSON_OTP, "1")));
         client.sendOtp("9876543210", "pb", null);
+        verify(serviceRequestRepository).fetchResult(anyString(), any());
     }
 
     @Test

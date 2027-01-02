@@ -71,8 +71,8 @@ class FamilyMemberDetailRepositoryTest {
         cols.put("last_modified_time", 2L);
         ResultSet rs = MockResultSetSupport.resultSet(cols);
 
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class))).thenAnswer(inv -> {
-            RowMapper<FamilyMemberBankDetail> mapper = inv.getArgument(2);
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class))).thenAnswer(inv -> {
+            RowMapper<FamilyMemberBankDetail> mapper = inv.getArgument(1);
             return List.of(mapper.mapRow(rs, 0));
         });
 
@@ -86,17 +86,18 @@ class FamilyMemberDetailRepositoryTest {
     @DisplayName("detail queries wrap DataAccessException in CustomException")
     @SuppressWarnings("unchecked")
     void fetchGrouped_DbError() {
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenThrow(new DataRetrievalFailureException("db"));
+        List<String> memberIds = List.of("MEM-2");
         assertThrows(CustomException.class,
-                () -> repository.findEducationalDetailsByMemberIds(List.of("MEM-2")));
+                () -> repository.findEducationalDetailsByMemberIds(memberIds));
     }
 
     @Test
     @DisplayName("other detail finders return grouped rows")
     @SuppressWarnings("unchecked")
     void otherFinders_GroupRows() throws Exception {
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(Collections.emptyList());
         assertTrue(repository.findAgricultureLandDetailsByMemberIds(List.of("M1")).isEmpty());
         assertTrue(repository.findPobDetailsByMemberIds(List.of("M1")).isEmpty());

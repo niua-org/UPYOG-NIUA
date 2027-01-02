@@ -93,7 +93,8 @@ class IdGenRepositoryImplTest {
         when(configuration.getIdGenFamilyIdName()).thenReturn("family.id");
         when(configuration.getIdGenHost()).thenReturn("");
 
-        assertThrows(CustomException.class, () -> idGenRepository.generateFamilyId(new RequestInfo(), "pg.citya"));
+        RequestInfo requestInfo = new RequestInfo();
+        assertThrows(CustomException.class, () -> idGenRepository.generateFamilyId(requestInfo, "pg.citya"));
     }
 
     @Test
@@ -101,7 +102,8 @@ class IdGenRepositoryImplTest {
     void testGenerateMemberIds_MissingMemberIdName_ThrowsCustomException() {
         when(configuration.getIdGenMemberIdName()).thenReturn(null);
 
-        assertThrows(CustomException.class, () -> idGenRepository.generateMemberIds(new RequestInfo(), "pg.citya", 2));
+        RequestInfo requestInfo = new RequestInfo();
+        assertThrows(CustomException.class, () -> idGenRepository.generateMemberIds(requestInfo, "pg.citya", 2));
     }
 
     @Test
@@ -129,8 +131,9 @@ class IdGenRepositoryImplTest {
     void testGenerateApplicationNo_MissingApplicationNum_ThrowsCustomException() {
         when(configuration.getIdGenApplicationNum()).thenReturn(null);
 
+        RequestInfo requestInfo = new RequestInfo();
         CustomException ex = assertThrows(CustomException.class, () ->
-                idGenRepository.generateApplicationNo(new RequestInfo(), "pg.citya"));
+                idGenRepository.generateApplicationNo(requestInfo, "pg.citya"));
         assertEquals(org.upyog.family.util.FamilyConstants.ERROR_INVALID_REQUEST, ex.getCode());
         assertEquals(org.upyog.family.util.FamilyConstants.MSG_IDGEN_APPLICATION_NUM_NOT_CONFIGURED, ex.getMessage());
     }
@@ -160,8 +163,9 @@ class IdGenRepositoryImplTest {
     void testGenerateRuralPropertyId_MissingConfig_ThrowsCustomException() {
         when(configuration.getIdGenRuralPropertyIdName()).thenReturn(null);
 
+        RequestInfo requestInfo = new RequestInfo();
         assertThrows(CustomException.class, () ->
-                idGenRepository.generateRuralPropertyId(new RequestInfo(), "pg.citya"));
+                idGenRepository.generateRuralPropertyId(requestInfo, "pg.citya"));
     }
 
     @Test
@@ -173,7 +177,8 @@ class IdGenRepositoryImplTest {
         when(serviceRequestRepository.fetchResult(anyString(), any(HttpEntity.class)))
                 .thenReturn(Collections.emptyMap());
 
+        RequestInfo requestInfo = new RequestInfo();
         assertThrows(CustomException.class, () ->
-                idGenRepository.getIdList(new RequestInfo(), "pg.citya", "family.id", null, 1));
+                idGenRepository.getIdList(requestInfo, "pg.citya", "family.id", null, 1));
     }
 }

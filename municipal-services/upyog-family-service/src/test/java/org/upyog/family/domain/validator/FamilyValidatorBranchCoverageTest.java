@@ -44,7 +44,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -117,15 +116,14 @@ class FamilyValidatorBranchCoverageTest {
         assertThrows(CustomException.class, () -> validator.validateSplit(split, parentFamily));
 
         parentFamily.setStatus(FamilyStatus.INACTIVE);
-        assertThrows(CustomException.class, () -> validator.validateSplit(
-                FamilySplitRequest.builder()
-                        .requestInfo(hofRequestInfo)
-                        .tenantId("pg.citya")
-                        .parentFamilyId("FAM-P")
-                        .newFamilyHeadUserUuid("spouse")
-                        .splittingMemberUserUuids(List.of("spouse"))
-                        .build(),
-                parentFamily));
+        FamilySplitRequest inactiveParentSplit = FamilySplitRequest.builder()
+                .requestInfo(hofRequestInfo)
+                .tenantId("pg.citya")
+                .parentFamilyId("FAM-P")
+                .newFamilyHeadUserUuid("spouse")
+                .splittingMemberUserUuids(List.of("spouse"))
+                .build();
+        assertThrows(CustomException.class, () -> validator.validateSplit(inactiveParentSplit, parentFamily));
     }
 
     @Test
@@ -213,8 +211,9 @@ class FamilyValidatorBranchCoverageTest {
         assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(validator, "validateCitizenDetails", withCaste, req, "pg.citya"));
 
         when(fileStoreClient.validateFileExists("pg.citya", "bad")).thenReturn(false);
+        UserDocument badDocument = UserDocument.builder().filestoreId("bad").build();
         assertThrows(CustomException.class, () -> ReflectionTestUtils.invokeMethod(validator, "validateUserDocument",
-                "pg.citya", UserDocument.builder().filestoreId("bad").build()));
+                "pg.citya", badDocument));
     }
 
     @Test
@@ -373,14 +372,15 @@ class FamilyValidatorBranchCoverageTest {
     @Test
     void validateCreate_nullPayloadAndMatchingResidenceProperty() {
         assertThrows(CustomException.class, () -> validator.validateCreate(null));
-        assertThrows(CustomException.class, () -> validator.validateCreate(
-                FamilyRequest.builder().requestInfo(hofRequestInfo).family(null).build()));
+        FamilyRequest missingFamilyPayload = FamilyRequest.builder().requestInfo(hofRequestInfo).family(null).build();
+        assertThrows(CustomException.class, () -> validator.validateCreate(missingFamilyPayload));
         FamilyValidator noUserClient = new FamilyValidator(familyRepository, fileStoreClient, familyMasterDataService, null);
-        assertThrows(CustomException.class, () -> noUserClient.validateCreate(FamilyRequest.builder()
+        FamilyRequest withoutUserClient = FamilyRequest.builder()
                 .requestInfo(hofRequestInfo)
                 .family(Family.builder().tenantId("pg.citya").members(List.of(FamilyMember.builder()
                         .userUuid("hof").isHead(true).build())).build())
-                .build()));
+                .build();
+        assertThrows(CustomException.class, () -> noUserClient.validateCreate(withoutUserClient));
 
         FamilyMember head = FamilyMember.builder()
                 .userUuid("hof")
@@ -467,11 +467,11 @@ class FamilyValidatorBranchCoverageTest {
     void validateCreate_workflowBlankActionAndEmptyMembers() {
         when(configuration.getIsWorkflowEnabled()).thenReturn(true);
         Family workflowFamily = Family.builder().tenantId("pg.citya").workflow(new Workflow()).build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(
-                FamilyRequest.builder().requestInfo(hofRequestInfo).family(workflowFamily).build()));
+        FamilyRequest workflowRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(workflowFamily).build();
+        assertThrows(CustomException.class, () -> validator.validateCreate(workflowRequest));
         Family emptyMembersFamily = Family.builder().tenantId("pg.citya").members(Collections.emptyList()).build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(
-                FamilyRequest.builder().requestInfo(hofRequestInfo).family(emptyMembersFamily).build()));
+        FamilyRequest emptyMembersRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(emptyMembersFamily).build();
+        assertThrows(CustomException.class, () -> validator.validateCreate(emptyMembersRequest));
     }
 
     @Test
@@ -484,8 +484,8 @@ class FamilyValidatorBranchCoverageTest {
                 .members(new ArrayList<>(List.of(head, duplicate)))
                 .build();
         when(familyRepository.findActiveFamilyIdsByMemberUuid("hof")).thenReturn(Collections.emptyList());
-        assertThrows(CustomException.class, () -> validator.validateCreate(
-                FamilyRequest.builder().requestInfo(hofRequestInfo).family(family).build()));
+        FamilyRequest headMismatchRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(family).build();
+        assertThrows(CustomException.class, () -> validator.validateCreate(headMismatchRequest));
     }
 
     @Test
@@ -508,8 +508,8 @@ class FamilyValidatorBranchCoverageTest {
                         FamilyMember.builder().userUuid("hof").isHead(true).relationshipWithHead("SELF").build(),
                         FamilyMember.builder().isHead(false).build())))
                 .build();
-        assertThrows(CustomException.class, () -> validator.validateCreate(
-                FamilyRequest.builder().requestInfo(hofRequestInfo).family(blankUuidFamily).build()));
+        FamilyRequest blankUuidRequest = FamilyRequest.builder().requestInfo(hofRequestInfo).family(blankUuidFamily).build();
+        assertThrows(CustomException.class, () -> validator.validateCreate(blankUuidRequest));
     }
 
     @Test

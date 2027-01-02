@@ -63,7 +63,8 @@ class WorkflowServiceTest {
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex1.getCode());
         assertEquals(FamilyConstants.MSG_FAMILY_WORKFLOW_REQ_NULL, ex1.getMessage());
 
-        CustomException ex2 = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(FamilyRequest.builder().build()));
+        FamilyRequest emptyRequest = FamilyRequest.builder().build();
+        CustomException ex2 = assertThrows(CustomException.class, () -> workflowService.updateWorkflowStatus(emptyRequest));
         assertEquals(FamilyConstants.ERROR_INVALID_REQUEST, ex2.getCode());
         assertEquals(FamilyConstants.MSG_FAMILY_WORKFLOW_REQ_NULL, ex2.getMessage());
     }

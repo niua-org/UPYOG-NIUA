@@ -417,7 +417,8 @@ class IncomeServiceImplTest {
     @DisplayName("Should throw CustomException on search when criteria has no filters")
     void testSearchIncome_ThrowsException_WhenCriteriaEmpty() {
         IncomeSearchCriteria emptyCriteria = IncomeSearchCriteria.builder().build();
-        CustomException ex = assertThrows(CustomException.class, () -> incomeService.searchIncome(emptyCriteria, createTestRequestInfo()));
+        RequestInfo requestInfo = createTestRequestInfo();
+        CustomException ex = assertThrows(CustomException.class, () -> incomeService.searchIncome(emptyCriteria, requestInfo));
         assertEquals(AssetConstants.ERROR_INVALID_SEARCH_CRITERIA, ex.getCode());
     }
 
@@ -441,7 +442,7 @@ class IncomeServiceImplTest {
         UserIncome result = incomeService.deleteIncome(request);
 
         assertNotNull(result);
-        verify(incomeRepository, times(1)).updateIncomeStatus(eq(TEST_INCOME_ID), eq(TEST_USER_UUID), eq(AssetConstants.STATUS_INACTIVE_UPPERCASE), eq(TEST_OPERATOR_UUID));
+        verify(incomeRepository, times(1)).updateIncomeStatus(TEST_INCOME_ID, TEST_USER_UUID, AssetConstants.STATUS_INACTIVE_UPPERCASE, TEST_OPERATOR_UUID);
     }
 
     @Test

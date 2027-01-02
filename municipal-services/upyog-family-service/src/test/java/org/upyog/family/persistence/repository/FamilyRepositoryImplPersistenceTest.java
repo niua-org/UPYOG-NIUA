@@ -6,7 +6,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataRetrievalFailureException;
@@ -19,7 +18,6 @@ import org.upyog.family.domain.model.MemberStatus;
 import org.upyog.family.persistence.builder.FamilyQueryBuilder;
 import org.upyog.family.persistence.rowmapper.FamilyRowMapper;
 import org.upyog.family.testsupport.MockResultSetSupport;
-import org.upyog.family.util.FamilyConstants;
 import org.upyog.family.util.FamilyJsonConverter;
 import org.upyog.family.web.contract.AuditDetails;
 import org.upyog.family.web.contract.Family;
@@ -31,7 +29,6 @@ import java.sql.ResultSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -160,12 +157,12 @@ class FamilyRepositoryImplPersistenceTest {
     @SuppressWarnings("unchecked")
     void search_AddressHydrationFailure() {
         Family family = Family.builder().familyId("FAM-3").tenantId("pg.citya").members(List.of()).build();
-        when(jdbcTemplate.query(anyString(), any(Object[].class), any(FamilyRowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(FamilyRowMapper.class), any(Object[].class)))
                 .thenReturn(List.of(family));
-        when(jdbcTemplate.query(contains("ug_family_address_details"), any(Object[].class), any(RowMapper.class)))
+        when(jdbcTemplate.query(contains("ug_family_address_details"), any(RowMapper.class), any(Object[].class)))
                 .thenThrow(new DataRetrievalFailureException("db"));
 
-        assertThrows(CustomException.class,
-                () -> repository.search(FamilySearchCriteria.builder().familyId("FAM-3").tenantId("pg.citya").build()));
+        FamilySearchCriteria criteria = FamilySearchCriteria.builder().familyId("FAM-3").tenantId("pg.citya").build();
+        assertThrows(CustomException.class, () -> repository.search(criteria));
     }
 }
