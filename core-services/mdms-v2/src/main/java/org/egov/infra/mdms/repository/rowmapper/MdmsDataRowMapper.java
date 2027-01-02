@@ -27,7 +27,8 @@ public class MdmsDataRowMapper implements ResultSetExtractor<Map<String, Map<Str
     private final ObjectMapper objectMapper;
 
     @Override
-    public Map<String, Map<String, JSONArray>> extractData(@Nullable ResultSet resultSet)
+    @Nullable
+    public Map<String, Map<String, JSONArray>> extractData(ResultSet resultSet)
             throws SQLException, DataAccessException {
         Map<String, Map<String, JSONArray>> tenantMasterMap = new HashMap<>();
 

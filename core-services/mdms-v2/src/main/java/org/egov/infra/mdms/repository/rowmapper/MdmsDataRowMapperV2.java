@@ -31,7 +31,8 @@ public class MdmsDataRowMapperV2 implements ResultSetExtractor<List<Mdms>> {
     private final ObjectMapper objectMapper;
 
     @Override
-    public List<Mdms> extractData(@Nullable ResultSet resultSet) throws SQLException, DataAccessException {
+    @Nullable
+    public List<Mdms> extractData(ResultSet resultSet) throws SQLException, DataAccessException {
 
         List<Mdms> mdmsList = new ArrayList<>();
 

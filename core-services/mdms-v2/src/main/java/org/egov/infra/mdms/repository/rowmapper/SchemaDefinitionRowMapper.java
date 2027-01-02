@@ -26,7 +26,8 @@ public class SchemaDefinitionRowMapper implements ResultSetExtractor<List<Schema
     private final ObjectMapper objectMapper;
 
     @Override
-    public List<SchemaDefinition> extractData(@Nullable ResultSet resultSet) throws SQLException, DataAccessException {
+    @Nullable
+    public List<SchemaDefinition> extractData(ResultSet resultSet) throws SQLException, DataAccessException {
         List<SchemaDefinition> schemaDefinitions = new ArrayList<>();
         while(resultSet.next()){
 
