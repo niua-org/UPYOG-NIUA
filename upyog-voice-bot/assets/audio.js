@@ -1,20 +1,8 @@
 // assets/audio.js — Audio Recording, Speech Recognition, Barge-in v2, and Voice Playback
 
-const _audDeps = (typeof VOICE_CONFIG === 'undefined' && typeof require === 'function')
-  ? require('./constants.js')
-  : null;
-const _audCfg = () => (typeof CONFIG !== 'undefined') ? CONFIG : _audDeps.CONFIG;
-const _audConst = () => (typeof AUDIO_CONSTANTS !== 'undefined') ? AUDIO_CONSTANTS : _audDeps.AUDIO_CONSTANTS;
-const _audBargeConst = () => (typeof BARGE_IN_CONSTANTS !== 'undefined') ? BARGE_IN_CONSTANTS : _audDeps.BARGE_IN_CONSTANTS;
-const _audVoiceCfg = () => (typeof VOICE_CONFIG !== 'undefined') ? VOICE_CONFIG : _audDeps.VOICE_CONFIG;
-const _audBhashini = () => (typeof BHASHINI_ASR !== 'undefined') ? BHASHINI_ASR : _audDeps.BHASHINI_ASR;
-const _audUiText = () => (typeof UI_TEXT !== 'undefined') ? UI_TEXT : _audDeps.UI_TEXT;
-const _audMsgs = () => (typeof AUDIO_UI_MESSAGES !== 'undefined') ? AUDIO_UI_MESSAGES : _audDeps.AUDIO_UI_MESSAGES;
-
 let recognition = null;
 let recognitionGen = 0;
 let recognitionStartTimer = null;
-let bhashiniAsrRecorder = null;
 let lastInterruptAt = 0;
 
 let currentAudio = null;
@@ -27,7 +15,7 @@ const audioPool = [];
 let analyser = null;
 let micStream = null;
 // @deprecated legacy threshold kept for fallback compatibility only
-let bargeInThreshold = _audCfg().bargeInThreshold;
+let bargeInThreshold = (typeof CONFIG !== 'undefined' && CONFIG.bargeInThreshold) ? CONFIG.bargeInThreshold : 0.03;
 let voiceFrames = 0;
 
 
@@ -77,12 +65,9 @@ function ensureBargeInController() {
         confirmCapturedFinal = '';
         confirmCapturedInterim = '';
 
-        // Capture pre-roll from ring buffer so the first words aren't lost.
-        // In Bhashini ASR mode, pass the raw PCM pre-roll directly into BhashiniAsrRecorder
-        // so the barge-in onset + remaining speech form one continuous utterance (no gap/cutoff).
-        const prerollSamples = bargeInController ? bargeInController.getRecentAudio(_audBargeConst().prerollDurationMs) : null;
-        if (prerollSamples && !isBhashiniAsrEnabled()) {
-          startPrerollTranscription(prerollSamples);
+        // Capture last 1200ms audio pre-roll from ring buffer so the first 1-2 words aren't lost
+        if (bargeInController) {
+          startPrerollTranscription(bargeInController.getRecentAudio(1200));
         }
 
         finalTranscript = carriedFinal;
@@ -107,14 +92,17 @@ function ensureBargeInController() {
             clearInterimDisplay();
           }
 
-          // Seamlessly promote the already-running confirm recognition, or start Bhashini/WebSpeech ASR
-          if (!isBhashiniAsrEnabled() && recognition) {
+          // Seamlessly promote the already-running confirm recognition so opening words are not dropped
+          if (recognition) {
             _attachRecognitionListeners(recognition, gen);
           } else {
             recognitionStartTimer = setTimeout(() => {
               if (gen !== recognitionGen || !sessionActive) return;
-              createAndStartRecognition({ seedAudio: prerollSamples });
-            }, _audConst().recognitionRestartDelayMs);
+              createRecognition(lastDetectedLang);
+              if (recognition) {
+                try { recognition.start(); } catch (e) { }
+              }
+            }, 150);
           }
         } else {
           clearInterimDisplay();
@@ -138,7 +126,7 @@ function ensureBargeInController() {
       },
       onMoveCloserHint: () => {
         if (typeof showToast === 'function') {
-          showToast(getLocalizedAudioMessage('moveCloserHint') || _audMsgs().en.moveCloserHint);
+          showToast('Move closer to mic');
         }
       },
       startConfirmRecognition: () => {
@@ -176,8 +164,6 @@ function startConfirmStageRecognition() {
   destroyRecognition();
   confirmCapturedFinal = '';
   confirmCapturedInterim = '';
-  // When Bhashini ASR is active, Stage 2 confirms via 500ms VAD duration + Bhashini pre-roll ASR
-  if (isBhashiniAsrEnabled()) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return;
 
@@ -186,11 +172,10 @@ function startConfirmStageRecognition() {
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
-  const ac = _audConst();
-  const confirmLang = (typeof getSelectedSpeechLang === 'function') ? getSelectedSpeechLang() : ac.defaultLang;
+  const confirmLang = (typeof getSelectedSpeechLang === 'function') ? getSelectedSpeechLang() : 'en';
   recognition.lang = (typeof getSpeechRecognitionLang === 'function')
     ? getSpeechRecognitionLang(confirmLang)
-    : (ac.speechLangTags[confirmLang] || ac.speechLangTags[ac.defaultLang]);
+    : (confirmLang === 'hi' ? 'hi-IN' : 'en-IN');
 
   recognition.onresult = (event) => {
     if (confirmGen !== recognitionGen) return;
@@ -228,11 +213,9 @@ let sessionInactivityTimer = null;
 
 function startSessionInactivityTimer() {
   clearSessionInactivityTimer();
-  const ac = _audConst();
-  const cfg = _audCfg();
   const timeoutMs = isBargeInV2Enabled()
-    ? (typeof cfg.autoEndOnSilenceMs === 'number' ? cfg.autoEndOnSilenceMs : 0)
-    : ac.legacyInactivityTimeoutMs;
+    ? ((typeof CONFIG !== 'undefined' && typeof CONFIG.autoEndOnSilenceMs === 'number') ? CONFIG.autoEndOnSilenceMs : 0)
+    : 5000;
   if (timeoutMs > 0 && sessionActive && currentState === States.LISTENING) {
     sessionInactivityTimer = setTimeout(() => {
       if (sessionActive && currentState === States.LISTENING) {
@@ -277,47 +260,18 @@ function endSessionAuto() {
 }
 
 // ============== SPEECH RECOGNITION ==============
-/** Returns true when browser-mic -> Bhashini Multilingual ASR is enabled. */
-function isBhashiniAsrEnabled() {
-  return Boolean(_audBhashini().enabled);
-}
-
 /**
  * Returns the currently selected UI speech language code ("hi" or "en").
  *
  * @returns {string} Language code ("hi" or "en").
  */
 function getSelectedSpeechLang() {
-  const ac = _audConst();
-  return (typeof currentLang !== 'undefined' && (currentLang === ac.hindiLang || currentLang === ac.defaultLang))
-    ? currentLang
-    : ac.defaultLang;
-}
-
-/**
- * Returns a localized audio/ASR status or error string from AUDIO_UI_MESSAGES.
- *
- * @param {string} key - Message key in AUDIO_UI_MESSAGES.
- * @param {string|null} [langOverride=null] - Optional language code ("hi" or "en").
- * @returns {string} Localized message string.
- */
-function getLocalizedAudioMessage(key, langOverride = null) {
-  const ac = _audConst();
-  const selected = getSelectedSpeechLang();
-  const detected = (typeof lastDetectedLang !== 'undefined' && lastDetectedLang === ac.hindiLang) ? ac.hindiLang : ac.defaultLang;
-  const lang = langOverride || (selected === ac.hindiLang || (isBhashiniAsrEnabled() && detected === ac.hindiLang) ? ac.hindiLang : ac.defaultLang);
-  const msgs = _audMsgs();
-  if (msgs) {
-    const table = msgs[lang] || msgs[ac.defaultLang];
-    if (table && table[key]) return table[key];
-    if (msgs[ac.defaultLang] && msgs[ac.defaultLang][key]) return msgs[ac.defaultLang][key];
-  }
-  return '';
+  return (typeof currentLang !== 'undefined' && (currentLang === 'hi' || currentLang === 'en')) ? currentLang : 'en';
 }
 
 /**
  * Increments recognitionGen, clears any pending restart timer, and aborts the
- * active Web Speech API or BhashiniAsrRecorder instance so stale callbacks cannot fire.
+ * active Web Speech API instance so stale callbacks cannot fire after state changes.
  *
  * @returns {void}
  */
@@ -326,9 +280,6 @@ function destroyRecognition() {
   clearRecognitionStartTimer();
   pendingPrerollText = '';
   pendingPrerollPromise = null;
-  if (bhashiniAsrRecorder) {
-    try { bhashiniAsrRecorder.stop(); } catch (e) { }
-  }
   if (recognition) {
     recognition.onstart = null;
     recognition.onresult = null;
@@ -380,10 +331,10 @@ function _attachRecognitionListeners(rec, myGen) {
               } catch (e2) {
                 console.warn('[UPYOG SPEECH] Recognition recreate failed:', e2);
               }
-            }, _audConst().recognitionRecreateDelayMs);
+            }, 250);
           }
         }
-      }, _audConst().recognitionRestartDelayMs);
+      }, 100);
     } else if (!sessionActive && currentState === States.LISTENING) {
       setState(States.IDLE);
     }
@@ -397,7 +348,7 @@ function _attachRecognitionListeners(rec, myGen) {
       updateSessionBtnIcon(false);
       setState(States.IDLE);
       if (typeof addBotMessage === 'function') {
-        addBotMessage(getLocalizedAudioMessage('micPermissionHttpsError') || _audMsgs().en.micPermissionHttpsError, 'error', null, null, null);
+        addBotMessage('Microphone access was denied or is unavailable. Please check your browser microphone permissions or ensure the connection is HTTPS.', 'error', null, null, null);
       }
       return;
     }
@@ -408,7 +359,7 @@ function _attachRecognitionListeners(rec, myGen) {
         createRecognition(lastDetectedLang);
         try { if (recognition) recognition.start(); } catch (err) { }
       }
-    }, _audConst().recognitionErrorRetryMs);
+    }, 500);
   };
 }
 
@@ -424,21 +375,20 @@ function createRecognition(lang) {
   if (!SR) {
     console.warn('Speech recognition not supported in this browser');
     if (typeof addBotMessage === 'function') {
-      addBotMessage(getLocalizedAudioMessage('speechUnsupportedError') || _audMsgs().en.speechUnsupportedError, 'error', null, null, null);
+      addBotMessage('Speech recognition is not supported in this browser. Please use Google Chrome, Edge, or a WebSpeech-compatible browser.', 'error', null, null, null);
     }
     return null;
   }
 
-  const ac = _audConst();
   const myGen = ++recognitionGen;
   recognition = new SR();
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
-  const resolvedLang = lang || (typeof getSelectedSpeechLang === 'function' ? getSelectedSpeechLang() : ac.defaultLang);
+  const resolvedLang = lang || (typeof getSelectedSpeechLang === 'function' ? getSelectedSpeechLang() : 'en');
   recognition.lang = (typeof getSpeechRecognitionLang === 'function')
     ? getSpeechRecognitionLang(resolvedLang)
-    : (ac.speechLangTags[resolvedLang] || ac.speechLangTags[ac.defaultLang]);
+    : (resolvedLang === 'hi' ? 'hi-IN' : 'en-IN');
   console.info('[UPYOG SPEECH] Initialized SpeechRecognition with lang=' + recognition.lang);
   _attachRecognitionListeners(recognition, myGen);
   return recognition;
@@ -450,108 +400,7 @@ function createRecognition(lang) {
  *
  * @returns {void}
  */
-function createAndStartRecognition(options = {}) {
-  const seedAudio = (options && options.seedAudio) ? options.seedAudio : null;
-  const forceWebSpeech = Boolean(options && options.forceWebSpeech);
-
-  const handleAsrFatalOrFallback = (err) => {
-    const name = (err && err.name) ? String(err.name) : '';
-    const code = (err && err.code) ? String(err.code) : '';
-    const isMicHardwareOrPermErr = (
-      name === 'NotAllowedError' ||
-      name === 'NotFoundError' ||
-      name === 'NotReadableError' ||
-      name === 'OverconstrainedError' ||
-      name === 'SecurityError' ||
-      code === 'audio-capture'
-    );
-
-    clearInterimDisplay();
-    if (bhashiniAsrRecorder) {
-      try { bhashiniAsrRecorder.stop(); } catch (e) { }
-    }
-
-    if (isMicHardwareOrPermErr) {
-      sessionActive = false;
-      updateSessionBtnIcon(false);
-      setState(States.IDLE);
-      if (typeof addBotMessage === 'function') {
-        addBotMessage(getLocalizedAudioMessage('micPermissionError') || _audMsgs().en.micPermissionError, 'error', null, null, null);
-      }
-      return;
-    }
-
-    const hasWebSpeech = (typeof window !== 'undefined') && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
-    const shouldFallbackToWebSpeech = hasWebSpeech && code !== 'RATE_LIMIT_EXCEEDED';
-    if (shouldFallbackToWebSpeech && sessionActive) {
-      console.warn('[BHASHINI ASR] Falling back to Web Speech recognizer:', code || name || (err && err.message));
-      if (typeof showToast === 'function') {
-        const toastMsg = getLocalizedAudioMessage('asrUnavailableFallback');
-        if (toastMsg) showToast(toastMsg);
-      }
-      createAndStartRecognition({ forceWebSpeech: true });
-      return;
-    }
-
-    sessionActive = false;
-    updateSessionBtnIcon(false);
-    setState(States.IDLE);
-    const msgKey = (code === 'AUDIO_CAPTURE_UNSUPPORTED') ? 'micPermissionError' : 'asrFailedError';
-    const fallbackText = getLocalizedAudioMessage(msgKey) || _audMsgs().en[msgKey];
-    if (typeof addBotMessage === 'function') {
-      addBotMessage(fallbackText, 'error', null, null, null);
-    }
-  };
-
-  if (!forceWebSpeech && isBhashiniAsrEnabled() && typeof BhashiniAsrRecorder !== 'undefined') {
-    if (bhashiniAsrRecorder) {
-      try { bhashiniAsrRecorder.stop(); } catch (e) { }
-    }
-    setState(States.LISTENING);
-    const myGen = ++recognitionGen;
-    bhashiniAsrRecorder = new BhashiniAsrRecorder({
-      onSpeechStart: () => {
-        if (myGen !== recognitionGen) return;
-        clearSessionInactivityTimer();
-        const interimText = document.getElementById('speech-preview-text');
-        const interimDisplay = document.getElementById('speech-preview');
-        if (interimText) interimText.innerText = getLocalizedAudioMessage('listening') || _audMsgs().en.listening;
-        if (interimDisplay) interimDisplay.classList.add('show');
-      },
-      onTranscribing: () => {
-        if (myGen !== recognitionGen) return;
-        const interimText = document.getElementById('speech-preview-text');
-        const interimDisplay = document.getElementById('speech-preview');
-        if (interimText) interimText.innerText = getLocalizedAudioMessage('transcribing') || _audMsgs().en.transcribing;
-        if (interimDisplay) interimDisplay.classList.add('show');
-      },
-      onTranscript: (text) => {
-        if (myGen !== recognitionGen) return;
-        if (!text || !text.trim()) {
-          clearInterimDisplay();
-          return;
-        }
-        const interimText = document.getElementById('speech-preview-text');
-        const interimDisplay = document.getElementById('speech-preview');
-        if (interimText) interimText.innerText = text;
-        if (interimDisplay) interimDisplay.classList.add('show');
-        if (bhashiniAsrRecorder) {
-          try { bhashiniAsrRecorder.stop(); } catch (e) { }
-        }
-        attemptSend(text);
-      },
-      onError: (err) => {
-        if (myGen !== recognitionGen) return;
-        handleAsrFatalOrFallback(err);
-      }
-    });
-    Promise.resolve(bhashiniAsrRecorder.start(seedAudio)).catch((err) => {
-      if (myGen !== recognitionGen) return;
-      handleAsrFatalOrFallback(err);
-    });
-    return;
-  }
-
+function createAndStartRecognition() {
   const lang = getSelectedSpeechLang();
   createRecognition(lang);
   if (recognition) {
@@ -560,7 +409,7 @@ function createAndStartRecognition(options = {}) {
     } catch (e) {
       console.error('[UPYOG MIC] Error starting recognition:', e);
       if (typeof addBotMessage === 'function') {
-        addBotMessage(getLocalizedAudioMessage('micStartError') || _audMsgs().en.micStartError, null, null, null, null);
+        addBotMessage('Sorry, microphone could not start. Please ensure microphone permissions are granted.', null, null, null, null);
       }
       sessionActive = false;
       updateSessionBtnIcon(false);
@@ -620,7 +469,7 @@ async function attemptSend(text) {
   if (pendingPrerollPromise && !pendingPrerollText) {
     await Promise.race([
       pendingPrerollPromise,
-      new Promise(r => setTimeout(r, _audConst().prerollAwaitTimeoutMs))
+      new Promise(r => setTimeout(r, 400))
     ]);
   }
   const merged = mergePrerollAndLiveTranscript(pendingPrerollText, text);
@@ -657,11 +506,6 @@ function onTurnComplete() {
   }
 
   destroyRecognition();
-  if (isBhashiniAsrEnabled()) {
-    createAndStartRecognition();
-    setState(States.LISTENING);
-    return;
-  }
   createRecognition(getSelectedSpeechLang());
 
   try {
@@ -679,7 +523,7 @@ function onTurnComplete() {
         createRecognition(isBargeInV2Enabled() ? lastDetectedLang : getSelectedSpeechLang());
         try { if (recognition) recognition.start(); } catch (err) { }
         setState(States.LISTENING);
-      }, _audConst().onTurnCompleteRetryMs);
+      }, 300);
     }
   }
 }
@@ -690,19 +534,19 @@ function onTurnComplete() {
  */
 async function startBargeInMonitor() {
   try {
-    const vc = _audVoiceCfg();
-    const ac = _audConst();
-    const bc = _audBargeConst();
     micStream = await navigator.mediaDevices.getUserMedia({
-      audio: Object.assign({}, ac.micConstraints, {
-        channelCount: vc.audio.channels,
-        sampleRate: vc.audio.sampleRate
-      })
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: false,
+        channelCount: 1,
+        sampleRate: 16000
+      }
     });
     const audioCtx = new AudioContext();
     const source = audioCtx.createMediaStreamSource(micStream);
     analyser = audioCtx.createAnalyser();
-    analyser.fftSize = vc.audio.frameSize;
+    analyser.fftSize = 512;
     source.connect(analyser);
     const buffer = new Float32Array(analyser.fftSize);
 
@@ -713,7 +557,7 @@ async function startBargeInMonitor() {
       if (currentState === States.SPEAKING) {
         if (rms > bargeInThreshold) {
           voiceFrames++;
-          if (voiceFrames > bc.legacyVoiceFramesThreshold) {
+          if (voiceFrames > 4) {
             triggerBargeIn();
             voiceFrames = 0;
             requestAnimationFrame(checkVolume);
@@ -755,7 +599,7 @@ function triggerBargeIn() {
   silenceTimer = null;
   forceTimer = null;
   destroyRecognition();
-  setState(States.LISTENING);
+  setState('LISTENING');
   clearInterimDisplay();
   const gen = recognitionGen;
   clearRecognitionStartTimer();
@@ -765,7 +609,7 @@ function triggerBargeIn() {
       createRecognition(lastDetectedLang);
       try { if (recognition) recognition.start(); } catch (e) { }
     }
-  }, _audConst().onTurnCompleteRetryMs);
+  }, 300);
 }
 
 function clearInterimDisplay() {
@@ -848,16 +692,15 @@ function handleStopVoiceClick() {
  * @returns {void}
  */
 function handleInterruptClick() {
-  const ac = _audConst();
   const now = Date.now();
-  if (now - lastInterruptAt < ac.interruptDebounceMs) {
-    console.log(`[UPYOG INTERRUPT] Ignored duplicate interrupt within ${ac.interruptDebounceMs}ms`);
+  if (now - lastInterruptAt < 300) {
+    console.log('[UPYOG INTERRUPT] Ignored duplicate interrupt within 300ms');
     return;
   }
   if (typeof States !== 'undefined' && currentState === States.PAUSED_CHECK && bargeInController && bargeInController.isPausedCheck) {
     const elapsedPaused = bargeInController._now() - bargeInController.softPauseTime;
-    if (elapsedPaused < ac.interruptDebounceMs) {
-      console.log(`[UPYOG INTERRUPT] Ignored second interrupt within ${ac.interruptDebounceMs}ms while in PAUSED_CHECK`);
+    if (elapsedPaused < 300) {
+      console.log('[UPYOG INTERRUPT] Ignored second interrupt within 300ms while in PAUSED_CHECK');
       return;
     }
   }
@@ -900,54 +743,42 @@ function handleInterruptClick() {
   if (sessionActive) {
     destroyRecognition();
     const gen = recognitionGen;
+    createRecognition(isBargeInV2Enabled() ? lastDetectedLang : getSelectedSpeechLang());
     setState(States.LISTENING);
     clearInterimDisplay();
     clearRecognitionStartTimer();
-    if (isBhashiniAsrEnabled()) {
-      recognitionStartTimer = setTimeout(() => {
-        if (gen !== recognitionGen || !sessionActive) return;
-        createAndStartRecognition();
-      }, ac.interruptRestartDelayMs);
-    } else {
-      createRecognition(isBargeInV2Enabled() ? lastDetectedLang : getSelectedSpeechLang());
-      recognitionStartTimer = setTimeout(() => {
-        if (gen !== recognitionGen) return;
-        if (sessionActive && recognition) {
-          try { recognition.start(); } catch (e) { }
-        }
-      }, ac.interruptRestartDelayMs);
-    }
+    recognitionStartTimer = setTimeout(() => {
+      if (gen !== recognitionGen) return;
+      if (sessionActive && recognition) {
+        try { recognition.start(); } catch (e) { }
+      }
+    }, 150);
   }
 }
 
 // ============== AUDIO PLAYBACK ==============
 let playbackStopRequested = false;
 
-// Retire old playback locally. Sending /stop here could cancel the incoming turn.
-function stopPreviousReply() {
-  clearTimeout(silenceTimer);
-  clearTimeout(forceTimer);
-  if (bargeInController) bargeInController.stopMonitoring();
-  activeAudioQueue.clear();
-  if (currentAudio) {
-    currentAudio.onended = null;
-    currentAudio.onerror = null;
-    currentAudio.pause();
-    currentAudio.src = '';
-    currentAudio = null;
-  }
-}
-
 /**
- * Shared setup for AudioQueue playback (both pre-buffered chunks and live streaming chunks):
- * removes voice-conversion indicator, switches UI to SPEAKING, stops ASR, wires queue
- * callbacks, and starts Channel B monitoring when Hands-Free is enabled.
+ * Plays synthesized sentence audio chunks via AudioQueue while running BargeInController
+ * monitoring for hands-free voice interruption, then triggers onTurnComplete().
  *
- * @returns {void}
+ * @param {Array<{sentence_index: number, text: string, audio_base64: string, is_last: boolean}>} audioChunks - Ordered sentence TTS chunks.
+ * @returns {Promise<void>}
  */
-function _prepareAudioQueuePlayback() {
+async function playAudioChunks(audioChunks) {
+  if (!Array.isArray(audioChunks) || audioChunks.length === 0) {
+    hideInterruptBtn();
+    if (sessionActive) {
+      setState(States.LISTENING);
+      onTurnComplete();
+    } else {
+      setState(States.IDLE);
+    }
+    return;
+  }
+
   playbackStopRequested = false;
-  if (typeof removeThinkingIndicator === 'function') removeThinkingIndicator();
   setState(States.SPEAKING);
   destroyRecognition();
   showInterruptBtn();
@@ -993,65 +824,14 @@ function _prepareAudioQueuePlayback() {
     }
   };
 
+  activeAudioQueue.enqueue(audioChunks);
+
   if (ctrl && sessionActive && !ctrl.autoDisabled) {
     ctrl.startMonitoring().catch((err) => {
       console.warn('[BARGE-IN v2] Monitoring unavailable:', err);
     });
   }
-}
 
-/**
- * Starts streaming sentence-by-sentence playback via AudioQueue so speech begins
- * as soon as the first sentence audio chunk arrives from /tts.
- *
- * @returns {Promise<void>} Resolves when all streamed chunks finish playing or queue is stopped.
- */
-function beginStreamingAudioPlayback() {
-  _prepareAudioQueuePlayback();
-  activeAudioQueue.beginStream();
-  return activeAudioQueue.play();
-}
-
-/**
- * Enqueues a newly arrived sentence chunk into the active streaming AudioQueue.
- *
- * @param {{sentence_index?: number, text?: string, audio_base64: string, is_last?: boolean}} chunk - Sentence audio chunk.
- * @returns {void}
- */
-function pushStreamingAudioChunk(chunk) {
-  activeAudioQueue.pushChunk(chunk);
-}
-
-/**
- * Signals that no more sentence chunks will arrive for the current streaming turn.
- *
- * @returns {void}
- */
-function endStreamingAudioPlayback() {
-  activeAudioQueue.endStream();
-}
-
-/**
- * Plays synthesized sentence audio chunks via AudioQueue while running BargeInController
- * monitoring for hands-free voice interruption, then triggers onTurnComplete().
- *
- * @param {Array<{sentence_index: number, text: string, audio_base64: string, is_last: boolean}>} audioChunks - Ordered sentence TTS chunks.
- * @returns {Promise<void>}
- */
-async function playAudioChunks(audioChunks) {
-  if (!Array.isArray(audioChunks) || audioChunks.length === 0) {
-    hideInterruptBtn();
-    if (sessionActive) {
-      setState(States.LISTENING);
-      onTurnComplete();
-    } else {
-      setState(States.IDLE);
-    }
-    return;
-  }
-
-  _prepareAudioQueuePlayback();
-  activeAudioQueue.enqueue(audioChunks);
   await activeAudioQueue.play();
 }
 
@@ -1070,7 +850,6 @@ async function playAudio(base64) {
   destroyRecognition();
   showInterruptBtn();
 
-  let audio;
   try {
     if (currentAudio) {
       currentAudio.onerror = null;
@@ -1086,11 +865,11 @@ async function playAudio(base64) {
     const url = base64ToAudioBlobUrl(base64);
     audioPool.push(url);
 
-    audio = currentAudio = new Audio(url);
+    const audio = currentAudio = new Audio(url);
     let audioHandled = false;
 
     function afterAudioDone() {
-      if (audioHandled || currentAudio !== audio) return;
+      if (audioHandled) return;
       audioHandled = true;
       URL.revokeObjectURL(url);
       currentAudio = null;
@@ -1108,7 +887,6 @@ async function playAudio(base64) {
 
     await currentAudio.play();
   } catch (e) {
-    if (audio && currentAudio !== audio) return;
     hideInterruptBtn();
     if (sessionActive) {
       setState(States.LISTENING);
@@ -1122,34 +900,33 @@ async function playAudio(base64) {
 function updateSessionBtnIcon(active) {
   const sessionBtn = document.getElementById('session-toggle-btn');
   if (!sessionBtn) return;
-  const titles = _audUiText().sessionBtnTitles;
   if (!active) {
     sessionBtn.className = 'icon-button voice-button start';
     sessionBtn.innerHTML = ICONS.mic;
-    sessionBtn.title = titles.start;
+    sessionBtn.title = 'Start Session';
     return;
   }
 
   if (currentState === States.SPEAKING) {
     sessionBtn.className = 'icon-button voice-button end speaking';
     sessionBtn.innerHTML = ICONS.pause;
-    sessionBtn.title = titles.interrupt;
+    sessionBtn.title = 'Interrupt & Ask';
   } else if (currentState === States.PAUSED_CHECK) {
     sessionBtn.className = 'icon-button voice-button end speaking';
     sessionBtn.innerHTML = ICONS.pause;
-    sessionBtn.title = titles.resume;
+    sessionBtn.title = 'Resume Speaking';
   } else if (currentState === States.PROCESSING || currentState === States.GENERATING_VOICE) {
     sessionBtn.className = 'icon-button voice-button end processing';
     sessionBtn.innerHTML = ICONS.mic;
-    sessionBtn.title = titles.end;
+    sessionBtn.title = 'End Session';
   } else if (currentState === States.LISTENING) {
     sessionBtn.className = 'icon-button voice-button end listening';
     sessionBtn.innerHTML = ICONS.mic;
-    sessionBtn.title = titles.end;
+    sessionBtn.title = 'End Session';
   } else {
     sessionBtn.className = 'icon-button voice-button end';
     sessionBtn.innerHTML = ICONS.mic;
-    sessionBtn.title = titles.end;
+    sessionBtn.title = 'End Session';
   }
 }
 
@@ -1241,10 +1018,6 @@ if (typeof document !== 'undefined') {
 if (typeof window !== 'undefined') {
   window.ensureBargeInController = ensureBargeInController;
   window.playAudioChunks = playAudioChunks;
-  window.beginStreamingAudioPlayback = beginStreamingAudioPlayback;
-  window.pushStreamingAudioChunk = pushStreamingAudioChunk;
-  window.endStreamingAudioPlayback = endStreamingAudioPlayback;
-  window.getLocalizedAudioMessage = getLocalizedAudioMessage;
 }
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = require('./audio-barge-in.js');

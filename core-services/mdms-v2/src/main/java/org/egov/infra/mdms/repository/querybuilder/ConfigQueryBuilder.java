@@ -76,7 +76,8 @@ public final class ConfigQueryBuilder {
                     "AND UPPER(environment) = UPPER(?) AND status = 'APPROVED'";
 
     public static final String SEARCH_BASE_QUERY =
-            "SELECT * FROM ug_configs WHERE tenantid = ? AND configtype = ?";
+            "SELECT * FROM ug_configs WHERE tenantid = ? AND configtype = ? " +
+                    "AND UPPER(environment) = UPPER(?)";
 
     public static final String AUDIT_QUERY =
             "INSERT INTO ug_configs_audit (" +

@@ -12,10 +12,8 @@ window.isMicActive = function () {
   const btnActive = sessionBtn ? sessionBtn.classList.contains('active') : false;
   return Boolean((typeof sessionActive !== 'undefined' && sessionActive) || btnActive);
 };
-const _savedSpeechLang = (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEYS.speechLang)) || AUDIO_CONSTANTS.defaultLang;
-let currentLang = (_savedSpeechLang === AUDIO_CONSTANTS.hindiLang || _savedSpeechLang === AUDIO_CONSTANTS.defaultLang)
-  ? _savedSpeechLang
-  : AUDIO_CONSTANTS.defaultLang;
+const _savedSpeechLang = (typeof localStorage !== 'undefined' && localStorage.getItem('upyog_speech_lang')) || 'en';
+let currentLang = (_savedSpeechLang === 'hi' || _savedSpeechLang === 'en') ? _savedSpeechLang : 'en';
 let currentFetch = null;
 
 /**
@@ -25,8 +23,8 @@ let currentFetch = null;
  * @returns {string} BCP-47 locale tag.
  */
 function getSpeechRecognitionLang(lang) {
-  const code = lang || currentLang || AUDIO_CONSTANTS.defaultLang;
-  return AUDIO_CONSTANTS.speechLangTags[code] || AUDIO_CONSTANTS.speechLangTags[AUDIO_CONSTANTS.defaultLang];
+  const code = lang || currentLang || 'en';
+  return code === 'hi' ? 'hi-IN' : 'en-IN';
 }
 
 /**
@@ -37,12 +35,10 @@ function getSpeechRecognitionLang(lang) {
  * @returns {void}
  */
 function setSpeechLanguage(lang) {
-  const normalized = (lang === AUDIO_CONSTANTS.hindiLang || lang === AUDIO_CONSTANTS.defaultLang)
-    ? lang
-    : AUDIO_CONSTANTS.defaultLang;
+  const normalized = (lang === 'hi' || lang === 'en') ? lang : 'en';
   currentLang = normalized;
   try {
-    localStorage.setItem(STORAGE_KEYS.speechLang, normalized);
+    localStorage.setItem('upyog_speech_lang', normalized);
   } catch (e) { }
 
   document.querySelectorAll('.lang-btn').forEach(btn => {
@@ -59,50 +55,50 @@ function setSpeechLanguage(lang) {
   const targetSpeechLang = getSpeechRecognitionLang(normalized);
   console.info('[UPYOG SPEECH] Selected speech recognition language:', targetSpeechLang);
 
-  // If mic is currently active & listening, restart through createAndStartRecognition() so Bhashini mode & non-WebSpeech browsers are preserved
-  if (sessionActive && currentState === States.LISTENING && typeof createAndStartRecognition === 'function') {
+  // If mic is currently active & listening, restart webkitSpeechRecognition immediately with the new language
+  if (sessionActive && currentState === States.LISTENING && typeof createRecognition === 'function') {
     if (typeof destroyRecognition === 'function') destroyRecognition();
-    createAndStartRecognition();
+    const rec = createRecognition(normalized);
+    if (rec) {
+      try {
+        rec.start();
+      } catch (err) {
+        console.warn('[UPYOG SPEECH] Restart after language switch failed:', err);
+      }
+    }
   } else if (typeof recognition !== 'undefined' && recognition) {
     recognition.lang = targetSpeechLang;
   }
 }
 
 let turnCount = 0;
-let lastDetectedLang = AUDIO_CONSTANTS.defaultLang;
+let lastDetectedLang = 'en';
 
 let API_URL = window.location.origin;
-if (window.location.pathname.includes(APP_PATH_PREFIXES.v2)) {
-  API_URL += APP_PATH_PREFIXES.v2;
-} else if (window.location.pathname.includes(APP_PATH_PREFIXES.legacy)) {
-  API_URL += APP_PATH_PREFIXES.legacy;
+if (window.location.pathname.includes('/upyog-voice-bot')) {
+  API_URL += '/upyog-voice-bot';
+} else if (window.location.pathname.includes('/upyog-voice')) {
+  API_URL += '/upyog-voice';
 }
 
 let NIAUTT_REQUEST_INFO = {};
 
-function _isBotLocalHost(url) {
-  return Boolean(url && ENV_BASE_URLS.botLocalHosts.some(h => url.includes(h)));
-}
-
-function _randomSessionSuffix() {
-  return Math.random().toString(36).substring(UI_TIMINGS.sessionRandSliceStart, UI_TIMINGS.sessionRandSliceEnd);
-}
 
 function ensureSessionId() {
   if (!conversationSessionId) {
-    const savedPhone = localStorage.getItem(STORAGE_KEYS.redisPhone);
-    const savedToken = localStorage.getItem(STORAGE_KEYS.authToken);
-    if (savedPhone && savedToken && savedPhone.length === UI_TIMINGS.phoneDigits && /^\d+$/.test(savedPhone)) {
-      conversationSessionId = sessionStorage.getItem(STORAGE_KEYS.activeSession);
+    const savedPhone = localStorage.getItem("upyog_redis_phone");
+    const savedToken = localStorage.getItem("upyog_auth_token");
+    if (savedPhone && savedToken && savedPhone.length === 10 && /^\d+$/.test(savedPhone)) {
+      conversationSessionId = sessionStorage.getItem("upyog_active_session");
       if (!conversationSessionId || !conversationSessionId.includes(savedPhone)) {
-        conversationSessionId = `user_${savedPhone}_${_randomSessionSuffix()}`;
-        sessionStorage.setItem(STORAGE_KEYS.activeSession, conversationSessionId);
+        conversationSessionId = `user_${savedPhone}_${Math.random().toString(36).substring(2, 9)}`;
+        sessionStorage.setItem("upyog_active_session", conversationSessionId);
       }
     } else {
-      conversationSessionId = sessionStorage.getItem(STORAGE_KEYS.activeSession);
+      conversationSessionId = sessionStorage.getItem("upyog_active_session");
       if (!conversationSessionId || !conversationSessionId.startsWith("guest_")) {
-        conversationSessionId = `guest_${_randomSessionSuffix()}`;
-        sessionStorage.setItem(STORAGE_KEYS.activeSession, conversationSessionId);
+        conversationSessionId = `guest_${Math.random().toString(36).substring(2, 9)}`;
+        sessionStorage.setItem("upyog_active_session", conversationSessionId);
       }
     }
   }
@@ -143,19 +139,19 @@ function showMobileScreen() {
   setTimeout(() => {
     const phoneInput = document.getElementById("phone-input");
     if (phoneInput) phoneInput.focus();
-  }, UI_TIMINGS.loginFocusDelayMs);
+  }, 100);
 }
 
 async function handlePhoneLogin() {
   const phoneInput = document.getElementById("phone-input");
   const phone = phoneInput ? phoneInput.value.trim() : "";
   const errorText = document.getElementById("login-error");
-  const phoneRegex = new RegExp(`^[0-9]{${UI_TIMINGS.phoneDigits}}$`);
+  const phoneRegex = /^[0-9]{10}$/;
 
   if (!phoneRegex.test(phone)) {
     if (errorText) {
       errorText.style.display = "block";
-      errorText.textContent = UI_TEXT.loginErrors.invalidPhone;
+      errorText.textContent = "Invalid phone number. Must be 10 digits.";
     }
     return;
   }
@@ -163,7 +159,7 @@ async function handlePhoneLogin() {
 
   try {
     const activeBaseUrl = getActiveBaseUrl();
-    const response = await fetch(`${API_URL}${API_ENDPOINTS.sendOtp}`, {
+    const response = await fetch(`${API_URL}/api/send-otp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -189,14 +185,14 @@ async function handlePhoneLogin() {
     if (errorMsg) {
       if (errorText) {
         errorText.style.display = "block";
-        errorText.textContent = (typeof errorMsg === 'string' && errorMsg.length < UI_TIMINGS.maxInlineErrLen && !errorMsg.includes('{') && !errorMsg.includes('Exception'))
+        errorText.textContent = (typeof errorMsg === 'string' && errorMsg.length < 70 && !errorMsg.includes('{') && !errorMsg.includes('Exception'))
           ? errorMsg
-          : UI_TEXT.loginErrors.sendOtpFailed;
+          : "Failed to send OTP. Please verify your 10-digit mobile number and try again.";
       }
       return;
     }
 
-    localStorage.setItem(STORAGE_KEYS.redisPhone, phone);
+    localStorage.setItem("upyog_redis_phone", phone);
     const mobileScreen = document.getElementById("login-mobile-screen");
     const otpScreen = document.getElementById("login-otp-screen");
     if (mobileScreen) mobileScreen.style.display = "none";
@@ -204,11 +200,11 @@ async function handlePhoneLogin() {
     setTimeout(() => {
       const otpInput = document.getElementById("otp-input");
       if (otpInput) otpInput.focus();
-    }, UI_TIMINGS.loginFocusDelayMs);
+    }, 100);
   } catch (err) {
     if (errorText) {
       errorText.style.display = "block";
-      errorText.textContent = UI_TEXT.loginErrors.sendOtpException;
+      errorText.textContent = "Error sending OTP. Please try again.";
     }
   }
 }
@@ -217,12 +213,12 @@ async function handleOtpVerify() {
   const otpInput = document.getElementById("otp-input");
   const otp = otpInput ? otpInput.value.trim() : "";
   const errorText = document.getElementById("otp-error");
-  const phone = localStorage.getItem(STORAGE_KEYS.redisPhone);
+  const phone = localStorage.getItem("upyog_redis_phone");
 
-  if (otp.length !== UI_TIMINGS.otpDigits || !/^\d+$/.test(otp)) {
+  if (otp.length !== 6 || !/^\d+$/.test(otp)) {
     if (errorText) {
       errorText.style.display = "block";
-      errorText.textContent = UI_TEXT.loginErrors.invalidOtpLen;
+      errorText.textContent = "OTP must be 6 digits.";
     }
     return;
   }
@@ -230,7 +226,7 @@ async function handleOtpVerify() {
 
   try {
     const activeBaseUrl = getActiveBaseUrl();
-    const response = await fetch(`${API_URL}${API_ENDPOINTS.verifyOtp}`, {
+    const response = await fetch(`${API_URL}/api/verify-otp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -244,8 +240,8 @@ async function handleOtpVerify() {
     });
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
-      let errMsg = UI_TEXT.loginErrors.invalidOtp;
-      if (errData && errData.error && typeof errData.error === 'string' && errData.error.length < UI_TIMINGS.maxInlineErrLen && !errData.error.includes('{') && !errData.error.includes('Exception')) {
+      let errMsg = "Invalid OTP. Please check the 6-digit code and try again.";
+      if (errData && errData.error && typeof errData.error === 'string' && errData.error.length < 70 && !errData.error.includes('{') && !errData.error.includes('Exception')) {
         errMsg = errData.error;
       }
       if (errorText) {
@@ -256,19 +252,19 @@ async function handleOtpVerify() {
     }
     const data = await response.json();
 
-    localStorage.setItem(STORAGE_KEYS.authToken, data.access_token);
-    localStorage.setItem(STORAGE_KEYS.redisPhone, phone);
-    localStorage.setItem(STORAGE_KEYS.userInfo, JSON.stringify(data.user_info));
+    localStorage.setItem("upyog_auth_token", data.access_token);
+    localStorage.setItem("upyog_redis_phone", phone);
+    localStorage.setItem("upyog_user_info", JSON.stringify(data.user_info));
 
-    const sessionId = `user_${phone}_${_randomSessionSuffix()}`;
-    sessionStorage.setItem(STORAGE_KEYS.activeSession, sessionId);
+    const sessionId = `user_${phone}_${Math.random().toString(36).substring(2, 9)}`;
+    sessionStorage.setItem("upyog_active_session", sessionId);
     const modal = document.getElementById("phone-login-modal");
     if (modal) modal.style.display = "none";
     activateUser(sessionId, false);
   } catch (err) {
     if (errorText) {
       errorText.style.display = "block";
-      errorText.textContent = UI_TEXT.loginErrors.verifyException;
+      errorText.textContent = "Error verifying OTP. Please try again.";
     }
   }
 }
@@ -301,9 +297,9 @@ function bindFileAttachment() {
   }
 }
 
-function _activateSessionUi(sessionId, isAuthenticatedUser) {
+function activateGuest(sessionId) {
   conversationSessionId = sessionId;
-  console.log(isAuthenticatedUser ? "Memory active for session:" : "Guest session active:", conversationSessionId);
+  console.log("Guest session active:", conversationSessionId);
 
   bindFileAttachment();
 
@@ -314,7 +310,7 @@ function _activateSessionUi(sessionId, isAuthenticatedUser) {
 
   if (textInput) {
     textInput.disabled = false;
-    textInput.placeholder = UI_TEXT.chatInputPlaceholder;
+    textInput.placeholder = "Ask anything about UPYOG services...";
   }
   if (sendBtn) sendBtn.disabled = false;
   if (sessionToggleBtn) sessionToggleBtn.disabled = false;
@@ -327,21 +323,38 @@ function _activateSessionUi(sessionId, isAuthenticatedUser) {
   }
   const loginBtn = document.getElementById("login-btn");
   const logoutBtn = document.getElementById("logout-btn");
-  if (isAuthenticatedUser) {
-    if (loginBtn) loginBtn.style.display = "none";
-    if (logoutBtn) logoutBtn.style.display = isLocal ? "inline-block" : "none";
-  } else {
-    if (loginBtn) loginBtn.style.display = isLocal ? "inline-block" : "none";
-    if (logoutBtn) logoutBtn.style.display = "none";
-  }
-}
-
-function activateGuest(sessionId) {
-  _activateSessionUi(sessionId, false);
+  if (loginBtn) loginBtn.style.display = isLocal ? "inline-block" : "none";
+  if (logoutBtn) logoutBtn.style.display = "none";
 }
 
 function activateUser(sessionId, sendGreeting = false) {
-  _activateSessionUi(sessionId, true);
+  conversationSessionId = sessionId;
+  console.log("Memory active for session:", conversationSessionId);
+
+  bindFileAttachment();
+
+  const textInput = document.getElementById('text-input');
+  const sendBtn = document.getElementById('send-text-btn');
+  const sessionToggleBtn = document.getElementById('session-toggle-btn');
+  const attachBtn = document.getElementById('attach-btn');
+
+  if (textInput) {
+    textInput.disabled = false;
+    textInput.placeholder = "Ask anything about UPYOG services...";
+  }
+  if (sendBtn) sendBtn.disabled = false;
+  if (sessionToggleBtn) sessionToggleBtn.disabled = false;
+  if (attachBtn) attachBtn.disabled = false;
+
+  const header = document.getElementById("main-header");
+  if (header) {
+    header.style.display = "flex";
+    header.classList.toggle("header--compact", !isLocal);
+  }
+  const loginBtn = document.getElementById("login-btn");
+  const logoutBtn = document.getElementById("logout-btn");
+  if (loginBtn) loginBtn.style.display = "none";
+  if (logoutBtn) logoutBtn.style.display = isLocal ? "inline-block" : "none";
 
   if (sendGreeting) {
     sendQuery("hello");
@@ -349,10 +362,10 @@ function activateUser(sessionId, sendGreeting = false) {
 }
 
 function logoutSession() {
-  localStorage.removeItem(STORAGE_KEYS.redisPhone);
-  localStorage.removeItem(STORAGE_KEYS.authToken);
-  localStorage.removeItem(STORAGE_KEYS.userInfo);
-  sessionStorage.removeItem(STORAGE_KEYS.activeSession);
+  localStorage.removeItem("upyog_redis_phone");
+  localStorage.removeItem("upyog_auth_token");
+  localStorage.removeItem("upyog_user_info");
+  sessionStorage.removeItem("upyog_active_session");
   window.location.reload();
 }
 
@@ -362,37 +375,46 @@ function getActiveBaseUrl() {
     const params = new URLSearchParams(window.location.search);
     const customBaseUrl = params.get("base_url") || params.get("baseUrl");
     if (customBaseUrl) {
-      sessionStorage.setItem(STORAGE_KEYS.baseUrl, customBaseUrl);
+      sessionStorage.setItem("upyog_base_url", customBaseUrl);
       return customBaseUrl;
     }
     const envParam = (params.get("env") || "").toLowerCase().trim();
-    const envMap = {
-      sandbox: ENV_BASE_URLS.sandbox,
-      production: ENV_BASE_URLS.production,
-      prod: ENV_BASE_URLS.production,
-      niuatt: ENV_BASE_URLS.niuatt,
-      test: ENV_BASE_URLS.niuatt,
-      local: ENV_BASE_URLS.local,
-      localhost: ENV_BASE_URLS.local
-    };
-    if (envMap[envParam]) {
-      sessionStorage.setItem(STORAGE_KEYS.baseUrl, envMap[envParam]);
-      return envMap[envParam];
+    if (envParam === "sandbox") {
+      sessionStorage.setItem("upyog_base_url", "https://upyog-sandbox.niua.org");
+      return "https://upyog-sandbox.niua.org";
+    }
+    if (envParam === "production" || envParam === "prod") {
+      sessionStorage.setItem("upyog_base_url", "https://upyog.niua.org");
+      return "https://upyog.niua.org";
+    }
+    if (envParam === "niuatt" || envParam === "test") {
+      sessionStorage.setItem("upyog_base_url", "https://niuatt.niua.in");
+      return "https://niuatt.niua.in";
+    }
+    if (envParam === "local" || envParam === "localhost") {
+      sessionStorage.setItem("upyog_base_url", "http://localhost:8080");
+      return "http://localhost:8080";
     }
   } catch (e) {
     // Ignore URL parameter parsing errors
   }
 
-  let b = sessionStorage.getItem(STORAGE_KEYS.baseUrl) || sessionStorage.getItem(STORAGE_KEYS.parentOrigin);
-  if (_isBotLocalHost(b)) {
-    sessionStorage.removeItem(STORAGE_KEYS.baseUrl);
-    sessionStorage.removeItem(STORAGE_KEYS.parentOrigin);
+  let b = sessionStorage.getItem("upyog_base_url") || sessionStorage.getItem("upyog_parent_origin");
+  if (b && (b.includes("localhost:8090") || b.includes("127.0.0.1:8090"))) {
+    sessionStorage.removeItem("upyog_base_url");
+    sessionStorage.removeItem("upyog_parent_origin");
     b = "";
   }
   if (!b) {
-    const knownUrls = [ENV_BASE_URLS.niuatt, ENV_BASE_URLS.sandbox, ENV_BASE_URLS.production];
-    const matchFrom = (src) => knownUrls.find(u => src && src.includes(new URL(u).hostname)) || "";
-    b = matchFrom(window.location.origin) || matchFrom(document.referrer);
+    const origin = window.location.origin;
+    if (origin.includes("niuatt.niua.in")) b = "https://niuatt.niua.in";
+    else if (origin.includes("upyog-sandbox.niua.org")) b = "https://upyog-sandbox.niua.org";
+    else if (origin.includes("upyog.niua.org")) b = "https://upyog.niua.org";
+    else if (document.referrer) {
+      if (document.referrer.includes("niuatt.niua.in")) b = "https://niuatt.niua.in";
+      else if (document.referrer.includes("upyog-sandbox.niua.org")) b = "https://upyog-sandbox.niua.org";
+      else if (document.referrer.includes("upyog.niua.org")) b = "https://upyog.niua.org";
+    }
   }
   return b || "";
 }
@@ -419,13 +441,13 @@ function handleNiuattMessage(event) {
 
   // Store parent origin / base_url dynamically if from a valid web origin (excluding local bot server port)
   if (event.origin && (event.origin.startsWith("http://") || event.origin.startsWith("https://"))) {
-    if (!_isBotLocalHost(event.origin)) {
-      sessionStorage.setItem(STORAGE_KEYS.parentOrigin, event.origin);
+    if (!event.origin.includes("localhost:8090") && !event.origin.includes("127.0.0.1:8090")) {
+      sessionStorage.setItem("upyog_parent_origin", event.origin);
     }
   }
   const detectedUrl = event.data?.baseUrl || event.data?.RequestInfo?.baseUrl || event.data?.base_url || event.data?.RequestInfo?.base_url;
-  if (detectedUrl && !_isBotLocalHost(detectedUrl)) {
-    sessionStorage.setItem(STORAGE_KEYS.baseUrl, detectedUrl);
+  if (detectedUrl && !detectedUrl.includes("localhost:8090") && !detectedUrl.includes("127.0.0.1:8090")) {
+    sessionStorage.setItem("upyog_base_url", detectedUrl);
   }
 
   const payload = event.data?.RequestInfo || event.data?.requestInfo || event.data;
@@ -437,24 +459,24 @@ function handleNiuattMessage(event) {
     const user = payload.userInfo || payload.user || event.data?.userInfo || {};
     const mobile = user.mobileNumber || user.userName || event.data?.mobile || event.data?.phone;
     let cleanMobile = String(mobile || '').replace(/\D/g, '');
-    if (cleanMobile.length > UI_TIMINGS.phoneDigits) cleanMobile = cleanMobile.slice(-UI_TIMINGS.phoneDigits);
+    if (cleanMobile.length > 10) cleanMobile = cleanMobile.slice(-10);
 
     if (token) {
-      localStorage.setItem(STORAGE_KEYS.authToken, token);
-      if (cleanMobile && cleanMobile.length === UI_TIMINGS.phoneDigits) {
-        localStorage.setItem(STORAGE_KEYS.redisPhone, cleanMobile);
+      localStorage.setItem("upyog_auth_token", token);
+      if (cleanMobile && cleanMobile.length === 10) {
+        localStorage.setItem("upyog_redis_phone", cleanMobile);
       }
       if (user && Object.keys(user).length > 0) {
-        localStorage.setItem(STORAGE_KEYS.userInfo, JSON.stringify(user));
+        localStorage.setItem("upyog_user_info", JSON.stringify(user));
       }
 
       closeLoginModal();
 
-      let sessionId = sessionStorage.getItem(STORAGE_KEYS.activeSession);
+      let sessionId = sessionStorage.getItem("upyog_active_session");
       const phoneKey = cleanMobile || "user";
       if (!sessionId || !sessionId.includes(phoneKey)) {
-        sessionId = `user_${phoneKey}_${_randomSessionSuffix()}`;
-        sessionStorage.setItem(STORAGE_KEYS.activeSession, sessionId);
+        sessionId = `user_${phoneKey}_${Math.random().toString(36).substring(2, 9)}`;
+        sessionStorage.setItem("upyog_active_session", sessionId);
       }
       activateUser(sessionId, false);
     }
@@ -475,12 +497,12 @@ const getRequestInfo = () => {
   if (activeBaseUrl) {
     info.baseUrl = activeBaseUrl;
   }
-  const savedToken = localStorage.getItem(STORAGE_KEYS.authToken);
+  const savedToken = localStorage.getItem("upyog_auth_token");
   if (savedToken) {
     info.authToken = savedToken;
   } else {
-    const savedPhone = localStorage.getItem(STORAGE_KEYS.redisPhone);
-    if (savedPhone && savedPhone.length === UI_TIMINGS.phoneDigits && /^\d+$/.test(savedPhone)) {
+    const savedPhone = localStorage.getItem("upyog_redis_phone");
+    if (savedPhone && savedPhone.length === 10 && /^\d+$/.test(savedPhone)) {
       info.authToken = savedPhone;
     }
   }
@@ -490,7 +512,7 @@ const getRequestInfo = () => {
 // ============== STATE MACHINE ==============
 function isDebugTimingEnabled() {
   try {
-    return typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEYS.debugFlag) === '1';
+    return typeof localStorage !== 'undefined' && localStorage.getItem('upyog_debug') === '1';
   } catch (_) {
     return false;
   }
@@ -517,7 +539,7 @@ function setState(newState) {
     if (sendBtn) {
       sendBtn.disabled = false;
       sendBtn.innerHTML = (typeof ICONS !== 'undefined' && ICONS.stop) ? ICONS.stop : '';
-      sendBtn.title = UI_TEXT.sendBtnTitles.stopTurn;
+      sendBtn.title = 'Stop Voice & End Session';
       sendBtn.classList.add('stop-mode');
     }
     if (typeof showInterruptBtn === 'function') showInterruptBtn();
@@ -528,7 +550,7 @@ function setState(newState) {
     if (sendBtn) {
       sendBtn.disabled = false;
       sendBtn.innerHTML = (typeof ICONS !== 'undefined' && ICONS.stop) ? ICONS.stop : '';
-      sendBtn.title = UI_TEXT.sendBtnTitles.hardCancel;
+      sendBtn.title = 'Hard Cancel & End Turn';
       sendBtn.classList.add('stop-mode');
     }
     if (typeof showInterruptBtn === 'function') showInterruptBtn();
@@ -539,7 +561,7 @@ function setState(newState) {
     if (sendBtn) {
       sendBtn.disabled = false;
       sendBtn.innerHTML = (typeof ICONS !== 'undefined' && ICONS.stop) ? ICONS.stop : '';
-      sendBtn.title = UI_TEXT.sendBtnTitles.stopTurn;
+      sendBtn.title = 'Stop Voice & End Session';
       sendBtn.classList.add('stop-mode');
     }
     if (typeof hideInterruptBtn === 'function') hideInterruptBtn();
@@ -550,7 +572,7 @@ function setState(newState) {
     if (sendBtn) {
       sendBtn.disabled = false;
       sendBtn.innerHTML = (typeof ICONS !== 'undefined' && ICONS.send) ? ICONS.send : '';
-      sendBtn.title = UI_TEXT.sendBtnTitles.send;
+      sendBtn.title = 'Send message';
       sendBtn.classList.remove('stop-mode');
     }
     if (typeof hideInterruptBtn === 'function') hideInterruptBtn();
@@ -562,7 +584,7 @@ function setState(newState) {
     if (sendBtn) {
       sendBtn.disabled = false;
       sendBtn.innerHTML = (typeof ICONS !== 'undefined' && ICONS.send) ? ICONS.send : '';
-      sendBtn.title = UI_TEXT.sendBtnTitles.send;
+      sendBtn.title = 'Send message';
       sendBtn.classList.remove('stop-mode');
     }
     if (typeof hideInterruptBtn === 'function') hideInterruptBtn();
@@ -601,18 +623,18 @@ function syncLangPreference(e) {
 function showTextInputBar(field) {
   const input = document.getElementById('text-input');
   if (input) {
-    input.placeholder = (typeof FIELD_PLACEHOLDERS !== 'undefined' && FIELD_PLACEHOLDERS[field]) ? FIELD_PLACEHOLDERS[field] : ((typeof FIELD_PLACEHOLDERS !== 'undefined') ? FIELD_PLACEHOLDERS.default : UI_TEXT.chatInputPlaceholder);
-    setTimeout(() => input.focus(), UI_TIMINGS.textInputFocusDelayMs);
+    input.placeholder = (typeof FIELD_PLACEHOLDERS !== 'undefined' && FIELD_PLACEHOLDERS[field]) ? FIELD_PLACEHOLDERS[field] : ((typeof FIELD_PLACEHOLDERS !== 'undefined') ? FIELD_PLACEHOLDERS.default : 'Type your answer...');
+    setTimeout(() => input.focus(), 500);
   }
 }
 
 function removeTextInputBar() {
   const input = document.getElementById('text-input');
-  if (input) input.placeholder = UI_TEXT.chatInputPlaceholder;
+  if (input) input.placeholder = 'Ask anything about UPYOG services...';
 }
 
 // ============== THINKING & VOICE CONVERSION INDICATOR ==============
-let _thinkingPhaseLabel = STATE_LABELS.PROCESSING;
+let _thinkingPhaseLabel = 'Thinking...';
 
 /**
  * Renders the current _thinkingPhaseLabel into #thinking-indicator using textContent.
@@ -1407,11 +1429,7 @@ function addBotMessage(text, mode, inputType, options, field, minDate, timingMet
       const typeLabel = isComplaint ? "Complaint Type" : "Applicant Name";
       const typeVal = opt.serviceCode || (opt.applicantDetail && opt.applicantDetail.applicantName) || opt.name || 'N/A';
       const dateLabel = isComplaint ? "Date Registered" : "Booking Date";
-      let dateVal = opt.filed_on || opt.bookingDate || 'N/A';
-      // Keep the filing date for complaints and show the full slot range for multi-day bookings.
-      if (!isComplaint && opt.startDate && opt.endDate && opt.startDate !== opt.endDate) {
-        dateVal = `${opt.startDate} - ${opt.endDate}`;
-      }
+      const dateVal = opt.filed_on || opt.bookingDate || 'N/A';
       const statusVal = opt.applicationStatus || opt.status || 'N/A';
 
       card.innerHTML = `
@@ -1490,21 +1508,9 @@ function addBotMessage(text, mode, inputType, options, field, minDate, timingMet
 }
 
 // ============== SEND QUERY ==============
-/**
- * Sends a user query or document upload to /chat, renders the bot response,
- * and awaits two-phase streaming TTS playback from /tts.
- *
- * @param {string} transcript - User query text (or empty when file_name is provided).
- * @param {string|null} [file_name=null] - Uploaded document file name, if any.
- * @param {string|null} [file_data=null] - Base64/data-URL payload of the uploaded document.
- * @param {string|null} [display_text=null] - Optional user-bubble override text.
- * @returns {Promise<void>} Resolves when /chat and any streaming TTS playback complete or are cancelled.
- */
 async function sendQuery(transcript, file_name = null, file_data = null, display_text = null) {
   const activeSessionId = ensureSessionId();
   if ((!String(transcript || '').trim() && !file_name) || !activeSessionId) return;
-  // Option buttons can submit a new turn while the previous reply is still playing.
-  if (typeof stopPreviousReply === 'function') stopPreviousReply();
   if (typeof destroyRecognition === 'function') destroyRecognition();
   setState(States.PROCESSING);
   if (typeof clearInterimDisplay === 'function') clearInterimDisplay();
@@ -1516,20 +1522,12 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
   } else {
     addUserMessage(display_text || transcript);
   }
-  // One controller owns both requests. A cancelled turn cannot reset its successor.
-  const turn = new AbortController();
-  currentFetch = turn;
-  /**
-   * Returns true while this turn remains the active request and has not been aborted.
-   *
-   * @returns {boolean}
-   */
-  const isCurrent = () => currentFetch === turn && !turn.signal.aborted;
+  currentFetch = new AbortController();
   const thinkStart = performance.now();
 
   try {
     const activeBaseUrl = getActiveBaseUrl();
-    const response = await fetch(`${API_URL}${API_ENDPOINTS.chat}`, {
+    const response = await fetch(`${API_URL}/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1539,18 +1537,18 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
         RequestInfo: getRequestInfo(),
         query: transcript || '',
         session_id: activeSessionId,
-        auth_token: localStorage.getItem(STORAGE_KEYS.authToken),
+        auth_token: localStorage.getItem("upyog_auth_token"),
         file_name: file_name,
         file_data: file_data,
         base_url: activeBaseUrl || undefined,
         skip_tts: true
       }),
-      signal: turn.signal
+      signal: currentFetch.signal
     });
 
     const data = await response.json();
     const thinkSec = ((performance.now() - thinkStart) / 1000).toFixed(1);
-    if (!isCurrent()) return;
+    currentFetch = null;
 
     if (data.stopped || (!sessionActive && currentState === States.IDLE)) {
       removeThinkingIndicator();
@@ -1577,12 +1575,66 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       recognition.lang = getSpeechRecognitionLang();
     }
 
+    // Two-phase TTS: render bot text first, then fetch /tts audio while keeping GENERATING_VOICE indicator visible.
+    // NOTE: "Converting to voice..." is currently an English UI string.
+    // TODO(prod-readiness): Localize "Converting to voice..." via i18n/config for Hindi sessions.
     /**
-     * Appends Voice synthesis latency to the active bot bubble when debug timing is enabled.
+     * Requests /tts for the rendered bot reply while showing Converting to voice... state.
      *
-     * @param {string|null} ttsSec - Elapsed seconds string (e.g. "0.5").
-     * @returns {void}
+     * @param {string} textToSpeak - Reply text to synthesize.
+     * @param {string} langCode - Target language code ("en" or "hi").
+     * @returns {Promise<{audio: string|null, audio_chunks: Array|null, stopped: boolean, ttsSec: string|null}>}
      */
+    const fetchSeparateTtsIfNeeded = async (textToSpeak, langCode) => {
+      const hasExistingAudio = Boolean(data.audio || (Array.isArray(data.audio_chunks) && data.audio_chunks.length > 0));
+      if (hasExistingAudio || !textToSpeak || !String(textToSpeak).trim()) {
+        return {
+          audio: data.audio || null,
+          audio_chunks: Array.isArray(data.audio_chunks) ? data.audio_chunks : null,
+          stopped: false,
+          ttsSec: null
+        };
+      }
+      setState(States.GENERATING_VOICE);
+      updateThinkingIndicator('Converting to voice...');
+      console.info(`[UPYOG TTS] Requesting /tts (lang=${langCode}, chunked=${isBargeV2}, session=${activeSessionId})`);
+      const ttsStart = performance.now();
+      currentFetch = new AbortController();
+      try {
+        const ttsResp = await fetch(`${API_URL}/tts`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            text: textToSpeak,
+            lang: langCode,
+            session_id: activeSessionId,
+            chunked: isBargeV2
+          }),
+          signal: currentFetch.signal
+        });
+        if (!ttsResp.ok) {
+          throw new Error(`TTS HTTP ${ttsResp.status}`);
+        }
+        const ttsData = await ttsResp.json();
+        const ttsSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
+        currentFetch = null;
+        console.info(`[UPYOG TTS] /tts completed in ${ttsSec}s (chunks=${Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks.length : 0}, hasAudio=${Boolean(ttsData.audio)}, stopped=${Boolean(ttsData.stopped)})`);
+        return {
+          audio: ttsData.audio || null,
+          audio_chunks: Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks : null,
+          stopped: Boolean(ttsData.stopped),
+          ttsSec
+        };
+      } catch (ttsErr) {
+        currentFetch = null;
+        if (ttsErr && ttsErr.name === 'AbortError') throw ttsErr;
+        console.warn('[UPYOG TTS] Separate TTS request failed (continuing with text):', ttsErr);
+        return { audio: null, audio_chunks: null, stopped: false, ttsSec: null };
+      }
+    };
+
     const _attachVoiceTimingIfDebug = (ttsSec) => {
       if (!isDebugTimingEnabled() || !ttsSec || !window._lastBotBubble) return;
       let metaDiv = window._lastBotBubble.querySelector('.bot-timing-meta');
@@ -1594,235 +1646,36 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       metaDiv.textContent = metaDiv.textContent ? `${metaDiv.textContent} · Voice: ${ttsSec}s` : `Voice: ${ttsSec}s`;
     };
 
-    /**
-     * Cleans up the thinking indicator and returns the UI to LISTENING (if active) or IDLE.
-     *
-     * @returns {void}
-     */
-    const _finishSilentTurn = () => {
-      removeThinkingIndicator();
-      if (sessionActive) {
-        setState(States.LISTENING);
-        if (typeof onTurnComplete === 'function') onTurnComplete();
-      } else {
-        setState(States.IDLE);
-      }
-    };
-
-    // Two-phase streaming TTS: render bot text first, then stream sentence-level audio chunks
-    // from /tts into AudioQueue so playback begins on the very first sentence packet.
-    // NOTE: "Converting to voice..." is currently an English UI string.
-    // TODO(prod-readiness): Localize "Converting to voice..." via i18n/config for Hindi sessions.
-    /**
-     * Requests streaming sentence-level /tts for the rendered bot reply and starts
-     * AudioQueue playback as soon as the first sentence packet arrives.
-     *
-     * @param {string} textToSpeak - Reply text to synthesize.
-     * @param {string} langCode - Target language code ("en" or "hi").
-     * @returns {Promise<void>}
-     */
-    const streamAndPlayTts = async (textToSpeak, langCode) => {
-      if (Array.isArray(data.audio_chunks) && data.audio_chunks.length > 0 && typeof playAudioChunks === 'function') {
-        await playAudioChunks(data.audio_chunks);
-        return;
-      }
-      if (data.audio && typeof playAudio === 'function') {
-        await playAudio(data.audio);
-        return;
-      }
-      if (!textToSpeak || !String(textToSpeak).trim()) {
-        _finishSilentTurn();
-        return;
-      }
-
-      setState(States.GENERATING_VOICE);
-      updateThinkingIndicator(UI_TEXT.convertingToVoiceLabel);
-      const canStreamQueue = (
-        typeof beginStreamingAudioPlayback === 'function' &&
-        typeof pushStreamingAudioChunk === 'function' &&
-        typeof endStreamingAudioPlayback === 'function'
-      );
-      console.info(`[UPYOG TTS] Requesting /tts (lang=${langCode}, stream=${canStreamQueue}, bargeV2=${isBargeV2}, session=${activeSessionId})`);
-
-      const ttsStart = performance.now();
-
-      let startedPlayback = false;
-      let playbackPromise = null;
-      let stoppedByServer = false;
-      let chunkCount = 0;
-
-      /**
-       * Parses a single NDJSON event line from the /tts stream and routes audio chunks or errors.
-       *
-       * @param {string} rawLine - Single newline-delimited JSON line.
-       * @returns {void}
-       */
-      const handleStreamLine = (rawLine) => {
-        if (!isCurrent()) return;
-        const trimmed = rawLine.trim();
-        if (!trimmed) return;
-        let msg = null;
-        try {
-          msg = JSON.parse(trimmed);
-        } catch (parseErr) {
-          console.warn('[UPYOG TTS] Ignoring malformed stream line:', parseErr);
-          return;
-        }
-        if (msg.event === 'stopped' || msg.stopped) {
-          stoppedByServer = true;
-          return;
-        }
-        if (msg.event === 'partial') {
-          console.warn(`[UPYOG TTS] Partial synthesis: emitted=${msg.emitted_chunks}, failed=${msg.failed_chunks}`);
-          const partialMsg = (typeof getLocalizedAudioMessage === 'function')
-            ? getLocalizedAudioMessage('partialVoiceNotice', langCode === 'hi' ? 'hi' : 'en')
-            : '';
-          if (partialMsg && typeof showToast === 'function') showToast(partialMsg);
-          return;
-        }
-        if (msg.event === 'done') {
-          const totalSec = msg.tts_ms != null ? (msg.tts_ms / 1000).toFixed(1) : ((performance.now() - ttsStart) / 1000).toFixed(1);
-          console.info(`[UPYOG TTS] Stream completed in ${totalSec}s (chunks=${msg.total_chunks ?? chunkCount})`);
-          return;
-        }
-        if (msg.event === 'error') {
-          console.warn('[UPYOG TTS] Stream reported error:', msg.error);
-          if (chunkCount === 0) {
-            const errNotice = (typeof getLocalizedAudioMessage === 'function')
-              ? getLocalizedAudioMessage('ttsFailedNotice', langCode === 'hi' ? 'hi' : 'en')
-              : '';
-            if (errNotice && typeof showToast === 'function') showToast(errNotice);
-          }
-          return;
-        }
-        if (msg.audio_base64) {
-          chunkCount += 1;
-          if (!startedPlayback) {
-            startedPlayback = true;
-            const firstChunkSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
-            console.info(`[UPYOG TTS] First sentence packet ready in ${firstChunkSec}s — starting queue playback`);
-            _attachVoiceTimingIfDebug(firstChunkSec);
-            playbackPromise = beginStreamingAudioPlayback();
-          }
-          pushStreamingAudioChunk(msg);
-        }
-      };
-
-      try {
-        const ttsResp = await fetch(`${API_URL}${API_ENDPOINTS.tts}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            text: textToSpeak,
-            lang: langCode,
-            session_id: activeSessionId,
-            chunked: true,
-            stream: canStreamQueue
-          }),
-          signal: turn.signal
-        });
-        if (!ttsResp.ok) {
-          throw new Error(`TTS HTTP ${ttsResp.status}`);
-        }
-        if (!isCurrent()) return;
-
-        const contentType = (ttsResp.headers.get('content-type') || '').toLowerCase();
-        if (canStreamQueue && contentType.includes('ndjson') && ttsResp.body && typeof ttsResp.body.getReader === 'function') {
-          const reader = ttsResp.body.getReader();
-          const decoder = new TextDecoder();
-          let lineBuffer = '';
-          try {
-            while (true) {
-              const { value, done } = await reader.read();
-              if (!isCurrent()) {
-                try { await reader.cancel(); } catch (_) { }
-                return;
-              }
-              if (done) {
-                lineBuffer += decoder.decode();
-                if (lineBuffer.trim()) handleStreamLine(lineBuffer);
-                break;
-              }
-              lineBuffer += decoder.decode(value, { stream: true });
-              let nlIdx;
-              while ((nlIdx = lineBuffer.indexOf('\n')) !== -1) {
-                const line = lineBuffer.slice(0, nlIdx);
-                lineBuffer = lineBuffer.slice(nlIdx + 1);
-                handleStreamLine(line);
-                if (stoppedByServer || !isCurrent()) break;
-              }
-              if (stoppedByServer || !isCurrent()) {
-                try { await reader.cancel(); } catch (_) { }
-                break;
-              }
-            }
-          } finally {
-            if (startedPlayback && isCurrent()) endStreamingAudioPlayback();
-          }
-
-          if (!isCurrent()) return;
-          if (stoppedByServer) {
-            if (startedPlayback && typeof activeAudioQueue !== 'undefined') {
-              activeAudioQueue.clear();
-            }
-            _finishSilentTurn();
-            return;
-          }
-          if (startedPlayback && playbackPromise) {
-            await playbackPromise;
-            return;
-          }
-          _finishSilentTurn();
-          return;
-        }
-
-        // JSON fallback path (e.g. empty/stopped fast-path or non-streaming response)
-        const ttsData = await ttsResp.json();
-        if (!isCurrent()) return;
-        const ttsSec = ((performance.now() - ttsStart) / 1000).toFixed(1);
-        _attachVoiceTimingIfDebug(ttsSec);
-        console.info(`[UPYOG TTS] /tts completed in ${ttsSec}s (chunks=${Array.isArray(ttsData.audio_chunks) ? ttsData.audio_chunks.length : 0}, hasAudio=${Boolean(ttsData.audio)}, stopped=${Boolean(ttsData.stopped)})`);
-
-        if (ttsData.stopped) {
-          _finishSilentTurn();
-        } else if (Array.isArray(ttsData.audio_chunks) && ttsData.audio_chunks.length > 0 && typeof playAudioChunks === 'function') {
-          await playAudioChunks(ttsData.audio_chunks);
-        } else if (ttsData.audio && typeof playAudio === 'function') {
-          await playAudio(ttsData.audio);
-        } else {
-          _finishSilentTurn();
-        }
-      } catch (ttsErr) {
-        if (startedPlayback && isCurrent()) endStreamingAudioPlayback();
-        if (!isCurrent() || (ttsErr && ttsErr.name === 'AbortError')) {
-          // Interrupt / Stop / newer query already handled cleanup & state transition
-          return;
-        }
-        console.warn('[UPYOG TTS] Streaming TTS request failed (continuing with text):', ttsErr);
-        if (startedPlayback && playbackPromise) {
-          await playbackPromise;
-        } else {
-          _finishSilentTurn();
-        }
-      }
-    };
-
     if (data.error) {
       let errContent = data.response;
       if (!errContent) {
         const errLower = String(data.error).toLowerCase();
         if (errLower.includes('token') || errLower.includes('rate_limit') || errLower.includes('429')) {
-          errContent = UI_TEXT.chatErrors.rateLimit;
+          errContent = "The AI assistant has temporarily reached its token limit. Please wait a moment and try again with a shorter message.";
         } else if (errLower.includes('401') || errLower.includes('unauthorized') || errLower.includes('session') || errLower.includes('auth')) {
-          errContent = UI_TEXT.chatErrors.sessionExpired;
+          errContent = "Your login session has expired. Please log in again using the Login button to continue.";
         } else {
-          errContent = UI_TEXT.chatErrors.generic;
+          errContent = "I am currently unable to process your request. Please try again in a few moments.";
         }
       }
       addBotMessage(errContent, 'error', null, null, null, null, { thinkSec, ttsSec: null });
-      await streamAndPlayTts(errContent, detectedLang);
+      const errTts = await fetchSeparateTtsIfNeeded(errContent, detectedLang);
+      _attachVoiceTimingIfDebug(errTts.ttsSec);
+      if (errTts.stopped) {
+        removeThinkingIndicator();
+      } else if (isBargeV2 && Array.isArray(errTts.audio_chunks) && errTts.audio_chunks.length > 0 && typeof playAudioChunks === 'function') {
+        playAudioChunks(errTts.audio_chunks);
+      } else if (errTts.audio && typeof playAudio === 'function') {
+        playAudio(errTts.audio);
+      } else {
+        removeThinkingIndicator();
+        if (sessionActive) {
+          setState(States.LISTENING);
+          if (typeof onTurnComplete === 'function') onTurnComplete();
+        } else {
+          setState(States.IDLE);
+        }
+      }
       return;
     }
 
@@ -1844,25 +1697,47 @@ async function sendQuery(transcript, file_name = null, file_data = null, display
       addBotMessage(data.response, data.mode, data.input_type, data.options, data.field, data.min_date, timingMeta);
     }
 
-    await streamAndPlayTts(data.response, detectedLang);
+    const ttsResult = await fetchSeparateTtsIfNeeded(data.response, detectedLang);
+    _attachVoiceTimingIfDebug(ttsResult.ttsSec);
+    const separateAudio = ttsResult.audio;
+    const audioChunks = ttsResult.audio_chunks;
+
+    if (ttsResult.stopped) {
+      removeThinkingIndicator();
+      if (sessionActive) {
+        setState(States.LISTENING);
+        if (typeof onTurnComplete === 'function') onTurnComplete();
+      } else {
+        setState(States.IDLE);
+      }
+    } else if (isBargeV2 && Array.isArray(audioChunks) && audioChunks.length > 0 && typeof playAudioChunks === 'function') {
+      playAudioChunks(audioChunks);
+    } else if (separateAudio && typeof playAudio === 'function') {
+      playAudio(separateAudio);
+    } else {
+      removeThinkingIndicator();
+      if (sessionActive) {
+        setState(States.LISTENING);
+        if (typeof onTurnComplete === 'function') onTurnComplete();
+      } else {
+        setState(States.IDLE);
+      }
+    }
 
   } catch (error) {
-    if (!isCurrent()) return;
-    console.error("[UPYOG CHAT] Failed to process reply", error);
     if (typeof bargeInController !== 'undefined' && bargeInController) bargeInController.stopMonitoring();
     if (typeof activeAudioQueue !== 'undefined') activeAudioQueue.clear();
     if (error.name !== 'AbortError') {
       addBotMessage("I am unable to reach the server at the moment. Please check your internet connection and try again.", null, null, null, null);
     }
     removeThinkingIndicator();
+    currentFetch = null;
     if (sessionActive) {
       setState(States.LISTENING);
       if (typeof onTurnComplete === 'function') onTurnComplete();
     } else {
       setState(States.IDLE);
     }
-  } finally {
-    if (currentFetch === turn) currentFetch = null;
   }
 }
 
@@ -1918,19 +1793,16 @@ function saveChatHistory() {
 
 // ============== INITIALIZATION RUNNER ==============
 function initializeChatApp() {
-  if (typeof loadVoiceConfig === 'function') {
-    loadVoiceConfig(API_URL);
-  }
   const urlParams = new URLSearchParams(window.location.search);
   const urlToken = urlParams.get("token") || urlParams.get("authToken") || urlParams.get("auth_token");
   const urlPhone = urlParams.get("phone") || urlParams.get("mobile") || urlParams.get("mobileNumber");
-  if (urlToken && urlPhone && urlPhone.length === UI_TIMINGS.phoneDigits && /^\d+$/.test(urlPhone)) {
-    localStorage.setItem(STORAGE_KEYS.authToken, urlToken);
-    localStorage.setItem(STORAGE_KEYS.redisPhone, urlPhone);
+  if (urlToken && urlPhone && urlPhone.length === 10 && /^\d+$/.test(urlPhone)) {
+    localStorage.setItem("upyog_auth_token", urlToken);
+    localStorage.setItem("upyog_redis_phone", urlPhone);
   }
 
-  const savedPhone = localStorage.getItem(STORAGE_KEYS.redisPhone);
-  const savedToken = localStorage.getItem(STORAGE_KEYS.authToken);
+  const savedPhone = localStorage.getItem("upyog_redis_phone");
+  const savedToken = localStorage.getItem("upyog_auth_token");
   const loginBtn = document.getElementById("login-btn");
   const logoutBtn = document.getElementById("logout-btn");
   const header = document.getElementById("main-header");
@@ -1941,22 +1813,22 @@ function initializeChatApp() {
 
   closeLoginModal();
 
-  if (savedPhone && savedToken && savedPhone.length === UI_TIMINGS.phoneDigits && /^\d+$/.test(savedPhone)) {
+  if (savedPhone && savedToken && savedPhone.length === 10 && /^\d+$/.test(savedPhone)) {
     if (loginBtn) loginBtn.style.display = "none";
     if (logoutBtn) logoutBtn.style.display = isLocal ? "inline-block" : "none";
-    let sessionId = sessionStorage.getItem(STORAGE_KEYS.activeSession);
+    let sessionId = sessionStorage.getItem("upyog_active_session");
     if (!sessionId || !sessionId.includes(savedPhone)) {
-      sessionId = `user_${savedPhone}_${_randomSessionSuffix()}`;
-      sessionStorage.setItem(STORAGE_KEYS.activeSession, sessionId);
+      sessionId = `user_${savedPhone}_${Math.random().toString(36).substring(2, 9)}`;
+      sessionStorage.setItem("upyog_active_session", sessionId);
     }
     activateUser(sessionId, false);
   } else {
     if (loginBtn) loginBtn.style.display = isLocal ? "inline-block" : "none";
     if (logoutBtn) logoutBtn.style.display = "none";
-    let sessionId = sessionStorage.getItem(STORAGE_KEYS.activeSession);
+    let sessionId = sessionStorage.getItem("upyog_active_session");
     if (!sessionId || !sessionId.startsWith("guest_")) {
-      sessionId = `guest_${_randomSessionSuffix()}`;
-      sessionStorage.setItem(STORAGE_KEYS.activeSession, sessionId);
+      sessionId = `guest_${Math.random().toString(36).substring(2, 9)}`;
+      sessionStorage.setItem("upyog_active_session", sessionId);
     }
     activateGuest(sessionId);
   }
@@ -1977,7 +1849,7 @@ function syncBargeInV2Ui() {
     bargeBtn.setAttribute('aria-pressed', String(isEnabled));
     const labelEl = bargeBtn.querySelector('.barge-toggle-label');
     if (labelEl) {
-      labelEl.textContent = isEnabled ? UI_TEXT.handsFreeOnLabel : UI_TEXT.handsFreeOffLabel;
+      labelEl.textContent = isEnabled ? 'Hands-Free: ON' : 'Hands-Free: OFF';
     }
   }
 
@@ -2001,9 +1873,9 @@ function syncBargeInV2Ui() {
   const sensitivityValue = document.getElementById('sensitivity-value');
   if (isEnabled) {
     if (bargeSensitivity) {
-      bargeSensitivity.min = UI_TIMINGS.sensitivitySlider.min;
-      bargeSensitivity.max = UI_TIMINGS.sensitivitySlider.max;
-      bargeSensitivity.step = UI_TIMINGS.sensitivitySlider.step;
+      bargeSensitivity.min = '0.3';
+      bargeSensitivity.max = '0.9';
+      bargeSensitivity.step = '0.05';
       bargeSensitivity.value = String(BARGE_IN_V2.vadThreshold);
       if (sensitivityValue) sensitivityValue.innerText = BARGE_IN_V2.vadThreshold.toFixed(2);
     }
@@ -2036,7 +1908,7 @@ function setBargeInV2Enabled(enabled) {
 
   BARGE_IN_V2.enabled = nextVal;
   try {
-    localStorage.setItem(STORAGE_KEYS.bargeInV2Enabled, String(nextVal));
+    localStorage.setItem('upyog_barge_in_v2_enabled', String(nextVal));
   } catch (_) {}
 
   console.info('[UPYOG MODE] Barge-In v2 toggled:', nextVal ? 'ON' : 'OFF');

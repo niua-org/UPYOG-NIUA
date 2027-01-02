@@ -1,4 +1,4 @@
-import { Header, CitizenHomeCard,CHBIcon,UserAddressDetails } from "@nudmcdgnpm/digit-ui-react-components";
+import { Header, CitizenHomeCard,CHBIcon } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -6,6 +6,7 @@ import CitizenApp from "./pages/citizen";
 import ADSCreate from "./pages/citizen/Create";
 import ADSSearch from "./pageComponents/ADSearch";
 import ADSCitizenDetails from "./pageComponents/ADSCitizenDetails";
+import ADSAddress from "./pageComponents/ADSAddress";
 import ADSDocumentDetails from "./pageComponents/ADSDocumentDetails";
 import ADSCheckPage from "./pages/citizen/Create/CheckPage";
 import ADSAcknowledgement from "./pages/citizen/Create/ADSAcknowledgement";
@@ -23,6 +24,7 @@ const componentsToRegister = {
   ADSCreate: ADSCreate,
   ADSSearch,
   ADSCitizenDetails,
+  ADSAddress,
   ADSDocumentDetails,
   ADSCheckPage,
   ADSAcknowledgement,
@@ -33,8 +35,7 @@ const componentsToRegister = {
   ADSSearchApplication,
   ADSRequiredDoc,
   EnhancedReport,
-  ReportSearchApplication,
-  UserAddressDetails
+  ReportSearchApplication
 };
 
 // Function to add components to the registry

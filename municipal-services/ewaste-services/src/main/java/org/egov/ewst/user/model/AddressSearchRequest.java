@@ -1,6 +1,5 @@
 package org.egov.ewst.user.model;
 
-import digit.models.coremodels.user.AddressV2;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,6 +26,6 @@ public class AddressSearchRequest {
     private String uuid;
     /** Tenant identifier filter. */
     private String tenantId;
-    /** AddressV2 status filter ({@code active} or {@code inactive}). */
+    /** Address status filter ({@code active} or {@code inactive}). */
     private String status;
 }

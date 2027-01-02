@@ -2,7 +2,7 @@ package org.upyog.sv.repository;
 
 import java.util.List;
 
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.StreetVendingDetail;
 
 /**
@@ -31,9 +31,9 @@ public interface StreetVendingBackfillRepository {
 	 * Fetches archived addresses for a legacy {@code eg_sv_vendor_detail.id}.
 	 *
 	 * @param vendorRowId legacy vendor row ID
-	 * @return list of archived {@link AddressV2} records
+	 * @return list of archived {@link Address} records
 	 */
-	List<AddressV2> findArchiveAddressesByVendorId(String vendorRowId);
+	List<Address> findArchiveAddressesByVendorId(String vendorRowId);
 
 	/**
 	 * Updates backfilled {@code vendor_uuid} and address IDs on {@code eg_sv_street_vending_detail}.

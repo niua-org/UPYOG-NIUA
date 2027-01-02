@@ -92,15 +92,6 @@ public class PetRegistrationService {
 
 		petRegistrationRequest.getPetRegistrationApplications()
 				.forEach(application -> identityService.restoreResponse(application, snapshots.get(application)));
-		List<PetRegistrationApplication> applicationsToEnrich = petRegistrationRequest.getPetRegistrationApplications()
-				.stream()
-				.filter(app -> (StringUtils.isNotBlank(app.getUserUuid())
-						&& (StringUtils.isBlank(app.getApplicantName()) || StringUtils.isBlank(app.getMobileNumber())))
-						|| (app.getAddressId() != null && app.getAddress() == null))
-				.toList();
-		if (!applicationsToEnrich.isEmpty()) {
-			identityService.enrich(applicationsToEnrich, petRegistrationRequest.getRequestInfo(), false);
-		}
 		return petRegistrationRequest.getPetRegistrationApplications();
 	}
 

@@ -91,6 +91,17 @@ export const citizenConfig =
                         "header": "EWASTE_LOCATION_DETAILS",
                         "submitBarLabel": "EWASTE_COMMON_NEXT",
                     },
+                    "labels": {
+                        "houseNo": "EWASTE_HOUSE_NO",
+                        "houseName": "EWASTE_HOUSE_NAME",
+                        "streetName": "EWASTE_STREET_NAME",
+                        "addressLine1": "EWASTE_ADDRESS_LINE1",
+                        "addressLine2": "EWASTE_ADDRESS_LINE2",
+                        "landmark": "EWASTE_LANDMARK",
+                        "city": "MYCITY_CODE_LABEL",
+                        "locality": "EWASTE_LOCALITY",
+                        "pincode": "EW_PINCODE",
+                    },
                     "requiredFields": {
                         "landmark": false,
                         "addressLine2": false,

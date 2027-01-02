@@ -34,7 +34,7 @@
     align-items: flex-start;
     margin-bottom: 12px;
 
-    h1, .h1 {
+    h1 {
       margin: 0;
       font-size: clamp(28px, 2.8vw, 38px);
       line-height: 1.1;
@@ -42,13 +42,13 @@
       letter-spacing: -0.035em;
     }
 
-    p, .p {
+    p {
       margin-top: 6px;
       line-height: 1.4;
     }
   }
 
-  p, .p {
+  p {
     margin: 0 0;
     font-size: 14px;
     color: var(--sv-inbox-muted);
@@ -63,19 +63,15 @@
     border-radius: 12px;
     background: #f3e3ed;
 
-    strong, .strong {
+    strong {
       font-size: 28px;
-      margin: 0;
-      font-weight: bolder;
-      color: var(--sv-inbox-ink);
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
     }
 
-    span, .span {
+    span {
       color: var(--sv-inbox-muted);
       font-size: 13px;
-      margin: 0;
     }
   }
 
@@ -210,9 +206,7 @@
   .sv-inbox-text-action,
   .sv-inbox-table-scroll a {
     color: var(--sv-inbox-accent);
-    text-decoration: underline;
     font-weight: 700;
-    text-decoration: underline;
   }
 
   :is(button, a, input):focus-visible {
@@ -239,11 +233,8 @@
       width: 100%;
     }
 
-    :is(th, td) {
-      padding: 8px 14px;
-    }
-
     th {
+      padding-block: 9px;
       background: var(--sv-inbox-canvas);
       color: var(--sv-inbox-muted);
       white-space: nowrap;
@@ -262,6 +253,33 @@
     min-width: 150px;
   }
 
+  .sv-inbox-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    // max-width: min(100%, 180px);
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+
+    .sv-inbox-status-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &::before {
+      flex: 0 0 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      content: "";
+    }
+  }
 
   .sv-inbox-workspace {
     display: grid;
@@ -367,6 +385,12 @@
 
   .sv-inbox-breadcrumb {
     margin-bottom: 4px;
+  }
+
+  .sv-employee-shell-footer {
+    position: static !important;
+    padding: 10px 0 16px;
+    background: transparent !important;
   }
 
 }
@@ -727,32 +751,16 @@
   .employee .main:has(.sv-employee-module) {
     padding-top: 110px;
   }
+
+  .employee:has(> .sidebar) .sv-application-detail .action-bar-wrap {
+    inset-inline-start: 55px;
+  }
 }
 
-.employee:has(:is(.sv-employee-inbox, .sv-application-detail)) {
-  --sv-employee-footer-height: 20px;
-
-  @media (width < 640px) {
-    --sv-employee-footer-height: 36px;
-  }
-
-  .main {
-    container-type: inline-size;
-  }
-
+.employee:has(.sv-application-detail .action-bar-wrap) {
   .sv-employee-shell-footer {
-    box-sizing: border-box;
-    display: grid;
-    place-items: center;
-    width: 100cqi;
-    min-height: var(--sv-employee-footer-height);
-    padding: 2px 8px;
-    line-height: 16px;
-  }
-
-  .ground-container:has(.sv-application-detail .action-bar-wrap) {
-    margin-bottom: 0;
-    padding-bottom: calc(var(--sv-employee-footer-height) + 78px);
+    position: static !important;
+    padding-bottom: 66px;
   }
 }
 
@@ -762,6 +770,10 @@
     box-sizing: border-box;
     min-width: 0;
     padding-inline: var(--sv-application-gutter);
+
+    .sv-application-detail .action-bar-wrap {
+      --sv-action-inset: var(--sv-application-gutter);
+    }
   }
 }
 
@@ -773,7 +785,7 @@
   .sv-application-heading {
     margin: 4px 0 18px;
 
-    h1, .h1 {
+    h1 {
       margin: 0;
       font-size: clamp(26px, 2.5vw, 36px);
       font-weight: 750;
@@ -781,7 +793,7 @@
       line-height: 1.15;
     }
 
-    p, .p {
+    p {
       margin: 6px 0 0;
       color: var(--sv-inbox-muted);
       font-size: 14px;
@@ -1035,7 +1047,6 @@
         color: var(--sv-inbox-accent);
         font-weight: 650;
         white-space: nowrap;
-        text-decoration: underline;
       }
     }
 
@@ -1045,7 +1056,7 @@
     }
 
     .sv-inbox-status {
-      display: inline-flex;
+      display: inline-block;
       padding: 4px 9px;
       border-radius: 6px;
       font-size: 13px;
@@ -1078,7 +1089,6 @@
   --sv-flow-border: var(--sv-inbox-border);
   --sv-flow-subtle: var(--sv-inbox-canvas);
   width: 100%;
-  container-type: inline-size;
   margin-inline: auto;
   padding: 4px 0 24px;
 
@@ -1093,10 +1103,6 @@
     padding: 0;
     background: transparent;
     box-shadow: none;
-
-    > .employeeCard.sv-review-card {
-      margin: 0 !important;
-    }
   }
 
   .sv-review-body .employee-data-table {
@@ -1140,25 +1146,18 @@
   }
 
   .action-bar-wrap {
-    --sv-action-padding: 10px;
-    --sv-action-width: 144px;
+    --sv-action-inset: clamp(12px, 2vw, 24px);
+    --sv-action-width: min(220px, calc(100% - 2 * var(--sv-action-inset)));
     box-sizing: border-box;
-    position: fixed;
-    bottom: calc(var(--sv-employee-footer-height) + 2px);
-    inset-inline: auto;
-    width: 100cqi;
+    inset-inline: 0;
+    width: auto;
     max-width: none;
-    padding: var(--sv-action-padding);
-    border: 1px solid var(--sv-flow-border);
-    border-radius: 10px;
-    text-align: end;
-    box-shadow: 0 -2px 8px rgb(50 28 43 / 8%);
-    z-index: 9;
+    padding: 10px var(--sv-action-inset);
+    border-top: 1px solid var(--sv-flow-border);
+    box-shadow: 0 -3px 14px rgb(50 28 43 / 8%);
 
     .submit-bar {
-      box-sizing: border-box;
       width: var(--sv-action-width);
-      max-width: 100%;
       min-height: 44px;
       height: auto;
       padding: 8px 16px;
@@ -1172,13 +1171,12 @@
       header {
         display: flex;
         align-items: center;
-        justify-content: center;
+        justify-content: space-between;
         gap: 12px;
         font-size: 15px;
 
         &::after {
           content: "";
-          flex-shrink: 0;
           width: 8px;
           height: 8px;
           border: solid currentColor;
@@ -1203,11 +1201,8 @@
 
     .menu-wrap {
       box-sizing: border-box;
-      inset: auto;
-      inset-block-end: calc(100% + 6px);
-      inset-inline-end: var(--sv-action-padding);
+      inset: auto var(--sv-action-inset) calc(100% + 6px) auto;
       width: var(--sv-action-width);
-      max-width: calc(100% - 2 * var(--sv-action-padding));
       max-height: min(280px, 45vh);
       overflow: auto;
       margin: 0;
@@ -1316,101 +1311,6 @@
     background-color: var(--sv-flow-accent) !important;
     box-shadow: none;
   }
-
-  .sv-employee-profile {
-    padding: 80px 0 0;
-  }
-
-  .sv-employee-profile-desktop {
-    margin-left: 64px;
-  }
-
-  .sv-employee-login {
-    padding: 0;
-  }
-
-  .sv-employee-login-banner {
-    position: absolute;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-  }
-
-  .sv-employee-shell-footer {
-    position: fixed;
-    bottom: 0;
-    width: 100%;
-    background: #fff;
-    text-align: center;
-    font-size: 14px;
-
-    :is(a, .upyog-copyright-footer-web span, .upyog-copyright-footer:not(.sv-employee-footer-divider)) {
-      cursor: pointer;
-      font-weight: 400;
-    }
-
-    :is(a, span) {
-      font-size: inherit;
-    }
-
-    &.sv-employee-footer-mobile {
-      font-size: 12px;
-    }
-  }
-
-  .sv-employee-footer-row {
-    display: flex;
-    justify-content: center;
-    color: #000;
-  }
-
-  .sv-employee-footer-divider {
-    margin: 0 10px;
-  }
-
-  .sv-mobile-inbox-body {
-    padding: 0;
-  }
-
-  .link-label.sv-inbox-clear-label {
-    display: inline;
-    margin: 10px;
-
-    &.sv-inbox-clear-label-mobile {
-      margin: 0;
-    }
-  }
-
-  .search-container.sv-inbox-search-container {
-    width: auto;
-    margin-left: revert;
-
-    &.sv-inbox-search-container-inbox {
-      margin-left: 24px;
-    }
-
-    .complaint-input-container.for-pt {
-      display: grid;
-      width: 100%;
-    }
-
-    .sv-inbox-search-submit {
-      max-width: unset;
-      margin-left: unset;
-    }
-
-    .sv-inbox-search-error {
-      margin-top: -20px;
-      padding-left: 8px;
-      color: #d4351c;
-      font-size: 12px;
-      font-weight: 700;
-    }
-  }
-
-  .clear-search-container .sv-inbox-mobile-action {
-    flex: 1;
-  }
 }
 
 :is(html, body):has(.employee .sv-application-wizard) {
@@ -1427,19 +1327,13 @@
 
   .sv-application-wizard {
     // Leave room for the fixed employee header and footer.
-    height: calc(100dvh - 118px);
+    height: calc(100dvh - 104px);
     min-height: 0;
     max-width: max(1250px, 78vw);
   }
 
   .sv-application-scroll {
     padding-bottom: 16px;
-    scrollbar-width: none;
-    scrollbar-gutter: auto;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 
   @media (width < 640px) {
@@ -1513,39 +1407,20 @@
     gap: 5px;
   }
 
-  :is(input, select, button, .submit-bar) {
+  :is(input, select, button) {
     min-height: 42px;
     padding: 7px 12px;
     border: 1px solid var(--sv-flow-border);
     border-radius: 6px;
     background: #fff;
-    header {
-        height: auto !important;
-        font-size: 15px;
-        font-weight: normal;
-        line-height: normal !important;
-    }
   }
 
-  :is(.submit-bar, .submit-bar-disabled) {
-    box-shadow: none;
-    width: auto;
-    height: auto !important;
-  }
-
-  :is(.secondary-button) {
-    background: transparent !important;
-    header {
-      color: var(--sv-flow-text);
-    }
-  }
-
-  :is(button[type="submit"], .sv-verification-continue, .submit-bar:not(.secondary-button)) {
+  :is(button[type="submit"], .sv-verification-continue) {
     color: #fff;
-    background: var(--sv-flow-accent) !important;
+    background: var(--sv-flow-accent);
   }
 
-  button:disabled, .submit-bar:disabled {
+  button:disabled {
     opacity: 0.6;
   }
 
@@ -1698,35 +1573,6 @@
     .sv-review-body form > button {
       flex: 1 1 auto;
     }
-  }
-}
-
-:is(.sv-employee-inbox, .sv-employee-inbox-mobile, .sv-application-search) .sv-inbox-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.35;
-
-  .sv-inbox-status-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: inherit;
-    color: inherit;
-  }
-
-  > .sv-inbox-status-dot {
-    flex: 0 0 6px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
   }
 }
 
@@ -2160,7 +2006,7 @@
   color: #245942;
   overflow-wrap: anywhere;
 
-  > span, .span {
+  > span {
     display: grid;
     flex: 0 0 20px;
     place-items: center;
@@ -2170,7 +2016,7 @@
     font-weight: 700;
   }
 
-  p, .p {
+  p {
     margin: 0;
   }
 
@@ -2180,9 +2026,8 @@
     color: #842e2e;
     line-height: 1.5;
 
-    strong, .strong {
+    strong {
       display: block;
-      font-weight: 700;
       margin-bottom: 2px;
     }
   }

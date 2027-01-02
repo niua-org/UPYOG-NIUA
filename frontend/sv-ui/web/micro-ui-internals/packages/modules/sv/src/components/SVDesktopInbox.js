@@ -1,4 +1,4 @@
-import { Card, Loader, CardLabel, CardText } from "@nudmcdgnpm/digit-ui-react-components";
+import { Card, Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import ApplicationTable from "./inbox/ApplicationTable";
@@ -60,7 +60,7 @@ const SVDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
           return {
             style: {
               minWidth: cellInfo.column.Header === t("ES_INBOX_APPLICATION_NO") ? "240px" : "",
-              padding: props.isSearch ? "20px 18px" : undefined,
+              padding: props.isSearch ? "20px 18px" : "8px 14px",
               fontSize: props.isSearch ? "16px" : "14px",
             },
           };
@@ -118,9 +118,9 @@ const SVDesktopInbox = ({ tableConfig, filterComponent, ...props }) => {
       </div>
       <section className="sv-inbox-results" aria-labelledby="sv-inbox-results-title" aria-busy={props.isLoading}>
         <header>
-          <CardLabel id="sv-inbox-results-title">{t("SV_INBOX_APPLICATIONS")}</CardLabel>
+          <h2 id="sv-inbox-results-title">{t("SV_INBOX_APPLICATIONS")}</h2>
           {!props.isLoading && total > 0 && last >= first && (
-            <CardText className="p">{t("SV_INBOX_RESULT_RANGE", { first, last, total })}</CardText>
+            <p>{t("SV_INBOX_RESULT_RANGE", { first, last, total })}</p>
           )}
         </header>
         <div className="sv-inbox-table-scroll">{result}</div>

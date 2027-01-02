@@ -32,7 +32,7 @@ import org.upyog.adv.service.DemandService;
 import org.upyog.adv.service.EnrichmentService;
 import org.upyog.adv.service.PaymentTimerService;
 import org.upyog.adv.user.mapper.UserAddressMapper;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.adv.user.model.AddressV2;
 import org.upyog.adv.user.service.UserIdentityResolutionService;
 import org.upyog.adv.util.BookingUtil;
 import org.upyog.adv.util.EncryptionDecryptionUtil;
@@ -776,7 +776,6 @@ public class BookingServiceImpl implements BookingService {
 		}
 		return BookingDetail.builder()
 				.bookingId(bookingDetail.getBookingId())
-				.tenantId(bookingDetail.getTenantId())
 				.bookingNo(bookingDetail.getBookingNo())
 				.userUuid(bookingDetail.getUserUuid())
 				.bookingStatus(bookingDetail.getBookingStatus())

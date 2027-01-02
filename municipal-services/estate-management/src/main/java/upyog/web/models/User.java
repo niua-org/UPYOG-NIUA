@@ -4,7 +4,7 @@ import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.ToString;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import upyog.web.models.Role;
@@ -26,7 +26,6 @@ import lombok.Builder;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@ToString(of = {"id", "uuid", "type", "tenantId"})
 public class User   {
         @JsonProperty("tenantId")
           @NotNull
@@ -172,25 +171,24 @@ public class User   {
                 private Long lastModifiedBy = null;
 
         @JsonProperty("createdDate")
-                private String createdDate = null;
+
+          @Valid
+                private LocalDate createdDate = null;
 
         @JsonProperty("lastModifiedDate")
-                private String lastModifiedDate = null;
+
+          @Valid
+                private LocalDate lastModifiedDate = null;
 
         @JsonProperty("dob")
-                private String dob = null;
+
+                private Long dob = null;
 
         @JsonProperty("pwdExpiryDate")
 
-                private String pwdExpiryDate = null;
+                private Long pwdExpiryDate = null;
 
 
-        /**
-         * Appends a {@link Role} to this user's role list.
-         *
-         * @param rolesItem role to add
-         * @return this {@link User} instance
-         */
         public User addRolesItem(Role rolesItem) {
         this.roles.add(rolesItem);
         return this;

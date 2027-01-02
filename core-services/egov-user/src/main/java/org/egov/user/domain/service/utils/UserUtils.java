@@ -3,8 +3,6 @@ package org.egov.user.domain.service.utils;
 import static java.util.Objects.isNull;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
-import java.util.Date;
-
 import org.egov.user.domain.model.enums.UserType;
 import org.springframework.stereotype.Component;
 
@@ -19,9 +17,5 @@ public class UserUtils {
             return tenantId.split("\\.")[0];
         else
             return tenantId;
-    }
-
-    public static Date currentDate() {
-        return new Date();
     }
 }

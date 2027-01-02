@@ -17,10 +17,11 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.enums.ApplicationCreatedByEnum;
 import org.upyog.sv.util.StreetVendingUtil;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.BankDetail;
 import org.upyog.sv.web.models.BeneficiaryScheme;
 import org.upyog.sv.web.models.DocumentDetail;
@@ -137,24 +138,14 @@ public class StreetVendingApplicationRowMapper implements ResultSetExtractor<Lis
 
 	private void addAddressToApplication(ResultSet rs, StreetVendingDetail streetVendingDetail) throws SQLException {
 		String addressId = rs.getString("ADDRESSID");
-		Long parsedAddressId = null;
-		if (addressId != null) {
-			try {
-				parsedAddressId = Long.valueOf(addressId);
-			} catch (NumberFormatException ignored) {
-				parsedAddressId = null;
-			}
-		}
-		final Long idToMatch = parsedAddressId;
-		boolean alreadyAdded = idToMatch != null && streetVendingDetail.getAddressDetails().stream()
-				.anyMatch(address -> java.util.Objects.equals(address.getId(), idToMatch));
-		if (addressId != null && !alreadyAdded) {
-			AddressV2 address = AddressV2.builder().id(idToMatch).uuid(rs.getString("ADDRESSVENDORID"))
-					.houseNumber(rs.getString("ADDRESSHOUSENO")).address(rs.getString("ADDRESSLINE1"))
-					.address2(rs.getString("ADDRESSLINE2")).landmark(rs.getString("ADDRESSLANDMARK"))
-					.city(org.apache.commons.lang3.StringUtils.isNotBlank(rs.getString("ADDRESSCITYCODE")) ? rs.getString("ADDRESSCITYCODE") : rs.getString("ADDRESSCITY"))
-					.locality(org.apache.commons.lang3.StringUtils.isNotBlank(rs.getString("ADDRESSLOCALITYCODE")) ? rs.getString("ADDRESSLOCALITYCODE") : rs.getString("ADDRESSLOCALITY"))
-					.pinCode(rs.getString("ADDRESSPINCODE")).addressType(rs.getString("ADDRESSTYPE")).build();
+		if (addressId != null && streetVendingDetail.getAddressDetails().stream()
+				.noneMatch(address -> address.getAddressId().equals(addressId))) {
+			Address address = Address.builder().addressId(addressId).vendorId(rs.getString("ADDRESSVENDORID"))
+					.houseNo(rs.getString("ADDRESSHOUSENO")).addressLine1(rs.getString("ADDRESSLINE1"))
+					.addressLine2(rs.getString("ADDRESSLINE2")).landmark(rs.getString("ADDRESSLANDMARK"))
+					.city(rs.getString("ADDRESSCITY")).cityCode(rs.getString("ADDRESSCITYCODE"))
+					.locality(rs.getString("ADDRESSLOCALITY")).localityCode(rs.getString("ADDRESSLOCALITYCODE"))
+					.pincode(rs.getString("ADDRESSPINCODE")).addressType(rs.getString("ADDRESSTYPE")).build();
 			streetVendingDetail.getAddressDetails().add(address);
 		}
 	}

@@ -317,11 +317,9 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
     return () => clearTimeout(timer);
   }, [error]);
 
-  const FormContainer = config.inAccordion ? React.Fragment : "div";
-
   return (
-    <FormContainer>
-      {!config.inAccordion && <Timeline currentStep={5} />}
+    <div>
+      <Timeline currentStep={5} />
       {!isLoading ? (
         <FormStep t={t} config={config} onSelect={handleSubmit} onSkip={onSkip} isDisabled={isIncomplete}>
           {config.inAccordion && (
@@ -354,25 +352,10 @@ const SVDocumentsDetail = ({ t, config, onSelect, formData, editdata, previousDa
       ) : (
         <Loader />
       )}
-    </FormContainer>
+    </div>
   );
 };
 
-/**
- * Renders the document type selector and upload controls for one group.
- *
- * @param {Object} props Document group settings and state.
- * @param {Function} props.t Translates document labels and messages.
- * @param {Object} props.document Document group definition, including its code and allowed types.
- * @param {Function} props.setDocuments Updates the collected document records.
- * @param {Function} props.setPendingUploads Tracks uploads in progress.
- * @param {Function} props.setError Reports upload or validation errors.
- * @param {Object[]} props.documents Document records selected in the current form.
- * @param {Object} [props.editdata] Existing application used to prefill documents.
- * @param {Object} [props.previousData] Draft application used to prefill documents.
- * @param {boolean} [props.inAccordion] Whether to use the accordion upload controls.
- * @returns {React.ReactElement} Document group fields.
- */
 function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setError, documents, editdata, previousData, inAccordion }) {
   const id = useId();
   const user = Digit.UserService.getUser().info;
@@ -466,17 +449,18 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
   };
 
   return (
-    <div className={`sv-booking-document sv-document-field${!inAccordion && user?.type === "EMPLOYEE" ? " sv-document-field-employee" : ""}`}>
+    <div className="sv-booking-document" style={{ marginBottom: "24px" }}>
       <LabelFieldPair>
-        <CardLabel className="card-label-smaller sv-document-label">
+        <CardLabel className="card-label-smaller" style={{ whiteSpace: "normal", width: !inAccordion && user?.type === "EMPLOYEE" ? "30%" : "100%" }}>
           {groupLabel} {doc.required && <span className="astericColor">*</span>}
           {familyPhoto && <small className="sv-booking-document-note">{t("SV_ONLY_JPEG_PNG_ALLOWED")}</small>}
         </CardLabel>
         <Dropdown
-          className="form-field sv-document-select"
+          className="form-field"
           selected={selectedDocument}
           select={selectDocument}
           disable={isUploading}
+          style={{ width: !inAccordion && user?.type === "EMPLOYEE" ? "50%" : "100%" }}
           option={options}
           optionKey="i18nKey"
           t={t}
@@ -484,7 +468,7 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
         />
       </LabelFieldPair>
       <LabelFieldPair>
-        <div className="field sv-booking-document-upload">
+        <div className="field sv-booking-document-upload" style={{ marginLeft: !inAccordion && user?.type === "EMPLOYEE" ? "30%" : null }}>
           {inAccordion ? (
             <div className="sv-booking-upload-control" data-disabled={!canUpload}>
               {canUpload && (
@@ -516,6 +500,8 @@ function SVDocuments({ t, document: doc, setDocuments, setPendingUploads, setErr
               onDelete={clearUpload}
               id={id}
               message={uploadStatus}
+              textStyles={{ width: "100%" }}
+              inputStyles={{ width: "280px" }}
               accept={accept}
               buttonType="button"
               error={!uploadedFile || isUploading}

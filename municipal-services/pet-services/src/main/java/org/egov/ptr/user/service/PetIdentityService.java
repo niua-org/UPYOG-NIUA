@@ -8,11 +8,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.egov.ptr.config.PetConfiguration;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ptr.models.Address;
 import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetDetails;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.user.mapper.UserAddressMapper;
+import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.user.model.CitizenUser;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
@@ -59,7 +60,7 @@ public class PetIdentityService {
 	 * @return snapshot used to put approved personal details back on the API response
 	 */
 	public IdentitySnapshot resolveAndStrip(RequestInfo requestInfo, PetRegistrationApplication application) {
-		AddressV2 address = application.getAddress();
+		Address address = application.getAddress();
 		Map<String, Object> additionalInfo = additionalInfoEncryptionService.sanitize(application.getAdditionalInfo());
 		boolean emailWithheldFromUser = additionalInfo != null && additionalInfo.containsKey("emailId");
 		if (!emailWithheldFromUser && StringUtils.isNotBlank(application.getEmailId())) {
@@ -286,37 +287,18 @@ public class PetIdentityService {
 	}
 
 	/** Copies the submitted address before the persister payload is stripped. */
-	private AddressV2 copyOf(AddressV2 source) {
+	private Address copyOf(Address source) {
 		if (source == null) {
 			return null;
 		}
-		return AddressV2.builder()
-				.id(source.getId())
-				.uuid(source.getUuid())
-				.tenantId(source.getTenantId())
-				.houseNumber(source.getHouseNumber())
-				.houseName(source.getHouseName())
-				.streetName(source.getStreetName())
-				.address(source.getAddress())
-				.address2(source.getAddress2())
-				.landmark(source.getLandmark())
-				.locality(source.getLocality())
-				.ward(source.getWard())
-				.city(source.getCity())
-				.pinCode(source.getPinCode())
+		return Address.builder().id(source.getId()).tenantId(source.getTenantId())
+				.registrationId(source.getRegistrationId()).doorNo(source.getDoorNo()).houseNo(source.getHouseNo())
 				.latitude(source.getLatitude())
-				.longitude(source.getLongitude())
-				.type(source.getType())
-				.addressType(source.getAddressType())
-				.status(source.getStatus())
-				.version(source.getVersion())
-				.filestoreId(source.getFilestoreId())
-				.additionalInfo(source.getAdditionalInfo())
-				.createdBy(source.getCreatedBy())
-				.createdDate(source.getCreatedDate())
-				.LastModifiedBy(source.getLastModifiedBy())
-				.LastModifiedDate(source.getLastModifiedDate())
-				.build();
+				.longitude(source.getLongitude()).addressId(source.getAddressId())
+				.addressNumber(source.getAddressNumber()).type(source.getType()).addressLine1(source.getAddressLine1())
+				.addressLine2(source.getAddressLine2()).landmark(source.getLandmark()).city(source.getCity())
+				.pincode(source.getPincode()).detail(source.getDetail()).buildingName(source.getBuildingName())
+				.street(source.getStreet()).locality(source.getLocality()).build();
 	}
 
 	/**
@@ -332,7 +314,7 @@ public class PetIdentityService {
 	 * @param additionalInfo plaintext application-only email
 	 * @param alternateMobileNo plaintext application-only alternate mobile
 	 */
-	public record IdentitySnapshot(String name, String email, String mobile, AddressV2 address, String userUuid,
+	public record IdentitySnapshot(String name, String email, String mobile, Address address, String userUuid,
 			Long addressId, Map<String, Object> additionalInfo, String alternateMobileNo) {
 
 		/**
@@ -344,7 +326,7 @@ public class PetIdentityService {
 		 * @param alternateMobileNo plaintext application-only alternate mobile
 		 * @return snapshot of those values
 		 */
-		public static IdentitySnapshot from(PetRegistrationApplication application, AddressV2 address,
+		public static IdentitySnapshot from(PetRegistrationApplication application, Address address,
 				Map<String, Object> additionalInfo, String alternateMobileNo) {
 			return new IdentitySnapshot(application.getApplicantName(), application.getEmailId(),
 					application.getMobileNumber(), address, application.getUserUuid(), application.getAddressId(),

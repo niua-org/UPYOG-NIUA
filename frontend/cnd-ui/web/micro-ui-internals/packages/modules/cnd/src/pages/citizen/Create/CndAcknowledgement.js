@@ -49,7 +49,6 @@ const CndAcknowledgement = () => {
     {
       tenantId: tenantIdParam || tenantId,
       filters: { applicationNumber },
-      isDetailSearch: true,
     },
     {
       enabled: !state && !!applicationNumber,

@@ -2,46 +2,47 @@ package org.upyog.tp.service;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-import digit.models.coremodels.user.AddressV2;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.enums.AddressType;
+import org.upyog.tp.web.models.Address;
+import org.upyog.tp.web.models.user.AddressV2;
 
 import java.util.Collections;
 import java.util.Map;
 
 /**
- * Maps between Tree Pruning {@link AddressV2} and egov-user {@link AddressV2} models.
+ * Maps between Tree Pruning {@link Address} and egov-user {@link AddressV2} models.
  */
 @Component
 public class UserAddressMapper {
 
     /**
-     * Converts a {@link AddressV2} model to an egov-user {@link AddressV2} request model.
+     * Converts a {@link Address} model to an egov-user {@link AddressV2} request model.
      *
      * @param address  the tree pruning address
      * @param tenantId the tenant ID
      * @return the mapped {@link AddressV2}, or {@code null} if {@code address} is null
      */
-    public AddressV2 toAddressV2(AddressV2 address, String tenantId) {
+    public AddressV2 toAddressV2(Address address, String tenantId) {
         if (address == null) {
             return null;
         }
-        String localityVal = address.getLocality();
-        digit.models.coremodels.user.enums.AddressType type = address.getType() != null ? address.getType() : digit.models.coremodels.user.enums.AddressType.PERMANENT;
+        String localityVal = StringUtils.hasText(address.getLocalityCode()) ? address.getLocalityCode() : address.getLocality();
+        AddressType type = address.getAddressType() != null ? address.getAddressType() : AddressType.PERMANENT;
         // Keep houseNo in houseNumber and store doorNo in additionalInfo so egov-user preserves both distinctly
-        Object additionalInfo = StringUtils.hasText(address.getHouseNumber())
-                ? Collections.singletonMap("doorNo", address.getHouseNumber())
+        Object additionalInfo = StringUtils.hasText(address.getDoorNo())
+                ? Collections.singletonMap("doorNo", address.getDoorNo())
                 : null;
 
         return AddressV2.builder()
                 .tenantId(tenantId)
-                .houseNumber(address.getHouseNumber())
+                .houseNumber(address.getHouseNo())
                 .streetName(address.getStreetName())
-                .address(address.getAddress())
-                .address2(address.getAddress2())
+                .address(address.getAddressLine1())
+                .address2(address.getAddressLine2())
                 .landmark(address.getLandmark())
                 .city(address.getCity())
                 .locality(localityVal)
-                .pinCode(address.getPinCode())
+                .pinCode(address.getPincode())
                 .type(type)
                 .addressType(type.name())
                 .additionalInfo(additionalInfo)
@@ -49,18 +50,22 @@ public class UserAddressMapper {
     }
 
     /**
-     * Converts an egov-user {@link AddressV2} model to a Tree Pruning {@link AddressV2} model.
+     * Converts an egov-user {@link AddressV2} model to a Tree Pruning {@link Address} model.
      *
      * @param addressV2 the egov-user address
-     * @return the mapped {@link AddressV2}, or {@code null} if {@code addressV2} is null
+     * @return the mapped {@link Address}, or {@code null} if {@code addressV2} is null
      */
-    public AddressV2 toAddress(AddressV2 addressV2) {
+    public Address toAddress(AddressV2 addressV2) {
         if (addressV2 == null) {
             return null;
         }
-        digit.models.coremodels.user.enums.AddressType type = addressV2.getType();
+        AddressType type = addressV2.getType();
         if (type == null && StringUtils.hasText(addressV2.getAddressType())) {
-            type = digit.models.coremodels.user.enums.AddressType.fromValue(addressV2.getAddressType());
+            try {
+                type = AddressType.valueOf(addressV2.getAddressType());
+            } catch (IllegalArgumentException ignored) {
+                type = null;
+            }
         }
         // Restore doorNo from additionalInfo rather than duplicating houseNumber
         String doorNo = null;
@@ -70,19 +75,19 @@ public class UserAddressMapper {
                 doorNo = String.valueOf(rawDoorNo);
             }
         }
-        return AddressV2.builder()
-                .uuid(addressV2.getId() != null ? String.valueOf(addressV2.getId()) : null)
-                .houseNumber(addressV2.getHouseNumber())
+        return Address.builder()
+                .addressId(addressV2.getId() != null ? String.valueOf(addressV2.getId()) : null)
+                .doorNo(doorNo)
+                .houseNo(addressV2.getHouseNumber())
                 .streetName(addressV2.getStreetName())
-                .address(addressV2.getAddress())
-                .address2(addressV2.getAddress2())
+                .addressLine1(addressV2.getAddress())
+                .addressLine2(addressV2.getAddress2())
                 .landmark(addressV2.getLandmark())
                 .city(addressV2.getCity())
                 .locality(addressV2.getLocality())
-                .locality(addressV2.getLocality())
-                .pinCode(addressV2.getPinCode())
-                .type(type)
-                .addressType(type != null ? type.name() : null)
+                .localityCode(addressV2.getLocality())
+                .pincode(addressV2.getPinCode())
+                .addressType(type)
                 .build();
     }
 }

@@ -20,10 +20,10 @@ import org.upyog.sv.constants.StreetVendingConstants;
 import org.upyog.sv.enums.VendorRelationshipType;
 import org.upyog.sv.repository.IdGenRepository;
 import org.upyog.sv.user.mapper.UserAddressMapper;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.user.model.AddressV2;
 import org.upyog.sv.user.service.UserIdentityResolutionService;
 import org.upyog.sv.util.StreetVendingUtil;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.sv.web.models.Address;
 import org.upyog.sv.web.models.StreetVendingDetail;
 import org.upyog.sv.web.models.StreetVendingRequest;
 import org.upyog.sv.web.models.VendorDetail;
@@ -220,16 +220,16 @@ public class EnrichmentService {
 				}
 			}
 
-			List<AddressV2> enrichedAddresses = new ArrayList<>();
+			List<Address> enrichedAddresses = new ArrayList<>();
 			if (app.getPermanentAddressId() != null) {
-				AddressV2 perm = userAddressMapper.toSvAddress(
+				Address perm = userAddressMapper.toSvAddress(
 						addressesById.get(app.getPermanentAddressId()), app.getVendorUuid());
 				if (perm != null) {
 					enrichedAddresses.add(perm);
 				}
 			}
 			if (app.getCorrespondenceAddressId() != null) {
-				AddressV2 corr = userAddressMapper.toSvAddress(
+				Address corr = userAddressMapper.toSvAddress(
 						addressesById.get(app.getCorrespondenceAddressId()), app.getVendorUuid());
 				if (corr != null) {
 					enrichedAddresses.add(corr);

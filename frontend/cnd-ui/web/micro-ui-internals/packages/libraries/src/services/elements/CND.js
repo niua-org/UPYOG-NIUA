@@ -25,19 +25,6 @@ export const CNDService = {
       params: { tenantId, ...filters },
     }),
 
-  /**
-   * Fetches detailed CND application data from the `/_detailsearch` endpoint.
-   */
-  detailSearch: ({ tenantId, filters, auth }) =>
-    Request({
-      url: Urls.cnd.detailSearch,
-      useCache: false,
-      method: "POST",
-      auth: auth === false ? auth : true,
-      userService: auth === false ? auth : true,
-      params: { tenantId, ...filters },
-    }),
-
   update: (details) =>
     Request({
       url: Urls.cnd.update,

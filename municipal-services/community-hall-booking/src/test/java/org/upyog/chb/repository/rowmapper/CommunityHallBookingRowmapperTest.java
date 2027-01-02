@@ -1,6 +1,5 @@
 package org.upyog.chb.repository.rowmapper;
 
-import digit.models.coremodels.user.AddressV2;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -45,11 +44,6 @@ class CommunityHallBookingRowmapperTest {
         when(resultSet.getString("receipt_no")).thenReturn("R001");
         when(resultSet.getString("permission_letter_filestore_id")).thenReturn("PL001");
         when(resultSet.getString("payment_receipt_filestore_id")).thenReturn("PR001");
-        when(resultSet.getString("user_uuid")).thenReturn("user-99");
-        when(resultSet.getObject("address_id")).thenReturn(501L);
-        when(resultSet.getLong("address_id")).thenReturn(501L);
-        when(resultSet.getString("alternate_mobile_no")).thenReturn("enc-alt-mobile");
-        when(resultSet.getObject("additional_info")).thenReturn("enc-additional-info");
 
         // Act
         List<VenueBookingDetail> result = rowmapper.extractData(resultSet);
@@ -71,9 +65,5 @@ class CommunityHallBookingRowmapperTest {
         assertEquals("R001", bookingDetail.getReceiptNo());
         assertEquals("PL001", bookingDetail.getPermissionLetterFilestoreId());
         assertEquals("PR001", bookingDetail.getPaymentReceiptFilestoreId());
-        assertEquals("user-99", bookingDetail.getUserUuid());
-        assertEquals(501L, bookingDetail.getAddressId());
-        assertEquals("enc-alt-mobile", bookingDetail.getAlternateMobileNo());
-        assertEquals("enc-additional-info", bookingDetail.getAdditionalInfo());
     }
 }

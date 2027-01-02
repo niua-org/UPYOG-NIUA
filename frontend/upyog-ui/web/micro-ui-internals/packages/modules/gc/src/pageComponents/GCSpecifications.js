@@ -111,15 +111,7 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
     );
 
     // 4. Memoized Dropdown Options
-    const collectionTypeOptions = useMemo(
-        () =>
-            CollectionType.filter((item) => !existingOwnerApplication || multiUnits.includes(item.code)).map((item) => ({
-                i18nKey: item.code,
-                code: item.code,
-                name: item.name,
-            })),
-        [CollectionType, existingOwnerApplication]
-    );
+    const collectionTypeOptions = useMemo(() => CollectionType.map((item) => ({ i18nKey: item.code, code: item.code, name: item.name })), [CollectionType]);
     const categoryOptions = useMemo(() => Categories.map((item) => ({ i18nKey: item.code, code: item.code, name: item.name })), [Categories]);
     const subCategoryOptions = useMemo(() => SubCategories.filter((item) => item.category === category?.code).map((item) => ({ i18nKey: item.subcategory, code: item.subcategory, name: item.name })), [SubCategories, category]);
     const matchedSubCategory = useMemo(() => SubCategories.find((item) => item.category === category?.code && item.subcategory === subCategory?.code), [SubCategories, category, subCategory]);
@@ -153,15 +145,10 @@ const GCSpecifications = ({ t, config, onSelect, formData }) => {
         [detectedFloorCount, t, existingOwnerFloors, tenantOccupiedFloors]
     );
 
-    const hasMultipleGroundUnits =
-        detectedFloorCount === 1 &&
-        Array.isArray(propertyLoc?.propertyDetails?.units) &&
-        propertyLoc.propertyDetails.units.length > 1;
-
-    // Floor options for tenants bounded to detectedFloorCount (0-B only for single-floor properties with >1 unit)
+    // Floor options for tenants bounded to detectedFloorCount (0-B only for single-floor properties)
     const tenantFloorOptions = useMemo(
-        () => buildFloorOptions(detectedFloorCount, t, { hasMultipleGroundUnits }),
-        [detectedFloorCount, hasMultipleGroundUnits, t]
+        () => buildFloorOptions(detectedFloorCount, t, { includeUnit2: true }),
+        [detectedFloorCount, t]
     );
 
     const isMultiCollection = multiUnits.includes(typeOfCollection?.code);

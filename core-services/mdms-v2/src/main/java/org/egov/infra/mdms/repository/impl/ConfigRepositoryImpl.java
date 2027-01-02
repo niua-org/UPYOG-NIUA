@@ -250,10 +250,9 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         auditConfig(config, DEPLOY);
     }
 
-    /** {@inheritDoc} */
+    /** Searches configurations with scope, status, active-state and paging filters. */
     @Override
     public List<Config> search(
-            String id,
             String tenantId,
             String configType,
             String environment,
@@ -264,57 +263,12 @@ public class ConfigRepositoryImpl implements ConfigRepository {
             Boolean isActive,
             int offset,
             int limit) {
-        return search(id, tenantId, configType, environment, themeType, businessService, module,
-                status, isActive, offset, limit, null);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public List<Config> searchByCreator(
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit,
-            String creator) {
-        return search(null, tenantId, configType, environment, themeType, businessService, module,
-                status, isActive, offset, limit, creator);
-    }
-
-    /** Builds optional filters before applying the database limit and offset. */
-    private List<Config> search(
-            String id,
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit,
-            String creator) {
         StringBuilder sql = new StringBuilder(SEARCH_BASE_QUERY);
         List<Object> parameters = new ArrayList<>();
         parameters.add(tenantId);
         parameters.add(configType);
+        parameters.add(environment);
 
-        // The service omits this filter for exact IDs and cross-environment workflow listings.
-        if (environment != null && !environment.isBlank()) {
-            sql.append(" AND UPPER(environment) = UPPER(?)");
-            parameters.add(environment);
-        }
-        appendFilter(sql, parameters, "createdby", creator);
-        if (id != null && !id.isBlank()) {
-            sql.append(" AND id = ?::uuid");
-            parameters.add(id);
-        }
         appendFilter(sql, parameters, "themetype", themeType);
         appendFilter(sql, parameters, "businessservice", businessService);
         appendFilter(sql, parameters, "module", module);

@@ -633,12 +633,12 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
   }, [vendingType, vendingZones, location, areaRequired, nameOfAuthority, vendingLiscence, daysOfOperation, vendorLocality, vendingPayment]);
 
 
-  const FormContainer = config.inAccordion ? React.Fragment : "div";
-
   return (
     <React.Fragment>
-      {!config.inAccordion && <Timeline currentStep={2} />}
-      <FormContainer>
+      {
+        <Timeline currentStep={2} />
+      }
+      <div>
         {isOpen && <GIS t={t} formData={formData} onClose={closeGIS} onSave={onSave} />}
 
         {!isOpen && <FormStep
@@ -928,7 +928,7 @@ const SVBusinessDetails = ({ t, config, onSelect, userType, formData, editdata, 
             }}
           />
         )}
-      </FormContainer>
+      </div>
     </React.Fragment >
   );
 };

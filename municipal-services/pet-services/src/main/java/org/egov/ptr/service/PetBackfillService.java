@@ -6,13 +6,14 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ptr.models.Address;
 import org.egov.ptr.models.Boundary;
 import org.egov.ptr.models.PetBackfillResponse;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.repository.builder.PetBackfillQueryBuilder;
 import org.egov.ptr.user.mapper.UserAddressMapper;
 import org.egov.ptr.user.service.UserIdentityResolutionService;
+import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -98,18 +99,17 @@ public class PetBackfillService {
 							getString(row, "tenant_id"), true);
 				} else if (getString(row, "address_row_id") != null) {
 					try {
-						AddressV2 legacyAddress = toLegacyAddress(row);
-						if (org.apache.commons.lang3.StringUtils.isBlank(legacyAddress.getTenantId())) {
-							legacyAddress.setTenantId(getString(row, "tenant_id"));
-						}
+						Address legacyAddress = toLegacyAddress(row);
+						AddressV2 addressInput = userAddressMapper.toAddressV2Input(legacyAddress,
+								getString(row, "tenant_id"));
 						addressId = identityResolutionService.resolveOrCreateAddressId(requestInfo, null, userUuid,
-								legacyAddress, getString(row, "tenant_id"), true);
+								addressInput, getString(row, "tenant_id"), true);
 						if (addressId == null) {
-							throw new IllegalStateException("AddressV2 resolution returned no address ID");
+							throw new IllegalStateException("Address resolution returned no address ID");
 						}
 					} catch (RuntimeException ex) {
 						failedAddressRegistrationIds.add(registrationId);
-						log.warn("AddressV2 backfill failed for registrationId={} ({})", registrationId,
+						log.warn("Address backfill failed for registrationId={} ({})", registrationId,
 								ex.getClass().getSimpleName());
 					}
 				}
@@ -152,28 +152,23 @@ public class PetBackfillService {
 	 * @param row selected registration and legacy-address values
 	 * @return mapped legacy address
 	 */
-	private AddressV2 toLegacyAddress(Map<String, Object> row) {
-		String doorNo = getString(row, "door_no");
-		Object additionalInfo = org.apache.commons.lang3.StringUtils.isNotBlank(doorNo)
-				? java.util.Collections.singletonMap("doorNo", doorNo)
-				: null;
-		String typeStr = getString(row, "type");
-		return AddressV2.builder()
+	private Address toLegacyAddress(Map<String, Object> row) {
+		String locality = getString(row, "locality");
+		return Address.builder()
+				.id(getString(row, "address_row_id"))
 				.tenantId(getString(row, "address_tenant_id"))
-				.houseNumber(getString(row, "addressnumber"))
+				.registrationId(getString(row, "registration_id"))
+				.doorNo(getString(row, "door_no"))
 				.latitude(getDouble(row, "latitude"))
 				.longitude(getDouble(row, "longitude"))
-				.houseName(getString(row, "building_name"))
-				.address(getString(row, "address_line_1"))
-				.address2(getString(row, "address_line_2"))
+				.buildingName(getString(row, "building_name"))
+				.addressLine1(getString(row, "address_line_1"))
+				.addressLine2(getString(row, "address_line_2"))
 				.landmark(getString(row, "landmark"))
-				.streetName(getString(row, "street"))
+				.street(getString(row, "street"))
 				.city(getString(row, "city"))
-				.locality(getString(row, "locality"))
-				.pinCode(getString(row, "pincode"))
-				.type(typeStr != null ? digit.models.coremodels.user.enums.AddressType.fromValue(typeStr) : null)
-				.addressType(typeStr)
-				.additionalInfo(additionalInfo)
+				.locality(locality == null ? null : Boundary.builder().code(locality).name(locality).build())
+				.pincode(getString(row, "pincode"))
 				.build();
 	}
 

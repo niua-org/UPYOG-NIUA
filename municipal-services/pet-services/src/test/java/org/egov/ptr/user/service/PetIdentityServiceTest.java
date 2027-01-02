@@ -18,14 +18,14 @@ import java.util.Map;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.ptr.config.PetConfiguration;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ptr.models.Address;
 import org.egov.ptr.models.AuditDetails;
 import org.egov.ptr.models.Document;
 import org.egov.ptr.models.PetApplicationSearchCriteria;
 import org.egov.ptr.models.PetDetails;
 import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.user.mapper.UserAddressMapper;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.user.model.CitizenUser;
 import org.egov.ptr.user.service.PetIdentityService.IdentitySnapshot;
 import org.egov.ptr.util.PTRConstants;
@@ -65,9 +65,9 @@ class PetIdentityServiceTest {
 	}
 
 	private PetRegistrationApplication application() {
-		AddressV2 address = AddressV2.builder().uuid("a-1").tenantId("pg.citya")
-				.houseNumber("45").address("Main road").city("Amritsar")
-				.pinCode("143001").latitude(31.6).longitude(74.8).build();
+		Address address = Address.builder().id("a-1").tenantId("pg.citya").registrationId("p-1")
+				.doorNo("12").houseNo("45").addressLine1("Main road").city("Amritsar")
+				.pincode("143001").latitude(31.6).longitude(74.8).build();
 		return PetRegistrationApplication.builder().id("p-1").tenantId("pg.citya").applicationNumber("PT-1")
 				.applicantName("Alice").mobileNumber("9876543210").emailId("a@b.c").fatherName("Bob")
 				.dob("1990-01-02").address(address).build();
@@ -98,8 +98,9 @@ class PetIdentityServiceTest {
 		assertThat(app.getApplicantName()).isEqualTo("Alice");
 		assertThat(app.getMobileNumber()).isEqualTo("9876543210");
 		assertThat(app.getEmailId()).isEqualTo("a@b.c");
-		assertThat(app.getAddress().getAddress()).isEqualTo("Main road");
-		assertThat(app.getAddress().getHouseNumber()).isEqualTo("45");
+		assertThat(app.getAddress().getAddressLine1()).isEqualTo("Main road");
+		assertThat(app.getAddress().getDoorNo()).isEqualTo("12");
+		assertThat(app.getAddress().getHouseNo()).isEqualTo("45");
 		assertThat(app.getUserUuid()).isEqualTo("user-1");
 		assertThat(app.getDob()).isNull();
 	}
@@ -118,7 +119,7 @@ class PetIdentityServiceTest {
 		org.mockito.ArgumentCaptor<AddressV2> captor = org.mockito.ArgumentCaptor.forClass(AddressV2.class);
 		verify(resolutionService).resolveOrCreateAddressId(any(), any(), any(), captor.capture(), any(), anyBoolean());
 		assertThat(captor.getValue().getHouseNumber()).isEqualTo("45");
-		assertThat((java.util.Map) captor.getValue().getAdditionalInfo()).containsEntry("doorNo", "45");
+		assertThat(captor.getValue().getAdditionalInfo()).containsEntry("doorNo", "12");
 		assertThat(captor.getValue().getLatitude()).isEqualTo(31.6);
 		assertThat(captor.getValue().getLongitude()).isEqualTo(74.8);
 	}
@@ -134,7 +135,7 @@ class PetIdentityServiceTest {
 		assertThat(app.getApplicantName()).isEqualTo("Alice");
 	}
 
-	/** AddressV2 failures after a personal address was submitted fail the write like CHB/ADV. */
+	/** Address failures after a personal address was submitted fail the write like CHB/ADV. */
 	@Test
 	void resolveAndStrip_addressCreateFails_throws() {
 		PetRegistrationApplication app = application();
@@ -148,7 +149,7 @@ class PetIdentityServiceTest {
 				.extracting(ex -> ((CustomException) ex).getCode())
 				.isEqualTo(PTRConstants.ADDRESS_CREATE_FAILED);
 		assertThat(app.getApplicantName()).isEqualTo("Alice");
-		assertThat(app.getAddress().getAddress()).isEqualTo("Main road");
+		assertThat(app.getAddress().getAddressLine1()).isEqualTo("Main road");
 	}
 
 	/** {@code addressId} alone is allowed; no module address row is required before identity resolution. */
@@ -267,8 +268,8 @@ class PetIdentityServiceTest {
 
 		service.enrich(List.of(app), requestInfo, false);
 
-		assertThat(app.getAddress().getAddress()).isEqualTo("Main road");
-		assertThat(app.getAddress().getHouseNumber()).isEqualTo("12");
+		assertThat(app.getAddress().getAddressLine1()).isEqualTo("Main road");
+		assertThat(app.getAddress().getDoorNo()).isEqualTo("12");
 		assertThat(app.getAddress().getLatitude()).isEqualTo(31.6);
 		assertThat(app.getAddress().getLongitude()).isEqualTo(74.8);
 	}

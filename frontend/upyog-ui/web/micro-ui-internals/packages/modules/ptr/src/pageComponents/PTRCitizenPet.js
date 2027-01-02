@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { FormStep, TextInput, CardLabel, RadioButtons, Dropdown } from "@nudmcdgnpm/digit-ui-react-components";
+import Timeline from "../components/PTRTimeline";
 import { Controller, useForm } from "react-hook-form";
 import { convertEpochToDate } from "../utils";
 
@@ -199,6 +200,7 @@ const PTRCitizenPet = ({ t, config, onSelect, userType, formData, renewApplicati
 
     return (
       <React.Fragment>
+        {<Timeline currentStep={2} />}
 
         <FormStep
           config={config}

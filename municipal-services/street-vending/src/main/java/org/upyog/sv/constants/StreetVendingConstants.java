@@ -175,10 +175,10 @@ public class StreetVendingConstants {
 	/** Error code when creating an address in {@code egov-user} fails. */
 	public static final String ADDRESS_CREATION_FAILED = "ADDRESS_CREATION_FAILED";
 
-	/** AddressV2 type constant for permanent address. */
+	/** Address type constant for permanent address. */
 	public static final String ADDRESS_TYPE_PERMANENT = "PERMANENT";
 
-	/** AddressV2 type constant for correspondence address. */
+	/** Address type constant for correspondence address. */
 	public static final String ADDRESS_TYPE_CORRESPONDENCE = "CORRESPONDENCE";
 
 	/** Relationship type constant for the primary vendor. */

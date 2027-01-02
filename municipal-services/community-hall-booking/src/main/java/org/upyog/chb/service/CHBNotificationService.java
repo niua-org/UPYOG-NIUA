@@ -4,7 +4,6 @@ import static com.jayway.jsonpath.Criteria.where;
 import static com.jayway.jsonpath.Filter.filter;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -23,11 +22,7 @@ import org.springframework.util.CollectionUtils;
 import org.upyog.chb.config.CommunityHallBookingConfiguration;
 import org.upyog.chb.constants.CommunityHallBookingConstants;
 import org.upyog.chb.repository.ServiceRequestRepository;
-import org.upyog.chb.user.mapper.UserAddressMapper;
-import org.upyog.chb.user.model.UserV2;
-import org.upyog.chb.user.service.UserIdentityResolutionService;
 import org.upyog.chb.util.NotificationUtil;
-import org.upyog.chb.web.models.ApplicantDetail;
 import org.upyog.chb.web.models.VenueBookingDetail;
 import org.upyog.chb.web.models.VenueBookingRequest;
 import org.upyog.chb.web.models.events.Action;
@@ -43,9 +38,6 @@ import com.jayway.jsonpath.JsonPath;
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * Sends SMS, email, and user-event notifications for Community Hall Booking lifecycle transitions.
- */
 @Service
 @Slf4j
 public class CHBNotificationService {
@@ -55,44 +47,27 @@ public class CHBNotificationService {
 	private final ServiceRequestRepository serviceRequestRepository;
 	private final CHBEncryptionService chbEncryptionService;
 	private final UserService userService;
-	private final UserIdentityResolutionService userIdentityResolutionService;
-	private final UserAddressMapper userAddressMapper;
 
 	public CHBNotificationService(CommunityHallBookingConfiguration config, NotificationUtil util,
 			ServiceRequestRepository serviceRequestRepository, CHBEncryptionService chbEncryptionService,
-			UserService userService, UserIdentityResolutionService userIdentityResolutionService,
-			UserAddressMapper userAddressMapper) {
+			UserService userService) {
 		this.config = config;
 		this.util = util;
 		this.serviceRequestRepository = serviceRequestRepository;
 		this.chbEncryptionService = chbEncryptionService;
 		this.userService = userService;
-		this.userIdentityResolutionService = userIdentityResolutionService;
-		this.userAddressMapper = userAddressMapper;
 	}
 	
-	/**
-	 * Dispatches configured notifications (event, SMS, email) for a booking status change,
-	 * decrypting applicant details and falling back to {@code egov-user} enrichment when identity fields are absent.
-	 *
-	 * @param bookingRequest booking event payload
-	 * @param status         booking status or workflow action triggering the notification
-	 */
 	public void process(VenueBookingRequest bookingRequest, String status) {
 		VenueBookingDetail bookingDetail = bookingRequest.getVenueBookingApplication();
 		bookingDetail = chbEncryptionService.decryptObject(bookingDetail, bookingRequest.getRequestInfo());
 		RequestInfo requestInfo = bookingRequest.getRequestInfo();
-		enrichApplicantFromUserService(bookingDetail, requestInfo);
 
 		log.info("Processing notification for booking no : " + bookingDetail.getBookingNo() + " with status : "
 				+ status);
 		String tenantId = bookingRequest.getVenueBookingApplication().getTenantId();
 		String action = status;
-		Set<String> mobileNumbers = new HashSet<>();
-		if (bookingDetail.getApplicantDetail() != null
-				&& StringUtils.isNotBlank(bookingDetail.getApplicantDetail().getApplicantMobileNo())) {
-			mobileNumbers.add(bookingDetail.getApplicantDetail().getApplicantMobileNo());
-		}
+		Set<String> mobileNumbers = new HashSet<>(util.fetchUserUUIDs(new HashSet<>(), requestInfo, tenantId).keySet());
 		List<String> configuredChannelNames = fetchChannelList(new RequestInfo(), tenantId.split("\\.")[0],
 				config.getModuleName(), action);
 
@@ -117,51 +92,8 @@ public class CHBNotificationService {
         }
 	}
 	
-	private void enrichApplicantFromUserService(VenueBookingDetail bookingDetail, RequestInfo requestInfo) {
-		if (bookingDetail == null || StringUtils.isBlank(bookingDetail.getUserUuid())) {
-			return;
-		}
-		ApplicantDetail existing = bookingDetail.getApplicantDetail();
-		if (existing != null
-				&& StringUtils.isNotBlank(existing.getApplicantName())
-				&& StringUtils.isNotBlank(existing.getApplicantMobileNo())
-				&& StringUtils.isNotBlank(existing.getApplicantEmailId())) {
-			return;
-		}
-		try {
-			Map<String, UserV2> usersByUuid = userIdentityResolutionService.fetchUsersByUuids(
-					requestInfo, Collections.singleton(bookingDetail.getUserUuid()), bookingDetail.getTenantId());
-			UserV2 user = usersByUuid.get(bookingDetail.getUserUuid());
-			if (user == null) {
-				return;
-			}
-			ApplicantDetail mapped = userAddressMapper.toApplicantDetail(bookingDetail.getBookingId(), user);
-			if (existing == null) {
-				bookingDetail.setApplicantDetail(mapped);
-				return;
-			}
-			if (StringUtils.isBlank(existing.getApplicantName())) {
-				existing.setApplicantName(mapped.getApplicantName());
-			}
-			if (StringUtils.isBlank(existing.getApplicantMobileNo())) {
-				existing.setApplicantMobileNo(mapped.getApplicantMobileNo());
-			}
-			if (StringUtils.isBlank(existing.getApplicantEmailId())) {
-				existing.setApplicantEmailId(mapped.getApplicantEmailId());
-			}
-		} catch (Exception ex) {
-			log.warn("Failed to enrich applicant details from egov-user for notification on booking {}: {}",
-					bookingDetail.getBookingNo(), ex.getMessage());
-		}
-	}
-
 	private void sendMessageNotification(String localizationMessages, VenueBookingRequest bookingRequest, String status) {
 		VenueBookingDetail bookingDetail = bookingRequest.getVenueBookingApplication();
-		if (bookingDetail.getApplicantDetail() == null
-				|| StringUtils.isBlank(bookingDetail.getApplicantDetail().getApplicantMobileNo())) {
-			log.warn("Skipping SMS for booking {} because applicant mobile is missing", bookingDetail.getBookingNo());
-			return;
-		}
 		Map<String, String> messageMap = new HashMap<>();
     	String message = null;
 		try {
@@ -225,19 +157,15 @@ public class CHBNotificationService {
 		String tenantId = request.getVenueBookingApplication().getTenantId();
 		List<String> toUsers = new ArrayList<>();
 
-		String citizenUuid = request.getVenueBookingApplication().getUserUuid();
-		if (StringUtils.isNotBlank(citizenUuid)) {
-			toUsers.add(citizenUuid);
-		} else {
-			String mobileNumber = request.getRequestInfo().getUserInfo().getMobileNumber();
-			Map<String, String> mapOfPhoneNoAndUUIDs = userService.fetchUserUUIDs(mobileNumber, request.getRequestInfo(),
-					tenantId);
-			if (CollectionUtils.isEmpty(mapOfPhoneNoAndUUIDs.keySet())) {
-				log.error("UUID search failed in event processing for CHB!");
-			} else {
-				toUsers.add(mapOfPhoneNoAndUUIDs.get(mobileNumber));
-			}
+		String mobileNumber = request.getRequestInfo().getUserInfo().getMobileNumber();
+
+		Map<String, String> mapOfPhoneNoAndUUIDs = userService.fetchUserUUIDs(mobileNumber, request.getRequestInfo(), tenantId);
+
+		if (CollectionUtils.isEmpty(mapOfPhoneNoAndUUIDs.keySet())) {
+			log.error("UUID search failed in event  processing for CHB!");
 		}
+
+		toUsers.add(mapOfPhoneNoAndUUIDs.get(mobileNumber));
 		
 		log.info("Message for user event : " + message);
 		Recepient recepient = Recepient.builder().toUsers(toUsers).toRoles(null).build();

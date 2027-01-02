@@ -21,9 +21,6 @@ const Urls = {
   ChangePassword: "/user/password/nologin/_update",
   ChangePassword1: "/user/password/_update",
   UserProfileUpdate: "/user/profile/_update",
-  profile: {
-    userSearch: "/user/profile/_search",
-  },
   EmployeeSearch: "/egov-hrms/employees/_search",
 
   InboxSearch: "/inbox/v1/_search",
@@ -77,7 +74,6 @@ const Urls = {
   cnd: {
     create:"/cnd-service/v1/_create",
     search: "/cnd-service/v1/_search",
-    detailSearch: "/cnd-service/v1/_detailsearch",
     update: "/cnd-service/v1/_update"
   },
 

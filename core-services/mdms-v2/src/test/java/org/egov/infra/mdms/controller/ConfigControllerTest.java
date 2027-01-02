@@ -16,9 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestHeader;
 
-import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,56 +92,15 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         Config result = Config.builder().id("theme-1").build();
         when(configService.search(
-                null, "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo(), null))
+                "pg", "THEME", "PROD", "LOGIN", null, null, null, false, 0, 100, request.getRequestInfo()))
                 .thenReturn(List.of(result));
 
-        ResponseEntity<?> response = controller.search(request, null, null);
+        ResponseEntity<?> response = controller.search(request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         ConfigResponse body = (ConfigResponse) response.getBody();
         assertThat(body.getConfigs()).containsExactly(result);
         assertThat(body.getResponseInfo()).isNotNull();
-    }
-
-    /** Verifies search forwards the ID, status and Origin header to the service. */
-    @Test
-    void search_forwardsIdStatusAndBrowserOrigin() {
-        Config criteria = Config.builder().id("theme-1").tenantId("pg").configType("THEME")
-                .status("PENDING").build();
-        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
-        request.setOffset(0);
-        request.setLimit(5);
-        when(configService.search("theme-1", "pg", "THEME", null, null, null, null, "PENDING", null,
-                0, 5, request.getRequestInfo(), "https://niuatt.niua.in")).thenReturn(List.of());
-
-        assertThat(controller.search(request, "https://niuatt.niua.in", "https://ignored.example").getStatusCode())
-                .isEqualTo(HttpStatus.OK);
-    }
-
-    /** Verifies Referer is used when the Origin header is absent. */
-    @Test
-    void search_fallsBackToRefererWhenOriginIsMissing() {
-        Config criteria = Config.builder().id("theme-1").tenantId("pg").configType("THEME").build();
-        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
-        request.setOffset(0);
-        request.setLimit(5);
-        when(configService.search("theme-1", "pg", "THEME", null, null, null, null, null, null,
-                0, 5, request.getRequestInfo(), "https://niuatt.niua.in/upyog-ui/employee")).thenReturn(List.of());
-
-        assertThat(controller.search(request, null, "https://niuatt.niua.in/upyog-ui/employee").getStatusCode())
-                .isEqualTo(HttpStatus.OK);
-    }
-
-    @Test
-    void search_bindsOptionalOriginAndRefererHeaders() throws NoSuchMethodException {
-        Method search = ConfigController.class.getMethod("search", ConfigWorkflowRequest.class, String.class, String.class);
-
-        RequestHeader origin = (RequestHeader) search.getParameterAnnotations()[1][0];
-        RequestHeader referer = (RequestHeader) search.getParameterAnnotations()[2][0];
-        assertThat(origin.value()).isEqualTo("Origin");
-        assertThat(origin.required()).isFalse();
-        assertThat(referer.value()).isEqualTo("Referer");
-        assertThat(referer.required()).isFalse();
     }
 
 }

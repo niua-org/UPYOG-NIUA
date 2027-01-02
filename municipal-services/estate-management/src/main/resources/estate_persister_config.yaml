@@ -47,7 +47,7 @@ serviceMaps:
       fromTopic: save-allotment-details
       isTransaction: true
       queryMaps:
-        - query: INSERT INTO ug_em_allotment_details(allotment_id, allotment_no, due_date, status, estate_no, tenant_id, asset_reference_no, property_type, citizen_request_letter, allotment_letter, signed_deed, user_uuid, alternate_contact_no, email_id, agreement_start_date, agreement_end_date, duration, rate, monthly_rent, advance_payment, allotment_date, advance_payment_date, eoffice_file_no, additional_details, billing_cycle, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, TO_DATE(?, 'DD-MM-YYYY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TO_DATE(?, 'DD-MM-YYYY'), TO_DATE(?, 'DD-MM-YYYY'), ?, ?, ?, ?, TO_DATE(?, 'DD-MM-YYYY'), TO_DATE(?, 'DD-MM-YYYY'), ?, ?, ?, ?, ?, ?, ?);
+        - query: INSERT INTO ug_em_allotment_details(allotment_id, allotment_no, due_date, status, estate_no, tenant_id, asset_reference_no, property_type, citizen_request_letter, allotment_letter, signed_deed, user_uuid, allotee_name, mobile_number, alternate_contact_no, email_id, agreement_start_date, agreement_end_date, duration, rate, monthly_rent, advance_payment, allotment_date, advance_payment_date, eoffice_file_no, additional_details, billing_cycle, createdby, lastmodifiedby, createdtime, lastmodifiedtime) VALUES (?, ?, TO_DATE(?, 'DD-MM-YYYY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TO_DATE(?, 'DD-MM-YYYY'), TO_DATE(?, 'DD-MM-YYYY'), ?, ?, ?, ?, TO_DATE(?, 'DD-MM-YYYY'), TO_DATE(?, 'DD-MM-YYYY'), ?, ?, ?, ?, ?, ?, ?);
           basePath: Allotments.*
           jsonMaps:
             - jsonPath: $.Allotments.*.allotmentId
@@ -62,6 +62,8 @@ serviceMaps:
             - jsonPath: $.Allotments.*.allotmentLetter
             - jsonPath: $.Allotments.*.signedDeed
             - jsonPath: $.Allotments.*.userUuid
+            - jsonPath: $.Allotments.*.alloteeName
+            - jsonPath: $.Allotments.*.mobileNo
             - jsonPath: $.Allotments.*.alternateMobileNo
             - jsonPath: $.Allotments.*.emailId
             - jsonPath: $.Allotments.*.agreementStartDate
@@ -203,17 +205,12 @@ serviceMaps:
       fromTopic: update-allotment-details
       isTransaction: true
       queryMaps:
-        - query: UPDATE ug_em_allotment_details SET due_date = TO_DATE(?, 'DD-MM-YYYY'), allotment_no = ?, status = ?, alternate_contact_no = COALESCE(?, alternate_contact_no), email_id = COALESCE(?, email_id), additional_details = COALESCE(?, additional_details), lastmodifiedby = ?, lastmodifiedtime = ? WHERE allotment_id = ?;
+        - query: UPDATE ug_em_allotment_details SET due_date = TO_DATE(?, 'DD-MM-YYYY'), allotment_no = ?, status = ?, lastmodifiedby = ?, lastmodifiedtime = ? WHERE allotment_id = ?;
           basePath: Allotments.*
           jsonMaps:
             - jsonPath: $.Allotments.*.dueDate
             - jsonPath: $.Allotments.*.allotmentNo
             - jsonPath: $.Allotments.*.status
-            - jsonPath: $.Allotments.*.alternateMobileNo
-            - jsonPath: $.Allotments.*.emailId
-            - jsonPath: $.Allotments.*.additionalDetails
-              type: JSON
-              dbType: JSONB
             - jsonPath: $.Allotments.*.auditDetails.lastModifiedBy
             - jsonPath: $.Allotments.*.auditDetails.lastModifiedTime
             - jsonPath: $.Allotments.*.allotmentId

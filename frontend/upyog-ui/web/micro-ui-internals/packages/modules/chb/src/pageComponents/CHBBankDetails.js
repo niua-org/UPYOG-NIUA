@@ -1,22 +1,39 @@
 import CHBSectionForm from "../components/CHBSectionForm";
 import React, { useEffect, useState } from "react";
-import { TextInput, CardLabel, Toast, CardText } from "@nudmcdgnpm/digit-ui-react-components";
+import { TextInput, CardLabel, Card,CardSubHeader,Toast } from "@nudmcdgnpm/digit-ui-react-components";
 import { useLocation } from "react-router-dom";
+import Timeline from "../components/CHBTimeline";
+import ChbCancellationPolicy from "../components/ChbCancellationPolicy";
+import { TimerValues } from "../components/TimerValues";
 
 
 /**
- * Renders the refund bank account fields in the Booking Details accordion.
- * @param {Object} props Section form props.
- * @param {function(string): string} props.t Translates field labels.
- * @param {Object} props.config Section configuration containing the draft key.
- * @param {Function} props.onSelect Sends submitted section values to the booking wizard.
- * @param {string} [props.userType] Selects the role-specific submission format.
- * @param {Object} props.formData Saved booking draft used to prefill the section.
- * @param {Object} [props.value] Selected venue and reused booking data. Defaults to formData.slotlist.
- * @returns {React.ReactElement} The embedded section form.
+ * CHBBankDetails Component
+ * 
+ * This component is responsible for rendering the bank details form for the CHB module.
+ * It allows users to input and manage bank-related information such as account number, IFSC code, bank name, branch name, and account holder name.
+ * 
+ * Props:
+ * - `t`: Translation function for internationalization.
+ * - `config`: Configuration object for the form step.
+ * - `onSelect`: Callback function triggered when the form step is completed.
+ * - `userType`: Type of the user (e.g., employee or citizen).
+ * - `formData`: Existing form data to prefill the fields.
+ * - `ownerIndex`: Index of the owner in the form data.
+ * - `searchParams`: Parameters for searching or filtering data.
+ * - `value`: Default value for the form fields.
+ * 
+ * State Variables:
+ * - `accountNumber`, `confirmAccountNumber`, `ifscCode`, `bankName`, `bankBranchName`, `accountHolderName`: State variables to manage bank details fields.
+ * - `showToast`: State to manage the visibility of toast notifications.
+ * 
+ * Effects:
+ * - Automatically fetches bank name and branch name based on the entered IFSC code.
  */
+
+// Embedded bank details require matching account numbers before enabling Review. Standalone submission still reports the mismatch.
 const CHBBankDetails 
- = ({ t, config, onSelect, userType, formData, ownerIndex,searchParams,value=formData.slotlist}) => {
+ = ({ embedded = false, t, config, onSelect, userType, formData, ownerIndex,searchParams,value=formData.slotlist}) => {
   const { pathname: url } = useLocation();
 
   let index =window.location.href.charAt(window.location.href.length - 1);
@@ -118,6 +135,7 @@ const CHBBankDetails
 
   };
 
+  const onSkip = () => onSelect();
 
   
   useEffect(() => {
@@ -135,22 +153,58 @@ const CHBBankDetails
       goNext();
     }
   }, []);
+  const formatSlotDetails = (slots) => {
+    const sortedSlots = slots.sort((a, b) => new Date(a.bookingDate) - new Date(b.bookingDate));
+    const firstDate = sortedSlots[0]?.bookingDate;
+    const lastDate = sortedSlots[sortedSlots.length - 1]?.bookingDate;
+    if(firstDate===lastDate){
+      return `${sortedSlots[0]?.name} (${firstDate})`;
+    }
+    else{
+    return `${sortedSlots[0]?.name} (${firstDate} - ${lastDate})`;
+    }
+  };
 
   return (
    
     <React.Fragment>
-    <CHBSectionForm embedded
+      
+    {/* Keep step headers and reservation controls on the standalone form path. */}
+    {!embedded && <>
+{
+      window.location.href.includes("/citizen") ?
+ <Timeline currentStep={4} />
+    : <Timeline currentStep={4} />
+    }
+   <Card>
+        <CardSubHeader>
+        <div className="chb-chbaddress-details-fullwidth">
+          {value?.bookingSlotDetails && value.bookingSlotDetails.length > 0
+            ? formatSlotDetails(value.bookingSlotDetails)
+            : null}
+            <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.searchData} draftId={value?.existingDataSet?.draftId} />
+          </div>
+        </CardSubHeader>
+        <ChbCancellationPolicy slotDetail={value?.bookingSlotDetails} SlotSearchData={value}/>
+      </Card>
+      </>}
+  
+    <CHBSectionForm embedded={embedded}
       config={config}
       onSelect={goNext}
-
+      onSkip={onSkip}
       t={t}
-      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName || accountNumber !== confirmAccountNumber }
+      isDisabled={!accountNumber || !confirmAccountNumber || !ifscCode || !bankName || !bankBranchName || !accountHolderName || (embedded && accountNumber !== confirmAccountNumber) }
     >
       
-      <div className="chb-detail-fields">
+      <div className={embedded ? "chb-detail-fields" : undefined}>
         {/* Keep the refund heading above both bank-detail columns. */}
         <div className="chb-flow-wide">
-          <CardText className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardText>
+          {embedded ? (
+            <h3 className="chb-bank-refund-heading">{t("CHB_BANK_DETAILS_FOR_REFUND")}</h3>
+          ) : (
+            <CardSubHeader>{t("CHB_BANK_DETAILS_FOR_REFUND")}</CardSubHeader>
+          )}
         </div>
         <div>
         {/* The account number sits beside its confirmation so both are visible together. */}
@@ -174,6 +228,7 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_ACCOUNT_NUMBER"),
           })}
+       
          
         />
         </div>
@@ -200,6 +255,7 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_CONFIRM_ACCOUNT_NUMBER"),
           })}
+       
          
         />
         </div>
@@ -280,6 +336,7 @@ const CHBBankDetails
             type: "text",
             title: t("CHB_INVALID_ACCOUNT_HOLDER_NAME"),
           })}
+       
          
         />
         </div>

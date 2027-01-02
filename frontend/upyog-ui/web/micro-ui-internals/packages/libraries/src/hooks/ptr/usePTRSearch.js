@@ -1,7 +1,7 @@
 import { queryTemplate } from "../../common/queryTemplate";
 import { useQueryClient } from "../../common/queryClientTemplate";
 
-const usePTRSearch = ({ tenantId, filters, auth, isDetailSearch = false }, config = {}) => {
+const usePTRSearch = ({ tenantId, filters, auth, searchedFrom = "" }, config = {}) => {
   const client = useQueryClient();
 
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
@@ -11,9 +11,7 @@ const usePTRSearch = ({ tenantId, filters, auth, isDetailSearch = false }, confi
     return data;
   };
 
-  const queryFn = () => isDetailSearch ? Digit.PTRService.detailSearch(args) : Digit.PTRService.search(args);
-
-  const { isLoading, error, data, isSuccess } = queryTemplate({ queryKey: ["ptrSearchList", tenantId, filters, auth, isDetailSearch, config], queryFn, select: defaultSelect, config });
+  const { isLoading, error, data, isSuccess } = queryTemplate({ queryKey: ["ptrSearchList", tenantId, filters, auth, config], queryFn: () => Digit.PTRService.search(args), select: defaultSelect, config });
 
   return { isLoading, error, data, isSuccess, revalidate: () => client.invalidateQueries({ queryKey: ["ptrSearchList", tenantId, filters, auth] }) };
 };

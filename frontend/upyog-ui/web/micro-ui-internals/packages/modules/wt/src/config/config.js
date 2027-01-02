@@ -1,11 +1,3 @@
-/**
- * @fileoverview Defines shared WT form configuration and field definitions.
- * @module wt/config/config
- */
-/**
- * Shared WT form configuration and field definitions.
- * @returns {Object[]} The ordered WT request-form configuration.
- */
 export const commonConfig =
     [
         {
@@ -43,12 +35,6 @@ export const commonConfig =
                         "submitBarLabel": "COMMON_SAVE_NEXT",
                         "header":"ES_APPLICANT_DETAILS"
                     },
-                    "disableFields": {
-                        "applicantName": true,
-                        "mobileNumber": true,
-                        "alternateNumber": false,
-                        "emailId": false
-                    },
                     "timeLine":[{
                         "currentStep":1,
                         "actions":"ES_APPLICANT_DETAILS"
@@ -62,7 +48,7 @@ export const commonConfig =
             "body": [
                 {
                     "route": "address-details",
-                    "component": "UserAddressDetails",
+                    "component": "AddressDetails",
                     "withoutLabel": true,
                     "key": "address",
                     "type": "component",

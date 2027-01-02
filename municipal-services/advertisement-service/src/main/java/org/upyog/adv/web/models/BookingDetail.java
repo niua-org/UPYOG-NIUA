@@ -1,6 +1,5 @@
 package org.upyog.adv.web.models;
 
-import digit.models.coremodels.user.AddressV2;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -88,7 +87,7 @@ public class BookingDetail {
 	private ApplicantDetail applicantDetail;
 
 	@Valid
-	private AddressV2 address;
+	private Address address;
 
 	private AuditDetails auditDetails;
 

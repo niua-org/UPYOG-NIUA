@@ -33,7 +33,6 @@ const PTRApplicationDetails = () => {
     {
       tenantId,
       filters: { applicationNumber: acknowledgementIds },
-      isDetailSearch:true
     },
   );
 
@@ -64,6 +63,17 @@ const PTRApplicationDetails = () => {
 useEffect(()=>{
 fetchBillData();
 }, [tenantId, acknowledgementIds]); 
+
+  const { isLoading: auditDataLoading, isError: isAuditError, data: auditResponse } = Digit.Hooks.ptr.usePTRSearch(
+    {
+      tenantId,
+      filters: { applicationNumber: petId, audit: true },
+    },
+    {
+      enabled: true,
+      
+    }
+  );
 
   const { data: reciept_data, isLoading: recieptDataLoading } = Digit.Hooks.useRecieptSearch(
     {
@@ -96,7 +106,7 @@ fetchBillData();
   // let docs = [];
   // docs = application?.documents;
 
-  if (isLoading) {
+  if (isLoading || auditDataLoading) {
     return <Loader />;
   }
 
@@ -190,9 +200,10 @@ fetchBillData();
            
           <CardSubHeader className="ptr-ptrapplication-details-header">{t("PTR_ADDRESS_HEADER")}</CardSubHeader>
           <StatusTable>
-            {Digit.Utils.getAddressDisplayRows(pet_details?.address, t).map(({ key, title, value }) => (
-              <Row key={key} className="border-none" label={title} text={value} />
-            ))}
+            <Row className="border-none" label={t("PTR_PINCODE")} text={pet_details?.address?.pincode || t("CS_NA")} />
+            <Row className="border-none" label={t("PTR_CITY")} text={pet_details?.address?.city || t("CS_NA")} />
+            <Row className="border-none" label={t("PTR_STREET_NAME")} text={pet_details?.address?.street || t("CS_NA")} />
+            <Row className="border-none" label={t("PTR_HOUSE_NO")} text={pet_details?.address?.doorNo || t("CS_NA")} />
           </StatusTable>
 
           <CardSubHeader className="ptr-ptrapplication-details-header">{t("PTR_APPLICANT_DETAILS_HEADER")}</CardSubHeader>

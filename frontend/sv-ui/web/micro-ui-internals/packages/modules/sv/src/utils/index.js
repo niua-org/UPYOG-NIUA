@@ -1,4 +1,3 @@
-import { isSavedAddressId } from "./citizenProfile";
 /**
  * This component is developed for all the utility functions which are used in the whole application
  * I have already added the comments for each function.
@@ -418,27 +417,27 @@ export const svPayloadData = (data) =>{
   };
   const detail = formdata.streetVendingDetail;
   const { vendorUuid, permanentAddressId, correspondenceAddressId } = data?.profileReferences || {};
-  if (vendorUuid) {
+  if (vendorUuid && (permanentAddressId || correspondenceAddressId)) {
     detail.vendorUuid = vendorUuid;
-    if (isSavedAddressId(permanentAddressId)) detail.permanentAddressId = permanentAddressId;
-    if (isSavedAddressId(correspondenceAddressId)) detail.correspondenceAddressId = correspondenceAddressId;
+    if (permanentAddressId) detail.permanentAddressId = permanentAddressId;
+    if (correspondenceAddressId) detail.correspondenceAddressId = correspondenceAddressId;
     detail.addressDetails = detail.addressDetails.filter(({ addressType }) =>
-      addressType === "PERMANENT" ? !detail.permanentAddressId : !detail.correspondenceAddressId);
+      addressType === "PERMANENT" ? !permanentAddressId : !correspondenceAddressId);
     if (!detail.addressDetails.length) delete detail.addressDetails;
+  } else if (vendorUuid) {
+    detail.userUuid = vendorUuid;
   }
-
-  detail.additionalInfo = {
-    ...detail.additionalInfo,
-    isAddressSame: String(Boolean(data?.correspondenceAddress?.isAddressSame)),
-  };
 
   const profileChanges = data?.applicationProfileChanges;
   if (profileChanges && Object.keys(profileChanges).length) {
     const { mobileNumber, gender, ...personalDetails } = profileChanges;
-    detail.additionalInfo.primaryVendor = {
-      ...personalDetails,
-      ...(mobileNumber !== undefined ? { mobileNo: mobileNumber } : {}),
-      ...(gender !== undefined ? { gender: gender.charAt(0) } : {}),
+    detail.additionalInfo = {
+      primaryVendor: {
+        ...personalDetails,
+        ...(mobileNumber !== undefined ? { mobileNo: mobileNumber } : {}),
+        ...(gender !== undefined ? { gender: gender.charAt(0) } : {}),
+      },
+      isAddressSame: String(Boolean(data?.correspondenceAddress?.isAddressSame)),
     };
   }
 

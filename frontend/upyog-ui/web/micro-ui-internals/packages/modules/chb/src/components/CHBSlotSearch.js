@@ -1,4 +1,3 @@
-import { Loader } from "@nudmcdgnpm/digit-ui-react-components";
 import React, { useState, useEffect } from 'react';
 
 /**
@@ -76,7 +75,7 @@ const CHBSlotSearch = ({ slotDetail }) => {
   }, [slotDetail, tenantId]);
 
   if (loading) {
-    return <Loader />;
+    return <div>Loading...</div>;
   }
 
   return (

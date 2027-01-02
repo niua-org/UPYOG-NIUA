@@ -20,7 +20,7 @@ import org.upyog.cdwm.web.models.WasteTypeDetail;
 import digit.models.coremodels.AuditDetails;
 import digit.models.coremodels.IdResponse;
 import lombok.extern.slf4j.Slf4j;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.cdwm.web.models.user.AddressV2;
 import org.upyog.cdwm.web.models.user.User;
 
 /**
@@ -55,13 +55,34 @@ public class EnrichmentService {
         String userUuid = requestInfo.getUserInfo().getUuid();
         AuditDetails auditDetails = CNDServiceUtil.getAuditDetails(userUuid, true);
 
-        // Identity & address resolution is handled by UserIdentityResolutionService prior to enrichment.
+        if (config.getIsUserProfileEnabled()) {
+            enrichWhenUserProfileEnabled(cndApplicationRequest, cndApplicationDetails, userUuid);
+        } else {
+            enrichWhenUserProfileDisabled(cndApplicationRequest, cndApplicationDetails);
+        }
 
         setCoreApplicationDetails(cndApplicationDetails, applicationId, auditDetails, requestInfo);
         enrichWasteTypeDetails(cndApplicationDetails, applicationId);
         enrichFacilityCenterDetail(cndApplicationDetails, applicationId);
         enrichDocumentDetails(cndApplicationDetails, applicationId);
         assignApplicationNumber(cndApplicationDetails, requestInfo);
+    }
+
+    private void enrichWhenUserProfileEnabled(CNDApplicationRequest cndApplicationRequest,
+            CNDApplicationDetail cndApplicationDetails, String userUuid) {
+        if (CNDServiceUtil.isCurrentUserApplicant(cndApplicationRequest)) {
+            cndApplicationDetails.setApplicantDetailId(userUuid);
+        } else {
+            cndApplicationDetails.setApplicantDetailId(null);
+            cndApplicationDetails.setAddressDetailId(null);
+        }
+
+        if (StringUtils.isBlank(cndApplicationDetails.getApplicantDetailId())) {
+            enrichUserDetails(cndApplicationRequest);
+        }
+        if (StringUtils.isBlank(cndApplicationDetails.getAddressDetailId())) {
+            enrichAddressDetails(cndApplicationRequest, cndApplicationDetails);
+        }
     }
 
     private void enrichWhenUserProfileDisabled(CNDApplicationRequest cndApplicationRequest,
@@ -81,16 +102,11 @@ public class EnrichmentService {
                 CNDStatus.valueOf(cndApplicationDetails.getApplicationStatus()).name());
         cndApplicationDetails.setAuditDetails(auditDetails);
         cndApplicationDetails.setTenantId(cndApplicationDetails.getTenantId());
-        if (cndApplicationDetails.getApplicantDetail() != null) {
-            cndApplicationDetails.getApplicantDetail().setApplicationId(applicationId);
-            cndApplicationDetails.getApplicantDetail().setAuditDetails(auditDetails);
-        }
-        if (cndApplicationDetails.getAddressDetail() != null) {
-            cndApplicationDetails.setLocality(cndApplicationDetails.getAddressDetail().getLocality());
-        }
-        if (cndApplicationDetails.getApplicantDetail() != null) {
-            cndApplicationDetails.setApplicantMobileNumber(cndApplicationDetails.getApplicantDetail().getMobileNumber());
-        }
+        cndApplicationDetails.getApplicantDetail().setApplicationId(applicationId);
+        cndApplicationDetails.getApplicantDetail().setAuditDetails(auditDetails);
+        cndApplicationDetails.getAddressDetail().setApplicationId(applicationId);
+        cndApplicationDetails.setLocality(cndApplicationDetails.getAddressDetail().getLocality());
+        cndApplicationDetails.setApplicantMobileNumber(cndApplicationDetails.getApplicantDetail().getMobileNumber());
         cndApplicationDetails.setCreatedByUserType(requestInfo.getUserInfo().getType());
     }
 

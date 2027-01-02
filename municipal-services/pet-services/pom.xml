@@ -26,18 +26,7 @@
 		<maven.compiler.target>${java.version}</maven.compiler.target>
 		<lombok.version>1.18.32</lombok.version>
 	</properties>
-	    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.egov.services</groupId>
-                <artifactId>upyog-bom</artifactId>
-                <version>1.0.0-SNAPSHOT</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
-    <dependencies>
+	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>
@@ -46,7 +35,7 @@
 		<dependency>
 			<groupId>net.minidev</groupId>
 			<artifactId>json-smart</artifactId>
-			<version>2.5.0</version>
+			<version>2.4.8</version>
 		</dependency>
 
 		<dependency>
@@ -101,10 +90,7 @@
 		<dependency>
 			<groupId>org.egov.services</groupId>
 			<artifactId>tracer</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.egov.services</groupId>
-			<artifactId>digit-models</artifactId>
+			<version>2.9.0-SNAPSHOT</version>
 		</dependency>
 		<dependency>
 			<groupId>org.projectlombok</groupId>
@@ -123,10 +109,12 @@
 		<dependency>
 			<groupId>org.egov</groupId>
 			<artifactId>mdms-client</artifactId>
+			<version>2.9.0-SNAPSHOT</version>
 		</dependency>
 		<dependency>
 			<groupId>org.egov</groupId>
 			<artifactId>enc-client</artifactId>
+			<version>2.9.0</version>
 			<exclusions>
 				<exclusion>
 					<groupId>org.springframework.kafka</groupId>
@@ -215,14 +203,6 @@
 			<name>eGov Public Repository Group</name>
 			<url>https://upyog-nexus.niua.org/nexus/content/groups/public/</url>
 		</repository>
-        <repository>
-            <id>niuatt-upyog-snapshots</id>
-            <name>NIUATT UPYOG Snapshot Repository</name>
-            <url>https://niuatt-upyog-nexus.niua.org/nexus/content/repositories/snapshots/</url>
-            <snapshots>
-                <enabled>true</enabled>
-            </snapshots>
-        </repository>
 	</repositories>
 	<build>
 		<sourceDirectory>src/main/java</sourceDirectory>
@@ -384,25 +364,8 @@
 					<outputKind>module</outputKind>
 				</configuration>
 			</plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.5.0</version>
-                <executions>
-                    <execution>
-                        <id>enforce-dependency-convergence</id>
-                        <goals>
-                            <goal>enforce</goal>
-                        </goals>
-                        <configuration>
-                            <rules>
-                                <dependencyConvergence/>
-                            </rules>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
+
+		</plugins>
 		<pluginManagement>
 			<plugins>
 				<!--This plugin's configuration is used to store Eclipse m2e settings

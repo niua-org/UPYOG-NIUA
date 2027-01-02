@@ -11,6 +11,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Component;
 import org.upyog.chb.util.CommunityHallBookingUtil;
+import org.upyog.chb.web.models.Address;
+import org.upyog.chb.web.models.ApplicantDetail;
 import org.upyog.chb.web.models.BookingPurpose;
 import org.upyog.chb.web.models.VenueBookingDetail;
 import org.upyog.chb.web.models.SpecialCategory;
@@ -27,20 +29,20 @@ import org.upyog.chb.web.models.SpecialCategory;
  * - Implements the ResultSetExtractor interface to process the ResultSet.
  * - Iterates through the ResultSet and maps each row to a CommunityHallBookingDetail object.
  * - Uses a LinkedHashMap to ensure that booking details are mapped uniquely by booking ID.
- * - Handles nested objects such as ApplicantDetail, AddressV2, BookingPurpose, and SpecialCategory.
+ * - Handles nested objects such as ApplicantDetail, Address, BookingPurpose, and SpecialCategory.
  * - Uses utility methods from CommunityHallBookingUtil for parsing and audit details.
  * 
  * Dependencies:
  * - CommunityHallBookingUtil: Provides utility methods for parsing dates and extracting audit details.
  * - CommunityHallBookingDetail: The model class representing booking details.
- * - ApplicantDetail, AddressV2, BookingPurpose, SpecialCategory: Nested model classes for detailed booking information.
+ * - ApplicantDetail, Address, BookingPurpose, SpecialCategory: Nested model classes for detailed booking information.
  * 
  * Fields Mapped:
  * - booking_id: Maps to the bookingId field in CommunityHallBookingDetail.
  * - booking_no: Maps to the bookingNo field in CommunityHallBookingDetail.
  * - tenant_id: Maps to the tenantId field in CommunityHallBookingDetail.
  * - applicant details: Maps to the ApplicantDetail object in CommunityHallBookingDetail.
- * - address details: Maps to the AddressV2 object in CommunityHallBookingDetail.
+ * - address details: Maps to the Address object in CommunityHallBookingDetail.
  * - booking purpose: Maps to the BookingPurpose object in CommunityHallBookingDetail.
  * - special category: Maps to the SpecialCategory object in CommunityHallBookingDetail.
  * - Audit details: Extracted using CommunityHallBookingUtil and mapped to the auditDetails field.
@@ -76,10 +78,6 @@ public class CommunityHallBookingRowmapper implements ResultSetExtractor<List<Ve
 
 				BookingPurpose bookingPurpose = BookingPurpose.builder().purpose(rs.getString("purpose")).build();
 				
-				Long addressId = rs.getObject("address_id") != null ? rs.getLong("address_id") : null;
-				Object additionalInfo = rs.getObject("additional_info");
-				String additionalInfoStr = additionalInfo != null ? additionalInfo.toString() : null;
-
 				currentBooking = VenueBookingDetail.builder().bookingId(bookingId).bookingNo(bookingNo)
 						.applicationDate(rs.getLong("application_date"))
 						.tenantId(tenantId)
@@ -90,22 +88,59 @@ public class CommunityHallBookingRowmapper implements ResultSetExtractor<List<Ve
 						.purposeDescription(rs.getString("purpose_description"))
 						.paymentDate(rs.getLong("payment_date"))
 						.receiptNo(rs.getString("receipt_no"))
-						.userUuid(rs.getString("user_uuid"))
-						.addressId(addressId)
-						.alternateMobileNo(rs.getString("alternate_mobile_no"))
-						.additionalInfo(additionalInfoStr)
 						.permissionLetterFilestoreId(rs.getString("permission_letter_filestore_id"))
 						.paymentReceiptFilestoreId(rs.getString("payment_receipt_filestore_id"))
 						.auditDetails(CommunityHallBookingUtil.getAuditDetails(rs))
 						.build();
 
 				bookingDetailMap.put(bookingId, currentBooking);
+			} else {
+				currentBooking = bookingDetailMap.get(bookingId);
 			}
+
+			if (bookingDetailMap.isEmpty()) {
+				return bookingDetails;
+			}
+
+			currentBooking.setApplicantDetail(addApplicantDetail(rs));
+			currentBooking.setAddress(addApplicantAddress(rs));
 
 		}
 		bookingDetails.addAll(bookingDetailMap.values());
 		return bookingDetails;
 
+	}
+
+	
+	private ApplicantDetail addApplicantDetail(ResultSet rs) throws SQLException {
+		return ApplicantDetail.builder().applicantDetailId(rs.getString("applicant_detail_id"))
+				.bookingId(rs.getString("booking_id"))
+				.applicantName(rs.getString("applicant_name"))
+				.applicantMobileNo(rs.getString("applicant_mobile_no"))
+				.applicantAlternateMobileNo(rs.getString("applicant_alternate_mobile_no"))
+				.applicantEmailId(rs.getString("applicant_email_id"))
+				.accountNumber(rs.getString("account_no"))
+				.ifscCode(rs.getString("ifsc_code")).bankName(rs.getString("bank_name"))
+				.bankBranchName(rs.getString("bank_branch_name"))
+				.accountHolderName(rs.getString("account_holder_name"))
+				.auditDetails(CommunityHallBookingUtil.getAuditDetails(rs)).build();
+	}
+	
+    private Address addApplicantAddress(ResultSet rs) throws SQLException {
+		return Address.builder()
+				.addressId(rs.getString("address_id"))
+				.applicantDetailId(rs.getString("applicant_detail_id"))
+				.doorNo(rs.getString("door_no"))
+				.houseNo(rs.getString("house_no"))
+				.addressLine1(rs.getString("address_line_1"))
+				.landmark(rs.getString("landmark"))
+				.city(rs.getString("city"))
+				.cityCode(rs.getString("city_code"))
+				.pincode(rs.getString("pincode"))
+				.streetName(rs.getString("street_name"))
+				.locality(rs.getString("locality"))
+				.localityCode(rs.getString("locality_code"))
+				.build();
 	}
 
 }

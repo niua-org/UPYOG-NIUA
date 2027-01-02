@@ -151,11 +151,10 @@ const CommunityHallSearch = ({ t, onSelect, config, userType, formData }) => {
         fromTime:hallCode.fromTime,
         capacity:Searchdata.capacity,
         bookingDate: slot.bookingDate,
-        isAvailable: slot.slotStaus === "AVAILABLE",
         status: slot.slotStaus === "AVAILABLE" ? (
-          <div className="sla-cell-success">{t("CHB_SLOT_AVAILABLE")}</div>
+          <div className="sla-cell-success">Available</div>
         ) : (
-          <div className="sla-cell-error">{t("CHB_SLOT_BOOKED")}</div>
+          <div className="sla-cell-error">Booked</div>
         )
       }));
 
@@ -174,7 +173,7 @@ const CommunityHallSearch = ({ t, onSelect, config, userType, formData }) => {
         return prevShowTable;
       });
     }
-  }, [slotSearchData, Searchdata, t]);
+  }, [slotSearchData, Searchdata]);
 
   const [data, setData] = useState("");
   const [showTable, setShowTable] = useState(false); // State to control table visibility
@@ -239,13 +238,13 @@ const CommunityHallSearch = ({ t, onSelect, config, userType, formData }) => {
         <input
           type="checkbox"
           checked={bookingSlotDetails.length === data.length}
-          disabled={data.every(row => !row.isAvailable)}
+          disabled={data.every(row => row.status.props.children !== "Available")} 
           onChange={() => {
             if (bookingSlotDetails.length === data.length) {
               setBookingSlotDetails([]);
               setIsCheckboxSelected(false);
             } else {
-              const allRows = data.filter(row => row.isAvailable);
+              const allRows = data.filter(row => row.status.props.children === "Available");
               setBookingSlotDetails(allRows);
               if(data.length>0){
               setIsCheckboxSelected(true);
@@ -261,7 +260,7 @@ const CommunityHallSearch = ({ t, onSelect, config, userType, formData }) => {
           type="checkbox"
           checked={bookingSlotDetails.some(selectedRow => selectedRow.slotId === row.original.slotId)}
           onChange={() => handleRowSelection(row.index)}
-          disabled={!row.original.isAvailable} // Disable checkbox if status is "Booked"
+          disabled={row.original.status.props.children !== "Available"} // Disable checkbox if status is "Booked"
         />
       </div>
     ),

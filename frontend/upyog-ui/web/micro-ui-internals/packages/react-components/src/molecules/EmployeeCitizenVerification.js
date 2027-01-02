@@ -9,8 +9,6 @@ import Card from "../atoms/Card";
 import TextInput from "../atoms/TextInput";
 import Toast from "../atoms/Toast";
 import CardLabelError from "../atoms/CardLabelError";
-import DatePicker from "../atoms/DatePicker";
-import { CloseSvg } from "../atoms/svgindex";
 
 /**
  * EmployeeCitizenVerification component allows employees to verify an existing citizen
@@ -20,7 +18,7 @@ import { CloseSvg } from "../atoms/svgindex";
  * @param {Function} props.t - Translation function.
  * @param {string} [props.mobileNumber=""] - Citizen mobile number input value.
  * @param {Function} props.onMobileChange - Callback invoked when the mobile number changes.
- * @param {Function} props.onCitizenVerified - Callback invoked with verified citizen details (`{ uuid, name, mobileNumber, emailId, userInfo }`).
+ * @param {Function} props.onCitizenVerified - Callback invoked with verified citizen details (`{ uuid, name, mobileNumber, emailId }`).
  * @param {Function} [props.onReset] - Optional callback invoked when resetting the verified citizen.
  * @param {boolean} [props.isVerified=false] - Whether the citizen mobile number has been verified.
  */
@@ -106,7 +104,6 @@ const EmployeeCitizenVerification = ({
         name: verifiedUser.name || targetUser?.name || "",
         mobileNumber: verifiedUser.mobileNumber || mobileNumber,
         emailId: verifiedUser.emailId || targetUser?.emailId || "",
-        userInfo: verifiedUser,
       });
       setOtpSent(false);
       setShowToast({ error: false, label: t("CS_OTP_VERIFIED")});
@@ -172,7 +169,6 @@ const EmployeeCitizenVerification = ({
         name: created.name || newName,
         mobileNumber: created.mobileNumber || mobileNumber,
         emailId: created.emailId || "",
-        userInfo: created,
       });
     } catch (err) {
       const msg = err?.response?.data?.Errors?.[0]?.message || t("CS_SOMETHING_WENT_WRONG");
@@ -265,7 +261,7 @@ const EmployeeCitizenVerification = ({
           headerBarMain={<h1 className="heading-m">{t("CS_CREATE_CITIZEN")}</h1>}
           headerBarEnd={
             <div className="icon-bg-secondary" onClick={() => { setShowCreateModal(false); setRegisterOtpSent(false); setRegisterOtp(""); }}>
-              <CloseSvg />
+              ✕
             </div>
           }
           actionCancelLabel={t("CS_COMMON_CANCEL")}
@@ -290,11 +286,14 @@ const EmployeeCitizenVerification = ({
             <CardLabel>
               {t("CORE_COMMON_DOB")} <span className="check-page-link-button">*</span>
             </CardLabel>
-            <DatePicker
-              date={newDob}
+            <TextInput
+              t={t}
+              type="date"
+              name="citizenDob"
+              value={newDob}
               max={maxDobDate}
-              disabled={registerOtpSent}
-              onChange={(dateStr) => setNewDob(dateStr)}
+              disable={registerOtpSent}
+              onChange={(e) => setNewDob(e.target.value)}
             />
             {newDob && isUnder18(newDob) && (
               <CardLabelError>{t("ERR_MINIMUM_AGE_18")}</CardLabelError>

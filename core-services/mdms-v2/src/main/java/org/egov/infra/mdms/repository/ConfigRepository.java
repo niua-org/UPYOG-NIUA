@@ -45,24 +45,8 @@ public interface ConfigRepository {
     /** Deploys an approved configuration and records an audit snapshot. */
     void deployConfig(Config config);
 
-    /**
-     * Searches configurations with scope, optional ID, status, active-state and paging filters.
-     *
-     * @param id optional exact UUID
-     * @param tenantId tenant identifier
-     * @param configType configuration type
-     * @param environment optional deployment environment; null searches across environments
-     * @param themeType optional theme type
-     * @param businessService optional workflow scope
-     * @param module optional workflow module
-     * @param status optional configuration status
-     * @param isActive optional active-state filter
-     * @param offset zero-based offset
-     * @param limit maximum number of results
-     * @return matching configurations
-     */
+    /** Searches configurations with scope, status, active-state and paging filters. */
     List<Config> search(
-            String id,
             String tenantId,
             String configType,
             String environment,
@@ -73,33 +57,4 @@ public interface ConfigRepository {
             Boolean isActive,
             int offset,
             int limit);
-
-    /**
-     * Searches configurations created by the supplied actor, filtering ownership before paging.
-     *
-     * @param tenantId tenant identifier
-     * @param configType configuration type
-     * @param environment deployment environment
-     * @param themeType optional theme type
-     * @param businessService optional workflow scope
-     * @param module optional workflow module
-     * @param status optional configuration status
-     * @param isActive optional active-state filter
-     * @param offset zero-based offset
-     * @param limit maximum number of results
-     * @param creator creator UUID
-     * @return configurations created by the supplied actor
-     */
-    List<Config> searchByCreator(
-            String tenantId,
-            String configType,
-            String environment,
-            String themeType,
-            String businessService,
-            String module,
-            String status,
-            Boolean isActive,
-            int offset,
-            int limit,
-            String creator);
 }

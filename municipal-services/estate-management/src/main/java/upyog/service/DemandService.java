@@ -3,7 +3,6 @@ package upyog.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -11,7 +10,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
-import org.egov.common.contract.models.AuditDetails;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -265,40 +263,18 @@ public class DemandService {
                 config.getSchedulerLogTopic(),
                 schedulerLogRequest);
 
-        // Update allotment due date and status to PENDING_FOR_PAYMENT without republishing PII
+        // Update allotment due date and status to PENDING_FOR_PAYMENT
         try {
             allotment.setDueDate(periodTo);
             allotment.setStatus(ServiceConstants.STATUS_PENDING_FOR_PAYMENT);
             String updaterUuid = requestInfo.getUserInfo() != null ? requestInfo.getUserInfo().getUuid() : ServiceConstants.STATUS_SYSTEM;
-            AuditDetails updatedAudit = allotment.getAuditDetails() != null
-                    ? allotment.getAuditDetails()
-                    : upyog.util.EstateUtil.getAuditDetails(updaterUuid, false);
-            updatedAudit.setLastModifiedBy(updaterUuid);
-            updatedAudit.setLastModifiedTime(Instant.now().toEpochMilli());
-
-            Allotment updatePayload = new Allotment();
-            updatePayload.setAllotmentId(allotment.getAllotmentId());
-            updatePayload.setAllotmentNo(allotment.getAllotmentNo());
-            updatePayload.setTenantId(allotment.getTenantId());
-            updatePayload.setUserUuid(allotment.getUserUuid());
-            updatePayload.setDueDate(periodTo);
-            updatePayload.setStatus(ServiceConstants.STATUS_PENDING_FOR_PAYMENT);
-            updatePayload.setAuditDetails(updatedAudit);
-
-            RequestInfo minimalReq = RequestInfo.builder()
-                    .apiId(requestInfo.getApiId())
-                    .ver(requestInfo.getVer())
-                    .ts(requestInfo.getTs())
-                    .action(requestInfo.getAction())
-                    .did(requestInfo.getDid())
-                    .key(requestInfo.getKey())
-                    .msgId(requestInfo.getMsgId())
-                    .userInfo(requestInfo.getUserInfo() != null
-                            ? User.builder().uuid(requestInfo.getUserInfo().getUuid()).build()
-                            : null)
-                    .build();
-
-            AllotmentRequest allotmentRequest = new AllotmentRequest(minimalReq, List.of(updatePayload));
+            if (allotment.getAuditDetails() != null) {
+                allotment.getAuditDetails().setLastModifiedBy(updaterUuid);
+                allotment.getAuditDetails().setLastModifiedTime(Instant.now().toEpochMilli());
+            } else {
+                allotment.setAuditDetails(upyog.util.EstateUtil.getAuditDetails(updaterUuid, false));
+            }
+            AllotmentRequest allotmentRequest = new AllotmentRequest(requestInfo, List.of(allotment));
             estateRepository.save(config.getEstateAllotmentUpdateTopic(), allotmentRequest);
             log.info("Updated Allotment due date to {} and status to PENDING_FOR_PAYMENT for allotmentId: {}", periodTo, allotment.getAllotmentId());
         } catch (Exception e) {
@@ -394,7 +370,7 @@ public class DemandService {
     }
 
     private Long convertToTimestamp(LocalDate date) {
-        return date.atStartOfDay().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        return date.atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
 }

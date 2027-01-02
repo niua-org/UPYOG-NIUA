@@ -1,218 +1,226 @@
-import React, { useState } from "react";
-import { TextInput, CardLabel, CardText, MobileNumber, EmployeeCitizenVerification } from "@nudmcdgnpm/digit-ui-react-components";
-import ADSSectionForm from "../components/ADSSectionForm";
+import React, { useEffect, useState } from "react";
+import { FormStep, TextInput, CardLabel, MobileNumber, Card, CardSubHeader, EmployeeCitizenVerification } from "@nudmcdgnpm/digit-ui-react-components";
+import { useLocation } from "react-router-dom";
+import Timeline from "../components/ADSTimeline";
+import ADSCartAndCancellationPolicyDetails from "../components/ADSCartAndCancellationPolicyDetails";
+import { TimerValues } from "../components/TimerValues";
 
-/**
- * Gathers and validates applicant information (name, mobile number, alternate number, email ID)
- * and handles employee-side citizen OTP verification.
- *
- * @param {Object} props Component props.
- * @param {boolean} [props.embedded=false] Whether rendered inside the accordion `BookingDetails`.
- * @param {Function} [props.onCitizenUpdate] Notifies parent when employee verifies or resets the citizen.
- * @param {Function} props.t Translation function.
- * @param {Object} props.config Step configuration containing `key`.
- * @param {Function} props.onSelect Section submit callback.
- * @param {Object} props.formData Booking wizard session state.
- * @param {Object} [props.value] Selected advertisement cart state.
- * @returns {React.ReactElement} Applicant details form section.
+/*
+ * The ADSCitizenDetails component is responsible for gathering and validating 
+ * applicant information, including name, mobile number, alternate number, 
+ * and email address. It provides a structured form step for user input.
  */
 
 const ADSCitizenDetails = ({
-  embedded = false,
-  onCitizenUpdate,
   t,
   config,
   onSelect,
+  userType,
   formData,
   value = formData.adslist
 }) => {
+  const {
+    pathname: url
+  } = useLocation();
+  let index = window.location.href.charAt(window.location.href.length - 1);
+  let validation = {};
   const user = Digit.UserService.getUser().info;
+  const tenantId = Digit.ULBService.getCitizenCurrentTenant(true) || Digit.ULBService.getCurrentTenantId();
+  const mutation = Digit.Hooks.ads.useADSCreateAPI();
   const isEmployee = user?.type === "EMPLOYEE";
-  const [applicantName, setName] = useState(formData?.applicant?.applicantName || value?.existingDataSet?.applicant?.applicantName || (!isEmployee ? user?.name : ""));
-  const [emailId, setEmail] = useState(formData?.applicant?.emailId || value?.existingDataSet?.applicant?.emailId || (!isEmployee ? user?.emailId : ""));
-  const [mobileNumber, setMobileNumber] = useState(value?.existingDataSet?.applicant?.mobileNumber || formData?.applicant?.mobileNumber || (!isEmployee ? user?.mobileNumber : ""));
-  const [alternateNumber, setAltMobileNumber] = useState(formData?.applicant?.alternateNumber || value?.existingDataSet?.applicant?.alternateNumber);
+  const [applicantName, setName] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].applicantName || formData?.applicant?.applicantName || value?.existingDataSet?.applicant?.applicantName || (!isEmployee ? user?.name : ""));
+  const [emailId, setEmail] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].emailId || formData?.applicant?.emailId || value?.existingDataSet?.applicant?.emailId || (!isEmployee ? user?.emailId : ""));
+  const [mobileNumber, setMobileNumber] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].mobileNumber || value?.existingDataSet?.applicant?.mobileNumber || formData?.applicant?.mobileNumber || (!isEmployee ? user?.mobileNumber : ""));
+  const [alternateNumber, setAltMobileNumber] = useState(formData.applicant && formData.applicant[index] && formData.applicant[index].alternateNumber || formData?.applicant?.alternateNumber || value?.existingDataSet?.applicant?.alternateNumber);
   const [citizenUuid, setCitizenUuid] = useState(formData?.applicant?.userUuid || (!isEmployee ? user?.uuid : null));
-  const [citizenUserInfo, setCitizenUserInfo] = useState(formData?.applicant?.userInfo || (!isEmployee ? user : null));
-  const [citizenAccessToken, setCitizenAccessToken] = useState(formData?.applicant?.accessToken || null);
-  const [originalEmailId, setOriginalEmailId] = useState(formData?.applicant?.originalEmailId ?? (!isEmployee ? user?.emailId : ""));
+  const [originalEmailId, setOriginalEmailId] = useState(formData?.applicant?.originalEmailId ?? (!isEmployee ? user?.emailId || "" : ""));
   const [isCitizenVerified, setIsCitizenVerified] = useState(Boolean(formData?.applicant?.isCitizenVerified));
   function setApplicantName(e) {
-    setName(e.target.value.replace(/[^a-zA-Z\s]/g, ""));
+    const input = e.target.value.replace(/[^a-zA-Z\s]/g, ""); // Remove non-alphabetic characters and non-space characters
+    setName(input);
+  }
+  function setApplicantEmail(e) {
+    setEmail(e.target.value);
+  }
+  function setMobileNo(e) {
+    setMobileNumber(e.target.value);
+  }
+  function setAltMobileNo(e) {
+    setAltMobileNumber(e.target.value);
   }
   const goNext = () => {
-    const draftId = formData?.applicant?.draftId || value?.existingDataSet?.draftId || "";
-    onSelect(config.key, {
-      ...formData[config.key],
-      applicantName,
-      mobileNumber,
-      alternateNumber,
-      emailId,
-      userUuid: citizenUuid,
-      userInfo: citizenUserInfo,
-      accessToken: citizenAccessToken,
-      originalEmailId,
-      isCitizenVerified,
-      draftId,
+    let applicantData = formData.applicant && formData.applicant[index];
+    // Create the formdata object
+    let cartDetails = value?.cartDetails?.map((slot) => {
+      return { 
+        addType:slot.addTypeCode,
+        faceArea:slot.faceAreaCode,
+        location:slot.locationCode,
+        nightLight:slot.nightLight==="Yes"? true : false,
+        bookingDate:slot.bookingDate,
+        bookingFromTime: "06:00",
+        bookingToTime: "05:59",
+        status: "BOOKING_CREATED"
+      };
+    });
+    const formdata = {
+      bookingApplication: {
+        tenantId: tenantId,
+        userUuid: citizenUuid || user?.uuid,
+        alternateMobileNo: alternateNumber,
+        cartDetails: cartDetails,
+        bookingStatus: "BOOKING_CREATED"
+      },
+      isDraftApplication: true
+    };
+
+    // Trigger the mutation
+    mutation.mutate(formdata, {
+      onSuccess: data => {
+        const newDraftId = data?.bookingApplication[0]?.draftId;
+        // Now, only execute the logic you want after the mutation is successful
+        let applicantStep;
+        if (userType === "citizen") {
+          applicantStep = {
+            ...applicantData,
+            applicantName,
+            mobileNumber,
+            alternateNumber,
+            emailId,
+            userUuid: citizenUuid,
+            originalEmailId,
+            isCitizenVerified,
+            draftId: newDraftId
+          };
+          onSelect(config.key, {
+            ...formData[config.key],
+            ...applicantStep
+          }, false, index);
+        } else {
+          applicantStep = {
+            ...applicantData,
+            applicantName,
+            mobileNumber,
+            alternateNumber,
+            emailId,
+            userUuid: citizenUuid,
+            originalEmailId,
+            isCitizenVerified,
+            draftId: newDraftId
+          };
+          onSelect(config.key, applicantStep, false, index);
+        }
+      }
     });
   };
+  const onSkip = () => onSelect();
+  useEffect(() => {
+    if (userType === "citizen") {
+      goNext();
+    }
+  }, []);
   return <React.Fragment>
-      <ADSSectionForm embedded={embedded} config={config} onSelect={goNext} onSkip={() => onSelect()} t={t} isDisabled={!applicantName || !mobileNumber || !emailId || (isEmployee && !isCitizenVerified)}>
-        <div className={embedded ? "ads-detail-fields" : undefined}>
-          {/* Employee flow requires verifying the citizen via OTP before unlocking address lookup. */}
+      {window.location.href.includes("/citizen") ? <Timeline currentStep={1} /> : null}
+      <Card>
+      <div className="ads-citizen-details-relative">
+        <CardSubHeader className="ads-citizen-details-absolute">
+        <TimerValues timerValues={value?.existingDataSet?.timervalue?.timervalue} SlotSearchData={value?.cartDetails} draftId={value?.existingDataSet?.draftId} />
+        </CardSubHeader>
+        <ADSCartAndCancellationPolicyDetails />
+      </div>
+      </Card>
+      <FormStep config={config} onSelect={goNext} onSkip={onSkip} t={t} isDisabled={!applicantName || !mobileNumber || !emailId || (isEmployee && !isCitizenVerified)}>
+        <div>
           {isEmployee && (
-            <div className="ads-flow-wide">
-              <EmployeeCitizenVerification
-                t={t}
-                mobileNumber={mobileNumber}
-                isVerified={isCitizenVerified}
-                onMobileChange={(val) => {
-                  setMobileNumber(val);
-                  setIsCitizenVerified(false);
-                  setCitizenUuid(null);
-                  setCitizenUserInfo(null);
-                  setCitizenAccessToken(null);
-                }}
-                onReset={() => {
-                  setMobileNumber("");
-                  setName("");
-                  setEmail("");
-                  setOriginalEmailId("");
-                  setCitizenUuid(null);
-                  setCitizenUserInfo(null);
-                  setCitizenAccessToken(null);
-                  setIsCitizenVerified(false);
-                  onCitizenUpdate?.({
-                    applicantName: "",
-                    mobileNumber: "",
-                    emailId: "",
-                    originalEmailId: "",
-                    userUuid: null,
-                    userInfo: null,
-                    accessToken: null,
-                    isCitizenVerified: false,
-                  });
-                }}
-                onCitizenVerified={(citizen) => {
-                  setName(citizen?.name || "");
-                  setMobileNumber(citizen?.mobileNumber || mobileNumber);
-                  setEmail(citizen?.emailId || "");
-                  setOriginalEmailId(citizen?.emailId || "");
-                  setCitizenUuid(citizen?.uuid || null);
-                  setCitizenUserInfo(citizen?.userInfo || null);
-                  setCitizenAccessToken(citizen?.accessToken || null);
-                  setIsCitizenVerified(true);
-                  onCitizenUpdate?.({
-                    applicantName: citizen?.name || "",
-                    mobileNumber: citizen?.mobileNumber || mobileNumber,
-                    emailId: citizen?.emailId || "",
-                    originalEmailId: citizen?.emailId || "",
-                    userUuid: citizen?.uuid || null,
-                    userInfo: citizen?.userInfo || null,
-                    accessToken: citizen?.accessToken || null,
-                    isCitizenVerified: true,
-                  });
-                }}
-              />
-              {!isCitizenVerified && (
-                <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
-                  {t("PLEASE_FILL_MANDATORY_FIELDS")}
-                </CardText>
-              )}
-            </div>
-          )}
-          <div>
-            <CardLabel>
-              {`${t("ADS_APPLICANT_NAME")}`} <span className="check-page-link-button">*</span>
-            </CardLabel>
-            <TextInput
+            <EmployeeCitizenVerification
               t={t}
-              type={"text"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="applicantName"
-              placeholder={t("ADS_ENTER_APPLICANT_NAME")}
-              value={applicantName}
-              onChange={setApplicantName}
-              disable={!isEmployee || isCitizenVerified}
-              className={isEmployee ? "form-field-width--employee-51-6" : ""}
-              ValidationRequired={true}
-              pattern="^[a-zA-Z ]+$"
-              title={t("ADS_NAME_ERROR_MESSAGE")}
+              mobileNumber={mobileNumber}
+              isVerified={isCitizenVerified}
+              onMobileChange={(val) => {
+                setMobileNumber(val);
+                setIsCitizenVerified(false);
+                setCitizenUuid(null);
+              }}
+              onReset={() => {
+                setMobileNumber("");
+                setName("");
+                setEmail("");
+                setOriginalEmailId("");
+                setCitizenUuid(null);
+                setIsCitizenVerified(false);
+              }}
+              onCitizenVerified={(citizen) => {
+                setName(citizen?.name || "");
+                setMobileNumber(citizen?.mobileNumber || mobileNumber);
+                setEmail(citizen?.emailId || "");
+                setOriginalEmailId(citizen?.emailId || "");
+                setCitizenUuid(citizen?.uuid || null);
+                setIsCitizenVerified(true);
+              }}
             />
-            {/* Render inline mandatory-field notes (with data-ads-mandatory-missing) so ReviewApplicationButton can count missing fields. */}
-            {!applicantName?.trim() && (
-              <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
-                {t("PLEASE_FILL_MANDATORY_FIELDS")}
-              </CardText>
-            )}
-          </div>
+          )}
+          <CardLabel>
+            {`${t("ADS_APPLICANT_NAME")}`} <span className="check-page-link-button">*</span>
+          </CardLabel>
+          <TextInput t={t} type={"text"} isMandatory={false} optionKey="i18nKey" name="applicantName" placeholder={"Enter Applicant Name"} value={applicantName} onChange={setApplicantName} disable={user?.type === "CITIZEN" || isCitizenVerified} className={user.type === "EMPLOYEE" ? "form-field-width--employee-51-6" : ""} ValidationRequired={true} {...validation = {
+          // isRequired: true,
+          pattern: "^[a-zA-Z ]+$",
+          type: "tel",
+          title: t("CHB_NAME_ERROR_MESSAGE")
+        }} />
 
           {!isEmployee && (
-            <div>
+            <React.Fragment>
               <CardLabel>
                 {`${t("ADS_MOBILE_NUMBER")}`} <span className="check-page-link-button">*</span>
               </CardLabel>
-              <MobileNumber
-                value={mobileNumber}
-                name="mobileNumber"
-                disable={!isEmployee}
-                placeholder={t("ADS_ENTER_MOBILE_NUMBER")}
-                onChange={setMobileNumber}
-                pattern="[6-9]{1}[0-9]{9}"
-                type="tel"
-                title={t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")}
-              />
-              {!mobileNumber && (
-                <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
-                  {t("PLEASE_FILL_MANDATORY_FIELDS")}
-                </CardText>
-              )}
-            </div>
+              <MobileNumber value={mobileNumber} name="mobileNumber" disable={user?.type === "CITIZEN"} className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : ""} placeholder={"Enter Applicant Register Mobile Number"} onChange={value => setMobileNo({
+              target: {
+                value
+              }
+            })} {...{
+              pattern: "[6-9]{1}[0-9]{9}",
+              type: "tel",
+              title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")
+            }} />
+            </React.Fragment>
           )}
 
-          <div>
-            <CardLabel>{`${t("ADS_ALT_MOBILE_NUMBER")}`}</CardLabel>
-            <MobileNumber
-              value={alternateNumber}
-              name="alternateNumber"
-              className={isEmployee ? "form-field-width--employee-50" : ""}
-              placeholder={t("ADS_ENTER_ALT_MOBILE_NUMBER")}
-              onChange={setAltMobileNumber}
-              required={false}
-              pattern="[6-9]{1}[0-9]{9}"
-              type="tel"
-              title={t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")}
-            />
-          </div>
+          <CardLabel>{`${t("ADS_ALT_MOBILE_NUMBER")}`}</CardLabel>
+          <MobileNumber value={alternateNumber} name="alternateNumber" className={user.type === "EMPLOYEE" ? "form-field-width--employee-50" : ""} placeholder={"Enter Alternate Mobile Number"} onChange={value => setAltMobileNo({
+          target: {
+            value
+          }
+        })} {...{
+          required: false,
+          pattern: "[6-9]{1}[0-9]{9}",
+          type: "tel",
+          title: t("CORE_COMMON_APPLICANT_MOBILE_NUMBER_INVALID")
+        }} />
 
-          <div>
-            <CardLabel>
-              {`${t("ADS_EMAIL_ID")}`} <span className="check-page-link-button">*</span>
-            </CardLabel>
-            <TextInput
-              t={t}
-              type={"email"}
-              isMandatory={false}
-              optionKey="i18nKey"
-              name="emailId"
-              value={emailId}
-              placeholder={t("ADS_ENTER_EMAIL_ID")}
-              className={isEmployee ? "form-field-width--employee-51-6" : ""}
-              onChange={(e) => setEmail(e.target.value)}
-              ValidationRequired={true}
-              required={true}
-              pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
-              title={t("ADS_EMAIL_ERROR_MESSAGE")}
-            />
-            {!emailId?.trim() && (
-              <CardText className="ads-mandatory-fields-note" data-ads-mandatory-missing="true" role="status">
-                {t("PLEASE_FILL_MANDATORY_FIELDS")}
-              </CardText>
-            )}
-          </div>
+          <CardLabel>
+            {`${t("ADS_EMAIL_ID")}`} <span className="check-page-link-button">*</span>
+          </CardLabel>
+          <TextInput
+            t={t}
+            type={"email"}
+            isMandatory={false}
+            optionKey="i18nKey"
+            name="emailId"
+            value={emailId}
+            placeholder={"Enter Applicant Email Id"}
+            className={user.type === "EMPLOYEE" ? "form-field-width--employee-51-6" : ""}
+            onChange={setApplicantEmail}
+            ValidationRequired={true}
+            {...(validation = {
+              required: true,
+              pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+              type: "email",
+              title: t("CHB_NAME_ERROR_MESSAGE"),
+            })}
+          />
         </div>
-      </ADSSectionForm>
+      </FormStep>
     </React.Fragment>;
 };
 export default ADSCitizenDetails;

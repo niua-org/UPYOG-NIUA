@@ -16,11 +16,11 @@ import org.upyog.rs.config.RequestServiceConfiguration;
 import org.upyog.rs.constant.RequestServiceConstants;
 import org.upyog.rs.repository.ServiceRequestRepository;
 import org.upyog.rs.util.UserUtil;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.rs.web.models.Address;
 import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.user.AddressRequestV2;
 import org.upyog.rs.web.models.user.AddressResponseV2;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.rs.web.models.user.AddressV2;
 import org.upyog.rs.web.models.user.UserDetailResponse;
 import org.upyog.rs.web.models.user.UserSearchRequest;
 
@@ -48,7 +48,7 @@ public class UserIdentityResolutionService {
      * @param config                   the service configuration
      * @param serviceRequestRepository repository for external HTTP calls
      * @param objectMapper             JSON object mapper
-     * @param addressMapper            mapper between {@link AddressV2} and {@link AddressV2}
+     * @param addressMapper            mapper between {@link Address} and {@link AddressV2}
      * @param userService              existing user service for user create/search
      */
     @Autowired
@@ -134,7 +134,7 @@ public class UserIdentityResolutionService {
      * @return the verified or newly created {@code addressId}
      */
     public Long resolveAddressId(RequestInfo requestInfo, String tenantId, String userUuid,
-                                 Long requestedAddressId, AddressV2 address) {
+                                 Long requestedAddressId, Address address) {
         if (requestedAddressId != null) {
             org.upyog.rs.web.models.user.User user = fetchUserByUuid(requestInfo, tenantId, userUuid);
             boolean owned = user != null && !CollectionUtils.isEmpty(user.getAddresses())

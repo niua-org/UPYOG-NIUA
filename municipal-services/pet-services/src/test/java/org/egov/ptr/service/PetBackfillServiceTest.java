@@ -18,7 +18,7 @@ import org.egov.ptr.models.PetRegistrationApplication;
 import org.egov.ptr.repository.builder.PetBackfillQueryBuilder;
 import org.egov.ptr.user.mapper.UserAddressMapper;
 import org.egov.ptr.user.service.UserIdentityResolutionService;
-import digit.models.coremodels.user.AddressV2;
+import org.egov.ptr.user.model.AddressV2;
 import org.egov.ptr.util.PTRConstants;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;

@@ -127,7 +127,6 @@
 @use "./pages/citizen/citizen-ndc-modern.scss";
 @use "./pages/citizen/FamilyFeature.scss";
 @use "./pages/citizen/citizen-chb-booking.scss";
-@use "./pages/citizen/citizen-ads-booking.scss";
 
 .display-none {
   display: none;
@@ -671,7 +670,6 @@ input[type="number"] {
   .noc-citizen,
   .tl-citizen,
   .chb-citizen,
-  .ads-citizen,
   .pet-citizen,
   .gis-citizen {
     width: 100% !important;
@@ -707,7 +705,6 @@ input[type="number"] {
   .pt-index-full-width,
   .gc-index-fullwidth,
   .chb-index-fullwidth,
-  .ads-index-fullwidth,
   .ptr-ptracknowledgement-fullwidth {
     width: 100% !important;
     max-width: 100% !important;

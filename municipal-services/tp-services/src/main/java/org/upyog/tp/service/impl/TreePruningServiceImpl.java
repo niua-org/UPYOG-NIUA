@@ -27,12 +27,12 @@ import org.upyog.tp.service.TpEncryptionService;
 import org.upyog.tp.service.TreePruningService;
 import org.upyog.tp.service.UserIdentityResolutionService;
 import org.upyog.tp.service.WorkflowService;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingDetail;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingRequest;
 import org.upyog.tp.web.models.treePruning.TreePruningBookingSearchCriteria;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.user.AddressV2;
 import org.upyog.tp.web.models.user.User;
 import org.upyog.tp.web.models.workflow.State;
 
@@ -99,7 +99,7 @@ public class TreePruningServiceImpl implements TreePruningService {
         enrichmentService.enrichCreateTreePruningRequest(treePruningRequest);
 
         workflowService.updateWorkflowStatus(null, treePruningRequest);
-        AddressV2 resolvedAddr = null;
+        Address resolvedAddr = null;
         if (StringUtils.isNotBlank(detail.getAddressDetailId())
                 && (StringUtils.isBlank(detail.getLocalityCode()) || detail.getAddress() == null)) {
             try {
@@ -132,7 +132,7 @@ public class TreePruningServiceImpl implements TreePruningService {
      * only {@code applicantUuid} or {@code addressDetailId}, so acknowledgement views have complete details.
      */
     private void hydrateCreateResponseProfile(RequestInfo requestInfo, TreePruningBookingDetail detail,
-                                              AddressV2 resolvedAddr) {
+                                              Address resolvedAddr) {
         if (detail.getAddress() == null && resolvedAddr != null) {
             detail.setAddress(resolvedAddr);
         }
@@ -194,14 +194,13 @@ public class TreePruningServiceImpl implements TreePruningService {
                         .mobileNumber(booking.getApplicantDetail().getMobileNumber())
                         .build()
                 : null;
-        AddressV2 summaryAddress = booking.getAddress() != null
-                ? AddressV2.builder()
+        Address summaryAddress = booking.getAddress() != null
+                ? Address.builder()
                         .locality(booking.getAddress().getLocality())
-                        .locality(booking.getAddress().getLocality())
+                        .localityCode(booking.getAddress().getLocalityCode())
                         .build()
                 : null;
         return TreePruningBookingDetail.builder()
-                .tenantId(booking.getTenantId())
                 .bookingNo(booking.getBookingNo())
                 .bookingStatus(booking.getBookingStatus())
                 .mobileNumber(booking.getMobileNumber())
@@ -279,12 +278,12 @@ public class TreePruningServiceImpl implements TreePruningService {
                     Long addrId = Long.valueOf(booking.getAddressDetailId());
                     AddressV2 addrV2 = addressV2Map.get(addrId);
                     if (addrV2 != null) {
-                        AddressV2 matchedAddress = userIdentityResolutionService.toAddress(addrV2);
+                        Address matchedAddress = userIdentityResolutionService.toAddress(addrV2);
                         if (matchedAddress != null) {
                             booking.setAddress(matchedAddress);
                             if (StringUtils.isBlank(booking.getLocalityCode())
-                                    && StringUtils.isNotBlank(matchedAddress.getLocality())) {
-                                booking.setLocalityCode(matchedAddress.getLocality());
+                                    && StringUtils.isNotBlank(matchedAddress.getLocalityCode())) {
+                                booking.setLocalityCode(matchedAddress.getLocalityCode());
                             }
                         }
                         if (booking.getLatitude() == null && addrV2.getLatitude() != null) {

@@ -4,9 +4,6 @@ package upyog.config;
 import org.springframework.stereotype.Component;
 
 
-/**
- * Shared constants, status values, encryption keys, and error codes for estate-management.
- */
 @Component
 public class ServiceConstants {
 
@@ -71,36 +68,7 @@ public class ServiceConstants {
 
     // Error codes
     public static final String PARSING_ERROR_CODE = "PARSING ERROR";
-    public static final String EXTERNAL_SERVICE_ERROR = "EXTERNAL_SERVICE_ERROR";
 
-    public static final String CITIZEN = "CITIZEN";
-    public static final String EMPLOYEE = "EMPLOYEE";
-    public static final String SUPERUSER = "SUPERUSER";
-
-    public static final String UNAUTHORIZED = "UNAUTHORIZED";
-    public static final String UNAUTHORIZED_ROLE = "UNAUTHORIZED_ROLE";
-    public static final String UNAUTHORIZED_USER_UUID = "UNAUTHORIZED_USER_UUID";
-    public static final String UNAUTHORIZED_SEARCH = "UNAUTHORIZED_SEARCH";
-    public static final String UNAUTHORIZED_UPDATE = "UNAUTHORIZED_UPDATE";
-
-    public static final String INVALID_USER_UUID = "INVALID_USER_UUID";
-    public static final String INVALID_APPLICANT = "INVALID_APPLICANT";
-    public static final String INVALID_APPLICATION = "INVALID_APPLICATION";
-    public static final String INVALID_ALLOTMENT_ID = "INVALID_ALLOTMENT_ID";
-
-    public static final String USER_CREATE_ERROR = "USER_CREATE_ERROR";
-    public static final String USER_NOT_FOUND = "USER_NOT_FOUND";
-    public static final String MULTIPLE_USERS_FOUND = "MULTIPLE_USERS_FOUND";
-    public static final String USER_NAME_MISMATCH = "USER_NAME_MISMATCH";
-    public static final String ENCRYPTION_ERROR = "ENCRYPTION_ERROR";
-    public static final String DECRYPTION_ERROR = "DECRYPTION_ERROR";
-    public static final String BACKFILL_DISABLED = "BACKFILL_DISABLED";
-
-    public static final String ENCRYPTION_TYPE_NORMAL = "Normal";
-
-    /**
-     * Common estate validation error codes.
-     */
     public static final class EstateConstants {
         public static final String INVALID_TENANT = "INVALID TENANT";
         public static final String INVALID_REQUEST = "INVALID REQUEST";

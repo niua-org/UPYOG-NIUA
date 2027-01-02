@@ -24,7 +24,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.rs.web.models.Address;
 import org.upyog.rs.web.models.ApplicantDetail;
 import org.upyog.rs.web.models.AuditDetails;
 import org.upyog.rs.web.models.Workflow;
@@ -123,7 +123,7 @@ public class MobileToiletBookingDetail {
 	private ApplicantDetail applicantDetail;
 
 	@Valid
-	private AddressV2 address;
+	private Address address;
 
 	@Valid
 	@NotNull

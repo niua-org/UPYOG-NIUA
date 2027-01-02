@@ -17,7 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.upyog.rs.config.RequestServiceConfiguration;
 import org.upyog.rs.repository.ServiceRequestRepository;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.rs.web.models.user.AddressV2;
 import org.upyog.rs.web.models.user.UserDetailResponse;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

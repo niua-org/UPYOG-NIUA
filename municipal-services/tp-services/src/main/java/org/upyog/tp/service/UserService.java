@@ -17,11 +17,11 @@ import org.upyog.tp.constant.TreePruningConstants;
 import org.upyog.tp.repository.ServiceRequestRepository;
 import org.upyog.tp.util.TreePruningUtil;
 import org.upyog.tp.util.UserUtil;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.Address;
 import org.upyog.tp.web.models.ApplicantDetail;
 import org.upyog.tp.web.models.user.AddressRequestV2;
 import org.upyog.tp.web.models.user.AddressResponseV2;
-import digit.models.coremodels.user.AddressV2;
+import org.upyog.tp.web.models.user.AddressV2;
 import org.upyog.tp.web.models.user.CreateUserRequest;
 import org.upyog.tp.web.models.user.User;
 import org.upyog.tp.web.models.user.UserDetailResponse;
@@ -128,7 +128,7 @@ public class UserService {
      * @param tenantId        The tenant ID.
      * @return The created user.
      */
-    public User createUserHandler(RequestInfo requestInfo,  ApplicantDetail applicantDetail, AddressV2 address, String tenantId) {
+    public User createUserHandler(RequestInfo requestInfo,  ApplicantDetail applicantDetail, Address address, String tenantId) {
         Role role = getCitizenRole();
         User user = convertApplicantToUserRequest(applicantDetail, role, tenantId);
         AddressV2 addressV2 = convertApplicantAddressToUserAddress(address, tenantId);
@@ -254,26 +254,26 @@ public class UserService {
      * @param tenantId         The tenant ID.
      * @return The converted User address object.
      */
-    public static AddressV2 convertApplicantAddressToUserAddress(AddressV2 address, String tenantId) {
+    public static AddressV2 convertApplicantAddressToUserAddress(Address address, String tenantId) {
         if (address == null) {
             log.info("The address details are empty or null");
             return null;
         }
         // Keep houseNo in houseNumber and store doorNo in additionalInfo so egov-user preserves both distinctly
-        Object additionalInfo = org.apache.commons.lang3.StringUtils.isNotBlank(address.getHouseNumber())
-                ? Collections.singletonMap("doorNo", address.getHouseNumber())
+        Object additionalInfo = org.apache.commons.lang3.StringUtils.isNotBlank(address.getDoorNo())
+                ? Collections.singletonMap("doorNo", address.getDoorNo())
                 : null;
         return AddressV2.builder().
-                address(address.getAddress()).
-                address2(address.getAddress2()).
+                address(address.getAddressLine1()).
+                address2(address.getAddressLine2()).
                 city(address.getCity()).
                 landmark(address.getLandmark()).
                 locality(address.getLocality()).
-                pinCode(address.getPinCode()).
-                houseNumber(address.getHouseNumber()).
+                pinCode(address.getPincode()).
+                houseNumber(address.getHouseNo()).
                 streetName(address.getStreetName()).
                 tenantId(tenantId).
-                addressType(address.getAddressType()).
+                type(address.getAddressType()).
                 additionalInfo(additionalInfo).
                 build();
     }

@@ -8,7 +8,7 @@ import { useQueryClient } from "../../common/queryClientTemplate";
  * search results. It handles loading states and errors, and includes a
  * method to refetch data. The hook also allows for custom configurations 
  */
-const useMobileToiletSearchAPI = ({ tenantId, filters, auth, isDetailSearch = false }, config = {}) => {
+const useMobileToiletSearchAPI = ({ tenantId, filters, auth }, config = {}) => {
   const client = useQueryClient();
   const args = tenantId ? { tenantId, filters, auth } : { filters, auth };
 
@@ -17,11 +17,9 @@ const useMobileToiletSearchAPI = ({ tenantId, filters, auth, isDetailSearch = fa
     return data;
   };
 
-  const queryFn = () => isDetailSearch ? Digit.MTService.detailSearch(args) : Digit.MTService.search(args);
+  const { isLoading, error, data, isSuccess, refetch } = queryTemplate({ queryKey: [tenantId, filters, auth, config], queryFn: () => Digit.MTService.search(args), select: defaultSelect, config });
 
-  const { isLoading, error, data, isSuccess, refetch } = queryTemplate({ queryKey: [tenantId, filters, auth, isDetailSearch, config], queryFn, select: defaultSelect, config });
-
-  return { isLoading, error, data, isSuccess, refetch, revalidate: () => client.invalidateQueries({ queryKey: [tenantId, filters, auth, isDetailSearch] }) };
+  return { isLoading, error, data, isSuccess, refetch, revalidate: () => client.invalidateQueries({ queryKey: [tenantId, filters, auth] }) };
 };
 
 export default useMobileToiletSearchAPI;

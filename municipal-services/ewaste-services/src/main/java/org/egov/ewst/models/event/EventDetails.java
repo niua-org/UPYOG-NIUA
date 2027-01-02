@@ -1,6 +1,5 @@
 package org.egov.ewst.models.event;
 
-import digit.models.coremodels.user.AddressV2;
 import lombok.*;
 import org.springframework.validation.annotation.Validated;
 
@@ -38,7 +37,7 @@ public class EventDetails {
 	// Longitude coordinate of the event location
 	private BigDecimal longitude;
 
-	// AddressV2 of the event location
+	// Address of the event location
 	private String address;
 
 	/**
