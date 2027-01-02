@@ -366,8 +366,7 @@ public class NttdataGateway implements Gateway {
 	public Refund initiateRefund(Refund refundRequest) {
 		try {
 			Gson gson = new Gson();
-			String merchantId = this.merchantId;
-			RefundTransaction refundTxn = enrichmentService.enrichRefundTransaction(refundRequest,merchantId);
+			RefundTransaction refundTxn = enrichmentService.enrichRefundTransaction(refundRequest, merchantId);
 			String refundJson = gson.toJson(refundTxn);
 			log.info("Request json : {}",refundTxn);
 			log.debug("Request json string:" + refundJson);
@@ -377,7 +376,7 @@ public class NttdataGateway implements Gateway {
 			String decryptResponsee = "";
 			String serverResp = "";
 			encryptedData = AuthEncryption.getAuthEncrypted(refundJson, authEncryptKey);
-			serverResp = AipayService.processRefund(merchantId, encryptedData, refundApi);
+			serverResp = AipayService.processRefund(this.merchantId, encryptedData, refundApi);
 			if ((serverResp != null) && (serverResp.startsWith(PREFIX_ENC_DATA))) {
 				decryptResponsee = serverResp.split(SPLIT_AMP_MERCH_ID)[0];
 				String decryptResponse = decryptResponsee.split(ENC_DATA_EQUALS)[1];
@@ -449,7 +448,6 @@ public class NttdataGateway implements Gateway {
 		try {
 			Gson gson = new Gson();
 
-			String merchantId = this.merchantId;
 			RefundTransaction refundTxn = enrichmentService.enrichRefundStatusTransaction(refundRequest, merchantId);
 
 			String statusRequestJson = gson.toJson(refundTxn);

@@ -1,8 +1,6 @@
 package org.egov.pg.service.gateways.paygov;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.pg.models.Transaction;
-import org.egov.pg.repository.PgDetailRepository;
 import org.egov.pg.service.gateways.GatewayTestFixtures;
 import org.junit.Test;
 import org.junit.runner.RunWith;

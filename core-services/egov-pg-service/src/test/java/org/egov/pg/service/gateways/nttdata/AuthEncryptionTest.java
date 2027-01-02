@@ -172,12 +172,11 @@ public class AuthEncryptionTest {
             SecretKeyFactory factory = mock(SecretKeyFactory.class);
             mocked.when(() -> SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")).thenReturn(factory);
             when(factory.generateSecret(any(KeySpec.class))).thenThrow(new InvalidKeySpecException("bad key"));
-            try {
-                authEncryption.encrypt(AuthEncryption.random(16), AuthEncryption.random(16), "payload");
-                org.junit.Assert.fail("expected IllegalStateException");
-            } catch (IllegalStateException expected) {
-                assertNotNull(expected.getCause());
-            }
+            String salt = AuthEncryption.random(16);
+            String iv = AuthEncryption.random(16);
+            IllegalStateException expected = org.junit.Assert.assertThrows(IllegalStateException.class,
+                    () -> authEncryption.encrypt(salt, iv, "payload"));
+            assertNotNull(expected.getCause());
         }
     }
 

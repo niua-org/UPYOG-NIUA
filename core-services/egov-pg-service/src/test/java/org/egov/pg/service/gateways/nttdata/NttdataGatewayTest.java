@@ -385,7 +385,7 @@ public class NttdataGatewayTest {
     }
 
     @Test(expected = CustomException.class)
-    public void generateRedirectUriInvalidMerchantHostTest() throws Exception {
+    public void generateRedirectUriInvalidMerchantHostTest() {
         Map<String, String> env = new HashMap<>(GatewayTestFixtures.nttdataEnv());
         env.put("nttdata.merchant.checkout.host", "ht tp://bad host");
         nttdataGateway = new NttdataGateway(new ObjectMapper(), GatewayTestFixtures.environmentWith(env),
@@ -400,7 +400,7 @@ public class NttdataGatewayTest {
     }
 
     @Test(expected = CustomException.class)
-    public void fetchStatusInvalidJsonAfterDecryptTest() throws Exception {
+    public void fetchStatusInvalidJsonAfterDecryptTest() {
         String badJson = "OTS0000-not-valid-json";
         String enc = AuthEncryption.getAuthEncrypted(badJson, AUTH_DECRYPT_KEY);
         String serverResp = "encData=" + enc + "&merchId=1";

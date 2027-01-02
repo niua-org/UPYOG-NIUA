@@ -1,6 +1,5 @@
 package org.egov.pg.config.scheduler;
 
-import jakarta.annotation.Nullable;
 import jakarta.annotation.PostConstruct;
 import org.quartz.Trigger;
 import org.slf4j.Logger;
@@ -58,8 +57,10 @@ public class QuartzConfig {
         return quartzScheduler;
     }
 
-    private void applyQuartzProperties(SchedulerFactoryBean quartzScheduler, @Nullable Properties properties) {
-        quartzScheduler.setQuartzProperties(properties);
+    private void applyQuartzProperties(SchedulerFactoryBean quartzScheduler, Properties properties) {
+        if (properties != null) {
+            quartzScheduler.setQuartzProperties(properties);
+        }
     }
 
     private Properties quartzProperties() {

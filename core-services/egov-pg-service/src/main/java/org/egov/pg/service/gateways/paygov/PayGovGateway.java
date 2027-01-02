@@ -127,39 +127,8 @@ public class PayGovGateway implements Gateway {
         log.info("returnUrl::::{}", getReturnUrl(returnUrl, redirectUrl));
         queryMap.put(SUCCESS_URL_KEY, getReturnUrl(returnUrl, redirectUrl));
         queryMap.put(FAIL_URL_KEY, getReturnUrl(returnUrl, redirectUrl));
-        StringBuilder userDetail = new StringBuilder();
-        if (transaction.getUser() != null && StringUtils.hasLength(transaction.getUser().getMobileNumber())) {
-            userDetail.append(transaction.getUser().getMobileNumber());
-        }
-        if (userDetail.isEmpty()) {
-            userDetail.append(ADDITIONAL_FIELD_VALUE);
-        }
-        queryMap.put(ADDITIONAL_FIELD_1_KEY, userDetail.toString());
-        queryMap.put(ADDITIONAL_FIELD_2_KEY, ADDITIONAL_FIELD_VALUE);
-        queryMap.put(ADDITIONAL_FIELD_3_KEY, ADDITIONAL_FIELD_VALUE);
-        queryMap.put(ADDITIONAL_FIELD_4_KEY, transaction.getConsumerCode());
-        queryMap.put(ADDITIONAL_FIELD_5_KEY, getModuleCode(transaction));
-
-        ArrayList<String> fields = new ArrayList<>();
-        fields.add(queryMap.get(MESSAGE_TYPE_KEY));
-        fields.add(queryMap.get(MERCHANT_ID_KEY));
-        fields.add(queryMap.get(SERVICE_ID_KEY));
-        fields.add(queryMap.get(ORDER_ID_KEY));
-        fields.add(queryMap.get(CUSTOMER_ID_KEY));
-        fields.add(queryMap.get(TRANSACTION_AMOUNT_KEY));
-        fields.add(queryMap.get(CURRENCY_CODE_KEY));
-        fields.add(queryMap.get(REQUEST_DATE_TIME_KEY));
-        fields.add(queryMap.get(SUCCESS_URL_KEY));
-        fields.add(queryMap.get(FAIL_URL_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD_1_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD_2_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD_3_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD_4_KEY));
-        fields.add(queryMap.get(ADDITIONAL_FIELD_5_KEY));
-
-        String message = String.join(FIELD_SEPARATOR, fields);
-        queryMap.put(CHECKSUM_KEY, PayGovUtils.generateCRC32Checksum(message, paygovMerchantSecretKey));
-        queryMap.put(TX_URL_KEY, gatewayUrl);
+        putUserAdditionalFields(transaction, queryMap, getModuleCode(transaction));
+        putChecksumAndTxUrl(queryMap);
         DateTimeFormatter redirectDateFormat = DateTimeFormatter.ofPattern(REDIRECT_REQUEST_DATE_TIME_PATTERN);
         queryMap.put(REQUEST_DATE_TIME_KEY, redirectDateFormat.format(currentDateTime));
         log.info("REQUEST_DATE_TIME_KEY::{}", queryMap.get(REQUEST_DATE_TIME_KEY));
@@ -242,6 +211,22 @@ public class PayGovGateway implements Gateway {
         log.info("returnUrl::::"+getReturnUrl(citizenReturnURL, redirectUrl));
         queryMap.put(SUCCESS_URL_KEY, getReturnUrl(citizenReturnURL, redirectUrl));
         queryMap.put(FAIL_URL_KEY, getReturnUrl(citizenReturnURL, redirectUrl));
+        putUserAdditionalFields(transaction, queryMap, moduleCode);
+        putChecksumAndTxUrl(queryMap);
+        ObjectMapper mapper = new ObjectMapper();
+        try {
+            urlData= mapper.writeValueAsString(queryMap);
+        } catch (Exception e) {
+            log.error("PAYGOV URL generation failed", e);
+            throw new CustomException("URL_GEN_FAILED",
+                    "PAYGOV URL generation failed, gateway redirect URI cannot be generated");
+        }
+        return urlData;
+    }
+
+
+
+    private void putUserAdditionalFields(Transaction transaction, Map<String, String> queryMap, String additionalField5) {
         StringBuilder userDetail = new StringBuilder();
         if (transaction.getUser() != null && StringUtils.hasLength(transaction.getUser().getMobileNumber())) {
             userDetail.append(transaction.getUser().getMobileNumber());
@@ -253,10 +238,10 @@ public class PayGovGateway implements Gateway {
         queryMap.put(ADDITIONAL_FIELD_2_KEY, ADDITIONAL_FIELD_VALUE);
         queryMap.put(ADDITIONAL_FIELD_3_KEY, ADDITIONAL_FIELD_VALUE);
         queryMap.put(ADDITIONAL_FIELD_4_KEY, transaction.getConsumerCode());
-        queryMap.put(ADDITIONAL_FIELD_5_KEY, moduleCode);
+        queryMap.put(ADDITIONAL_FIELD_5_KEY, additionalField5);
+    }
 
-
-
+    private void putChecksumAndTxUrl(HashMap<String, String> queryMap) {
         ArrayList<String> fields = new ArrayList<>();
         fields.add(queryMap.get(MESSAGE_TYPE_KEY));
         fields.add(queryMap.get(MERCHANT_ID_KEY));
@@ -277,18 +262,7 @@ public class PayGovGateway implements Gateway {
         String message = String.join(FIELD_SEPARATOR, fields);
         queryMap.put(CHECKSUM_KEY, PayGovUtils.generateCRC32Checksum(message, paygovMerchantSecretKey));
         queryMap.put(TX_URL_KEY, gatewayUrl);
-        ObjectMapper mapper = new ObjectMapper();
-        try {
-            urlData= mapper.writeValueAsString(queryMap);
-        } catch (Exception e) {
-            log.error("PAYGOV URL generation failed", e);
-            throw new CustomException("URL_GEN_FAILED",
-                    "PAYGOV URL generation failed, gateway redirect URI cannot be generated");
-        }
-        return urlData;
     }
-
-
 
     private String getReturnUrl(String callbackUrl, String baseurl) {
         return UriComponentsBuilder.fromHttpUrl(baseurl).queryParam(originalReturnUrlKey, callbackUrl).build().toUriString();

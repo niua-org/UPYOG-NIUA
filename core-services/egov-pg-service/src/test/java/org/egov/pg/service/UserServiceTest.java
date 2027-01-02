@@ -330,16 +330,18 @@ public class UserServiceTest {
         UserResponse empty = new UserResponse();
         empty.setUser(Collections.emptyList());
         when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(empty);
+        org.egov.pg.web.models.TransactionRequest txnRequest = sampleRequest();
         org.junit.Assert.assertThrows(IndexOutOfBoundsException.class,
-                () -> userService.createOrSearchUser(sampleRequest()));
+                () -> userService.createOrSearchUser(txnRequest));
     }
 
     @Test
     public void getUserSwallowsExceptionAndThrowsNpeTest() {
         when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class)))
                 .thenThrow(new RestClientException("err"));
+        RequestInfo requestInfo = new RequestInfo();
         org.junit.Assert.assertThrows(NullPointerException.class,
-                () -> userService.getUser(new RequestInfo(), "9", "pb", "n"));
+                () -> userService.getUser(requestInfo, "9", "pb", "n"));
     }
 
     @Test
@@ -353,8 +355,9 @@ public class UserServiceTest {
     @Test
     public void createUserReturnsEmptyWhenResponseNullTest() {
         when(restTemplate.postForObject(anyString(), any(), eq(UserResponse.class))).thenReturn(null);
+        org.egov.pg.web.models.TransactionRequest txnRequest = sampleRequest();
         org.junit.Assert.assertThrows(NullPointerException.class,
-                () -> userService.createUser(sampleRequest()));
+                () -> userService.createUser(txnRequest));
     }
 
     @Test

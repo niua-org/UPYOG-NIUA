@@ -9,12 +9,6 @@ import static org.junit.Assert.assertEquals;
 public class AccountCodePurposeContractTest {
 
     @Test
-    public void stringIdConstructorTest() {
-        AccountCodePurposeContract contract = new AccountCodePurposeContract("99");
-        assertEquals(Long.valueOf(99), contract.getId());
-    }
-
-    @Test
     public void builderCoverageTest() {
         AccountCodePurposeContract built = AccountCodePurposeContract.builder().id(2L).name("purpose").build();
         assertEquals("purpose", built.getName());

@@ -1,6 +1,5 @@
 package org.egov.pg.service.gateways.paygov;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.pg.constants.PgConstants;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.repository.PgDetailRepository;

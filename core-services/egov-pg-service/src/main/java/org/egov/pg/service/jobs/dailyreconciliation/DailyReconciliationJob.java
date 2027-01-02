@@ -3,9 +3,8 @@ package org.egov.pg.service.jobs.dailyreconciliation;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.User;
 import org.egov.pg.config.AppProperties;
-import org.egov.pg.constants.PgConstants;
+import org.egov.pg.service.jobs.ReconciliationJobSupport;
 import org.egov.pg.models.Transaction;
 import org.egov.pg.repository.TransactionRepository;
 import org.egov.pg.service.TransactionService;
@@ -14,7 +13,6 @@ import org.quartz.Job;
 import org.quartz.JobExecutionContext;
 import org.springframework.stereotype.Component;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -39,13 +37,7 @@ public class DailyReconciliationJob implements Job {
 
     @PostConstruct
     public void init() {
-        User userInfo = User.builder()
-                .uuid(appProperties.getEgovPgReconciliationSystemUserUuid())
-                .type("SYSTEM")
-                .roles(Collections.emptyList()).id(0L).build();
-
-        requestInfo = new RequestInfo();
-        requestInfo.setUserInfo(userInfo);
+        requestInfo = ReconciliationJobSupport.systemRequestInfo(appProperties);
     }
 
     @Override
@@ -55,11 +47,6 @@ public class DailyReconciliationJob implements Job {
                 System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(appProperties.getEarlyReconcileJobRunInterval() * 2));
 
         log.info("Attempting to reconcile {} pending transactions", pendingTxns.size());
-
-        for (Transaction txn : pendingTxns) {
-            log.info(transactionService.updateTransaction(requestInfo, Collections.singletonMap(PgConstants.PG_TXN_IN_LABEL, txn
-                    .getTxnId())).toString());
-        }
-
+        ReconciliationJobSupport.reconcilePendingTransactions(requestInfo, transactionService, pendingTxns);
     }
 }

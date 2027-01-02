@@ -73,6 +73,7 @@ public class ICICIGatewayTest {
                 "{\"responseCode\":\"R9999\"}",
                 "not-json"
         };
+        Transaction sampleTxn = GatewayTestFixtures.sampleTransaction();
         for (String body : bodies) {
             when(restTemplate.exchange(
                     eq("https://example.org/icici/initiate"),
@@ -81,7 +82,7 @@ public class ICICIGatewayTest {
                     eq(byte[].class)))
                     .thenReturn(ResponseEntity.ok(body.getBytes(StandardCharsets.UTF_8)));
             org.junit.Assert.assertThrows(RuntimeException.class,
-                    () -> gateway.generateRedirectURI(GatewayTestFixtures.sampleTransaction()));
+                    () -> gateway.generateRedirectURI(sampleTxn));
         }
     }
 
