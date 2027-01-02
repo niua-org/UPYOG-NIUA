@@ -15,7 +15,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SmokeService("upyog-family-service")
-public class UpyogFamilyServiceSmokeTest extends AbstractServiceSmokeTest {
+class UpyogFamilyServiceSmokeTest extends AbstractServiceSmokeTest {
 
     @Override
     protected ServiceDefinition serviceDefinition() {
