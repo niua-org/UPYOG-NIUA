@@ -46,8 +46,8 @@ class IndexJobWrapperTest {
                 .isNotEqualTo(IndexJobWrapper.builder()
                 .requestInfo(RequestInfo.builder().apiId("a").build())
                 .job(IndexJob.builder().jobId("j2").build())
-                .build());
-        assertThat(base).hasSameHashCodeAs(base);
+                .build())
+                .hasSameHashCodeAs(base);
     }
 
     @Test
