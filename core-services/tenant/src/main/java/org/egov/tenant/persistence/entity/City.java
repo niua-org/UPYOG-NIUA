@@ -3,7 +3,7 @@ package org.egov.tenant.persistence.entity;
 import lombok.Builder;
 import lombok.Getter;
 
-import java.util.Date; // NOSONAR S2143 — JDBC timestamps; see SONAR_EXCEPTIONS.md
+import java.util.Date;
 
 @Getter
 @Builder
@@ -20,9 +20,9 @@ public class City {
     private String tenantCode;
     private String ulbGrade;
     private Long createdBy;
-    private Date createdDate; // NOSONAR S2143
+    private Date createdDate;
     private Long lastModifiedBy;
-    private Date lastModifiedDate; // NOSONAR S2143
+    private Date lastModifiedDate;
     private String shapeFileLocation;
     private String captcha;
     private String code;

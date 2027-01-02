@@ -100,9 +100,9 @@ public class TenantRepository {
         parametersMap.put(TenantSqlNames.IMAGE_ID, tenant.getImageId());
         parametersMap.put(TenantSqlNames.TYPE, tenant.getType().toString());
         parametersMap.put(TenantSqlNames.CREATED_BY, 1L);
-        parametersMap.put(TenantSqlNames.CREATED_DATE, new Date()); // NOSONAR S2143
+        parametersMap.put(TenantSqlNames.CREATED_DATE, new Date());
         parametersMap.put(TenantSqlNames.LAST_MODIFIED_BY, 1L);
-        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date()); // NOSONAR S2143
+        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date());
         parametersMap.put(TenantSqlNames.TWITTER_URL, tenant.getTwitterUrl());
         parametersMap.put(TenantSqlNames.FACEBOOK_URL, tenant.getFacebookUrl());
         parametersMap.put(TenantSqlNames.ADDRESS, tenant.getAddress());
@@ -121,7 +121,7 @@ public class TenantRepository {
         parametersMap.put(TenantSqlNames.IMAGE_ID, tenant.getImageId());
         parametersMap.put(TenantSqlNames.TYPE, tenant.getType().toString());
         parametersMap.put(TenantSqlNames.LAST_MODIFIED_BY, 1L);
-        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date()); // NOSONAR S2143
+        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date());
         parametersMap.put(TenantSqlNames.TWITTER_URL, tenant.getTwitterUrl());
         parametersMap.put(TenantSqlNames.FACEBOOK_URL, tenant.getFacebookUrl());
         parametersMap.put(TenantSqlNames.EMAIL_ID, tenant.getEmailId());

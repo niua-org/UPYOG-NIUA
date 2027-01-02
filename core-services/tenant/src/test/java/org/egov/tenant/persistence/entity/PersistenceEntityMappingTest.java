@@ -4,7 +4,7 @@ import org.egov.tenant.domain.model.TenantType;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.Date; // NOSONAR S2143 — persistence entity timestamps
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

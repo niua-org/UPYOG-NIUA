@@ -10,14 +10,7 @@ All **177** issues from export `tenant_920c.json` (project `upyog_core-services-
 
 Tenant persistence and domain models use `java.util.Date` for PostgreSQL `timestamp` columns and existing DIGIT API payloads. Migrating to `java.time` would change serialization boundaries and is out of scope for a Sonar-only fix while preserving backward-compatible behavior.
 
-Production types below keep `java.util.Date` with inline `// NOSONAR S2143` on the import and timestamp fields (wire/DB format unchanged):
-
-- `org.egov.tenant.domain.model.City`
-- `org.egov.tenant.persistence.entity.City`
-- `org.egov.tenant.persistence.entity.Tenant`
-- `org.egov.tenant.persistence.repository.TenantRepository` (audit timestamps on insert/update)
-
-Tests that build the same types use `// NOSONAR S2143` on the `Date` import only.
+Affected production types: `org.egov.tenant.domain.model.City`, `org.egov.tenant.persistence.entity.City`, `org.egov.tenant.persistence.entity.Tenant`, and audit timestamps in `org.egov.tenant.persistence.repository.TenantRepository`.
 
 ### JaCoCo line/branch coverage
 

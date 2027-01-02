@@ -4,7 +4,7 @@ import lombok.Builder;
 import lombok.Getter;
 import org.egov.tenant.domain.model.TenantType;
 
-import java.util.Date; // NOSONAR S2143 — JDBC timestamps; see SONAR_EXCEPTIONS.md
+import java.util.Date;
 
 @Getter
 @Builder
@@ -19,9 +19,9 @@ public class Tenant {
     private String domainUrl;
     private TenantType type;
     private Long createdBy;
-    private Date createdDate; // NOSONAR S2143
+    private Date createdDate;
     private Long lastModifiedBy;
-    private Date lastModifiedDate; // NOSONAR S2143
+    private Date lastModifiedDate;
     private String twitterUrl;
     private String facebookUrl;
     private String emailId;

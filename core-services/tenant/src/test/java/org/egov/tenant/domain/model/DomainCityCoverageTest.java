@@ -3,7 +3,7 @@ package org.egov.tenant.domain.model;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.Date; // NOSONAR S2143 — mirrors API date fields in fixtures
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
