@@ -167,9 +167,10 @@ public class MobileAuthStrategy implements MultiAuthStrategy {
     }
 
     private String getFixedOTPPassword() {
-        return (userConfiguration != null && StringUtils.isNotBlank(userConfiguration.getCitizenLoginPasswordOtpFixedValue()))
-                ? userConfiguration.getCitizenLoginPasswordOtpFixedValue()
-                : "123456";
+        if (userConfiguration == null || StringUtils.isBlank(userConfiguration.getCitizenLoginPasswordOtpFixedValue())) {
+            throw new CustomException(UserConstants.ERROR_FIXED_OTP_NOT_CONFIGURED, UserConstants.MSG_FIXED_OTP_NOT_CONFIGURED);
+        }
+        return userConfiguration.getCitizenLoginPasswordOtpFixedValue();
     }
 
     private boolean isRoleStateLevel() {
