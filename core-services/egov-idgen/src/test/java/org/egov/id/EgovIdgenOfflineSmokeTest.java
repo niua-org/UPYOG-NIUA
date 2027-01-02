@@ -51,8 +51,7 @@ class EgovIdgenOfflineSmokeTest {
 				.get("post");
 		@SuppressWarnings("unchecked")
 		Map<String, Object> responses = (Map<String, Object>) generatePost.get("responses");
-		assertThat(responses).containsKey("200");
-		assertThat(responses).containsKey("400");
+		assertThat(responses).containsKey("200").containsKey("400");
 	}
 
 	@Test

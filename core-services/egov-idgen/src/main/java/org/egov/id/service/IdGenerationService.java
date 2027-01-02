@@ -137,14 +137,13 @@ public class IdGenerationService {
 	 * @param idRequest   id generation input
 	 * @param requestInfo API request metadata
 	 * @return resolved format string, or null when not found
-	 * @throws Exception propagated from MDMS/DB loaders
 	 */
-	private String getIdFormatFinal(IdRequest idRequest, RequestInfo requestInfo) throws Exception {
+	private String getIdFormatFinal(IdRequest idRequest, RequestInfo requestInfo) {
 		String idFormat = null;
 		try {
 			idFormat = loadIdFormat(idRequest, requestInfo);
 			afterIdFormatLoaded(requestInfo, idRequest, idFormat);
-		} catch (Exception ex) {
+		} catch (RuntimeException ex) {
 			handleIdFormatResolveException(ex, idFormat);
 		}
 		return idFormat;
@@ -170,7 +169,7 @@ public class IdGenerationService {
 	/**
 	 * Handles errors after a partial format result; throws when format is still blank.
 	 */
-	void handleIdFormatResolveException(Exception ex, String resolvedFormat) {
+	void handleIdFormatResolveException(RuntimeException ex, String resolvedFormat) {
 		if (!StringUtils.hasText(resolvedFormat)) {
 			throw new CustomException("ID_NOT_FOUND",
 					"No Format is available in the MDMS for the given name and tenant");
@@ -409,10 +408,8 @@ public class IdGenerationService {
 	 * @param idRequest            id generation input (count drives batch size)
 	 * @param autoCreateNewSeqFlag whether this named format allows sequence auto-creation
 	 * @return zero-padded sequence values
-	 * @throws Exception on SQL or policy errors
 	 */
-	private List<String> generateSequenceNumber(String sequenceName, IdRequest idRequest, boolean autoCreateNewSeqFlag)
-			throws Exception {
+	private List<String> generateSequenceNumber(String sequenceName, IdRequest idRequest, boolean autoCreateNewSeqFlag) {
 		Integer count = getCount(idRequest);
 		List<String> sequenceList = fetchRawSequenceValues(sequenceName, autoCreateNewSeqFlag, count);
 		return padSequenceValues(sequenceList);
