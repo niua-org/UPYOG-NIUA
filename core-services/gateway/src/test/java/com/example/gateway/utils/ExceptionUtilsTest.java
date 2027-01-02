@@ -198,6 +198,38 @@ class ExceptionUtilsTest {
     }
 
     @Test
+    void raiseErrorFilterException_rbacMissingUserRuntimeException_matchesErrorFilterContract() throws Exception {
+        String message = "User information not found. Can't execute RBAC filter";
+        Fixture fixture = fixture(HttpStatus.OK);
+
+        Mono<Void> result = ExceptionUtils.raiseErrorFilterException(fixture.exchange, new RuntimeException(message));
+
+        assertThat(result).isNotNull();
+        verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(firstError(fixture.body()))
+                .containsEntry("code", "RuntimeException")
+                .containsEntry("message", message)
+                .containsEntry("description", message);
+    }
+
+    @Test
+    void raiseErrorFilterException_responseStatusException_differsFromRbacMissingUserContract() throws Exception {
+        String message = "User information not found. Can't execute RBAC filter";
+        Fixture fixture = fixture(HttpStatus.OK);
+
+        Mono<Void> result = ExceptionUtils.raiseErrorFilterException(
+                fixture.exchange,
+                new org.springframework.web.server.ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR, message));
+
+        assertThat(result).isNotNull();
+        verify(fixture.response).setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
+        Map<String, Object> error = firstError(fixture.body());
+        assertThat(error).containsEntry("code", "ResponseStatusException");
+        assertThat(error.get("message")).asString().contains("User information not found");
+    }
+
+    @Test
     void raiseErrorFilterException_unknownException_setsInternalServerError() throws Exception {
         Fixture fixture = fixture(HttpStatus.OK);
 

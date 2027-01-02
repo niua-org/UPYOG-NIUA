@@ -70,9 +70,7 @@ public class RbacFilterHelper implements RewriteFunction<Map<String, Object>, Ma
         User user = requestInfo.getUserInfo();
 
         if (user == null) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR,
-                    "User information not found. Can't execute RBAC filter");
+            throw new RuntimeException("User information not found. Can't execute RBAC filter");
         }
 
         Set<String> tenantIds = commonUtils.validateRequestAndSetRequestTenantId(exchange, map);
