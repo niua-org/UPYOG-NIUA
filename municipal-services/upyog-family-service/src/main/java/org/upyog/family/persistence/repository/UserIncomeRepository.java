@@ -32,6 +32,8 @@ import java.util.UUID;
 @Slf4j
 public class UserIncomeRepository {
 
+    private static final String PARAM_USER_UUID = "user_uuid";
+
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private final ObjectMapper objectMapper;
     private final UserIncomeQueryBuilder queryBuilder;
@@ -132,7 +134,7 @@ public class UserIncomeRepository {
             return null;
         }
         try {
-            Map<String, Object> params = Collections.singletonMap("user_uuid", userUuid);
+            Map<String, Object> params = Collections.singletonMap(PARAM_USER_UUID, userUuid);
             List<String> list = namedParameterJdbcTemplate.query(
                     UserIncomeQueryBuilder.SELECT_ACTIVE_INCOME_ID_BY_USER_SQL,
                     params,
@@ -160,7 +162,7 @@ public class UserIncomeRepository {
             List<String> list = namedParameterJdbcTemplate.query(
                     UserIncomeQueryBuilder.SELECT_INCOME_USER_UUID_BY_ID_SQL,
                     params,
-                    (rs, rowNum) -> rs.getString("user_uuid")
+                    (rs, rowNum) -> rs.getString(PARAM_USER_UUID)
             );
             return (list != null && !list.isEmpty()) ? list.get(0) : null;
         } catch (Exception e) {
@@ -247,7 +249,7 @@ public class UserIncomeRepository {
             return null;
         }
         try {
-            Map<String, Object> params = Collections.singletonMap("user_uuid", userUuid.trim());
+            Map<String, Object> params = Collections.singletonMap(PARAM_USER_UUID, userUuid.trim());
             String sql = queryBuilder.buildIncomeByUserQuery(active);
             List<UserIncome> list = namedParameterJdbcTemplate.query(sql, params, (rs, rowNum) -> mapRowToUserIncome(rs));
             return (list != null && !list.isEmpty()) ? list.get(0) : null;

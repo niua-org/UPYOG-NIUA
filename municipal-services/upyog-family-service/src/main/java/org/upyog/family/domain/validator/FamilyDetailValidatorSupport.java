@@ -246,28 +246,32 @@ public class FamilyDetailValidatorSupport {
             if (rel == null || removeEmptySpouseStub(iterator, rel, spouseNotApplicable)) {
                 continue;
             }
-            String relType = StringUtils.trimToEmpty(rel.getRelationType()).toUpperCase();
-            if (StringUtils.isBlank(relType) || rel.getIsAlive() == null
-                    || StringUtils.isBlank(rel.getFirstName())) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_RELATION_MANDATORY_FIELDS);
-            }
-            if (!VALID_RELATION_TYPES.contains(relType)) {
-                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                        FamilyConstants.MSG_INVALID_RELATION_TYPE_PREFIX + rel.getRelationType()
-                                + FamilyConstants.MSG_ALLOWED_RELATION_TYPES_SUFFIX);
-            }
-            rel.setRelationType(relType);
-            if (StringUtils.isNotBlank(rel.getAadhaarNumber())) {
-                String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rel.getAadhaarNumber());
-                if (normalizedAadhaar == null) {
-                    throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
-                            FamilyConstants.MSG_INVALID_RELATION_AADHAAR_FORMAT);
-                }
-                rel.setAadhaarNumber(normalizedAadhaar);
-            }
-            validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId());
+            validateOneRelationDetail(tenantId, rel);
         }
+    }
+
+    private void validateOneRelationDetail(String tenantId, FamilyMemberRelationDetail rel) {
+        String relType = StringUtils.trimToEmpty(rel.getRelationType()).toUpperCase();
+        if (StringUtils.isBlank(relType) || rel.getIsAlive() == null
+                || StringUtils.isBlank(rel.getFirstName())) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_RELATION_MANDATORY_FIELDS);
+        }
+        if (!VALID_RELATION_TYPES.contains(relType)) {
+            throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                    FamilyConstants.MSG_INVALID_RELATION_TYPE_PREFIX + rel.getRelationType()
+                            + FamilyConstants.MSG_ALLOWED_RELATION_TYPES_SUFFIX);
+        }
+        rel.setRelationType(relType);
+        if (StringUtils.isNotBlank(rel.getAadhaarNumber())) {
+            String normalizedAadhaar = AadhaarNumberUtils.normalizeToTwelveDigits(rel.getAadhaarNumber());
+            if (normalizedAadhaar == null) {
+                throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
+                        FamilyConstants.MSG_INVALID_RELATION_AADHAAR_FORMAT);
+            }
+            rel.setAadhaarNumber(normalizedAadhaar);
+        }
+        validateFileStoreId(tenantId, rel.getDeathCertificateFilestoreId());
     }
 
     /**

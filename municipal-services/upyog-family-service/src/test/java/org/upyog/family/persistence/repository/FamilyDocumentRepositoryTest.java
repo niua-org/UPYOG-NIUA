@@ -9,7 +9,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.upyog.family.testsupport.JdbcClientTestSupport;
 import org.upyog.family.persistence.builder.FamilyQueryBuilder;
 import org.upyog.family.persistence.rowmapper.UserDocumentRowMapper;
 import org.upyog.family.util.AssetConstants;

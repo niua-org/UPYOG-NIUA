@@ -418,7 +418,7 @@ public class IncomeServiceImpl implements IncomeService {
             log.warn("[INCOME-MDMS] Failed to fetch identifier types from MDMS ({}). Falling back to application.properties: {}",
                     e.getClass().getSimpleName(), e.getMessage());
         }
-        return null;
+        return Collections.emptySet();
     }
 
     private Set<String> fetchIdentifierTypesFromMdms(RequestInfo requestInfo, String stateTenant, String mdmsHost, String mdmsPath) {

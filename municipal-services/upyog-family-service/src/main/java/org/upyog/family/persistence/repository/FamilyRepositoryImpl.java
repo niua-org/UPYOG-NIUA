@@ -45,6 +45,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class FamilyRepositoryImpl implements FamilyRepository {
 
+    private static final String COL_CREATED_TIME = "created_time";
+
     private final JdbcTemplate jdbcTemplate;
     private final FamilyQueryBuilder queryBuilder;
     private final FamilyRowMapper rowMapper;
@@ -274,7 +276,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
                 .childFamilyId(rs.getString("child_family_id"))
                 .actionType(LineageActionType.fromValue(rs.getString("action_type")))
                 .reason(rs.getString("reason"))
-                .createdTime(rs.getLong("created_time"))
+                .createdTime(rs.getLong(COL_CREATED_TIME))
                 .build(), familyId, familyId);
     }
 
@@ -470,6 +472,9 @@ public class FamilyRepositoryImpl implements FamilyRepository {
             return;
         }
         for (FamilyMember m : family.getMembers()) {
+            if (m == null) {
+                continue;
+            }
             List<FamilyDocument> mDocs = memberDocsMap.get(resolveMemberOwnerId(m));
             if (mDocs == null) {
                 continue;
@@ -535,7 +540,7 @@ public class FamilyRepositoryImpl implements FamilyRepository {
     private AuditDetails readRowAudit(ResultSet rs) throws SQLException {
         return AuditDetails.builder()
                 .createdBy(rs.getString("created_by"))
-                .createdTime(rs.getObject("created_time") != null ? rs.getLong("created_time") : null)
+                .createdTime(rs.getObject(COL_CREATED_TIME) != null ? rs.getLong(COL_CREATED_TIME) : null)
                 .lastModifiedBy(rs.getString("last_modified_by"))
                 .lastModifiedTime(rs.getObject("last_modified_time") != null ? rs.getLong("last_modified_time") : null)
                 .build();

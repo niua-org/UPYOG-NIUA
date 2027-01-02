@@ -5,7 +5,6 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -21,8 +20,7 @@ public final class JdbcClientSupport {
         if (parameters != null && parameters.length > 0) {
             spec = spec.params(parameters);
         }
-        List<T> rows = spec.query(rowMapper).list();
-        return rows != null ? rows : Collections.emptyList();
+        return spec.query(rowMapper).list();
     }
 
     public static <T> T query(JdbcTemplate jdbcTemplate, String sql, ResultSetExtractor<T> extractor, Object... parameters) {
@@ -38,7 +36,6 @@ public final class JdbcClientSupport {
         if (parameters != null && !parameters.isEmpty()) {
             spec = spec.params(parameters);
         }
-        List<String> rows = spec.query(String.class).list();
-        return rows != null ? rows : Collections.emptyList();
+        return spec.query(String.class).list();
     }
 }

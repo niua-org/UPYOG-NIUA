@@ -5,18 +5,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.ResultSetExtractor;
-import org.springframework.jdbc.core.RowMapper;
 import org.upyog.family.testsupport.JdbcClientTestSupport;
 
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class JdbcClientSupportTest {
@@ -25,8 +20,8 @@ class JdbcClientSupportTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void query_withNoParameters_returnsEmptyListWhenJdbcReturnsNull() {
-        JdbcClientTestSupport.stubJdbcClientQuery(jdbcTemplate, null);
+    void query_withNoParameters_returnsEmptyListWhenJdbcReturnsNoRows() {
+        JdbcClientTestSupport.stubJdbcClientQuery(jdbcTemplate, Collections.emptyList());
         List<String> rows = JdbcClientSupport.query(jdbcTemplate, "SELECT 1", (rs, rn) -> "x");
         assertTrue(rows.isEmpty());
     }

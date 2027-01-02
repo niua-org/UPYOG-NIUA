@@ -247,7 +247,7 @@ public class JoinFamilyValidator {
         if (FamilyConstants.LOCALITY_TYPE_RURAL.equals(locality)) {
             validateRuralProperty(request, tenantId, prop);
         } else if (FamilyConstants.LOCALITY_TYPE_URBAN.equals(locality)) {
-            validateUrbanProperty(request, tenantId, prop);
+            validateUrbanProperty(request, prop);
         } else {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST,
                     FamilyConstants.MSG_INVALID_LOCALITY_TYPE_PREFIX + prop.getLocalityType() + FamilyConstants.MSG_INVALID_LOCALITY_TYPE_SUFFIX);
@@ -269,7 +269,7 @@ public class JoinFamilyValidator {
         masterDataService.validatePropertyUsage(request.getRequestInfo(), tenantId, rural.getPropertyUsage());
     }
 
-    private void validateUrbanProperty(JoinFamilyRequest request, String tenantId, UserProperty prop) {
+    private void validateUrbanProperty(JoinFamilyRequest request, UserProperty prop) {
         if (prop.getUrbanPropertyDetail() == null) {
             throw new CustomException(FamilyConstants.ERROR_INVALID_REQUEST, FamilyConstants.MSG_URBAN_PROPERTY_DETAIL_REQUIRED);
         }

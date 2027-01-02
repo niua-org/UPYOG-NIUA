@@ -38,6 +38,8 @@ import java.util.UUID;
 @Slf4j
 public class UserVehicleRepository {
 
+    private static final String PARAM_USER_UUID = "user_uuid";
+
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private final ObjectMapper objectMapper;
     private final UserVehicleQueryBuilder queryBuilder;
@@ -178,7 +180,7 @@ public class UserVehicleRepository {
         }
         try {
             Map<String, Object> params = new HashMap<>();
-            params.put("user_uuid", userUuid);
+            params.put(PARAM_USER_UUID, userUuid);
             params.put("vehicle_number", vehicleNumber.trim());
             List<String> list = namedParameterJdbcTemplate.query(
                     UserVehicleQueryBuilder.SELECT_ACTIVE_VEHICLE_ID_BY_USER_AND_NUMBER_SQL,
@@ -208,7 +210,7 @@ public class UserVehicleRepository {
             List<String> list = namedParameterJdbcTemplate.query(
                     UserVehicleQueryBuilder.SELECT_ACTIVE_VEHICLE_OWNER_BY_NUMBER_SQL,
                     params,
-                    (rs, rowNum) -> rs.getString("user_uuid")
+                    (rs, rowNum) -> rs.getString(PARAM_USER_UUID)
             );
             return (list != null && !list.isEmpty()) ? list.get(0) : null;
         } catch (Exception e) {
@@ -232,7 +234,7 @@ public class UserVehicleRepository {
             List<String> list = namedParameterJdbcTemplate.query(
                     UserVehicleQueryBuilder.SELECT_VEHICLE_USER_UUID_BY_ID_SQL,
                     params,
-                    (rs, rowNum) -> rs.getString("user_uuid")
+                    (rs, rowNum) -> rs.getString(PARAM_USER_UUID)
             );
             return (list != null && !list.isEmpty()) ? list.get(0) : null;
         } catch (Exception e) {
@@ -296,7 +298,7 @@ public class UserVehicleRepository {
             return Collections.emptyList();
         }
         try {
-            Map<String, Object> params = Collections.singletonMap("user_uuid", userUuid.trim());
+            Map<String, Object> params = Collections.singletonMap(PARAM_USER_UUID, userUuid.trim());
             String sql = queryBuilder.buildVehiclesByUserQuery(active);
             return namedParameterJdbcTemplate.query(sql, params, (rs, rowNum) -> mapRowToUserVehicle(rs));
         } catch (Exception e) {

@@ -12,7 +12,6 @@ import org.upyog.family.web.contract.FamilyMember;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.ResultSetExtractor;
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
@@ -59,7 +58,6 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
      * @throws DataAccessException in case of Spring JDBC data access errors
      */
     @Override
-    @NonNull
     public List<Family> extractData(ResultSet rs) throws SQLException, DataAccessException {
         Map<String, Family> familyMap = new LinkedHashMap<>();
         Map<String, Set<String>> memberIdMap = new LinkedHashMap<>();
@@ -69,12 +67,14 @@ public class FamilyRowMapper implements ResultSetExtractor<List<Family>> {
             if (StringUtils.isBlank(familyId)) {
                 continue;
             }
-            Family family = familyMap.get(familyId);
-            if (family == null) {
-                family = mapFamily(rs, familyId);
-                familyMap.put(familyId, family);
-                memberIdMap.put(familyId, new HashSet<>());
-            }
+            Family family = familyMap.computeIfAbsent(familyId, id -> {
+                try {
+                    return mapFamily(rs, id);
+                } catch (SQLException ex) {
+                    throw new DataAccessException("Failed to map family aggregate row", ex) { };
+                }
+            });
+            memberIdMap.computeIfAbsent(familyId, id -> new HashSet<>());
             mapMemberIfPresent(rs, family, familyId, memberIdMap);
         }
 

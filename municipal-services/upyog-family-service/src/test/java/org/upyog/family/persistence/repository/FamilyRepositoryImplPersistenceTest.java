@@ -1,7 +1,6 @@
 package org.upyog.family.persistence.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -901,15 +901,21 @@ public class FamilyServiceImpl implements FamilyService {
 
         List<FamilyMember> membersToSync = new ArrayList<>();
         for (FamilyMember incoming : incomingMembers) {
-            if (incoming == null || StringUtils.isBlank(incoming.getUserUuid()) || !hasDeclaredAssets(incoming)) {
-                continue;
-            }
-            FamilyMember existing = existingMemberMap.get(incoming.getUserUuid());
-            if (existing == null || isMemberAssetModified(incoming, existing)) {
-                membersToSync.add(incoming);
-            }
+            addIncomingMemberIfAssetSyncRequired(membersToSync, incoming, existingMemberMap);
         }
         return membersToSync;
+    }
+
+    private void addIncomingMemberIfAssetSyncRequired(List<FamilyMember> membersToSync,
+                                                      FamilyMember incoming,
+                                                      Map<String, FamilyMember> existingMemberMap) {
+        if (incoming == null || StringUtils.isBlank(incoming.getUserUuid()) || !hasDeclaredAssets(incoming)) {
+            return;
+        }
+        FamilyMember existing = existingMemberMap.get(incoming.getUserUuid());
+        if (existing == null || isMemberAssetModified(incoming, existing)) {
+            membersToSync.add(incoming);
+        }
     }
 
     /**

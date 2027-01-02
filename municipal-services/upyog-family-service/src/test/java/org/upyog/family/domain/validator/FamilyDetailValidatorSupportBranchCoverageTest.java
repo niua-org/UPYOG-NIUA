@@ -1,7 +1,6 @@
 package org.upyog.family.domain.validator;
 
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.upyog.family.domain.service.master.FamilyMasterDataService;

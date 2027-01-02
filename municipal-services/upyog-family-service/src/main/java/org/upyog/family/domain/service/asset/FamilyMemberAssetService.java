@@ -186,23 +186,14 @@ public class FamilyMemberAssetService {
                 memberDetailRepository.findRelationDetailsByMemberIds(memberIds));
 
         Map<String, UserDocument> hydratedDocs = hydrateReferencedDocuments(propsByUser, incomesByUser, vehiclesByUser);
-        hydrateAllFamilyMembers(families, propsByUser, incomesByUser, vehiclesByUser,
+        MemberHydrationBundles bundles = new MemberHydrationBundles(propsByUser, incomesByUser, vehiclesByUser,
                 banksByMember, agriByMember, eduByMember, pobByMember, relationsByMember, hydratedDocs);
+        hydrateAllFamilyMembers(families, bundles);
     }
 
-    private void hydrateAllFamilyMembers(List<Family> families,
-                                         Map<String, List<UserProperty>> propsByUser,
-                                         Map<String, List<UserIncome>> incomesByUser,
-                                         Map<String, List<UserVehicle>> vehiclesByUser,
-                                         Map<String, List<FamilyMemberBankDetail>> banksByMember,
-                                         Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember,
-                                         Map<String, List<FamilyMemberEducationalDetail>> eduByMember,
-                                         Map<String, List<FamilyMemberPobDetail>> pobByMember,
-                                         Map<String, List<FamilyMemberRelationDetail>> relationsByMember,
-                                         Map<String, UserDocument> hydratedDocs) {
+    private void hydrateAllFamilyMembers(List<Family> families, MemberHydrationBundles bundles) {
         for (FamilyMember member : collectMembers(families)) {
-            hydrateSingleMemberAssets(member, propsByUser, incomesByUser, vehiclesByUser,
-                    banksByMember, agriByMember, eduByMember, pobByMember, relationsByMember, hydratedDocs);
+            hydrateSingleMemberAssets(member, bundles);
         }
     }
 
@@ -216,26 +207,19 @@ public class FamilyMemberAssetService {
         return members;
     }
 
-    private void hydrateSingleMemberAssets(FamilyMember member,
-                                           Map<String, List<UserProperty>> propsByUser,
-                                           Map<String, List<UserIncome>> incomesByUser,
-                                           Map<String, List<UserVehicle>> vehiclesByUser,
-                                           Map<String, List<FamilyMemberBankDetail>> banksByMember,
-                                           Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember,
-                                           Map<String, List<FamilyMemberEducationalDetail>> eduByMember,
-                                           Map<String, List<FamilyMemberPobDetail>> pobByMember,
-                                           Map<String, List<FamilyMemberRelationDetail>> relationsByMember,
-                                           Map<String, UserDocument> hydratedDocs) {
+    private void hydrateSingleMemberAssets(FamilyMember member, MemberHydrationBundles bundles) {
         if (member == null) {
             return;
         }
         String uuid = member.getUserUuid();
         if (StringUtils.isNotBlank(uuid)) {
-            assignAssetLists(member, propsByUser.get(uuid), incomesByUser.get(uuid), vehiclesByUser.get(uuid), hydratedDocs);
+            assignAssetLists(member, bundles.propsByUser().get(uuid), bundles.incomesByUser().get(uuid),
+                    bundles.vehiclesByUser().get(uuid), bundles.hydratedDocs());
         }
         String memberKey = resolveMemberKey(member);
         if (StringUtils.isNotBlank(memberKey)) {
-            assignDetailLists(member, memberKey, banksByMember, agriByMember, eduByMember, pobByMember, relationsByMember);
+            assignDetailLists(member, memberKey, bundles.banksByMember(), bundles.agriByMember(), bundles.eduByMember(),
+                    bundles.pobByMember(), bundles.relationsByMember());
         }
         hydrateRelationDeathCertFilestoreIds(member);
     }
@@ -875,5 +859,17 @@ public class FamilyMemberAssetService {
             return docs.get(docId);
         }
         return existingDoc;
+    }
+
+    private record MemberHydrationBundles(
+            Map<String, List<UserProperty>> propsByUser,
+            Map<String, List<UserIncome>> incomesByUser,
+            Map<String, List<UserVehicle>> vehiclesByUser,
+            Map<String, List<FamilyMemberBankDetail>> banksByMember,
+            Map<String, List<FamilyMemberAgricultureLandDetail>> agriByMember,
+            Map<String, List<FamilyMemberEducationalDetail>> eduByMember,
+            Map<String, List<FamilyMemberPobDetail>> pobByMember,
+            Map<String, List<FamilyMemberRelationDetail>> relationsByMember,
+            Map<String, UserDocument> hydratedDocs) {
     }
 }

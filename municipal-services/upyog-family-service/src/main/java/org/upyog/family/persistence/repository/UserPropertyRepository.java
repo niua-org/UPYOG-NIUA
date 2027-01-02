@@ -40,6 +40,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class UserPropertyRepository {
 
+    private static final String PARAM_PROPERTY_ID = "property_id";
+    private static final String PARAM_USER_UUID = "user_uuid";
+    private static final String COL_R_PROPERTY_RECORD_ID = "r_property_record_id";
+    private static final String COL_P_DOCUMENT_ID = "p_document_id";
+
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
     private final ObjectMapper objectMapper;
     private final UserPropertyQueryBuilder queryBuilder;
@@ -256,8 +261,8 @@ public class UserPropertyRepository {
         }
         try {
             Map<String, Object> lookupParams = new HashMap<>();
-            lookupParams.put("property_id", property.getId());
-            lookupParams.put("user_uuid", owner.getUserUuid());
+            lookupParams.put(PARAM_PROPERTY_ID, property.getId());
+            lookupParams.put(PARAM_USER_UUID, owner.getUserUuid());
             List<String> existingIds = namedParameterJdbcTemplate.query(
                     UserPropertyQueryBuilder.SELECT_PROPERTY_OWNER_ID_BY_PROPERTY_AND_USER_SQL,
                     lookupParams,
@@ -286,7 +291,7 @@ public class UserPropertyRepository {
             List<String> list = namedParameterJdbcTemplate.query(
                     UserPropertyQueryBuilder.SELECT_PROPERTY_USER_UUID_BY_ID_SQL,
                     params,
-                    (rs, rowNum) -> rs.getString("user_uuid")
+                    (rs, rowNum) -> rs.getString(PARAM_USER_UUID)
             );
             return (list != null && !list.isEmpty()) ? list.get(0) : null;
         } catch (Exception e) {
@@ -308,7 +313,7 @@ public class UserPropertyRepository {
         }
         try {
             Map<String, Object> params = new HashMap<>();
-            params.put("user_uuid", userUuid);
+            params.put(PARAM_USER_UUID, userUuid);
             params.put("upyog_property_id", upyogPropertyId.trim());
             List<String> list = namedParameterJdbcTemplate.query(
                     UserPropertyQueryBuilder.SELECT_URBAN_PROPERTY_RECORD_ID_SQL,
@@ -373,7 +378,7 @@ public class UserPropertyRepository {
         }
         try {
             Map<String, Object> params = new HashMap<>();
-            params.put("user_uuid", userUuid);
+            params.put(PARAM_USER_UUID, userUuid);
             params.put("survey_number", surveyNumber.trim());
             List<String> list = namedParameterJdbcTemplate.query(
                     UserPropertyQueryBuilder.SELECT_RURAL_PROPERTY_RECORD_ID_SQL,
@@ -400,8 +405,8 @@ public class UserPropertyRepository {
         }
         try {
             Map<String, Object> params = new HashMap<>();
-            params.put("user_uuid", userUuid);
-            params.put("property_id", propertyId.trim());
+            params.put(PARAM_USER_UUID, userUuid);
+            params.put(PARAM_PROPERTY_ID, propertyId.trim());
             List<String> list = namedParameterJdbcTemplate.query(
                     UserPropertyQueryBuilder.SELECT_RURAL_PROPERTY_RECORD_ID_BY_PROPERTY_ID_SQL,
                     params,
@@ -447,8 +452,8 @@ public class UserPropertyRepository {
 
     private UserProperty mapRuralSearchRow(ResultSet rs, int rowNum) throws SQLException {
         RuralPropertyDetail rural = RuralPropertyDetail.builder()
-                .propertyRecordId(rs.getString("r_property_record_id"))
-                .id(rs.getString("r_property_record_id"))
+                .propertyRecordId(rs.getString(COL_R_PROPERTY_RECORD_ID))
+                .id(rs.getString(COL_R_PROPERTY_RECORD_ID))
                 .propertyId(rs.getString("r_property_id"))
                 .tenantId(rs.getString("r_tenant_id"))
                 .gramPanchayat(rs.getString("r_gram_panchayat"))
@@ -464,7 +469,7 @@ public class UserPropertyRepository {
                 .lastModifiedTime(rs.getLong("r_last_modified_time"))
                 .build();
 
-        String docId = rs.getString("p_document_id");
+        String docId = rs.getString(COL_P_DOCUMENT_ID);
         UserDocument doc = StringUtils.isNotBlank(docId)
                 ? UserDocument.builder().id(docId).build()
                 : null;
@@ -476,7 +481,7 @@ public class UserPropertyRepository {
                 .localityType(rs.getString("p_locality_type"))
                 .ownershipType(rs.getString("p_ownership_type"))
                 .declarationConfirmed(rs.getBoolean("p_declaration_confirmed"))
-                .documentId(rs.getString("p_document_id"))
+                .documentId(rs.getString(COL_P_DOCUMENT_ID))
                 .document(doc)
                 .status(rs.getString("p_status"))
                 .additionalDetails(readAdditionalDetails(rs.getString("p_additional_details")))
@@ -528,10 +533,10 @@ public class UserPropertyRepository {
                         }
                         return PropertyOwner.builder()
                                 .id(rs.getString("id"))
-                                .propertyId(rs.getString("property_id"))
+                                .propertyId(rs.getString(PARAM_PROPERTY_ID))
                                 .tenantId(rs.getString("tenant_id"))
                                 .ownerType(rs.getString("owner_type"))
-                                .userUuid(rs.getString("user_uuid"))
+                                .userUuid(rs.getString(PARAM_USER_UUID))
                                 .active(rs.getBoolean("active"))
                                 .additionalDetails(ownerAdditional)
                                 .createdBy(rs.getString("created_by"))
@@ -622,7 +627,7 @@ public class UserPropertyRepository {
             return Collections.emptyList();
         }
         Map<String, Object> params = new HashMap<>();
-        params.put("user_uuid", userUuid.trim());
+        params.put(PARAM_USER_UUID, userUuid.trim());
         String sql = queryBuilder.buildPropertiesByUserQuery(active, params);
         log.debug("[USER-PROP-REPO] Executing properties search SQL: {} with params: {}", sql, params);
 
@@ -653,7 +658,7 @@ public class UserPropertyRepository {
      */
     private UserProperty mapRowToUserProperty(java.sql.ResultSet rs) throws java.sql.SQLException {
         RuralPropertyDetail rural = null;
-        String rId = rs.getString("r_property_record_id");
+        String rId = rs.getString(COL_R_PROPERTY_RECORD_ID);
         if (StringUtils.isNotBlank(rId)) {
             rural = RuralPropertyDetail.builder()
                     .propertyRecordId(rId)
@@ -690,7 +695,7 @@ public class UserPropertyRepository {
                     .build();
         }
 
-        String docId = rs.getString("p_document_id");
+        String docId = rs.getString(COL_P_DOCUMENT_ID);
         UserDocument doc = StringUtils.isNotBlank(docId)
                 ? UserDocument.builder().id(docId).build()
                 : null;
@@ -712,7 +717,7 @@ public class UserPropertyRepository {
                 .localityType(rs.getString("p_locality_type"))
                 .ownershipType(rs.getString("p_ownership_type"))
                 .declarationConfirmed(rs.getBoolean("p_declaration_confirmed"))
-                .documentId(rs.getString("p_document_id"))
+                .documentId(rs.getString(COL_P_DOCUMENT_ID))
                 .document(doc)
                 .status(rs.getString("p_status"))
                 .additionalDetails(additionalDetails)

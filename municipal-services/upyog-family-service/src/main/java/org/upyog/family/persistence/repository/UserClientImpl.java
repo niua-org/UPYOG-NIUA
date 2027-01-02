@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -369,8 +370,8 @@ public class UserClientImpl implements UserClient {
     private CitizenProfile mapToCitizenProfile(Map<String, Object> map) {
         Long dob = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_DOB));
 
-        Boolean isIdentityVerified = parseBoolean(map.get(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED));
-        Boolean isSpeciallyAbled = parseBoolean(map.get(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED));
+        Boolean isIdentityVerified = parseBoolean(map.get(FamilyConstants.JSON_KEY_IS_IDENTITY_VERIFIED)).orElse(null);
+        Boolean isSpeciallyAbled = parseBoolean(map.get(FamilyConstants.JSON_KEY_IS_SPECIALLY_ABLED)).orElse(null);
         String altMobile = firstNonBlankString(map.get(FamilyConstants.JSON_KEY_ALTERNATE_MOBILE_NUMBER),
                 map.get("alternatemobilenumber"));
         String guardian = firstNonBlankString(map.get(FamilyConstants.JSON_KEY_GUARDIAN),
@@ -382,7 +383,7 @@ public class UserClientImpl implements UserClient {
         Long idVerifiedDate = parseEpochMillis(map.get("identityVerifiedDate"));
         Long lastResyncDate = parseEpochMillis(map.get(FamilyConstants.JSON_KEY_LAST_RESYNC_DATE));
         Integer edittedCount = map.get(FamilyConstants.JSON_KEY_EDITTED_COUNT) instanceof Number n ? n.intValue() : null;
-        Boolean active = parseBoolean(map.get(FamilyConstants.JSON_KEY_ACTIVE));
+        Boolean active = parseBoolean(map.get(FamilyConstants.JSON_KEY_ACTIVE)).orElse(null);
 
         return CitizenProfile.builder()
                 .id(id)
@@ -606,14 +607,14 @@ public class UserClientImpl implements UserClient {
                 .build();
     }
 
-    private Boolean parseBoolean(Object value) {
+    private Optional<Boolean> parseBoolean(Object value) {
         if (value instanceof Boolean b) {
-            return b;
+            return Optional.of(b);
         }
         if (value == null) {
-            return null;
+            return Optional.empty();
         }
-        return Boolean.valueOf(String.valueOf(value));
+        return Optional.of(Boolean.valueOf(String.valueOf(value)));
     }
 
     private String firstNonNullString(Object primary, Object fallback) {

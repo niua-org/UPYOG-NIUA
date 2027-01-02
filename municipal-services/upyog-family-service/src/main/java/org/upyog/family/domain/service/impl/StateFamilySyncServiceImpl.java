@@ -285,12 +285,12 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
         String targetMobile = firstNonNull(request.getMobileNumber(), stagedMember != null ? stagedMember.getMobileNumber() : null);
         String targetAadhaar = firstNonNull(request.getAadhaarNumber(), stagedMember != null ? stagedMember.getAadhaarNumber() : null);
         FamilyMember matchedMember = matchPlaceholderMember(existingFamily, targetMemberId, targetMobile, targetAadhaar);
+        MemberMappingContext mapping = new MemberMappingContext(stagedMember, userUuid, now,
+                targetMemberId, targetMobile, targetAadhaar);
         if (matchedMember != null) {
-            linkPlaceholderMember(matchedMember, existingFamily, stagedMember, userUuid, now,
-                    targetMemberId, targetMobile, targetAadhaar);
+            linkPlaceholderMember(matchedMember, existingFamily, mapping);
         } else {
-            addNewMappedMember(existingFamily, stagedMember, tenantId, userUuid, now,
-                    targetMemberId, targetMobile, targetAadhaar);
+            addNewMappedMember(existingFamily, tenantId, mapping);
         }
         if (existingFamily.getAuditDetails() != null) {
             existingFamily.getAuditDetails().setLastModifiedBy(userUuid);
@@ -363,50 +363,50 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
         return matchedMember;
     }
 
-    private void linkPlaceholderMember(FamilyMember matchedMember, Family existingFamily, StateFamilyMember stagedMember,
-                                       String userUuid, long now, String targetMemberId, String targetMobile, String targetAadhaar) {
+    private void linkPlaceholderMember(FamilyMember matchedMember, Family existingFamily, MemberMappingContext mapping) {
         log.info("[STATE-FAMILY-SYNC-SVC] Updating existing placeholder member (id={}, oldUuid={}) to userUuid={}",
-                matchedMember.getId(), matchedMember.getUserUuid(), userUuid);
-        matchedMember.setUserUuid(userUuid);
+                matchedMember.getId(), matchedMember.getUserUuid(), mapping.userUuid());
+        matchedMember.setUserUuid(mapping.userUuid());
         matchedMember.setIsVerified(true);
         matchedMember.setActive(true);
         matchedMember.setStatus(MemberStatus.ACTIVE);
         if (matchedMember.getAuditDetails() == null) {
-            matchedMember.setAuditDetails(AuditDetails.builder().createdBy(userUuid).createdTime(now).build());
+            matchedMember.setAuditDetails(AuditDetails.builder().createdBy(mapping.userUuid()).createdTime(mapping.now()).build());
         }
-        matchedMember.getAuditDetails().setLastModifiedBy(userUuid);
-        matchedMember.getAuditDetails().setLastModifiedTime(now);
-        matchedMember.setAdditionalDetails(buildLinkedMemberDetails(matchedMember.getAdditionalDetails(), stagedMember,
-                targetMemberId, targetMobile, targetAadhaar, false));
+        matchedMember.getAuditDetails().setLastModifiedBy(mapping.userUuid());
+        matchedMember.getAuditDetails().setLastModifiedTime(mapping.now());
+        matchedMember.setAdditionalDetails(buildLinkedMemberDetails(matchedMember.getAdditionalDetails(), mapping.stagedMember(),
+                mapping.targetMemberId(), mapping.targetMobile(), mapping.targetAadhaar(), false));
         if (Boolean.TRUE.equals(matchedMember.getIsHead())
                 || (existingFamily.getHeadUserUuid() != null && existingFamily.getHeadUserUuid().startsWith(FamilyConstants.PREFIX_EXT))) {
-            existingFamily.setHeadUserUuid(userUuid);
+            existingFamily.setHeadUserUuid(mapping.userUuid());
         }
     }
 
-    private void addNewMappedMember(Family existingFamily, StateFamilyMember stagedMember, String tenantId,
-                                    String userUuid, long now, String targetMemberId, String targetMobile, String targetAadhaar) {
+    private void addNewMappedMember(Family existingFamily, String tenantId, MemberMappingContext mapping) {
+        StateFamilyMember stagedMember = mapping.stagedMember();
         log.info("[STATE-FAMILY-SYNC-SVC] No placeholder slot found. Mapping user {} as new member to existing family {}",
-                userUuid, existingFamily.getFamilyId());
+                mapping.userUuid(), existingFamily.getFamilyId());
         FamilyMember newMember = FamilyMember.builder()
                 .id(UUID.randomUUID().toString())
-                .memberId(StringUtils.isNotBlank(targetMemberId) ? targetMemberId : UUID.randomUUID().toString())
+                .memberId(StringUtils.isNotBlank(mapping.targetMemberId()) ? mapping.targetMemberId() : UUID.randomUUID().toString())
                 .familyId(existingFamily.getFamilyId())
                 .tenantId(tenantId)
-                .userUuid(userUuid)
+                .userUuid(mapping.userUuid())
                 .relationshipWithHead(stagedMember != null && StringUtils.isNotBlank(stagedMember.getRelationshipWithHead())
                         ? stagedMember.getRelationshipWithHead() : FamilyConstants.RELATIONSHIP_MEMBER)
                 .isHead(stagedMember != null && Boolean.TRUE.equals(stagedMember.getIsHead()))
                 .isVerified(true)
                 .active(true)
                 .status(MemberStatus.ACTIVE)
-                .effectiveFrom(now)
-                .additionalDetails(buildLinkedMemberDetails(null, stagedMember, targetMemberId, targetMobile, targetAadhaar, true))
+                .effectiveFrom(mapping.now())
+                .additionalDetails(buildLinkedMemberDetails(null, stagedMember, mapping.targetMemberId(),
+                        mapping.targetMobile(), mapping.targetAadhaar(), true))
                 .auditDetails(AuditDetails.builder()
-                        .createdBy(userUuid)
-                        .createdTime(now)
-                        .lastModifiedBy(userUuid)
-                        .lastModifiedTime(now)
+                        .createdBy(mapping.userUuid())
+                        .createdTime(mapping.now())
+                        .lastModifiedBy(mapping.userUuid())
+                        .lastModifiedTime(mapping.now())
                         .build())
                 .build();
         if (existingFamily.getMembers() == null) {
@@ -431,13 +431,19 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
         if (stagedMember == null) {
             return memberDetailsMap;
         }
-        if (StringUtils.isNotBlank(stagedMember.getName())
-                && (overwriteNameAndGender || !memberDetailsMap.containsKey(DETAIL_NAME))) {
-            memberDetailsMap.put(DETAIL_NAME, stagedMember.getName());
+        if (StringUtils.isNotBlank(stagedMember.getName())) {
+            if (overwriteNameAndGender) {
+                memberDetailsMap.put(DETAIL_NAME, stagedMember.getName());
+            } else {
+                memberDetailsMap.computeIfAbsent(DETAIL_NAME, key -> stagedMember.getName());
+            }
         }
-        if (StringUtils.isNotBlank(stagedMember.getGender())
-                && (overwriteNameAndGender || !memberDetailsMap.containsKey(DETAIL_GENDER))) {
-            memberDetailsMap.put(DETAIL_GENDER, stagedMember.getGender());
+        if (StringUtils.isNotBlank(stagedMember.getGender())) {
+            if (overwriteNameAndGender) {
+                memberDetailsMap.put(DETAIL_GENDER, stagedMember.getGender());
+            } else {
+                memberDetailsMap.computeIfAbsent(DETAIL_GENDER, key -> stagedMember.getGender());
+            }
         }
         return memberDetailsMap;
     }
@@ -656,5 +662,14 @@ public class StateFamilySyncServiceImpl implements StateFamilySyncService {
             }
         }
         return new HashMap<>();
+    }
+
+    private record MemberMappingContext(
+            StateFamilyMember stagedMember,
+            String userUuid,
+            long now,
+            String targetMemberId,
+            String targetMobile,
+            String targetAadhaar) {
     }
 }

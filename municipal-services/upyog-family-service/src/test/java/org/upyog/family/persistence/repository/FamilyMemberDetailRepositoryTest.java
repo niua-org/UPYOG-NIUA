@@ -1,7 +1,6 @@
 package org.upyog.family.persistence.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -98,7 +97,7 @@ class FamilyMemberDetailRepositoryTest {
     @Test
     @DisplayName("other detail finders return grouped rows")
     @SuppressWarnings("unchecked")
-    void otherFinders_GroupRows() throws Exception {
+    void otherFinders_GroupRows() {
         JdbcClientTestSupport.stubJdbcClientQuery(jdbcTemplate, Collections.emptyList());
         assertTrue(repository.findAgricultureLandDetailsByMemberIds(List.of("M1")).isEmpty());
         assertTrue(repository.findPobDetailsByMemberIds(List.of("M1")).isEmpty());
