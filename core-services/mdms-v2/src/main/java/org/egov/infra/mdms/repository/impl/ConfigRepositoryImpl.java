@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigCriteria;
-import org.egov.infra.mdms.utils.QueryUtil;
 import org.egov.infra.mdms.producer.Producer;
 import org.egov.infra.mdms.repository.ConfigRepository;
 import org.egov.infra.mdms.constants.ConfigConstants;
@@ -252,15 +251,25 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         auditConfig(config, DEPLOY);
     }
 
-    /** Searches configurations with scope, status, active-state and paging filters. */
+    /** {@inheritDoc} */
     @Override
     public List<Config> search(ConfigCriteria criteria) {
         StringBuilder sql = new StringBuilder(SEARCH_BASE_QUERY);
         List<Object> parameters = new ArrayList<>();
         parameters.add(criteria.getTenantId());
         parameters.add(criteria.getConfigType());
-        parameters.add(criteria.getEnvironment());
 
+        // The service omits this filter for exact IDs and cross-environment workflow listings.
+        String environment = criteria.getEnvironment();
+        if (environment != null && !environment.isBlank()) {
+            sql.append(" AND UPPER(environment) = UPPER(?)");
+            parameters.add(environment);
+        }
+        appendFilter(sql, parameters, "createdby", criteria.getCreator());
+        if (criteria.getId() != null && !criteria.getId().isBlank()) {
+            sql.append(" AND id = ?::uuid");
+            parameters.add(criteria.getId());
+        }
         appendFilter(sql, parameters, "themetype", criteria.getThemeType());
         appendFilter(sql, parameters, "businessservice", criteria.getBusinessService());
         appendFilter(sql, parameters, "module", criteria.getModule());
@@ -273,7 +282,7 @@ public class ConfigRepositoryImpl implements ConfigRepository {
         parameters.add(criteria.getLimit());
         parameters.add(criteria.getOffset());
 
-        return QueryUtil.query(jdbcTemplate, sql.toString(), parameters, configRowMapper());
+        return jdbcTemplate.query(sql.toString(), configRowMapper(), parameters.toArray());
     }
 
     private void appendFilter(StringBuilder sql, List<Object> parameters, String column, String value) {

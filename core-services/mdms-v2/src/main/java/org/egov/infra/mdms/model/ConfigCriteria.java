@@ -14,6 +14,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ConfigCriteria {
 
+  /** Optional exact configuration UUID. */
+  private String id;
+
   private String tenantId;
 
   private String configType;
@@ -33,4 +36,7 @@ public class ConfigCriteria {
   private Integer offset;
 
   private Integer limit;
+
+  /** When set, restricts results to configurations created by this user UUID. */
+  private String creator;
 }

@@ -17,12 +17,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -94,10 +97,19 @@ class ConfigControllerTest {
                 .build();
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         Config result = Config.builder().id("theme-1").build();
-        when(configService.search(any(ConfigCriteria.class), eq(request.getRequestInfo())))
+        when(configService.search(
+                argThat(c -> "pg".equals(c.getTenantId())
+                        && "THEME".equals(c.getConfigType())
+                        && "PROD".equals(c.getEnvironment())
+                        && "LOGIN".equals(c.getThemeType())
+                        && Boolean.FALSE.equals(c.getIsActive())
+                        && c.getOffset() == 0
+                        && c.getLimit() == 100),
+                eq(request.getRequestInfo()),
+                eq(null)))
                 .thenReturn(List.of(result));
 
-        ResponseEntity<?> response = controller.search(request);
+        ResponseEntity<?> response = controller.search(request, null, null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         ConfigResponse body = (ConfigResponse) response.getBody();
@@ -108,7 +120,7 @@ class ConfigControllerTest {
     @Test
     void search_missingConfig_throws() {
         ConfigWorkflowRequest request = workflowRequest(null, RequestInfo.builder().build());
-        assertThatThrownBy(() -> controller.search(request))
+        assertThatThrownBy(() -> controller.search(request, null, null))
                 .isInstanceOf(CustomException.class);
     }
 
@@ -118,11 +130,58 @@ class ConfigControllerTest {
         ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
         request.setOffset(5);
         request.setLimit(20);
-        when(configService.search(any(ConfigCriteria.class), any())).thenReturn(List.of());
-        controller.search(request);
+        when(configService.search(any(ConfigCriteria.class), any(), any())).thenReturn(List.of());
+        controller.search(request, null, null);
         org.mockito.Mockito.verify(configService).search(
-                org.mockito.ArgumentMatchers.argThat(c -> c.getOffset() == 5 && c.getLimit() == 20),
-                any());
+                argThat(c -> c.getOffset() == 5 && c.getLimit() == 20),
+                any(),
+                eq(null));
+    }
+
+    /** Verifies search forwards the ID, status and Origin header to the service. */
+    @Test
+    void search_forwardsIdStatusAndBrowserOrigin() {
+        Config criteria = Config.builder().id("theme-1").tenantId("pg").configType("THEME")
+                .status("PENDING").build();
+        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
+        request.setOffset(0);
+        request.setLimit(5);
+        when(configService.search(
+                argThat(c -> "theme-1".equals(c.getId()) && "PENDING".equals(c.getStatus())
+                        && c.getOffset() == 0 && c.getLimit() == 5),
+                eq(request.getRequestInfo()),
+                eq("https://niuatt.niua.in"))).thenReturn(List.of());
+
+        assertThat(controller.search(request, "https://niuatt.niua.in", "https://ignored.example").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    /** Verifies Referer is used when the Origin header is absent. */
+    @Test
+    void search_fallsBackToRefererWhenOriginIsMissing() {
+        Config criteria = Config.builder().id("theme-1").tenantId("pg").configType("THEME").build();
+        ConfigWorkflowRequest request = workflowRequest(criteria, RequestInfo.builder().build());
+        request.setOffset(0);
+        request.setLimit(5);
+        when(configService.search(
+                argThat(c -> "theme-1".equals(c.getId()) && c.getOffset() == 0 && c.getLimit() == 5),
+                eq(request.getRequestInfo()),
+                eq("https://niuatt.niua.in/upyog-ui/employee"))).thenReturn(List.of());
+
+        assertThat(controller.search(request, null, "https://niuatt.niua.in/upyog-ui/employee").getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void search_bindsOptionalOriginAndRefererHeaders() throws NoSuchMethodException {
+        Method search = ConfigController.class.getMethod("search", ConfigWorkflowRequest.class, String.class, String.class);
+
+        RequestHeader origin = (RequestHeader) search.getParameterAnnotations()[1][0];
+        RequestHeader referer = (RequestHeader) search.getParameterAnnotations()[2][0];
+        assertThat(origin.value()).isEqualTo("Origin");
+        assertThat(origin.required()).isFalse();
+        assertThat(referer.value()).isEqualTo("Referer");
+        assertThat(referer.required()).isFalse();
     }
 
     @Test

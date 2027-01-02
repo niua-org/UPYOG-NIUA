@@ -46,6 +46,11 @@ public interface ConfigRepository {
     /** Deploys an approved configuration and records an audit snapshot. */
     void deployConfig(Config config);
 
-    /** Searches configurations using scope, status, active-state and paging filters. */
+    /**
+     * Searches configurations with scope, optional ID, status, active-state, creator and paging filters.
+     *
+     * @param criteria search filters; {@code environment} and {@code creator} may be omitted
+     * @return matching configurations
+     */
     List<Config> search(ConfigCriteria criteria);
 }

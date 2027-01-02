@@ -16,6 +16,7 @@ import org.egov.tracer.model.CustomException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,6 +33,12 @@ public class ConfigController {
     private final ConfigService configService;
     private final ApplicationConfig applicationConfig;
 
+    /**
+     * Creates a configuration draft or starts its approval workflow.
+     *
+     * @param request configuration request
+     * @return configuration response
+     */
     @PostMapping("/_create")
     public ResponseEntity<ConfigResponse> create(
             @Valid @RequestBody ConfigWorkflowRequest request) {
@@ -46,6 +53,12 @@ public class ConfigController {
                 "Config created successfully"));
     }
 
+    /**
+     * Updates a saved configuration draft.
+     *
+     * @param request configuration request
+     * @return configuration response
+     */
     @PostMapping("/_update")
     public ResponseEntity<ConfigResponse> update(
             @Valid @RequestBody ConfigWorkflowRequest request) {
@@ -57,9 +70,20 @@ public class ConfigController {
         return ResponseEntity.ok(configResponse(request.getRequestInfo(), response, null));
     }
 
+    /**
+     * Searches configurations using scope, id, status and paging filters.
+     * The Origin header takes precedence over Referer for preview access checks.
+     *
+     * @param request search criteria and request metadata
+     * @param origin optional browser Origin header
+     * @param referer optional browser Referer header
+     * @return paged configuration results
+     */
     @PostMapping("/_search")
     public ResponseEntity<ConfigResponse> search(
-            @Valid @RequestBody ConfigWorkflowRequest request) {
+            @Valid @RequestBody ConfigWorkflowRequest request,
+            @RequestHeader(value = "Origin", required = false) String origin,
+            @RequestHeader(value = "Referer", required = false) String referer) {
         Config configCriteria = request.getConfig();
         if (configCriteria == null) {
             throw new CustomException(
@@ -75,6 +99,7 @@ public class ConfigController {
                 : request.getLimit();
 
         ConfigCriteria criteria = ConfigCriteria.builder()
+                .id(configCriteria.getId())
                 .tenantId(configCriteria.getTenantId())
                 .configType(configCriteria.getConfigType())
                 .environment(configCriteria.getEnvironment())
@@ -87,7 +112,8 @@ public class ConfigController {
                 .limit(limit)
                 .build();
 
-        List<Config> response = configService.search(criteria, request.getRequestInfo());
+        String browserOrigin = origin == null || origin.isBlank() ? referer : origin;
+        List<Config> response = configService.search(criteria, request.getRequestInfo(), browserOrigin);
 
         return ResponseEntity.ok(ConfigResponse.builder()
                 .responseInfo(responseInfo(request.getRequestInfo()))
@@ -95,6 +121,12 @@ public class ConfigController {
                 .build());
     }
 
+    /**
+     * Applies an approval, rejection or privileged deployment action.
+     *
+     * @param request action request
+     * @return updated configuration
+     */
     @PostMapping("/_action")
     public ResponseEntity<ConfigResponse> workflowUpdate(
             @Valid @RequestBody ConfigWorkflowRequest request) {

@@ -7,6 +7,7 @@ import org.egov.infra.mdms.config.ApplicationConfig;
 import org.egov.infra.mdms.model.Config;
 import org.egov.infra.mdms.model.ConfigCriteria;
 import org.egov.infra.mdms.repository.ConfigRepository;
+import org.egov.infra.mdms.service.ConfigAuthService;
 import org.egov.infra.mdms.service.WorkflowService;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,12 +40,14 @@ class ConfigServiceImplAdditionalTest {
     private WorkflowService workflowService;
     @Mock
     private ApplicationConfig applicationConfig;
+    @Mock
+    private ConfigAuthService configAuthService;
 
     private ConfigServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new ConfigServiceImpl(configRepository, workflowService, applicationConfig);
+        service = new ConfigServiceImpl(configRepository, workflowService, applicationConfig, configAuthService);
         when(applicationConfig.getConfigBusinessService()).thenReturn("CONFIG");
         when(applicationConfig.getConfigWorkflowModule()).thenReturn("MDMS");
     }

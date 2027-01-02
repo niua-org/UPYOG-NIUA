@@ -38,6 +38,12 @@ export const Config =
                     "submitBarLabel": "COMMON_SAVE_NEXT",
                     "header": "COMMON_PERSONAL_DETAILS",
                 },
+                "disableFields": {
+                    "applicantName": true,
+                    "mobileNumber": true,
+                    "alternateNumber": false,
+                    "emailId": false,
+                },
                 "timeLine":[{
                     "currentStep":2,
                     "actions":"COMMON_PERSONAL_DETAILS"
@@ -66,7 +72,7 @@ export const Config =
                 "withoutLabel": true,
                 "key": "wasteType",
                 "type": "component",
-                "nextStep": "select-address-details",
+                "nextStep": "address-details",
                 "isMandatory": true,
                 "texts": {
                     "submitBarLabel": "COMMON_SAVE_NEXT",
@@ -78,25 +84,8 @@ export const Config =
                 }]
             },
             {
-                "route": "select-address-details",
-                "component": "Address",
-                "withoutLabel": true,
-                "key": "addressDetails",
-                "type": "component",
-                "nextStep": null,
-                "isMandatory": true,
-                "texts": {
-                    "submitBarLabel": "COMMON_SAVE_NEXT",
-                    "header": "SELECT_ADDRESS_DETAILS",
-                },
-                "timeLine":[{
-                    "currentStep":5,
-                    "actions":"ADDRESS_DEATILS"
-                }]
-            },
-            {
                 "route": "address-details",
-                "component": "AddressDetails",
+                "component": "UserAddressDetails",
                 "withoutLabel": true,
                 "key": "address",
                 "type": "component",
@@ -105,6 +94,11 @@ export const Config =
                 "texts": {
                     "submitBarLabel": "COMMON_SAVE_NEXT",
                     "header": "ADDRESS_DEATILS",
+                },
+                "requiredFields": {
+                    "landmark": false,
+                    "addressLine2": false,
+                    "streetName": false,
                 },
                 "timeLine":[{
                     "currentStep":5,

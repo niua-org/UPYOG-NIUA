@@ -15,7 +15,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.PreparedStatementSetter;
 import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.ResultSet;
@@ -112,7 +111,7 @@ class ConfigRepositoryImplTest {
     /** Verifies lookup returns {@code null} when no configuration matches the id and tenant. */
     @Test
     void findByIdAndTenantId_returnsNullWhenMissing() {
-        when(jdbcTemplate.query(anyString(), any(PreparedStatementSetter.class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(Collections.emptyList());
 
         assertThat(repository.findByIdAndTenantId("id-1", "pg")).isNull();
@@ -160,7 +159,7 @@ class ConfigRepositoryImplTest {
     /** Verifies search applies workflow scope, inactive filters, and pagination parameters. */
     @Test
     void searchAppliesScopeAndFalseActiveFilterWithPaging() {
-        when(jdbcTemplate.query(anyString(), any(PreparedStatementSetter.class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(Collections.emptyList());
 
         ConfigCriteria criteria = ConfigCriteria.builder()
@@ -178,7 +177,8 @@ class ConfigRepositoryImplTest {
 
         assertThat(result).isEmpty();
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jdbcTemplate).query(sqlCaptor.capture(), any(PreparedStatementSetter.class), any(RowMapper.class));
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sqlCaptor.capture(), any(RowMapper.class), parameters.capture());
         assertThat(sqlCaptor.getValue())
                 .contains("businessservice = ?")
                 .contains("module = ?")
@@ -406,7 +406,7 @@ class ConfigRepositoryImplTest {
 
     @Test
     void search_withoutOptionalFilters_omitsClauses() {
-        when(jdbcTemplate.query(anyString(), any(PreparedStatementSetter.class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of(Config.builder().id("x").build()));
         ConfigCriteria criteria = ConfigCriteria.builder()
                 .tenantId("pg")
@@ -551,7 +551,7 @@ class ConfigRepositoryImplTest {
 
     @Test
     void search_withActiveFilterAndBlankOptionalFields() {
-        when(jdbcTemplate.query(anyString(), any(PreparedStatementSetter.class), any(RowMapper.class)))
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(Collections.emptyList());
         ConfigCriteria criteria = ConfigCriteria.builder()
                 .tenantId("pg")
@@ -564,6 +564,84 @@ class ConfigRepositoryImplTest {
                 .limit(5)
                 .build();
         repository.search(criteria);
-        verify(jdbcTemplate).query(anyString(), any(PreparedStatementSetter.class), any(RowMapper.class));
+        verify(jdbcTemplate).query(anyString(), any(RowMapper.class), any(Object[].class));
+    }
+
+    /** Verifies the UUID filter and all SQL parameters retain their expected order. */
+    @Test
+    void searchFiltersByExactIdAndPreservesParameterOrder() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
+        String id = "11111111-1111-4111-8111-111111111111";
+        ConfigCriteria criteria = ConfigCriteria.builder()
+                .id(id)
+                .tenantId("pg")
+                .configType("THEME")
+                .environment("PROD")
+                .themeType("EMPLOYEE")
+                .status("PENDING")
+                .isActive(true)
+                .offset(0)
+                .limit(10)
+                .build();
+
+        repository.search(criteria);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), parameters.capture());
+        assertThat(sql.getValue()).contains("id = ?::uuid").contains("status = ?").contains("isactive = ?");
+        assertThat(parameters.getValue()).containsExactly("pg", "THEME", "PROD", id, "EMPLOYEE", "PENDING", true, 10, 0);
+    }
+
+    @Test
+    void searchExactIdWithoutEnvironmentOmitsEnvironmentFilter() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
+        String id = "11111111-1111-4111-8111-111111111111";
+        ConfigCriteria criteria = ConfigCriteria.builder()
+                .id(id)
+                .tenantId("pg")
+                .configType("THEME")
+                .status("PENDING")
+                .offset(0)
+                .limit(10)
+                .build();
+
+        repository.search(criteria);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), parameters.capture());
+        assertThat(sql.getValue()).contains("id = ?::uuid").doesNotContain("environment");
+        assertThat(parameters.getValue()).containsExactly("pg", "THEME", id, "PENDING", 10, 0);
+    }
+
+    /** Verifies the creator filter is applied before LIMIT and OFFSET. */
+    @Test
+    void searchByCreatorFiltersBeforePaging() {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(Collections.emptyList());
+        ConfigCriteria criteria = ConfigCriteria.builder()
+                .tenantId("pg")
+                .configType("THEME")
+                .environment("PROD")
+                .themeType("EMPLOYEE")
+                .status("PENDING")
+                .isActive(false)
+                .offset(5)
+                .limit(10)
+                .creator("creator")
+                .build();
+
+        repository.search(criteria);
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> parameters = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), parameters.capture());
+        assertThat(sql.getValue()).contains("createdby = ?").contains("status = ?").contains("LIMIT ? OFFSET ?");
+        assertThat(sql.getValue()).doesNotContain("id = ?::uuid");
+        assertThat(parameters.getValue())
+                .containsExactly("pg", "THEME", "PROD", "creator", "EMPLOYEE", "PENDING", false, 10, 5);
     }
 }
