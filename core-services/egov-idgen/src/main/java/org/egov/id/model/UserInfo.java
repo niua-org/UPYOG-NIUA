@@ -39,7 +39,7 @@ public class UserInfo {
 	private String username = null;
 
 	@JsonProperty("mobile")
-	@Pattern(regexp = "^[0-9]{10}$", message = "MobileNumber should be 10 digit number")
+	@Pattern(regexp = "^\\d{10}$", message = "MobileNumber should be 10 digit number")
 	private String mobile = null;
 
 	@JsonProperty("email")

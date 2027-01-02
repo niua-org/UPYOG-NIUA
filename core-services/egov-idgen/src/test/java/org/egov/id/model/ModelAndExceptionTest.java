@@ -42,8 +42,8 @@ class ModelAndExceptionTest {
 		assertThat(ResponseStatusEnum.valueOf("SUCCESSFUL")).isEqualTo(ResponseStatusEnum.SUCCESSFUL);
 		assertThat(ResponseStatusEnum.fromValue("SUCCESSFUL")).isEqualTo(ResponseStatusEnum.SUCCESSFUL);
 		assertThat(ResponseStatusEnum.fromValue("UNKNOWN")).isNull();
-		assertThat(ResponseStatusEnum.SUCCESSFUL.toString()).isEqualTo("SUCCESSFUL");
-		assertThat(ResponseStatusEnum.FAILED.toString()).isEqualTo("FAILED");
+		assertThat(ResponseStatusEnum.SUCCESSFUL).hasToString("SUCCESSFUL");
+		assertThat(ResponseStatusEnum.FAILED).hasToString("FAILED");
 	}
 
 	@Test

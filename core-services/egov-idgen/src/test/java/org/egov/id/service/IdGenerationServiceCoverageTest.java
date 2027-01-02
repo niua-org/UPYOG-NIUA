@@ -3,10 +3,11 @@ package org.egov.id.service;
 import org.egov.id.model.IdGenerationRequest;
 import org.egov.id.model.IdGenerationResponse;
 import org.egov.id.model.IdRequest;
-import org.egov.id.model.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.BadSqlGrammarException;
@@ -15,6 +16,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.params.provider.Arguments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -67,15 +72,46 @@ class IdGenerationServiceCoverageTest {
 		verify(mdmsService).getIdFormat(any(), any());
 	}
 
-	@Test
-	void generateIdResponse_throwsWhenFormatMissing() {
+	@ParameterizedTest
+	@MethodSource("generateIdResponseCustomExceptionCases")
+	void generateIdResponse_throwsCustomException(Consumer<IdGenerationServiceCoverageTest> caseSetup) {
+		caseSetup.accept(this);
+	}
+
+	private static Stream<Arguments> generateIdResponseCustomExceptionCases() {
+		return Stream.of(
+				Arguments.of((Consumer<IdGenerationServiceCoverageTest>) test -> test.throwsWhenFormatMissing()),
+				Arguments.of((Consumer<IdGenerationServiceCoverageTest>) test -> test.rejectsAutoCreateWhenNotFromMdmsName()),
+				Arguments.of((Consumer<IdGenerationServiceCoverageTest>) test -> test.invalidRegexThrows()));
+	}
+
+	void throwsWhenFormatMissing() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "  ", 1);
+		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "  ", 1));
+		assertThrows(CustomException.class, () -> service.generateIdResponse(request));
+	}
+
+	void rejectsAutoCreateWhenNotFromMdmsName() {
+		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, true);
+		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
+				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01")));
+		IdGenerationRequest request = requestWith(
+				IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_plain]", 1));
+		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(request));
+		assertThat(ex.getCode()).isEqualTo("SEQ_DOES_NOT_EXIST");
+	}
+
+	void invalidRegexThrows() {
+		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
+		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[(a]", 1));
+		assertThrows(CustomException.class, () -> service.generateIdResponse(request));
+	}
+
+	private IdGenerationRequest requestWith(IdRequest idRequest) {
 		IdGenerationRequest request = new IdGenerationRequest();
 		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());
 		request.setIdRequests(List.of(idRequest));
-
-		assertThrows(CustomException.class, () -> service.generateIdResponse(request));
+		return request;
 	}
 
 	@Test
@@ -110,20 +146,6 @@ class IdGenerationServiceCoverageTest {
 
 		assertThat(response.getIdResponses().get(0).getId()).isEqualTo("000009");
 		verify(jdbcTemplate).execute("CREATE SEQUENCE seq_new");
-	}
-
-	@Test
-	void generateIdResponse_rejectsAutoCreateWhenNotFromMdmsName() {
-		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, true);
-		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
-				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("missing", "42P01")));
-		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_plain]", 1);
-		IdGenerationRequest request = new IdGenerationRequest();
-		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());
-		request.setIdRequests(List.of(idRequest));
-
-		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(request));
-		assertThat(ex.getCode()).isEqualTo("SEQ_DOES_NOT_EXIST");
 	}
 
 	@Test
@@ -172,16 +194,6 @@ class IdGenerationServiceCoverageTest {
 				.isEqualTo("pb.amritsar-pb_amritsar-PB_AMRITSAR-000001");
 	}
 
-	@Test
-	void generateIdResponse_invalidRegexThrows() {
-		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", "[(a]", 1);
-		IdGenerationRequest request = new IdGenerationRequest();
-		request.setRequestInfo(IdGenerationServiceTestSupport.sampleRequestInfo());
-		request.setIdRequests(List.of(idRequest));
-
-		assertThrows(CustomException.class, () -> service.generateIdResponse(request));
-	}
 
 	@Test
 	void generateIdResponse_mdmsLookupFailureWithoutFormat() {

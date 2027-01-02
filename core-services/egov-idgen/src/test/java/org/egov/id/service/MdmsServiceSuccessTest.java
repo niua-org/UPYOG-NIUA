@@ -11,7 +11,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import net.minidev.json.JSONArray;
@@ -33,7 +32,7 @@ class MdmsServiceSuccessTest {
 	private MdmsService mdmsService;
 
 	@Test
-	void getCityAndIdFormat_fromSuccessfulMdmsResponse() throws Exception {
+	void getCityAndIdFormat_fromSuccessfulMdmsResponse() {
 		RequestInfo requestInfo = new RequestInfo();
 		IdRequest idRequest = new IdRequest("tax.ack", "pb.amritsar", null, 1);
 

@@ -2,7 +2,6 @@ package org.egov.id.service;
 
 import org.egov.id.model.IdRequest;
 import org.egov.id.model.RequestInfo;
-import org.egov.mdms.model.MasterDetail;
 import org.egov.mdms.model.MdmsResponse;
 import org.egov.mdms.service.MdmsClientService;
 import org.egov.tracer.model.CustomException;
@@ -14,9 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.IOException;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import net.minidev.json.JSONArray;
@@ -40,7 +37,7 @@ class MdmsServiceTest {
 	private MdmsService mdmsService;
 
 	@Test
-	void getMasterData_returnsResponseFromClient() throws IOException {
+	void getMasterData_returnsResponseFromClient() {
 		MdmsResponse mdmsResponse = new MdmsResponse();
 		when(mdmsClientService.getMaster(any(), eq("42"), any())).thenReturn(mdmsResponse);
 
@@ -51,47 +48,52 @@ class MdmsServiceTest {
 
 	@ParameterizedTest
 	@NullSource
-	void getCity_throwsWhenMdmsResponseMissingTenantData(MdmsResponse mdmsResponse) throws IOException {
+	void getCity_throwsWhenMdmsResponseMissingTenantData(MdmsResponse mdmsResponse) {
 		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(mdmsResponse);
 
 		RequestInfo requestInfo = new RequestInfo();
-		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, new IdRequest()));
+		IdRequest idRequest = new IdRequest();
+		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, idRequest));
 	}
 
 	@Test
-	void getCity_throwsWhenResponseHasNoTenantPayload() throws IOException {
+	void getCity_throwsWhenResponseHasNoTenantPayload() {
 		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(new MdmsResponse());
 
 		RequestInfo requestInfo = new RequestInfo();
-		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, new IdRequest()));
+		IdRequest idRequest = new IdRequest();
+		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, idRequest));
 	}
 
 	@Test
-	void getCity_rethrowsCustomExceptionFromClient() throws IOException {
+	void getCity_rethrowsCustomExceptionFromClient() {
 		when(mdmsClientService.getMaster(any(), any(), any())).thenThrow(new CustomException("tenants", "error"));
 
 		RequestInfo requestInfo = new RequestInfo();
-		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, new IdRequest()));
+		IdRequest idRequest = new IdRequest();
+		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, idRequest));
 	}
 
 	@Test
-	void getIdFormat_returnsNullForEmptyResponse() throws IOException {
+	void getIdFormat_returnsNullForEmptyResponse() {
 		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(new MdmsResponse());
 
 		RequestInfo requestInfo = new RequestInfo();
-		assertNull(mdmsService.getIdFormat(requestInfo, new IdRequest()));
+		IdRequest idRequest = new IdRequest();
+		assertNull(mdmsService.getIdFormat(requestInfo, idRequest));
 	}
 
 	@Test
-	void getIdFormat_clientCustomExceptionBubblesAsParsingError() throws IOException {
+	void getIdFormat_clientCustomExceptionBubblesAsParsingError() {
 		when(mdmsClientService.getMaster(any(), any(), any())).thenThrow(new CustomException("tenants", "error"));
 
 		RequestInfo requestInfo = new RequestInfo();
-		assertThrows(CustomException.class, () -> mdmsService.getIdFormat(requestInfo, new IdRequest()));
+		IdRequest idRequest = new IdRequest();
+		assertThrows(CustomException.class, () -> mdmsService.getIdFormat(requestInfo, idRequest));
 	}
 
 	@Test
-	void getMasterData_acceptsNullRequestInfo() throws IOException {
+	void getMasterData_acceptsNullRequestInfo() {
 		MdmsResponse mdmsResponse = new MdmsResponse();
 		when(mdmsClientService.getMaster(any(), eq("42"), any())).thenReturn(mdmsResponse);
 
@@ -99,17 +101,19 @@ class MdmsServiceTest {
 	}
 
 	@Test
-	void getIdFormat_acceptsNullRequestInfo() throws IOException {
+	void getIdFormat_acceptsNullRequestInfo() {
 		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(new MdmsResponse());
 
-		assertNull(mdmsService.getIdFormat(null, new IdRequest()));
+		IdRequest idRequest = new IdRequest();
+		assertNull(mdmsService.getIdFormat(null, idRequest));
 	}
 
 	@Test
 	void getMasterData_throwsWhenRequestInfoConversionFails() {
 		RequestInfo requestInfo = new RequestInfo();
 		try (var mocked = org.mockito.Mockito.mockStatic(RequestInfo.class)) {
-			mocked.when(() -> RequestInfo.toCommonRequestInfo(requestInfo)).thenThrow(new IOException("io"));
+			mocked.when(() -> RequestInfo.toCommonRequestInfo(requestInfo))
+					.thenThrow(new java.io.IOException("io"));
 			org.egov.tracer.model.CustomException ex = org.junit.jupiter.api.Assertions
 					.assertThrows(org.egov.tracer.model.CustomException.class,
 							() -> mdmsService.getMasterData(requestInfo, "42", null));
@@ -118,7 +122,7 @@ class MdmsServiceTest {
 	}
 
 	@Test
-	void getCity_throwsParsingErrorWhenMdmsCallFails() throws IOException {
+	void getCity_throwsParsingErrorWhenMdmsCallFails() {
 		JSONObject tenantRow = new JSONObject();
 		tenantRow.put("city", "not-a-map");
 		JSONArray tenants = new JSONArray();
@@ -129,6 +133,8 @@ class MdmsServiceTest {
 		mdmsResponse.setMdmsRes(mdmsRes);
 		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(mdmsResponse);
 
-		assertThrows(CustomException.class, () -> mdmsService.getCity(new RequestInfo(), new IdRequest()));
+		RequestInfo requestInfo = new RequestInfo();
+		IdRequest idRequest = new IdRequest();
+		assertThrows(CustomException.class, () -> mdmsService.getCity(requestInfo, idRequest));
 	}
 }

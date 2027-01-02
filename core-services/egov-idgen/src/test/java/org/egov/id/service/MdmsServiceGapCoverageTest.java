@@ -14,7 +14,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import net.minidev.json.JSONArray;
@@ -62,6 +61,11 @@ class MdmsServiceGapCoverageTest {
 	@Test
 	void resolveCityCode_throwsWhenCityMissing() {
 		assertThrows(CustomException.class, () -> mdmsService.resolveCityCode(Map.of()));
+	}
+
+	@Test
+	void resolveCityCode_throwsWhenMdmsMapNull() {
+		assertThrows(CustomException.class, () -> mdmsService.resolveCityCode(null));
 	}
 
 	@Test
@@ -122,19 +126,28 @@ class MdmsServiceGapCoverageTest {
 	}
 
 	@Test
-	void doMdmsServiceCall_throwsWhenMasterDataUnavailable() throws Exception {
+	void doMdmsServiceCall_throwsWhenMasterDataUnavailable() {
 		RequestInfo requestInfo = new RequestInfo();
 		IdRequest idRequest = new IdRequest("tax.ack", "pb", null, 1);
 		try (var mocked = mockStatic(RequestInfo.class)) {
 			mocked.when(() -> RequestInfo.toCommonRequestInfo(requestInfo)).thenThrow(new IOException("io"));
-			Exception thrown = assertThrows(Exception.class, () -> invokeDoMdms(requestInfo, idRequest));
-			assertThat(thrown.getCause()).isInstanceOf(CustomException.class);
-			assertThat(((CustomException) thrown.getCause()).getCode()).isEqualTo("PARSING ERROR");
+			CustomException thrown = assertThrows(CustomException.class, () -> invokeDoMdms(requestInfo, idRequest));
+			assertThat(thrown.getCode()).isEqualTo("PARSING ERROR");
 		}
 	}
 
 	@Test
-	void doMdmsServiceCall_returnsPartialMapWhenOnlyFormatPresent() throws Exception {
+	void doMdmsServiceCall_returnsEmptyMapWhenMasterDataMissing() {
+		when(mdmsClientService.getMaster(any(), any(), any())).thenReturn(null);
+
+		RequestInfo requestInfo = new RequestInfo();
+		IdRequest idRequest = new IdRequest("tax.ack", "pb", null, 1);
+		Map<String, String> result = invokeDoMdms(requestInfo, idRequest);
+		assertThat(result).isEmpty();
+	}
+
+	@Test
+	void doMdmsServiceCall_returnsPartialMapWhenOnlyFormatPresent() {
 		JSONObject formatRow = new JSONObject();
 		formatRow.put("format", "[seq_x]");
 		JSONArray formats = new JSONArray();
@@ -147,14 +160,19 @@ class MdmsServiceGapCoverageTest {
 
 		RequestInfo requestInfo = new RequestInfo();
 		IdRequest idRequest = new IdRequest("tax.ack", "pb", null, 1);
-		@SuppressWarnings("unchecked")
-		Map<String, String> result = (Map<String, String>) invokeDoMdms(requestInfo, idRequest);
+		Map<String, String> result = invokeDoMdms(requestInfo, idRequest);
 		assertThat(result).containsEntry("IdFormat", "[seq_x]").containsEntry("tenants", null);
 	}
 
-	private Object invokeDoMdms(RequestInfo requestInfo, IdRequest idRequest) throws Exception {
-		Method method = MdmsService.class.getDeclaredMethod("doMdmsServiceCall", RequestInfo.class, IdRequest.class);
+	@SuppressWarnings("unchecked")
+	private Map<String, String> invokeDoMdms(RequestInfo requestInfo, IdRequest idRequest) {
+		Method method;
+		try {
+			method = MdmsService.class.getDeclaredMethod("doMdmsServiceCall", RequestInfo.class, IdRequest.class);
+		} catch (NoSuchMethodException ex) {
+			throw new IllegalStateException(ex);
+		}
 		method.setAccessible(true);
-		return method.invoke(mdmsService, requestInfo, idRequest);
+		return (Map<String, String>) ReflectiveTestInvoke.invoke(method, mdmsService, requestInfo, idRequest);
 	}
 }

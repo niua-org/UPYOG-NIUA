@@ -1,6 +1,7 @@
 package org.egov.id.service;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -134,7 +135,7 @@ public class MdmsService {
 		try {
 			MdmsResponse mdmsResponse = getMasterData(requestInfo, tenantId, masterDetails);
 			if (mdmsResponse == null) {
-				return null;
+				return Collections.emptyMap();
 			}
 			if (hasTenantCityData(mdmsResponse)) {
 				DocumentContext documentContext = JsonPath

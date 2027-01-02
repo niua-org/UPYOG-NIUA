@@ -34,7 +34,7 @@ class EgovIdgenOfflineSmokeTest {
 				.filter(s -> "egov-idgen".equals(s.get("name")))
 				.findFirst()
 				.orElseThrow();
-		assertThat(idgen.get("basePath")).isEqualTo("/egov-idgen");
+		assertThat(idgen).containsEntry("basePath", "/egov-idgen");
 	}
 
 	@Test
@@ -49,9 +49,10 @@ class EgovIdgenOfflineSmokeTest {
 		@SuppressWarnings("unchecked")
 		Map<String, Object> generatePost = (Map<String, Object>) ((Map<String, Object>) paths.get("/id/_generate"))
 				.get("post");
-		Map<?, ?> responses = (Map<?, ?>) generatePost.get("responses");
-		assertThat(responses.containsKey("200")).isTrue();
-		assertThat(responses.containsKey("400")).isTrue();
+		@SuppressWarnings("unchecked")
+		Map<String, Object> responses = (Map<String, Object>) generatePost.get("responses");
+		assertThat(responses).containsKey("200");
+		assertThat(responses).containsKey("400");
 	}
 
 	@Test

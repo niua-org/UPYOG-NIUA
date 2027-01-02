@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -93,14 +94,15 @@ class IdGenerationServiceGapCoverageTest {
 	@Test
 	void handleIdFormatResolveException_logsWhenFormatWasResolved() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		service.handleIdFormatResolveException(new RuntimeException("downstream"), "[seq_x]");
+		RuntimeException downstream = new RuntimeException("downstream");
+		assertThatCode(() -> service.handleIdFormatResolveException(downstream, "[seq_x]")).doesNotThrowAnyException();
 	}
 
 	@Test
 	void handleIdFormatResolveException_throwsWhenFormatMissing() {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
-		assertThrows(CustomException.class,
-				() -> service.handleIdFormatResolveException(new RuntimeException("x"), null));
+		RuntimeException cause = new RuntimeException("x");
+		assertThrows(CustomException.class, () -> service.handleIdFormatResolveException(cause, null));
 	}
 
 	@Test
@@ -109,13 +111,7 @@ class IdGenerationServiceGapCoverageTest {
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest(null, "pb", null, 1);
 		Method method = IdGenerationService.class.getDeclaredMethod("applyTenantPlaceholders", IdRequest.class);
 		method.setAccessible(true);
-		assertThrows(CustomException.class, () -> {
-			try {
-				method.invoke(service, idRequest);
-			} catch (java.lang.reflect.InvocationTargetException ex) {
-				throw ex.getCause();
-			}
-		});
+		assertThrows(CustomException.class, () -> ReflectiveTestInvoke.invoke(method, service, idRequest));
 	}
 
 	@Test
@@ -207,13 +203,9 @@ class IdGenerationServiceGapCoverageTest {
 		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);
 		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatFinal", IdRequest.class, RequestInfo.class);
 		method.setAccessible(true);
-		assertThrows(CustomException.class, () -> {
-			try {
-				method.invoke(service, idRequest, IdGenerationServiceTestSupport.sampleRequestInfo());
-			} catch (java.lang.reflect.InvocationTargetException ex) {
-				throw ex.getCause();
-			}
-		});
+		assertThrows(CustomException.class,
+				() -> ReflectiveTestInvoke.invoke(method, service, idRequest,
+						IdGenerationServiceTestSupport.sampleRequestInfo()));
 	}
 
 	@Test
@@ -259,14 +251,9 @@ class IdGenerationServiceGapCoverageTest {
 		when(mdmsService.getIdFormat(any(), any())).thenThrow(new RuntimeException("mdms"));
 		Method method = IdGenerationService.class.getDeclaredMethod("getIdFormatFinal", IdRequest.class, RequestInfo.class);
 		method.setAccessible(true);
-		assertThrows(CustomException.class, () -> {
-			try {
-				method.invoke(service, IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1),
-						IdGenerationServiceTestSupport.sampleRequestInfo());
-			} catch (java.lang.reflect.InvocationTargetException ex) {
-				throw ex.getCause();
-			}
-		});
+		IdRequest idRequest = IdGenerationServiceTestSupport.idRequest("tax.ack", "pb", null, 1);
+		RequestInfo requestInfo = IdGenerationServiceTestSupport.sampleRequestInfo();
+		assertThrows(CustomException.class, () -> ReflectiveTestInvoke.invoke(method, service, idRequest, requestInfo));
 	}
 
 	@Test
@@ -357,8 +344,8 @@ class IdGenerationServiceGapCoverageTest {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		CustomException fromJdbc = new CustomException("SEQ_CUSTOM", "from jdbc");
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1))).thenThrow(fromJdbc);
-		CustomException thrown = assertThrows(CustomException.class, () -> service.generateIdResponse(
-				requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_custom]", 1))));
+		IdGenerationRequest request = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_custom]", 1));
+		CustomException thrown = assertThrows(CustomException.class, () -> service.generateIdResponse(request));
 		assertThat(thrown).isSameAs(fromJdbc);
 	}
 
@@ -367,8 +354,8 @@ class IdGenerationServiceGapCoverageTest {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
 				.thenThrow(new BadSqlGrammarException("task", "sql", new SQLException("syntax", "42601")));
-		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(
-				requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1))));
+		IdGenerationRequest badGrammarRequest = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1));
+		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(badGrammarRequest));
 		assertThat(ex.getCode()).isEqualTo("SEQ_NUMBER_ERROR");
 		assertThat(ex.getMessage()).contains("retrieving seq number from DB");
 	}
@@ -378,8 +365,8 @@ class IdGenerationServiceGapCoverageTest {
 		IdGenerationService service = IdGenerationServiceTestSupport.newService(jdbcTemplate, mdmsService, true, false);
 		when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1)))
 				.thenThrow(new RuntimeException("connection reset"));
-		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(
-				requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1))));
+		IdGenerationRequest jdbcErrorRequest = requestWith(IdGenerationServiceTestSupport.idRequest(null, "pb", "[seq_x]", 1));
+		CustomException ex = assertThrows(CustomException.class, () -> service.generateIdResponse(jdbcErrorRequest));
 		assertThat(ex.getCode()).isEqualTo("SEQ_NUMBER_ERROR");
 		assertThat(ex.getMessage()).contains("existing seq");
 	}
