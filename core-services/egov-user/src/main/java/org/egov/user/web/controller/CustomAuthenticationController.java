@@ -10,6 +10,7 @@ import org.egov.user.domain.exception.MultipleUsersFoundException;
 import org.egov.user.domain.model.SecureUser;
 import org.egov.user.domain.model.User;
 import org.egov.user.domain.model.enums.UserType;
+import org.egov.user.config.OAuthTokenConstants;
 import org.egov.user.domain.service.UserService;
 import org.egov.user.persistence.repository.UserRepository;
 import org.egov.user.util.MaskUtils;
@@ -126,7 +127,7 @@ public class CustomAuthenticationController {
         log.info("Custom token endpoint called with grant_type: {}", grantType);
 
         try {
-            if ("password".equals(grantType)) {
+            if (OAuthTokenConstants.GRANT_TYPE_PASSWORD.equals(grantType)) {
                 return handlePasswordGrant(username, password, tenantId, userType, scope, request);
             } else if ("client_credentials".equals(grantType)) {
                 return handleClientCredentialsGrant(scope);

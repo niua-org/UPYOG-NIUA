@@ -1453,6 +1453,8 @@ public class UserService {
         if (address.getAdditionalInfo() == null) {
             address.setAdditionalInfo(existingAddress.getAdditionalInfo());
         }
+        // Validate before inactivating so a bad payload cannot leave the user without an active address
+        address.validateAdditionalInfo();
         // Encrypt address before updating
         address = encryptionDecryptionUtil.encryptObject(address, UserConstants.USER_ADDRESS_ENCRYPTION_KEY, Address.class);
         // Update the old address status to inactive

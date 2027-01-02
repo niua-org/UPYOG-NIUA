@@ -1,5 +1,6 @@
 package org.egov.user.repository.builder;
 
+import lombok.extern.slf4j.Slf4j;
 import org.egov.user.domain.model.AddressSearchCriteria;
 import org.egov.user.config.UserConfiguration;
 import org.springframework.stereotype.Component;
@@ -10,6 +11,7 @@ import java.util.List;
 /**
  * Query builder component for generating SQL queries targeting the {@code eg_user_address} table.
  */
+@Slf4j
 @Component
 public class AddressQueryBuilder {
 
@@ -91,9 +93,17 @@ public class AddressQueryBuilder {
         addWhereClause(addressSearchCriteria, selectQuery, prepareStatementValues);
 
         int maxLimit = userConfiguration.getAddressSearchMaxLimit();
-        int limit = (addressSearchCriteria.getLimit() != null && addressSearchCriteria.getLimit() > 0)
-                ? Math.min(addressSearchCriteria.getLimit(), maxLimit)
-                : maxLimit;
+        int limit;
+        if (addressSearchCriteria.getLimit() != null && addressSearchCriteria.getLimit() > 0) {
+            if (addressSearchCriteria.getLimit() > maxLimit) {
+                log.warn("Requested address search limit {} exceeds max limit {}, capping at {}",
+                        addressSearchCriteria.getLimit(), maxLimit, maxLimit);
+            }
+            limit = Math.min(addressSearchCriteria.getLimit(), maxLimit);
+        } else {
+            log.warn("Address search called without limit, capping results at max limit {}", maxLimit);
+            limit = maxLimit;
+        }
         int offset = (addressSearchCriteria.getOffset() != null && addressSearchCriteria.getOffset() > 0)
                 ? addressSearchCriteria.getOffset()
                 : 0;

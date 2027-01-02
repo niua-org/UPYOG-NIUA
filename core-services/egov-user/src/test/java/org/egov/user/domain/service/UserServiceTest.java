@@ -794,6 +794,33 @@ class UserServiceTest {
     }
 
     @Test
+    void updateAddress_invalidAdditionalInfo_keepsExistingAddressActive() {
+        Address existing = Address.builder()
+                .id(10L)
+                .userId(5L)
+                .tenantId("pb")
+                .city("City")
+                .additionalInfo(java.util.Map.of("wing", "A"))
+                .build();
+        Address incoming = Address.builder()
+                .id(10L)
+                .userId(5L)
+                .tenantId("pb")
+                .city("New City")
+                .pinCode("143001")
+                .address("Street 1")
+                .additionalInfo(java.util.List.of("not-a-json-object"))
+                .build();
+        when(addressRepository.getAddressV2(any())).thenReturn(Collections.singletonList(existing));
+
+        assertThatThrownBy(() -> userService.updateAddress(incoming))
+                .isInstanceOf(CustomException.class);
+
+        verify(addressRepository, never()).updateAddressV2(anyLong(), anyLong(), anyString());
+        verify(addressRepository, never()).createAddressV2(any(), anyLong(), anyString());
+    }
+
+    @Test
     void updateAddress_validRequest_softUpdatesAddress() {
         userConfiguration.setAddressMandatoryFieldsEnabled(false);
         Address existing = Address.builder()
