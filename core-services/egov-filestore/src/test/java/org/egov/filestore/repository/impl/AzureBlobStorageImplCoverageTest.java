@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.awt.image.BufferedImage;
@@ -23,6 +25,7 @@ import org.egov.filestore.repository.AzureClientFacade;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -43,9 +46,9 @@ class AzureBlobStorageImplCoverageTest {
 		azureFacade = mock(AzureClientFacade.class);
 		util = mock(CloudFileMgrUtils.class);
 		fileStoreConfig = mock(FileStoreConfig.class);
-		when(fileStoreConfig.get_large()).thenReturn("-large");
-		when(fileStoreConfig.get_medium()).thenReturn("-medium");
-		when(fileStoreConfig.get_small()).thenReturn("-small");
+		when(fileStoreConfig.getLargeSuffix()).thenReturn("-large");
+		when(fileStoreConfig.getMediumSuffix()).thenReturn("-medium");
+		when(fileStoreConfig.getSmallSuffix()).thenReturn("-small");
 
 		cloudBlobClient = mock(CloudBlobClient.class);
 		when(azureFacade.getAzureClient()).thenReturn(cloudBlobClient);
@@ -69,6 +72,7 @@ class AzureBlobStorageImplCoverageTest {
 		Map<String, String> payload = Map.of("id1", "container/path/doc.pdf");
 		fresh.getFiles(payload);
 		fresh.getFiles(payload);
+		verify(azureFacade, times(1)).getAzureClient();
 	}
 
 	@Test
@@ -127,7 +131,8 @@ class AzureBlobStorageImplCoverageTest {
 		when(container.getBlockBlobReference("f.txt")).thenThrow(new RuntimeException("no blob"));
 
 		FileLocation loc = new FileLocation("file-store-id", "mod", "tag", "tenant", "c/f.txt", "AzureBlobStorage");
-		assertThrows(CustomException.class, () -> azureBlobStorageImpl.read(loc));
+		Executable readWhenBlobMissing = () -> azureBlobStorageImpl.read(loc);
+		assertThrows(CustomException.class, readWhenBlobMissing);
 	}
 
 	@Test
@@ -142,6 +147,7 @@ class AzureBlobStorageImplCoverageTest {
 				.thumbnailImages(new HashMap<>()).build();
 
 		azureBlobStorageImpl.saveFiles(List.of(artifact));
+		verify(cloudBlobClient).getContainerReference(anyString());
 	}
 
 	@Test
@@ -161,6 +167,7 @@ class AzureBlobStorageImplCoverageTest {
 				.thumbnailImages(thumbs).build();
 
 		azureBlobStorageImpl.saveFiles(List.of(artifact));
+		verify(container, times(2)).getBlockBlobReference(anyString());
 	}
 
 	@Test
@@ -185,6 +192,7 @@ class AzureBlobStorageImplCoverageTest {
 				.thumbnailImages(thumbs).build();
 
 		azureBlobStorageImpl.saveFiles(List.of(artifact));
+		verify(container).listBlobs();
 	}
 
 	@Test
@@ -206,6 +214,7 @@ class AzureBlobStorageImplCoverageTest {
 		Artifact artifact = Artifact.builder().multipartFile(multipartFile).fileLocation(fileLocation).build();
 
 		azureBlobStorageImpl.saveFiles(List.of(artifact));
+		verify(container).listBlobs();
 	}
 
 	@Test

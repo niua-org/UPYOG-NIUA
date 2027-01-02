@@ -19,6 +19,7 @@ import org.egov.filestore.repository.impl.CloudFileMgrUtils;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -67,6 +68,7 @@ class MinioRepositorySaveCoverageTest {
 		MockMultipartFile multipart = new MockMultipartFile("f", "data.bin", "application/octet-stream", "bytes".getBytes());
 		FileLocation location = new FileLocation("id", "mod", "tag", "tenant", "bucket/path/data.bin", null);
 		Artifact artifact = Artifact.builder().multipartFile(multipart).fileLocation(location).build();
-		assertThrows(CustomException.class, () -> minioRepository.saveFiles(List.of(artifact)));
+		Executable saveWhenUploadFails = () -> minioRepository.saveFiles(List.of(artifact));
+		assertThrows(CustomException.class, saveWhenUploadFails);
 	}
 }

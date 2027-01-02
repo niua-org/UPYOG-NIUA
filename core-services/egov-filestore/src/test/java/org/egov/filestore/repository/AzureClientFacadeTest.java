@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import org.egov.tracer.model.CustomException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.mockito.MockedStatic;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -40,7 +41,8 @@ class AzureClientFacadeTest {
 		ReflectionTestUtils.setField(facade, "defaultEndpointsProtocol", "https");
 		ReflectionTestUtils.setField(facade, "accountName", "bad");
 		ReflectionTestUtils.setField(facade, "accountKey", "not-valid");
-		assertThrows(CustomException.class, () -> facade.run(new org.springframework.boot.DefaultApplicationArguments()));
+		Executable runWithBadCreds = () -> facade.run(new org.springframework.boot.DefaultApplicationArguments());
+		assertThrows(CustomException.class, runWithBadCreds);
 	}
 
 	@Test

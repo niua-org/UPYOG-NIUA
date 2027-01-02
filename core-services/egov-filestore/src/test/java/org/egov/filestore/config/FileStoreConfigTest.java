@@ -19,9 +19,9 @@ class FileStoreConfigTest {
 		ReflectionTestUtils.setField(config, "smallSuffix", "-s");
 		ReflectionTestUtils.setField(config, "mediumSuffix", "-m");
 		ReflectionTestUtils.setField(config, "largeSuffix", "-l");
-		assertEquals("-s", config.get_small());
-		assertEquals("-m", config.get_medium());
-		assertEquals("-l", config.get_large());
+		assertEquals("-s", config.getSmallSuffix());
+		assertEquals("-m", config.getMediumSuffix());
+		assertEquals("-l", config.getLargeSuffix());
 
 		config.setMediaUploadMaxSizeBytes(1L);
 		config.setDxfUploadMaxSizeBytes(2L);

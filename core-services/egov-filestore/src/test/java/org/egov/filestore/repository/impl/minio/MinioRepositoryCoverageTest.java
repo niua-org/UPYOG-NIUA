@@ -40,9 +40,9 @@ class MinioRepositoryCoverageTest {
 		ReflectionTestUtils.setField(minioConfig, "source", "minio");
 		util = mock(CloudFileMgrUtils.class);
 		fileStoreConfig = mock(FileStoreConfig.class);
-		when(fileStoreConfig.get_large()).thenReturn("-large");
-		when(fileStoreConfig.get_medium()).thenReturn("-medium");
-		when(fileStoreConfig.get_small()).thenReturn("-small");
+		when(fileStoreConfig.getLargeSuffix()).thenReturn("-large");
+		when(fileStoreConfig.getMediumSuffix()).thenReturn("-medium");
+		when(fileStoreConfig.getSmallSuffix()).thenReturn("-small");
 		when(fileStoreConfig.getPreSignedUrlTimeOut()).thenReturn(60);
 		minioRepository = new MinioRepository(minioClient, minioConfig, util, fileStoreConfig);
 	}

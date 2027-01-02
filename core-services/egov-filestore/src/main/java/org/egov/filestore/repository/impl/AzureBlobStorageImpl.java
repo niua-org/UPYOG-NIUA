@@ -117,8 +117,8 @@ public class AzureBlobStorageImpl implements CloudFilesManager {
 			if (Boolean.TRUE.equals(util.isFileAnImage(path))) {
 
 				StringBuilder url = new StringBuilder();
-				String[] imageFormats = { fileStoreConfig.get_large(), fileStoreConfig.get_medium(),
-						fileStoreConfig.get_small() };
+				String[] imageFormats = { fileStoreConfig.getLargeSuffix(), fileStoreConfig.getMediumSuffix(),
+						fileStoreConfig.getSmallSuffix() };
 				url.append(getSASURL(path, util.generateSASToken(azureBlobClient, path)));
 				String replaceString = path.substring(path.lastIndexOf('.'), path.length());
 				for (String format : Arrays.asList(imageFormats)) {
@@ -167,8 +167,8 @@ public class AzureBlobStorageImpl implements CloudFilesManager {
 			if (Boolean.TRUE.equals(util.isFileAnImage(artifact.getFileName()))) {
 
 				StringBuilder url = new StringBuilder();
-				String[] imageFormats = { fileStoreConfig.get_large(), fileStoreConfig.get_medium(),
-						fileStoreConfig.get_small() };
+				String[] imageFormats = { fileStoreConfig.getLargeSuffix(), fileStoreConfig.getMediumSuffix(),
+						fileStoreConfig.getSmallSuffix() };
 				url.append(getSASURL(artifact.getFileName(), util.generateSASToken(azureBlobClient, artifact.getFileName())));
 				String replaceString = artifact.getFileName().substring(artifact.getFileName().lastIndexOf('.'),
 						artifact.getFileName().length());

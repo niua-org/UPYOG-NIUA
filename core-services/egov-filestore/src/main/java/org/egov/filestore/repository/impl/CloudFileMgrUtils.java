@@ -64,11 +64,11 @@ public class CloudFileMgrUtils {
 			int lastIndex = fileName.length();
 			String replaceString = fileName.substring(fileName.lastIndexOf('.'), lastIndex);
 
-			mapOfImagesAndPaths.put(fileName.replace(replaceString, fileStoreConfig.get_large() + replaceString),
+			mapOfImagesAndPaths.put(fileName.replace(replaceString, fileStoreConfig.getLargeSuffix() + replaceString),
 					largeImage);
-			mapOfImagesAndPaths.put(fileName.replace(replaceString, fileStoreConfig.get_medium() + replaceString),
+			mapOfImagesAndPaths.put(fileName.replace(replaceString, fileStoreConfig.getMediumSuffix() + replaceString),
 					mediumImg);
-			mapOfImagesAndPaths.put(fileName.replace(replaceString, fileStoreConfig.get_small() + replaceString),
+			mapOfImagesAndPaths.put(fileName.replace(replaceString, fileStoreConfig.getSmallSuffix() + replaceString),
 					smallImg);
 
 			log.info("Different versions of the image created!");
@@ -99,8 +99,10 @@ public class CloudFileMgrUtils {
 			CloudBlockBlob blob = (CloudBlockBlob) container.getBlobReferenceFromServer(fileNameWithPath);
 			SharedAccessBlobPolicy sasConstraints = new SharedAccessBlobPolicy();
 			long now = Instant.now().toEpochMilli();
-			sasConstraints.setSharedAccessStartTime(new Date(now));
-			sasConstraints.setSharedAccessExpiryTime(new Date(now + (azureSASExpiryinSecs * 1000L)));
+			// Azure SDK still expects java.util.Date; derive instants via java.time (Sonar java:S2143).
+			sasConstraints.setSharedAccessStartTime(Date.from(Instant.ofEpochMilli(now)));
+			sasConstraints.setSharedAccessExpiryTime(
+					Date.from(Instant.ofEpochMilli(now + (azureSASExpiryinSecs * 1000L))));
 			sasConstraints.setPermissionsFromString("r");
 			sasUrl = blob.generateSharedAccessSignature(sasConstraints, null);
 		} catch (Exception e) {

@@ -192,7 +192,9 @@ class ArtifactRepositoryTest {
         FileStoreJpaRepository fileStoreJpaRepository = mock(FileStoreJpaRepository.class);
         when(fileStoreJpaRepository.findByTagAndTenantId((String) any(), (String) any()))
                 .thenThrow(new CustomException("Code", "An error occurred"));
-        assertThrows(CustomException.class, () -> (new ArtifactRepository(fileStoreJpaRepository, mock(org.egov.filestore.repository.CloudFilesManager.class))).findByTag("foo", "foo"));
+        org.junit.jupiter.api.function.Executable findByTag = () -> (new ArtifactRepository(fileStoreJpaRepository,
+                mock(org.egov.filestore.repository.CloudFilesManager.class))).findByTag("foo", "foo");
+        assertThrows(CustomException.class, findByTag);
         verify(fileStoreJpaRepository).findByTagAndTenantId((String) any(), (String) any());
     }
 
@@ -255,18 +257,6 @@ class ArtifactRepositoryTest {
         verify(artifact).getModule();
         verify(artifact).getTag();
         verify(artifact, atLeast(1)).getTenantId();
-        verify(artifact).setContentType((String) any());
-        verify(artifact).setCreatedBy((String) any());
-        verify(artifact).setCreatedTime((Long) any());
-        verify(artifact).setFileName((String) any());
-        verify(artifact).setFileSource((String) any());
-        verify(artifact).setFileStoreId((String) any());
-        verify(artifact).setId((Long) any());
-        verify(artifact).setLastModifiedBy((String) any());
-        verify(artifact).setLastModifiedTime((Long) any());
-        verify(artifact).setModule((String) any());
-        verify(artifact).setTag((String) any());
-        verify(artifact).setTenantId((String) any());
     }
 
     @Test

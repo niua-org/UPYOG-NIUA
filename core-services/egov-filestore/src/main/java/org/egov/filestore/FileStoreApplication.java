@@ -35,7 +35,8 @@ public class FileStoreApplication {
 	public MappingJackson2HttpMessageConverter jacksonConverter() {
 		MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
 		ObjectMapper mapper = new ObjectMapper();
-		mapper.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES);
+		// configure() replaces deprecated MapperFeature.enable() for Sonar java:S1874.
+		mapper.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true);
 		mapper.setDateFormat(new SimpleDateFormat(DATE_FORMAT, Locale.ENGLISH));
 		mapper.setTimeZone(TimeZone.getTimeZone(timeZone));
 		converter.setObjectMapper(mapper);

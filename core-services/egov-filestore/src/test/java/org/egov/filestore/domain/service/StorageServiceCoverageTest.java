@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -29,6 +30,7 @@ import org.egov.filestore.validator.StorageValidator;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -76,7 +78,7 @@ class StorageServiceCoverageTest {
 	}
 
 	@Test
-	void save_imageFileSetsThumbnails() throws Exception {
+	void save_imageFileSetsThumbnails() {
 		when(artifactRepository.save(anyList(), any())).thenReturn(List.of("img-id"));
 		Map<String, BufferedImage> thumbs = new HashMap<>();
 		thumbs.put("thumb.png", new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
@@ -87,20 +89,22 @@ class StorageServiceCoverageTest {
 	}
 
 	@Test
-	void save_ioErrorReadingMultipartThrows() throws Exception {
+	void save_ioErrorReadingMultipartThrows() throws IOException {
 		MultipartFile broken = mock(MultipartFile.class);
 		when(broken.getOriginalFilename()).thenReturn("bad.txt");
 		when(broken.getInputStream()).thenThrow(new IOException("read failed"));
-		assertThrows(CustomException.class,
-				() -> storageService.save(List.of(broken), "PGR", "tag", "tenant", new RequestInfo()));
+		Executable saveBrokenFile = () -> storageService.save(List.of(broken), "PGR", "tag", "tenant",
+				new RequestInfo());
+		assertThrows(CustomException.class, saveBrokenFile);
 	}
 
 	@Test
-	void save_thumbnailCreationFailureThrows() throws Exception {
+	void save_thumbnailCreationFailureThrows() {
 		doThrow(new RuntimeException("resize failed")).when(util).createVersionsOfImage(any(), anyString());
 		MockMultipartFile file = new MockMultipartFile("file", "pic.png", "image/png", TINY_PNG);
-		assertThrows(CustomException.class,
-				() -> storageService.save(List.of(file), "PGR", "tag", "tenant", new RequestInfo()));
+		Executable saveWithThumbnailFailure = () -> storageService.save(List.of(file), "PGR", "tag", "tenant",
+				new RequestInfo());
+		assertThrows(CustomException.class, saveWithThumbnailFailure);
 	}
 
 	@Test
@@ -133,12 +137,12 @@ class StorageServiceCoverageTest {
 	void saveMediaFile_nullFileFailsAfterLogging() {
 		doThrow(new CustomException("EG_FILESTORE_INVALID_INPUT", "Media file must not be empty")).when(storageValidator)
 				.validateMediaFile(any());
-		assertThrows(CustomException.class,
-				() -> storageService.saveMediaFile(null, "PGR", "tag", "tenant", new RequestInfo()));
+		Executable saveNullMedia = () -> storageService.saveMediaFile(null, "PGR", "tag", "tenant", new RequestInfo());
+		assertThrows(CustomException.class, saveNullMedia);
 	}
 
 	@Test
-	void setThumbnailImages_skipsWhenInnerFormatCheckFails() throws Exception {
+	void setThumbnailImages_skipsWhenInnerFormatCheckFails() throws IOException {
 		FileStoreConfig cfg = (FileStoreConfig) ReflectionTestUtils.getField(storageService, "fileStoreConfig");
 		ReflectionTestUtils.setField(cfg, "imageFormats", List.of("png"));
 		MockMultipartFile jpeg = new MockMultipartFile("file", "photo.jpg", "image/jpeg", TINY_PNG);
@@ -149,6 +153,7 @@ class StorageServiceCoverageTest {
 		org.egov.filestore.domain.model.Artifact artifact = org.egov.filestore.domain.model.Artifact.builder()
 				.multipartFile(jpeg).fileLocation(location).fileContentInString(content).build();
 		ReflectionTestUtils.invokeMethod(storageService, "setThumbnailImages", artifact);
+		verify(util, never()).createVersionsOfImage(any(), anyString());
 	}
 
 	@Test

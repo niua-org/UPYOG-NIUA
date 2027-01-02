@@ -56,39 +56,6 @@ public class FileStoreConfig {
 	@Value("${image.large}")
 	private String largeSuffix;
 
-	/**
-	 * Backwards-compatible suffix accessor retained for existing callers. Fields were renamed to
-	 * {@code smallSuffix} for Sonar naming rules; class-level {@code @Getter} exposes
-	 * {@link #getSmallSuffix()} only, not this legacy name.
-	 *
-	 * @return configured small-image filename suffix
-	 */
-	public String get_small() {
-		return smallSuffix;
-	}
-
-	/**
-	 * Backwards-compatible suffix accessor retained for existing callers. Fields were renamed to
-	 * {@code mediumSuffix} for Sonar naming rules; class-level {@code @Getter} exposes
-	 * {@link #getMediumSuffix()} only, not this legacy name.
-	 *
-	 * @return configured medium-image filename suffix
-	 */
-	public String get_medium() {
-		return mediumSuffix;
-	}
-
-	/**
-	 * Backwards-compatible suffix accessor retained for existing callers. Fields were renamed to
-	 * {@code largeSuffix} for Sonar naming rules; class-level {@code @Getter} exposes
-	 * {@link #getLargeSuffix()} only, not this legacy name.
-	 *
-	 * @return configured large-image filename suffix
-	 */
-	public String get_large() {
-		return largeSuffix;
-	}
-	
 	@Value("${image.small.width}")
 	private Integer smallWidth;
 

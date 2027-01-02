@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
@@ -28,6 +26,7 @@ import org.egov.filestore.repository.impl.CloudFileMgrUtils;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -49,15 +48,15 @@ class MinioRepositoryRemainingCoverageTest {
 		ReflectionTestUtils.setField(minioConfig, "source", "minio");
 		util = mock(CloudFileMgrUtils.class);
 		FileStoreConfig fileStoreConfig = mock(FileStoreConfig.class);
-		when(fileStoreConfig.get_large()).thenReturn("-large");
-		when(fileStoreConfig.get_medium()).thenReturn("-medium");
-		when(fileStoreConfig.get_small()).thenReturn("-small");
+		when(fileStoreConfig.getLargeSuffix()).thenReturn("-large");
+		when(fileStoreConfig.getMediumSuffix()).thenReturn("-medium");
+		when(fileStoreConfig.getSmallSuffix()).thenReturn("-small");
 		when(fileStoreConfig.getPreSignedUrlTimeOut()).thenReturn(120);
 		minioRepository = new MinioRepository(minioClient, minioConfig, util, fileStoreConfig);
 	}
 
 	@Test
-	void getFiles_thumbnailSigningFailureKeepsBaseUrl() throws Exception {
+	void getFiles_thumbnailSigningFailureKeepsBaseUrl() {
 		Artifact artifact = Artifact.builder().fileStoreId("id").fileName("bucket/photo.png").fileSource("minio")
 				.build();
 		when(util.isFileAnImage("bucket/photo.png")).thenReturn(true);
@@ -74,6 +73,7 @@ class MinioRepositoryRemainingCoverageTest {
 	}
 
 	@Test
+	// Mockito stubs MinioClient.putObject, which declares checked MinIO exceptions (Sonar S1130).
 	void saveFiles_thumbnailStreamPushFailureThrowsCustomException() throws Exception {
 		Map<String, BufferedImage> thumbs = new HashMap<>();
 		thumbs.put("path/pic-large.png", new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB));
@@ -84,11 +84,12 @@ class MinioRepositoryRemainingCoverageTest {
 
 		when(minioClient.putObject(any())).thenAnswer(invocation -> null)
 				.thenThrow(new java.io.IOException("stream push fail"));
-		assertThrows(CustomException.class, () -> minioRepository.saveFiles(List.of(artifact)));
+		Executable saveWhenStreamPushFails = () -> minioRepository.saveFiles(List.of(artifact));
+		assertThrows(CustomException.class, saveWhenStreamPushFails);
 	}
 
 	@Test
-	void saveFiles_imageWriteFailureThrowsCustomUploadException() throws Exception {
+	void saveFiles_imageWriteFailureThrowsCustomUploadException() {
 		Map<String, BufferedImage> thumbs = new HashMap<>();
 		thumbs.put("path/pic-large.png", new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB));
 		MockMultipartFile multipart = new MockMultipartFile("f", "pic.png", "image/png", "bytes".getBytes());
@@ -99,7 +100,8 @@ class MinioRepositoryRemainingCoverageTest {
 		try (var mockedImageIo = mockStatic(ImageIO.class)) {
 			mockedImageIo.when(() -> ImageIO.write(any(BufferedImage.class), anyString(), any(OutputStream.class)))
 					.thenThrow(new IOException("cannot encode"));
-			assertThrows(CustomException.class, () -> minioRepository.saveFiles(List.of(artifact)));
+			Executable saveWhenImageWriteFails = () -> minioRepository.saveFiles(List.of(artifact));
+			assertThrows(CustomException.class, saveWhenImageWriteFails);
 		}
 	}
 }

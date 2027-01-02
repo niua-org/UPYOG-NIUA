@@ -152,14 +152,7 @@ public class MinioRepository implements CloudFilesManager {
 			String fileName = fileLocation.substring(fileLocation.indexOf('/') + 1, fileLocation.length());
 			String signedUrl = getSignedUrl(fileName);
 			if (Boolean.TRUE.equals(util.isFileAnImage(artifact.getFileName()))) {
-				try {
-					signedUrl = setThumnailSignedURL(fileName, new StringBuilder(signedUrl));
-				} catch (InvalidKeyException | ErrorResponseException | IllegalArgumentException
-						| InsufficientDataException | InternalException | InvalidBucketNameException
-						| InvalidExpiresRangeException | InvalidResponseException | NoSuchAlgorithmException
-						| XmlParserException | IOException e) {
-					log.error("Failed to append thumbnail signed URLs", e);
-				}
+				signedUrl = setThumnailSignedURL(fileName, new StringBuilder(signedUrl));
 			}
 
 			mapOfIdAndSASUrls.put(artifact.getFileStoreId(), signedUrl);
@@ -168,17 +161,21 @@ public class MinioRepository implements CloudFilesManager {
 		return mapOfIdAndSASUrls;
 	}
 
-	private String setThumnailSignedURL(String fileName, StringBuilder url) throws InvalidKeyException,
-			ErrorResponseException, IllegalArgumentException, InsufficientDataException, InternalException,
-			InvalidBucketNameException, InvalidExpiresRangeException, InvalidResponseException,
-			NoSuchAlgorithmException, XmlParserException, IOException {
-		String[] imageFormats = { fileStoreConfig.get_large(), fileStoreConfig.get_medium(),
-				fileStoreConfig.get_small() };
+	private String setThumnailSignedURL(String fileName, StringBuilder url) {
+		String[] imageFormats = { fileStoreConfig.getLargeSuffix(), fileStoreConfig.getMediumSuffix(),
+				fileStoreConfig.getSmallSuffix() };
 		for (String format : Arrays.asList(imageFormats)) {
-			url.append(",");
 			String replaceString = fileName.substring(fileName.lastIndexOf('.'), fileName.length());
 			String path = fileName.replaceAll(replaceString, format + replaceString);
-			url.append(getSignedUrl(path));
+			try {
+				String thumbUrl = getSignedUrl(path);
+				url.append(",");
+				url.append(thumbUrl);
+			} catch (Exception e) {
+				// getSignedUrl normally swallows MinIO errors; spies/tests may still throw.
+				log.error("Failed to append thumbnail signed URL for {}", path, e);
+				break;
+			}
 		}
 		return url.toString();
 	}
