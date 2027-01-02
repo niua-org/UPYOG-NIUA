@@ -92,7 +92,7 @@ class RbacFilterHelperTest {
                 .thenReturn(requestInfo);
 
         assertThatThrownBy(() -> blockApply(exchange, body))
-                .isInstanceOf(RuntimeException.class)
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                 .hasMessageContaining("User information not found");
     }
 

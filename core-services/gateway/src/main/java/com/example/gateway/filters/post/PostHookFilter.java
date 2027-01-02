@@ -12,8 +12,8 @@ import reactor.core.publisher.Mono;
 public class PostHookFilter implements GlobalFilter , Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        // Implement PostHook
-        return null;
+        // Placeholder until post-hook routing is implemented; must not break the chain.
+        return chain.filter(exchange);
     }
 
     @Override
