@@ -28,7 +28,45 @@ class IngestDataRepositoryTest {
     @Test
     void findsWhetherRecordsExist() {
         when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
-        when(jdbcTemplate.queryForObject(eq("select"), any(Object[].class), eq(Boolean.class))).thenReturn(true);
+        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+                .thenReturn(true);
+        assertTrue(repository.findIfRecordExists(List.of("k1")));
+    }
+
+    @Test
+    void returnsNullWhenNoJdbcRow() {
+        when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
+        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+                .thenReturn(null);
+        assertNull(repository.findIfRecordExists(List.of("k1")));
+    }
+
+    @Test
+    void jdbcExtractorHandlesEmptyResultSet() throws Exception {
+        when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
+        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+                .thenAnswer(invocation -> {
+                    org.springframework.jdbc.core.ResultSetExtractor<Boolean> extractor =
+                            invocation.getArgument(2);
+                    java.sql.ResultSet rs = org.mockito.Mockito.mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(false);
+                    return extractor.extractData(rs);
+                });
+        assertNull(repository.findIfRecordExists(List.of("k1")));
+    }
+
+    @Test
+    void jdbcExtractorReadsBooleanFromResultSet() throws Exception {
+        when(queryBuilder.getNSSSearchQuery(anyList(), anyList())).thenReturn("select");
+        when(jdbcTemplate.query(eq("select"), any(Object[].class), any(org.springframework.jdbc.core.ResultSetExtractor.class)))
+                .thenAnswer(invocation -> {
+                    org.springframework.jdbc.core.ResultSetExtractor<Boolean> extractor =
+                            invocation.getArgument(2);
+                    java.sql.ResultSet rs = org.mockito.Mockito.mock(java.sql.ResultSet.class);
+                    when(rs.next()).thenReturn(true);
+                    when(rs.getBoolean(1)).thenReturn(true);
+                    return extractor.extractData(rs);
+                });
         assertTrue(repository.findIfRecordExists(List.of("k1")));
     }
 }

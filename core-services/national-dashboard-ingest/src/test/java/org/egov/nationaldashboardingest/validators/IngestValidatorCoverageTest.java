@@ -1,7 +1,5 @@
 package org.egov.nationaldashboardingest.validators;
 
-import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.Role;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.repository.ElasticSearchRepository;
 import org.egov.nationaldashboardingest.repository.IngestDataRepository;
@@ -20,9 +18,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -123,7 +119,7 @@ class IngestValidatorCoverageTest {
         assertThrows(CustomException.class, () -> validator.verifyDataStructure(invalidUlb));
 
         Data futureDate = NationalDashboardTestFixtures.sampleMetricData();
-        futureDate.setDate(LocalDate.now().plusDays(1).format(DateTimeFormatter.ofPattern("dd-MM-yyyy")));
+        futureDate.setDate(LocalDate.of(2099, 12, 31).format(DateTimeFormatter.ofPattern("dd-MM-yyyy")));
         assertThrows(CustomException.class, () -> validator.verifyDataStructure(futureDate));
     }
 

@@ -77,7 +77,7 @@ class BulkIngestListenerTest {
     private BulkIngestListener bulkIngestListener;
 
     private BulkIngestInitDetail initDetail;
-    private HashMap<String, Object> record;
+    private HashMap<String, Object> kafkaPayload;
     private File mockTempFile;
 
     /**
@@ -88,9 +88,9 @@ class BulkIngestListenerTest {
     @BeforeEach
     void setUp() throws IOException {
         initDetail = new BulkIngestInitDetail("niuatt-internaltech/pg/PGR/test.xlsx", "pg");
-        record = new HashMap<>();
-        record.put("fileName", initDetail.getFileName());
-        record.put("stateCode", initDetail.getStateCode());
+        kafkaPayload = new HashMap<>();
+        kafkaPayload.put("fileName", initDetail.getFileName());
+        kafkaPayload.put("stateCode", initDetail.getStateCode());
 
         mockTempFile = File.createTempFile("test_legacy_", ".xlsx");
         try (FileWriter writer = new FileWriter(mockTempFile)) {
@@ -122,7 +122,7 @@ class BulkIngestListenerTest {
             return 1;
         }).when(excelStreamingBatchReader).processExcelFileInBatches(any(File.class), any());
 
-        bulkIngestListener.listen(record, "key", "bulk-ingest-init");
+        bulkIngestListener.listen(kafkaPayload, "key", "bulk-ingest-init");
 
         verify(s3FileDownloader).downloadFileFromS3(initDetail.getFileName());
         verify(integrationAuditLogger, times(1)).logInboundApi(any(ExternalApiAuditDetail.class), any());
@@ -150,7 +150,7 @@ class BulkIngestListenerTest {
             return 2;
         }).when(excelStreamingBatchReader).processExcelFileInBatches(any(File.class), any());
 
-        bulkIngestListener.listen(record, "key", "bulk-ingest-init");
+        bulkIngestListener.listen(kafkaPayload, "key", "bulk-ingest-init");
 
         // Should call logInboundApi for each of the 2 rows individually
         verify(integrationAuditLogger, times(2)).logInboundApi(any(ExternalApiAuditDetail.class), any());
@@ -172,7 +172,7 @@ class BulkIngestListenerTest {
 
         when(bulkIngestJobRepository.findByFileName(initDetail.getFileName())).thenReturn(java.util.Optional.of(existingCompletedJob));
 
-        bulkIngestListener.listen(record, "key", "bulk-ingest-init");
+        bulkIngestListener.listen(kafkaPayload, "key", "bulk-ingest-init");
 
         // Should skip downloading and processing
         verifyNoInteractions(s3FileDownloader);

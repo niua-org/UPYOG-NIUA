@@ -40,7 +40,7 @@ public class NationalDashboardIngestApplication {
 	@Bean
 	public ObjectMapper objectMapper() {
 		return new ObjectMapper()
-				.enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
+				.configure(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES, true)
 				.disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
 				.setTimeZone(TimeZone.getTimeZone(timeZone));
 	}

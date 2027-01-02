@@ -23,7 +23,6 @@ import org.egov.nationaldashboardingest.utils.JsonProcessorUtil;
 import org.egov.nationaldashboardingest.utils.S3FileDownloader;
 import org.egov.nationaldashboardingest.validators.IngestValidator;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitDetail;
-import org.egov.nationaldashboardingest.web.models.Data;
 import org.egov.nationaldashboardingest.web.models.IngestRequest;
 import org.egov.nationaldashboardingest.web.models.IngestRowData;
 import org.apache.poi.ss.usermodel.Cell;

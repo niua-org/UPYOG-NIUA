@@ -231,8 +231,8 @@ class JacocoFinalGapsTest {
         ObjectMapper spy = spy(new ObjectMapper());
         CustomIndexRequestDecoratorImpl decorator = new CustomIndexRequestDecoratorImpl(spy, new JsonProcessorUtil(), new IngestUtil());
         doThrow(new JsonProcessingException("x") {}).when(spy).writeValueAsString(any(MasterData.class));
-        assertThrows(CustomException.class, () -> decorator.createFlattenedMasterDataRequest(
-                NationalDashboardTestFixtures.masterDataRequest().getMasterData()));
+        MasterData masterForJson = NationalDashboardTestFixtures.masterDataRequest().getMasterData();
+        assertThrows(CustomException.class, () -> decorator.createFlattenedMasterDataRequest(masterForJson));
     }
 
     @Test
@@ -281,8 +281,18 @@ class JacocoFinalGapsTest {
         assertThrows(CustomException.class, () -> validator.verifyMasterDataStructure(masterWithBadBreakdown));
 
         doThrow(new JsonProcessingException("bad") {}).when(spy).writeValueAsString(any(MasterData.class));
-        assertThrows(CustomException.class, () -> validator.verifyMasterDataStructure(
-                NationalDashboardTestFixtures.masterDataRequest().getMasterData()));
+        MasterData masterForJsonSpy = NationalDashboardTestFixtures.masterDataRequest().getMasterData();
+        assertThrows(CustomException.class, () -> validator.verifyMasterDataStructure(masterForJsonSpy));
+    }
+
+    @Test
+    void ingestValidator_paymentElasticAndTenantBranches() throws Exception {
+        ApplicationProperties props = NationalDashboardTestFixtures.minimalApplicationProperties();
+        props.setNationalDashboardUsageTypePT(List.of("todaysCollection"));
+        props.setNationalDashboardpaymentChannel(List.of("todaysCollection"));
+        ObjectMapper spy = spy(new ObjectMapper());
+        IngestValidator validator = new IngestValidator(props, spy, new JsonProcessorUtil(),
+                elasticSearchRepository, dataRepository, restTemplate, "http://mdms", "/search");
 
         Data validUsage = usagePayload();
         assertTrue(validator.verifyUsage(validUsage, Set.of("Residential")));
@@ -295,9 +305,8 @@ class JacocoFinalGapsTest {
         assertDoesNotThrow(() -> validator.verifyIfMasterDataAlreadyIngested(
                 NationalDashboardTestFixtures.masterDataRequest().getMasterData()));
         when(elasticSearchRepository.findIfRecordAlreadyExists(any())).thenReturn(3);
-        assertThrows(CustomException.class,
-                () -> validator.verifyIfMasterDataAlreadyIngested(
-                        NationalDashboardTestFixtures.masterDataRequest().getMasterData()));
+        MasterData duplicateMaster = NationalDashboardTestFixtures.masterDataRequest().getMasterData();
+        assertThrows(CustomException.class, () -> validator.verifyIfMasterDataAlreadyIngested(duplicateMaster));
 
         IngestRequest small = IngestRequest.builder()
                 .ingestData(List.of(NationalDashboardTestFixtures.sampleMetricData()))
@@ -348,7 +357,7 @@ class JacocoFinalGapsTest {
         locked.setWritable(false);
         ReflectionTestUtils.invokeMethod(service, "deleteTempFile", locked);
         locked.setWritable(true);
-        locked.delete();
+        assertTrue(locked.delete() || !locked.exists());
     }
 
     private static Data usagePayload() {

@@ -99,8 +99,8 @@ class ConfigClassesCoverageTest {
         assertEquals(left, right);
         assertEquals(left.hashCode(), right.hashCode());
         assertEquals(left, left);
-        assertNotEquals(left, null);
-        assertNotEquals(left, "other");
+        assertNotEquals(null, left);
+        assertNotEquals("other", left);
         assertNotEquals(left, new NDIConfiguration("Asia/Kolkata"));
         NDIConfiguration noArgs = new NDIConfiguration();
         noArgs.setTimeZone("UTC");

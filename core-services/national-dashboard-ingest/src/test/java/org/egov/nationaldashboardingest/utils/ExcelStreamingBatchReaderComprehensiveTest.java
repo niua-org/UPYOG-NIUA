@@ -13,7 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
-import java.util.Date;
+import org.egov.tracer.model.CustomException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,7 +57,7 @@ class ExcelStreamingBatchReaderComprehensiveTest {
             cells.createCell(1).setCellValue(1.5);
             org.apache.poi.ss.usermodel.CreationHelper helper = workbook.getCreationHelper();
             var dateCell = cells.createCell(2);
-            dateCell.setCellValue(new Date());
+            dateCell.setCellValue(new java.util.Date(0L));
             var style = workbook.createCellStyle();
             style.setDataFormat(helper.createDataFormat().getFormat("m/d/yy"));
             dateCell.setCellStyle(style);
@@ -72,9 +72,9 @@ class ExcelStreamingBatchReaderComprehensiveTest {
     }
 
     @Test
-    void wrapsIoFailuresAsRuntimeException() {
+    void wrapsIoFailuresAsCustomException() {
         File missing = new File("/tmp/does-not-exist-national-ingest.xlsx");
-        assertThrows(RuntimeException.class, () -> reader.processExcelFileInBatches(missing, list -> {
+        assertThrows(CustomException.class, () -> reader.processExcelFileInBatches(missing, list -> {
         }));
     }
 }

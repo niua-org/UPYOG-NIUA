@@ -6,7 +6,6 @@ import org.upyog.externalaudit.constants.ExternalApiAuditConstants;
 import org.upyog.externalaudit.service.ExternalApiAuditLogger;
 import org.egov.nationaldashboardingest.audit.support.ExternalApiAuditTableHarness;
 import org.egov.nationaldashboardingest.service.IngestService;
-import org.egov.nationaldashboardingest.utils.ResponseInfoFactory;
 import org.egov.nationaldashboardingest.web.controllers.MetricIngestController;
 import org.egov.nationaldashboardingest.web.models.Data;
 import org.egov.nationaldashboardingest.web.models.IngestRequest;
@@ -18,8 +17,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
+
+import org.junit.jupiter.api.function.Executable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -97,8 +97,9 @@ class MetricIngestAuditIntegrationTest {
     void inboundMetricIngestFailure_writesFailedRowAndErrorDetail() {
         when(ingestService.ingestData(any())).thenThrow(new CustomException("INGEST_FAILED", "elasticsearch unavailable"));
 
-        CustomException thrown = assertThrows(CustomException.class,
-                () -> controller.create(sampleRequest("origin-fail", "pb.jalandhar")));
+        IngestRequest failRequest = sampleRequest("origin-fail", "pb.jalandhar");
+        Executable failCall = () -> controller.create(failRequest);
+        CustomException thrown = assertThrows(CustomException.class, failCall);
 
         assertEquals("INGEST_FAILED", thrown.getCode());
         assertEquals(1, harness.messageCount());
@@ -120,8 +121,8 @@ class MetricIngestAuditIntegrationTest {
         when(ingestService.ingestData(any())).thenThrow(HttpClientErrorException.create(
                 HttpStatus.BAD_REQUEST, "Bad Request", null, "invalid module".getBytes(), null));
 
-        assertThrows(HttpClientErrorException.class,
-                () -> controller.create(sampleRequest("origin-4xx", "pb.ludhiana")));
+        IngestRequest clientErrorRequest = sampleRequest("origin-4xx", "pb.ludhiana");
+        assertThrows(HttpClientErrorException.class, () -> controller.create(clientErrorRequest));
 
         String correlationId = harness.onlyCorrelationId();
         Map<String, Object> message = harness.message(correlationId);

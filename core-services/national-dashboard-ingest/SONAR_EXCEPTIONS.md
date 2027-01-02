@@ -14,3 +14,9 @@ Documented deviations from Sonar rules that are required to preserve backward-co
 ## JaCoCo
 
 Full-module line and branch coverage (including `web.models`, `config`, and the application bootstrap class) is enforced via `mvn clean verify`; tests use mocks and offline bootstrap only.
+
+## MDMS fetch failures (`IngestValidator.postMdmsAndExtractList`)
+
+| Rule | Severity | Rationale |
+|------|----------|-----------|
+| `java:S1168` | MAJOR | On non-client MDMS parse failures the validator returns an empty list instead of `null`. Callers treat an empty list like “no MDMS rows” (same validation outcome as before for tenant/property lookups) and avoid NPEs on unexpected errors. |

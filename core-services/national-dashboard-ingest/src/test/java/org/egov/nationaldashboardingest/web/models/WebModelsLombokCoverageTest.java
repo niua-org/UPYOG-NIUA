@@ -21,8 +21,8 @@ class WebModelsLombokCoverageTest {
         assertEquals(left, right);
         assertEquals(left.hashCode(), right.hashCode());
         assertEquals(left, left);
-        assertNotEquals(left, null);
-        assertNotEquals(left, "other");
+        assertNotEquals(null, left);
+        assertNotEquals("other", left);
         assertNotEquals(left, email(false));
 
         Email differingSubject = email(true);
@@ -62,8 +62,8 @@ class WebModelsLombokCoverageTest {
         BulkIngestJobRequest right = BulkIngestJobRequest.builder().requestInfo(new RequestInfo()).bulkIngestJob(job).build();
         assertEquals(left, right);
         assertEquals(left.hashCode(), right.hashCode());
-        assertNotEquals(left, null);
-        assertNotEquals(left, "other");
+        assertNotEquals(null, left);
+        assertNotEquals("other", left);
         assertNotEquals(left, BulkIngestJobRequest.builder().bulkIngestJob(job).build());
         assertNotEquals(left, BulkIngestJobRequest.builder().requestInfo(new RequestInfo()).build());
 
@@ -76,7 +76,7 @@ class WebModelsLombokCoverageTest {
     }
 
     @Test
-    void responseAndRequestWrappers_useAllConstructors() throws Exception {
+    void responseAndRequestWrappers_useAllConstructors() {
         ResponseInfo responseInfo = ResponseInfo.builder().status("ok").build();
         BulkIngestInitDetail detail = new BulkIngestInitDetail("f.xlsx", "pb");
 

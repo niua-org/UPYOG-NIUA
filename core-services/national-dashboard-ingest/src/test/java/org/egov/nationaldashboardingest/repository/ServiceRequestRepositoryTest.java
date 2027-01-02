@@ -44,13 +44,17 @@ class ServiceRequestRepositoryTest {
         when(mapper.writeValueAsString(any())).thenReturn("{}");
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
                 .thenThrow(HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "bad", null, "err".getBytes(StandardCharsets.UTF_8), null));
-        assertThrows(ServiceCallException.class, () -> repository.fetchResult(new StringBuilder("http://x"), Map.of()));
+        StringBuilder httpUri = new StringBuilder("http://x");
+        Map<String, Object> requestBody = Map.of();
+        assertThrows(ServiceCallException.class, () -> repository.fetchResult(httpUri, requestBody));
     }
 
     @Test
     void fetchResult_genericError() throws Exception {
         when(mapper.writeValueAsString(any())).thenReturn("{}");
         when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenThrow(new RuntimeException("down"));
-        assertThrows(CustomException.class, () -> repository.fetchResult(new StringBuilder("http://x"), Map.of()));
+        StringBuilder errorUri = new StringBuilder("http://x");
+        Map<String, Object> errorBody = Map.of();
+        assertThrows(CustomException.class, () -> repository.fetchResult(errorUri, errorBody));
     }
 }

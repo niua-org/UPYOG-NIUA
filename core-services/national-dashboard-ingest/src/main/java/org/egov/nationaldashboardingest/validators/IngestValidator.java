@@ -1,10 +1,12 @@
 package org.egov.nationaldashboardingest.validators;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -271,7 +273,7 @@ public class IngestValidator {
         }
         try {
             LocalDate inpDate = LocalDate.parse(date, INGEST_DATE_FORMATTER);
-            if (inpDate.isAfter(LocalDate.now())) {
+            if (inpDate.isAfter(LocalDate.now(ZoneId.systemDefault()))) {
                 throw new CustomException("EG_DS_ERR", "Future date values are not allowed.");
             }
         } catch (DateTimeParseException e) {
@@ -433,9 +435,9 @@ public class IngestValidator {
         Set<String> usageCategory = new HashSet<>();
         HashMap<String, Object> map = ingestData.getMetrics();
         List<String> keyToFetch = resolveUsageKeysForModule(ingestData.getModule());
-        boolean isUsageCategoryInvalid = keyToFetch == null;
+        boolean isUsageCategoryInvalid = keyToFetch.isEmpty();
 
-        if (keyToFetch != null) {
+        if (!keyToFetch.isEmpty()) {
             collectUsageCategories(map, keyToFetch, usageCategory);
             isUsageCategoryInvalid = allUsagesValid(usageCategory, usageList);
         }
@@ -447,7 +449,7 @@ public class IngestValidator {
         Set<String> validModules = new HashSet<>(Arrays.asList("COMMON", "PGR", "TL", "OBPS", "MCOLLECT", "SV",
                 "FINANCE", "PTR", "EWASTE", "ECHALLAN", "ADV", "CHB"));
         if (module != null && validModules.contains(module)) {
-            return null;
+            return Collections.emptyList();
         }
         if (module != null && module.equals("PT")) {
             return applicationProperties.getNationalDashboardUsageTypePT();
@@ -461,7 +463,7 @@ public class IngestValidator {
         if (module != null && module.equals("FSM")) {
             return applicationProperties.getNationalDashboardUsageTypeFSM();
         }
-        return null;
+        return Collections.emptyList();
     }
 
     @SuppressWarnings("unchecked")
@@ -503,9 +505,9 @@ public class IngestValidator {
         log.info("Processing payment channel for module: {}", module);
 
         List<String> keyToFetch = resolvePaymentKeysForModule(module);
-        boolean isPaymentChannelInvalid = keyToFetch == null;
+        boolean isPaymentChannelInvalid = keyToFetch.isEmpty();
 
-        if (keyToFetch != null) {
+        if (!keyToFetch.isEmpty()) {
             collectPaymentChannels(map, keyToFetch, paymentChannel);
             isPaymentChannelInvalid = allPaymentChannelsValid(paymentChannel, paymentChannelList);
         }
@@ -514,13 +516,13 @@ public class IngestValidator {
 
     private List<String> resolvePaymentKeysForModule(String module) {
         if (module == null) {
-            return null;
+            return Collections.emptyList();
         }
         Set<String> moduleWithoutPayment = new HashSet<>(Arrays.asList("COMMON", "PGR", "EWASTE"));
         Set<String> moduleWithPayment = new HashSet<>(Arrays.asList("PT", "FIRENOC", "TL", "FSM", "WS", "OBPS", "SV",
                 "FINANCE", "PTR", "ECHALLAN", "ADV", "CHB"));
         if (moduleWithoutPayment.contains(module)) {
-            return null;
+            return Collections.emptyList();
         }
         if (moduleWithPayment.contains(module)) {
             return applicationProperties.getNationalDashboardpaymentChannel();
@@ -528,7 +530,7 @@ public class IngestValidator {
         if (module.equals("MCOLLECT")) {
             return applicationProperties.getNationalDashboardpaymentChannelMISC();
         }
-        return null;
+        return Collections.emptyList();
     }
 
     @SuppressWarnings("unchecked")
@@ -614,7 +616,7 @@ public class IngestValidator {
             throw new ServiceCallException(e.getResponseBodyAsString());
         } catch (Exception e) {
             log.error(LOG_EXCEPTION_FETCH, e);
-            return null;
+            return Collections.emptyList();
         }
     }
 
@@ -643,7 +645,7 @@ public class IngestValidator {
                     .build());
         });
         Boolean isRecordPresent = dataRepository.findIfRecordExists(keyDataToSearch);
-        if (isRecordPresent) {
+        if (Boolean.TRUE.equals(isRecordPresent)) {
             throw new CustomException("EG_DS_RECORD_ALREADY_INGESTED_ERR",
                     "Records for the given date and area details have already been ingested. No new data will be ingested.");
         }

@@ -18,7 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.io.File;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -153,6 +153,6 @@ class BulkFileProcessorServiceImplTest {
         when(broken.exists()).thenReturn(true);
         when(broken.toPath()).thenThrow(new RuntimeException("no path"));
         when(broken.getAbsolutePath()).thenReturn("/tmp/broken");
-        ReflectionTestUtils.invokeMethod(bulkFileProcessorService, "deleteTempFile", broken);
+        assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(bulkFileProcessorService, "deleteTempFile", broken));
     }
 }

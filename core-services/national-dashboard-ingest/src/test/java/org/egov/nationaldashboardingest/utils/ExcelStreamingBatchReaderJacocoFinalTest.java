@@ -7,8 +7,8 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.support.NationalDashboardTestFixtures;
+import org.egov.nationaldashboardingest.web.models.IngestRowData;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
@@ -76,7 +76,7 @@ class ExcelStreamingBatchReaderJacocoFinalTest {
             wb.getSheetAt(0).createRow(2).createCell(0).setCellValue("{\"data\":[}");
             wb.write(out);
         }
-        reader.processExcelFileInBatches(temp, batch -> {});
+        assertTrue(reader.processExcelFileInBatches(temp, batch -> {}) >= 0);
         temp.delete();
     }
 
@@ -105,7 +105,10 @@ class ExcelStreamingBatchReaderJacocoFinalTest {
         parse.setAccessible(true);
         doThrow(new com.fasterxml.jackson.core.JsonParseException(null, "ingest"))
                 .when(spyMapper).readValue(anyString(), eq(org.egov.nationaldashboardingest.web.models.IngestRequest.class));
-        parse.invoke(reader, jsonRow("{\"RequestInfo\":{},\"ingestData\":[}"), new AtomicReference<>());
+        @SuppressWarnings("unchecked")
+        List<IngestRowData> ingestRows = (List<IngestRowData>) parse.invoke(reader,
+                jsonRow("{\"RequestInfo\":{},\"ingestData\":[}"), new AtomicReference<>());
+        assertNotNull(ingestRows);
     }
 
     @Test
@@ -118,7 +121,10 @@ class ExcelStreamingBatchReaderJacocoFinalTest {
         parse.setAccessible(true);
         doThrow(new com.fasterxml.jackson.core.JsonParseException(null, "data"))
                 .when(spyMapper).readValue(anyString(), eq(org.egov.nationaldashboardingest.web.models.Data.class));
-        parse.invoke(reader, jsonRow("{\"date\":\"01-01-2024\",\"module\":\"PT\"}"), new AtomicReference<>());
+        @SuppressWarnings("unchecked")
+        List<IngestRowData> dataRows = (List<IngestRowData>) parse.invoke(reader,
+                jsonRow("{\"date\":\"01-01-2024\",\"module\":\"PT\"}"), new AtomicReference<>());
+        assertNotNull(dataRows);
     }
 
     @Test
@@ -134,8 +140,12 @@ class ExcelStreamingBatchReaderJacocoFinalTest {
                         .requestInfo(NationalDashboardTestFixtures.requestInfo("u2", "t2"))
                         .ingestData(List.of())
                         .build());
-        parse.invoke(reader, jsonRow(emptyIngest), holder);
-        parse.invoke(reader, jsonRow("{\"z\":1}"), holder);
+        @SuppressWarnings("unchecked")
+        List<IngestRowData> emptyPayload = (List<IngestRowData>) parse.invoke(reader, jsonRow(emptyIngest), holder);
+        assertNotNull(emptyPayload);
+        @SuppressWarnings("unchecked")
+        List<IngestRowData> unknownJson = (List<IngestRowData>) parse.invoke(reader, jsonRow("{\"z\":1}"), holder);
+        assertNotNull(unknownJson);
     }
 
     @Test

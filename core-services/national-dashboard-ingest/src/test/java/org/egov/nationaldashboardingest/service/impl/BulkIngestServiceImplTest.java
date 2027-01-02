@@ -45,7 +45,7 @@ class BulkIngestServiceImplTest {
         assertEquals(BulkIngestConstants.STATUS_CODE_FAILED, bulkIngestService.init(request));
 
         assertThrows(CustomException.class, () -> bulkIngestService.init(null));
-        assertThrows(CustomException.class, () -> bulkIngestService.init(
-                BulkIngestInitRequest.builder().details(null).build()));
+        BulkIngestInitRequest missingDetails = BulkIngestInitRequest.builder().details(null).build();
+        assertThrows(CustomException.class, () -> bulkIngestService.init(missingDetails));
     }
 }

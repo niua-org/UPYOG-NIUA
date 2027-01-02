@@ -21,6 +21,11 @@ public class IngestDataRepository {
         List<Object> preparedStmtList = new ArrayList<>();
         String sql = queryBuilder.getNSSSearchQuery(keyDataToSearch, preparedStmtList);
         log.info("Verification query: {}", sql);
-        return jdbcTemplate.queryForObject(sql, preparedStmtList.toArray(), Boolean.class);
+        return jdbcTemplate.query(sql, preparedStmtList.toArray(), rs -> {
+            if (rs.next()) {
+                return rs.getBoolean(1);
+            }
+            return null;
+        });
     }
 }

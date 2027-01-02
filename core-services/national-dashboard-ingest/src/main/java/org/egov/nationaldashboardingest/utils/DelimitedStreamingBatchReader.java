@@ -7,6 +7,7 @@ import org.apache.commons.lang3.math.NumberUtils;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.web.models.Data;
 import org.egov.nationaldashboardingest.web.models.IngestRowData;
+import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
 
 import lombok.RequiredArgsConstructor;
@@ -108,7 +109,8 @@ public class DelimitedStreamingBatchReader {
 
         } catch (Exception e) {
             log.error("Error reading delimited text file in batches: {}", textFile.getName(), e);
-            throw new RuntimeException("Failed to read delimited file rows: " + e.getMessage(), e);
+            throw new CustomException("EG_DS_FLATTEN_ERR",
+                    "Failed to read delimited file rows: " + e.getMessage());
         }
 
         return totalRowsProcessed;
@@ -161,45 +163,52 @@ public class DelimitedStreamingBatchReader {
             ColumnHeaderMeta meta = new ColumnHeaderMeta();
             meta.index = i;
             meta.rawHeader = headers[i].trim();
-            String lower = meta.rawHeader.toLowerCase();
-
-            if ("date".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.DATE;
-            } else if ("module".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.MODULE;
-            } else if ("state".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.STATE;
-            } else if ("ulb".equals(lower) || "tenantid".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.ULB;
-            } else if ("ward".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.WARD;
-            } else if ("region".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.REGION;
-            } else if ("uuid".equals(lower) || "useruuid".equals(lower) || "user_uuid".equals(lower) || "user.uuid".equals(lower) || "userinfo.uuid".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.UUID;
-            } else if ("metrics".equals(lower) || "payload_json".equals(lower) || "metrics_json".equals(lower)) {
-                meta.type = ColumnHeaderMeta.HeaderType.METRICS_JSON;
-            } else {
-                // Check if column follows dot notation: metricName.groupByField.bucketName
-                String[] parts = meta.rawHeader.split("\\.");
-                if (parts.length >= 3) {
-                    meta.type = ColumnHeaderMeta.HeaderType.BUCKET_METRIC;
-                    meta.metricName = parts[0].trim();
-                    meta.groupByField = parts[1].trim();
-                    meta.bucketName = parts[2].trim();
-                } else if (parts.length == 2) {
-                    meta.type = ColumnHeaderMeta.HeaderType.BUCKET_METRIC;
-                    meta.metricName = parts[0].trim();
-                    meta.groupByField = "usageCategory";
-                    meta.bucketName = parts[1].trim();
-                } else {
-                    meta.type = ColumnHeaderMeta.HeaderType.SCALAR_METRIC;
-                    meta.metricName = meta.rawHeader;
-                }
-            }
+            classifyHeader(meta);
             metaList.add(meta);
         }
         return metaList;
+    }
+
+    private void classifyHeader(ColumnHeaderMeta meta) {
+        String lower = meta.rawHeader.toLowerCase();
+        ColumnHeaderMeta.HeaderType known = resolveKnownHeaderType(lower);
+        if (known != null) {
+            meta.type = known;
+            return;
+        }
+        classifyMetricHeader(meta);
+    }
+
+    private static ColumnHeaderMeta.HeaderType resolveKnownHeaderType(String lower) {
+        return switch (lower) {
+            case "date" -> ColumnHeaderMeta.HeaderType.DATE;
+            case "module" -> ColumnHeaderMeta.HeaderType.MODULE;
+            case "state" -> ColumnHeaderMeta.HeaderType.STATE;
+            case "ward" -> ColumnHeaderMeta.HeaderType.WARD;
+            case "region" -> ColumnHeaderMeta.HeaderType.REGION;
+            case "ulb", "tenantid" -> ColumnHeaderMeta.HeaderType.ULB;
+            case "uuid", "useruuid", "user_uuid", "user.uuid", "userinfo.uuid" -> ColumnHeaderMeta.HeaderType.UUID;
+            case "metrics", "payload_json", "metrics_json" -> ColumnHeaderMeta.HeaderType.METRICS_JSON;
+            default -> null;
+        };
+    }
+
+    private void classifyMetricHeader(ColumnHeaderMeta meta) {
+        String[] parts = meta.rawHeader.split("\\.");
+        if (parts.length >= 3) {
+            meta.type = ColumnHeaderMeta.HeaderType.BUCKET_METRIC;
+            meta.metricName = parts[0].trim();
+            meta.groupByField = parts[1].trim();
+            meta.bucketName = parts[2].trim();
+        } else if (parts.length == 2) {
+            meta.type = ColumnHeaderMeta.HeaderType.BUCKET_METRIC;
+            meta.metricName = parts[0].trim();
+            meta.groupByField = "usageCategory";
+            meta.bucketName = parts[1].trim();
+        } else {
+            meta.type = ColumnHeaderMeta.HeaderType.SCALAR_METRIC;
+            meta.metricName = meta.rawHeader;
+        }
     }
 
     /**
@@ -210,20 +219,7 @@ public class DelimitedStreamingBatchReader {
         try {
             String[] tokens = line.split(regexDelimiter, -1);
 
-            String date = "";
-            String module = "";
-            String state = "";
-            String ulb = "";
-            String ward = "";
-            String region = "";
-            String uuid = "";
-            HashMap<String, Object> metricsMap = new HashMap<>();
-
-            // Intermediate map for bucket metrics: metricName -> (groupByField -> List of bucket maps)
-            Map<String, Map<String, List<Map<String, Object>>>> groupedBucketsMap = new LinkedHashMap<>();
-
-            RowParseContext rowContext = new RowParseContext(date, module, state, ulb, ward, region, uuid, metricsMap,
-                    groupedBucketsMap);
+            RowParseContext rowContext = new RowParseContext();
             for (ColumnHeaderMeta meta : headerMetaList) {
                 if (meta.index >= tokens.length) {
                     continue;
@@ -231,16 +227,9 @@ public class DelimitedStreamingBatchReader {
                 String val = tokens[meta.index].trim();
                 applyHeaderValue(meta, val, rowContext);
             }
-            date = rowContext.date;
-            module = rowContext.module;
-            state = rowContext.state;
-            ulb = rowContext.ulb;
-            ward = rowContext.ward;
-            region = rowContext.region;
-            uuid = rowContext.uuid;
 
             // Un-flatten collected bucket metric groups into metricsMap
-            for (Map.Entry<String, Map<String, List<Map<String, Object>>>> metricEntry : groupedBucketsMap.entrySet()) {
+            for (Map.Entry<String, Map<String, List<Map<String, Object>>>> metricEntry : rowContext.groupedBucketsMap.entrySet()) {
                 String metricName = metricEntry.getKey();
                 List<Map<String, Object>> groupList = new ArrayList<>();
 
@@ -253,38 +242,25 @@ public class DelimitedStreamingBatchReader {
                     groupObj.put("buckets", bucketList);
                     groupList.add(groupObj);
                 }
-                metricsMap.put(metricName, groupList);
+                rowContext.metricsMap.put(metricName, groupList);
             }
 
             // Skip row if core date or module is missing
-            if (StringUtils.isBlank(date) || StringUtils.isBlank(module)) {
+            if (StringUtils.isBlank(rowContext.date) || StringUtils.isBlank(rowContext.module)) {
                 return null;
             }
 
             Data data = Data.builder()
-                    .date(date)
-                    .module(module)
-                    .state(state)
-                    .ulb(ulb)
-                    .ward(ward)
-                    .region(region)
-                    .metrics(metricsMap)
+                    .date(rowContext.date)
+                    .module(rowContext.module)
+                    .state(rowContext.state)
+                    .ulb(rowContext.ulb)
+                    .ward(rowContext.ward)
+                    .region(rowContext.region)
+                    .metrics(rowContext.metricsMap)
                     .build();
 
-            org.egov.common.contract.request.RequestInfo rowRequestInfo = null;
-            if (StringUtils.isNotBlank(uuid)) {
-                org.egov.common.contract.request.User user = org.egov.common.contract.request.User.builder()
-                        .uuid(uuid)
-                        .tenantId(StringUtils.isNotBlank(ulb) ? ulb : state)
-                        .build();
-                rowRequestInfo = org.egov.common.contract.request.RequestInfo.builder()
-                        .apiId("org.egov.nationaldashboardingest")
-                        .ver("1.0")
-                        .ts(System.currentTimeMillis())
-                        .msgId(java.util.UUID.randomUUID().toString())
-                        .userInfo(user)
-                        .build();
-            }
+            org.egov.common.contract.request.RequestInfo rowRequestInfo = buildRowRequestInfo(rowContext);
 
             return IngestRowData.builder()
                     .requestInfo(rowRequestInfo)
@@ -298,71 +274,121 @@ public class DelimitedStreamingBatchReader {
     }
 
     private void applyHeaderValue(ColumnHeaderMeta meta, String val, RowParseContext ctx) throws Exception {
-        ColumnHeaderMeta.HeaderType type = meta.type;
-        if (type == ColumnHeaderMeta.HeaderType.DATE) {
-            ctx.date = val;
-        } else if (type == ColumnHeaderMeta.HeaderType.MODULE) {
-            ctx.module = val;
-        } else if (type == ColumnHeaderMeta.HeaderType.STATE) {
-            ctx.state = val;
-        } else if (type == ColumnHeaderMeta.HeaderType.ULB) {
-            ctx.ulb = val;
-        } else if (type == ColumnHeaderMeta.HeaderType.WARD) {
-            ctx.ward = val;
-        } else if (type == ColumnHeaderMeta.HeaderType.REGION) {
-            ctx.region = val;
-        } else if (type == ColumnHeaderMeta.HeaderType.UUID) {
-            ctx.uuid = val;
-        } else if (type == ColumnHeaderMeta.HeaderType.METRICS_JSON) {
-            if (StringUtils.isNotBlank(val) && val.startsWith("{")) {
-                Map<String, Object> parsedJson = objectMapper.readValue(val, HashMap.class);
-                ctx.metricsMap.putAll(parsedJson);
-            }
-        } else if (type == ColumnHeaderMeta.HeaderType.SCALAR_METRIC) {
-            if (StringUtils.isNotBlank(val)) {
-                ctx.metricsMap.put(meta.metricName, parseValue(val));
-            }
-        } else if (type == ColumnHeaderMeta.HeaderType.BUCKET_METRIC) {
-            if (StringUtils.isNotBlank(val)) {
-                Object parsedVal = parseValue(val);
-                Map<String, Object> bucketItem = new LinkedHashMap<>();
-                bucketItem.put("name", meta.bucketName);
-                bucketItem.put("value", parsedVal);
-
-                ctx.groupedBucketsMap
-                        .computeIfAbsent(meta.metricName, k -> new LinkedHashMap<>())
-                        .computeIfAbsent(meta.groupByField, k -> new ArrayList<>())
-                        .add(bucketItem);
-            }
-        } else {
-            log.warn("Ignoring delimited header type [{}] for column [{}]", type, meta.rawHeader);
+        if (meta.type == null) {
+            log.warn("Ignoring delimited header type [null] for column [{}]", meta.rawHeader);
+            return;
         }
+        if (applyDemographicValue(meta.type, val, ctx)) {
+            return;
+        }
+        if (applyMetricsJsonValue(meta.type, val, ctx)) {
+            return;
+        }
+        if (applyScalarMetricValue(meta, val, ctx)) {
+            return;
+        }
+        if (applyBucketMetricValue(meta, val, ctx)) {
+            return;
+        }
+        log.warn("Ignoring delimited header type [{}] for column [{}]", meta.type, meta.rawHeader);
+    }
+
+    private static boolean applyDemographicValue(ColumnHeaderMeta.HeaderType type, String val, RowParseContext ctx) {
+        return switch (type) {
+            case DATE -> {
+                ctx.date = val;
+                yield true;
+            }
+            case MODULE -> {
+                ctx.module = val;
+                yield true;
+            }
+            case STATE -> {
+                ctx.state = val;
+                yield true;
+            }
+            case ULB -> {
+                ctx.ulb = val;
+                yield true;
+            }
+            case WARD -> {
+                ctx.ward = val;
+                yield true;
+            }
+            case REGION -> {
+                ctx.region = val;
+                yield true;
+            }
+            case UUID -> {
+                ctx.uuid = val;
+                yield true;
+            }
+            default -> false;
+        };
+    }
+
+    private boolean applyMetricsJsonValue(ColumnHeaderMeta.HeaderType type, String val, RowParseContext ctx)
+            throws Exception {
+        if (type != ColumnHeaderMeta.HeaderType.METRICS_JSON) {
+            return false;
+        }
+        if (StringUtils.isNotBlank(val) && val.startsWith("{")) {
+            Map<String, Object> parsedJson = objectMapper.readValue(val, HashMap.class);
+            ctx.metricsMap.putAll(parsedJson);
+        }
+        return true;
+    }
+
+    private boolean applyScalarMetricValue(ColumnHeaderMeta meta, String val, RowParseContext ctx) {
+        if (meta.type != ColumnHeaderMeta.HeaderType.SCALAR_METRIC || StringUtils.isBlank(val)) {
+            return false;
+        }
+        ctx.metricsMap.put(meta.metricName, parseValue(val));
+        return true;
+    }
+
+    private boolean applyBucketMetricValue(ColumnHeaderMeta meta, String val, RowParseContext ctx) {
+        if (meta.type != ColumnHeaderMeta.HeaderType.BUCKET_METRIC || StringUtils.isBlank(val)) {
+            return false;
+        }
+        Object parsedVal = parseValue(val);
+        Map<String, Object> bucketItem = new LinkedHashMap<>();
+        bucketItem.put("name", meta.bucketName);
+        bucketItem.put("value", parsedVal);
+        ctx.groupedBucketsMap
+                .computeIfAbsent(meta.metricName, k -> new LinkedHashMap<>())
+                .computeIfAbsent(meta.groupByField, k -> new ArrayList<>())
+                .add(bucketItem);
+        return true;
+    }
+
+    private org.egov.common.contract.request.RequestInfo buildRowRequestInfo(RowParseContext rowContext) {
+        if (StringUtils.isBlank(rowContext.uuid)) {
+            return null;
+        }
+        org.egov.common.contract.request.User user = org.egov.common.contract.request.User.builder()
+                .uuid(rowContext.uuid)
+                .tenantId(StringUtils.isNotBlank(rowContext.ulb) ? rowContext.ulb : rowContext.state)
+                .build();
+        return org.egov.common.contract.request.RequestInfo.builder()
+                .apiId("org.egov.nationaldashboardingest")
+                .ver("1.0")
+                .ts(System.currentTimeMillis())
+                .msgId(java.util.UUID.randomUUID().toString())
+                .userInfo(user)
+                .build();
     }
 
     private static final class RowParseContext {
-        String date;
-        String module;
-        String state;
-        String ulb;
-        String ward;
-        String region;
-        String uuid;
-        final HashMap<String, Object> metricsMap;
-        final Map<String, Map<String, List<Map<String, Object>>>> groupedBucketsMap;
-
-        RowParseContext(String date, String module, String state, String ulb, String ward, String region, String uuid,
-                HashMap<String, Object> metricsMap,
-                Map<String, Map<String, List<Map<String, Object>>>> groupedBucketsMap) {
-            this.date = date;
-            this.module = module;
-            this.state = state;
-            this.ulb = ulb;
-            this.ward = ward;
-            this.region = region;
-            this.uuid = uuid;
-            this.metricsMap = metricsMap;
-            this.groupedBucketsMap = groupedBucketsMap;
-        }
+        String date = "";
+        String module = "";
+        String state = "";
+        String ulb = "";
+        String ward = "";
+        String region = "";
+        String uuid = "";
+        final HashMap<String, Object> metricsMap = new HashMap<>();
+        final Map<String, Map<String, List<Map<String, Object>>>> groupedBucketsMap = new LinkedHashMap<>();
     }
 
     /**

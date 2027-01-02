@@ -13,6 +13,7 @@ import javax.net.ssl.X509TrustManager;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.X509Certificate;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -53,7 +54,7 @@ class NationalDashboardIngestApplicationOfflineTest {
     void trustSelfSignedSslLogsWhenTlsUnavailable() {
         try (var sslContext = mockStatic(SSLContext.class)) {
             sslContext.when(() -> SSLContext.getInstance("TLS")).thenThrow(new NoSuchAlgorithmException("test"));
-            NationalDashboardIngestApplication.trustSelfSignedSSL();
+            assertDoesNotThrow(() -> NationalDashboardIngestApplication.trustSelfSignedSSL());
         }
     }
 

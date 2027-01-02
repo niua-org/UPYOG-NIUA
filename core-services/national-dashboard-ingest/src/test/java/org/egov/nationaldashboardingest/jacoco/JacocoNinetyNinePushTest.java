@@ -18,7 +18,6 @@ import org.egov.nationaldashboardingest.utils.IngestUtil;
 import org.egov.nationaldashboardingest.utils.JsonProcessorUtil;
 import org.egov.nationaldashboardingest.validators.IngestValidator;
 import org.egov.nationaldashboardingest.web.models.Data;
-import org.egov.nationaldashboardingest.web.models.IngestRowData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -34,7 +33,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -94,6 +92,7 @@ class JacocoNinetyNinePushTest {
     void batchProcessorEmptyRowBranch() {
         var processor = new BatchIngestionProcessorImpl(ingestService, auditLogger, applicationProperties);
         processor.processBatchWithFallback(List.of(), null, new java.util.ArrayList<>());
+        verify(ingestService, never()).ingestData(any());
     }
 
     @Test

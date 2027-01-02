@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.Role;
 import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.consumer.BulkIngestListener;
@@ -32,7 +31,6 @@ import org.egov.nationaldashboardingest.utils.IngestUtil;
 import org.egov.nationaldashboardingest.utils.JsonProcessorUtil;
 import org.egov.nationaldashboardingest.utils.S3FileDownloader;
 import org.egov.nationaldashboardingest.validators.IngestValidator;
-import org.egov.nationaldashboardingest.web.models.Attachments;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitDetail;
 import org.egov.nationaldashboardingest.web.models.BulkIngestInitRequest;
 import org.egov.nationaldashboardingest.web.models.BulkIngestJob;
@@ -46,12 +44,10 @@ import org.egov.nationaldashboardingest.web.controllers.MetricIngestController;
 import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 import org.upyog.externalaudit.service.ExternalApiAuditLogger;
@@ -60,8 +56,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.nio.file.Files;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -263,7 +257,8 @@ class JacocoRemainingCoverageTest {
         assertEquals("A B", CustomIndexRequestDecoratorImpl.toCamelCase("a b"));
 
         doThrow(new JsonProcessingException("bad") {}).when(spyMapper).writeValueAsString(any(Data.class));
-        assertThrows(CustomException.class, () -> decoratorImpl.createFlattenedIndexRequest(NationalDashboardTestFixtures.sampleMetricData()));
+        Data metricForJsonError = NationalDashboardTestFixtures.sampleMetricData();
+        assertThrows(CustomException.class, () -> decoratorImpl.createFlattenedIndexRequest(metricForJsonError));
 
         reset(spyMapper);
         ObjectMapper spy2 = spy(new ObjectMapper());
@@ -343,7 +338,7 @@ class JacocoRemainingCoverageTest {
 
         File corrupt = File.createTempFile("corrupt", ".csv");
         corrupt.setReadable(false);
-        assertThrows(RuntimeException.class, () -> reader.processDelimitedFileInBatches(corrupt, ",", list -> {}));
+        assertThrows(CustomException.class, () -> reader.processDelimitedFileInBatches(corrupt, ",", list -> {}));
     }
 
     @Test
@@ -353,7 +348,8 @@ class JacocoRemainingCoverageTest {
 
         when(restTemplate.postForEntity(anyString(), any(), eq(Map.class)))
                 .thenThrow(new RuntimeException("boom"));
-        assertThrows(CustomException.class, () -> repository.findIfRecordAlreadyExists(new StringBuilder("http://es")));
+        StringBuilder elasticsearchUri = new StringBuilder("http://es");
+        assertThrows(CustomException.class, () -> repository.findIfRecordAlreadyExists(elasticsearchUri));
 
         props.setMaxDataSizeKafka(10);
         var node = objectMapper.createObjectNode();
@@ -362,7 +358,7 @@ class JacocoRemainingCoverageTest {
     }
 
     @Test
-    void s3Downloader_successPath() throws Exception {
+    void s3Downloader_successPath() {
         ApplicationProperties props = new ApplicationProperties();
         props.setAwsS3AccessKey("key");
         props.setAwsS3SecretKey("secret");
@@ -500,13 +496,25 @@ class JacocoRemainingCoverageTest {
         assertThrows(CustomException.class, () -> validator.verifyMasterDataStructure(master));
 
         doThrow(new JsonProcessingException("x") {}).when(spyMapper).writeValueAsString(any(Data.class));
-        assertThrows(CustomException.class, () -> validator.verifyDataStructure(NationalDashboardTestFixtures.sampleMetricData()));
+        Data dataJsonFailure = NationalDashboardTestFixtures.sampleMetricData();
+        assertThrows(CustomException.class, () -> validator.verifyDataStructure(dataJsonFailure));
+    }
 
-        reset(spyMapper);
+    @Test
+    void ingestValidator_mdmsPaymentAndDuplicatePaths() throws Exception {
+        ApplicationProperties props = NationalDashboardTestFixtures.minimalApplicationProperties();
+        props.setNationalDashboardUsageTypePT(List.of("todaysCollection"));
+        props.setNationalDashboardpaymentChannel(List.of("Digital"));
+        ObjectMapper spyMapper = spy(new ObjectMapper());
+        IngestValidator validator = new IngestValidator(props, spyMapper, new JsonProcessorUtil(),
+                elasticSearchRepository, dataRepository, restTemplate, "http://mdms", "/search");
+
         when(restTemplate.postForObject(anyString(), any(MdmsCriteriaReq.class), eq(Map.class)))
                 .thenThrow(new RuntimeException("parse"));
-        assertNull(ReflectionTestUtils.invokeMethod(validator, "postMdmsAndExtractList",
-                "http://mdms", MdmsCriteriaReq.builder().build(), "$.x"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> mdmsFailure = (List<Map<String, String>>) ReflectionTestUtils.invokeMethod(
+                validator, "postMdmsAndExtractList", "http://mdms", MdmsCriteriaReq.builder().build(), "$.x");
+        assertTrue(mdmsFailure.isEmpty());
 
         Data usageSkip = NationalDashboardTestFixtures.sampleMetricData();
         usageSkip.getMetrics().put("todaysCollection", null);

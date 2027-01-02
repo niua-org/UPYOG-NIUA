@@ -2,7 +2,6 @@ package org.egov.nationaldashboardingest.validators;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.request.User;
 import org.egov.mdms.model.MdmsCriteriaReq;
 import org.egov.nationaldashboardingest.config.ApplicationProperties;
 import org.egov.nationaldashboardingest.repository.ElasticSearchRepository;
@@ -29,7 +28,6 @@ import org.springframework.web.client.RestTemplate;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -175,9 +173,8 @@ class IngestValidatorTest {
         assertThrows(CustomException.class, () -> validator.verifyIfDataAlreadyIngested(List.of(data)));
 
         when(elasticSearchRepository.findIfRecordAlreadyExists(any())).thenReturn(1);
-        assertThrows(CustomException.class,
-                () -> validator.verifyIfMasterDataAlreadyIngested(
-                        NationalDashboardTestFixtures.masterDataRequest().getMasterData()));
+        MasterData ingestedMaster = NationalDashboardTestFixtures.masterDataRequest().getMasterData();
+        assertThrows(CustomException.class, () -> validator.verifyIfMasterDataAlreadyIngested(ingestedMaster));
     }
 
     @Test
