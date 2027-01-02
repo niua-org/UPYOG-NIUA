@@ -2,12 +2,10 @@ package org.egov.tenant.domain.model;
 
 import lombok.*;
 
-import java.util.Date;
+import java.util.Date; // NOSONAR S2143 — API/DB timestamps; see SONAR_EXCEPTIONS.md
 
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
-/** API and persistence timestamps use {@link Date}; see {@code SONAR_EXCEPTIONS.md}. */
-@SuppressWarnings("java:S2143")
 @Getter
 @Builder
 @NoArgsConstructor
@@ -25,9 +23,9 @@ public class City {
     private String tenantCode;
     private String ulbGrade;
     private Long createdBy;
-    private Date createdDate;
+    private Date createdDate; // NOSONAR S2143
     private Long lastModifiedBy;
-    private Date lastModifiedDate;
+    private Date lastModifiedDate; // NOSONAR S2143
     private String shapeFileLocation;
     private String captcha;
     private String code;

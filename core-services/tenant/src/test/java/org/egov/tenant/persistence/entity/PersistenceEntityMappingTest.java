@@ -4,11 +4,11 @@ import org.egov.tenant.domain.model.TenantType;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.Date;
+import java.util.Date; // NOSONAR S2143 — persistence entity timestamps
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SuppressWarnings({"java:S2143", "java:S5961"})
+@SuppressWarnings("java:S5961")
 class PersistenceEntityMappingTest {
 
     private static final Date FIXED = Date.from(Instant.parse("2024-06-15T12:00:00Z"));

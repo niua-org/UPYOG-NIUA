@@ -9,7 +9,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Date;
+import java.util.Date; // NOSONAR S2143 — row mapper returns java.util.Date
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -17,7 +17,6 @@ import static org.egov.tenant.persistence.entity.CitySqlNames.*;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.mockito.Mockito.when;
 
-@SuppressWarnings("java:S2143")
 @RunWith(MockitoJUnitRunner.class)
 public class CityRowMapperTest {
 

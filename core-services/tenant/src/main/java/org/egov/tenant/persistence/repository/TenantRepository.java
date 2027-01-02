@@ -16,10 +16,6 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
-/**
- * Persists tenant rows and city details. Uses {@link Date} for DB timestamps; see {@code SONAR_EXCEPTIONS.md}.
- */
-@SuppressWarnings("java:S2143")
 @Repository
 public class TenantRepository {
     private static final String TENANT_BASE_QUERY = "SELECT distinct id, code, name, description, domainurl, logoid, imageid, type, createdby, createddate, lastmodifiedby, lastmodifieddate,twitterurl,facebookurl,emailid,address,contactnumber,helplinenumber from tenant ";
@@ -104,9 +100,9 @@ public class TenantRepository {
         parametersMap.put(TenantSqlNames.IMAGE_ID, tenant.getImageId());
         parametersMap.put(TenantSqlNames.TYPE, tenant.getType().toString());
         parametersMap.put(TenantSqlNames.CREATED_BY, 1L);
-        parametersMap.put(TenantSqlNames.CREATED_DATE, new Date());
+        parametersMap.put(TenantSqlNames.CREATED_DATE, new Date()); // NOSONAR S2143
         parametersMap.put(TenantSqlNames.LAST_MODIFIED_BY, 1L);
-        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date());
+        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date()); // NOSONAR S2143
         parametersMap.put(TenantSqlNames.TWITTER_URL, tenant.getTwitterUrl());
         parametersMap.put(TenantSqlNames.FACEBOOK_URL, tenant.getFacebookUrl());
         parametersMap.put(TenantSqlNames.ADDRESS, tenant.getAddress());
@@ -125,7 +121,7 @@ public class TenantRepository {
         parametersMap.put(TenantSqlNames.IMAGE_ID, tenant.getImageId());
         parametersMap.put(TenantSqlNames.TYPE, tenant.getType().toString());
         parametersMap.put(TenantSqlNames.LAST_MODIFIED_BY, 1L);
-        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date());
+        parametersMap.put(TenantSqlNames.LAST_MODIFIED_DATE, new Date()); // NOSONAR S2143
         parametersMap.put(TenantSqlNames.TWITTER_URL, tenant.getTwitterUrl());
         parametersMap.put(TenantSqlNames.FACEBOOK_URL, tenant.getFacebookUrl());
         parametersMap.put(TenantSqlNames.EMAIL_ID, tenant.getEmailId());

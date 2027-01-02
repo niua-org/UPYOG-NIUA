@@ -3,11 +3,10 @@ package org.egov.tenant.domain.model;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.Date;
+import java.util.Date; // NOSONAR S2143 — mirrors API date fields in fixtures
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SuppressWarnings("java:S2143")
 class DomainCityCoverageTest {
 
     @Test

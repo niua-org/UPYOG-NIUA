@@ -155,10 +155,8 @@ public class CityRepositoryTest {
             .containsEntry(DISTRICT_NAME, "district")
             .containsEntry(REGION_NAME, "region name")
             .containsEntry(ULB_GRADE, "municipality")
-            .containsKeys(SHAPE_FILE_LOCATION, CAPTCHA, CODE);
-        assertThat(row.get(SHAPE_FILE_LOCATION)).isNotNull();
-        assertThat(row.get(CAPTCHA)).isNotNull();
-        assertThat(row.get(CODE)).isNotNull();
+            .extracting(SHAPE_FILE_LOCATION, CAPTCHA, CODE)
+            .doesNotContainNull();
 
     }
 

@@ -4,10 +4,8 @@ import lombok.Builder;
 import lombok.Getter;
 import org.egov.tenant.domain.model.TenantType;
 
-import java.util.Date;
+import java.util.Date; // NOSONAR S2143 — JDBC timestamps; see SONAR_EXCEPTIONS.md
 
-/** JDBC row mapping uses {@link Date} for timestamp columns; see {@code SONAR_EXCEPTIONS.md}. */
-@SuppressWarnings("java:S2143")
 @Getter
 @Builder
 public class Tenant {
@@ -21,9 +19,9 @@ public class Tenant {
     private String domainUrl;
     private TenantType type;
     private Long createdBy;
-    private Date createdDate;
+    private Date createdDate; // NOSONAR S2143
     private Long lastModifiedBy;
-    private Date lastModifiedDate;
+    private Date lastModifiedDate; // NOSONAR S2143
     private String twitterUrl;
     private String facebookUrl;
     private String emailId;
