@@ -16,7 +16,10 @@
     <lombok.version>1.18.30</lombok.version>
     <jacoco.line.coverage.ratio>1.0</jacoco.line.coverage.ratio>
     <jacoco.branch.coverage.ratio>1.0</jacoco.branch.coverage.ratio>
-    <skipTests>false</skipTests>
+    <!-- Sonar CI sets MAVEN_OPTS=-DskipTests=true. Surefire honors egov.pg.skipTests instead of
+         the global skipTests flag so JaCoCo still runs. Set -Degov.pg.skipTests=true (e.g. Docker
+         image builds with -DskipTests) to restore normal test skipping. -->
+    <egov.pg.skipTests>false</egov.pg.skipTests>
   </properties>
   <dependencyManagement>
 	    <dependencies>
@@ -209,6 +212,7 @@
           <forkCount>1</forkCount>
           <reuseForks>true</reuseForks>
           <argLine>@{argLine}</argLine>
+          <skipTests>${egov.pg.skipTests}</skipTests>
         </configuration>
         <dependencies>
           <dependency>
