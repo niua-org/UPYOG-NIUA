@@ -12,21 +12,22 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.egov.common.contract.request.RequestInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -35,6 +36,11 @@ import java.util.function.Function;
 
 import static com.example.gateway.constants.GatewayConstants.ORIGINAL_REQUEST_BODY;
 import static com.example.gateway.constants.GatewayConstants.REQUEST_INFO_FIELD_NAME_PASCAL_CASE;
+import static com.example.gateway.testsupport.GatewayRuntimeRegressionSupport.DEFAULT_ASYNC_URI;
+import static com.example.gateway.testsupport.GatewayRuntimeRegressionSupport.captureKafkaThread;
+import static com.example.gateway.testsupport.GatewayRuntimeRegressionSupport.configuredAsyncFilter;
+import static com.example.gateway.testsupport.GatewayRuntimeRegressionSupport.exchangeForGatewayPath;
+import static com.example.gateway.testsupport.GatewayRuntimeRegressionSupport.whenKafkaSendStarts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -46,8 +52,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class GatewayRuntimeRegressionTest {
-
-    private static final String ASYNC_URI = "/egov-mdms-service/mdms/v2/_search";
 
     @Mock
     private KafkaTemplate<String, Object> kafkaTemplate;
@@ -74,8 +78,8 @@ class GatewayRuntimeRegressionTest {
 
     @Test
     void customAsyncFilter_nonMatchingUri_doesNotPublishToKafka() {
-        CustomAsyncFilter filter = configuredAsyncFilter();
-        ServerWebExchange exchange = exchangeForPath("/billing-service/bill/v1/_search");
+        CustomAsyncFilter filter = configuredAsyncFilter(DEFAULT_ASYNC_URI, kafkaTemplate, userAuthCache, metrics);
+        ServerWebExchange exchange = exchangeForGatewayPath("/billing-service/bill/v1/_search");
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
         filter.filter(exchange, chain).block();
@@ -86,43 +90,32 @@ class GatewayRuntimeRegressionTest {
 
     @Test
     void customAsyncFilter_matchingUri_setsSourceUriToPathOnly() throws Exception {
-        CustomAsyncFilter filter = configuredAsyncFilter();
+        CustomAsyncFilter filter = configuredAsyncFilter(DEFAULT_ASYNC_URI, kafkaTemplate, userAuthCache, metrics);
         Map<String, Object> body = Map.of("tenantId", "pg");
-        ServerWebExchange exchange = exchangeForPath(ASYNC_URI);
+        ServerWebExchange exchange = exchangeForGatewayPath(DEFAULT_ASYNC_URI);
         exchange.getAttributes().put(ORIGINAL_REQUEST_BODY, body);
 
         AtomicReference<CustomAsyncRequest> payload = new AtomicReference<>();
-        CompletableFuture<Void> kafkaSendStarted = new CompletableFuture<>();
-        when(kafkaTemplate.send(eq("custom-async-topic"), any(CustomAsyncRequest.class))).thenAnswer(invocation -> {
-            payload.set(invocation.getArgument(1));
-            kafkaSendStarted.complete(null);
-            return CompletableFuture.completedFuture(mock(SendResult.class));
-        });
+        CompletableFuture<Void> kafkaSendStarted = whenKafkaSendStarts(kafkaTemplate, msg -> payload.set((CustomAsyncRequest) msg));
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
         filter.filter(exchange, chain).block();
         kafkaSendStarted.get(2, TimeUnit.SECONDS);
 
         assertThat(payload.get()).isNotNull();
-        assertThat(payload.get().getSourceUri()).isEqualTo(ASYNC_URI);
+        assertThat(payload.get().getSourceUri()).isEqualTo(DEFAULT_ASYNC_URI);
         assertThat(payload.get().getSourceUri()).doesNotContain("http://");
     }
 
     @Test
     void customAsyncFilter_matchingUri_runsKafkaSendOnBoundedElastic() throws Exception {
-        CustomAsyncFilter filter = configuredAsyncFilter();
-        ServerWebExchange exchange = exchangeForPath(ASYNC_URI);
+        CustomAsyncFilter filter = configuredAsyncFilter(DEFAULT_ASYNC_URI, kafkaTemplate, userAuthCache, metrics);
+        ServerWebExchange exchange = exchangeForGatewayPath(DEFAULT_ASYNC_URI);
         exchange.getAttributes().put(ORIGINAL_REQUEST_BODY, Map.of("x", 1));
 
         AtomicReference<String> workerThread = new AtomicReference<>();
-        CompletableFuture<SendResult<String, Object>> future = new CompletableFuture<>();
         CompletableFuture<Void> kafkaSendStarted = new CompletableFuture<>();
-        when(kafkaTemplate.send(any(), any())).thenAnswer(invocation -> {
-            workerThread.set(Thread.currentThread().getName());
-            future.complete(mock(SendResult.class));
-            kafkaSendStarted.complete(null);
-            return future;
-        });
+        captureKafkaThread(kafkaTemplate, workerThread, kafkaSendStarted);
         when(chain.filter(exchange)).thenReturn(Mono.empty());
 
         filter.filter(exchange, chain).block();
@@ -134,12 +127,12 @@ class GatewayRuntimeRegressionTest {
 
     @Test
     void customAsyncFilter_logoutRequest_invalidatesUserAuthCache() {
-        CustomAsyncFilter filter = configuredAsyncFilter();
+        CustomAsyncFilter filter = configuredAsyncFilter(DEFAULT_ASYNC_URI, kafkaTemplate, userAuthCache, metrics);
         RequestInfo requestInfo = RequestInfo.builder().authToken("logout-token-1234").build();
         Map<String, Object> body = new HashMap<>();
         body.put(REQUEST_INFO_FIELD_NAME_PASCAL_CASE, requestInfo);
 
-        ServerWebExchange exchange = exchangeForPath(ASYNC_URI);
+        ServerWebExchange exchange = exchangeForGatewayPath(DEFAULT_ASYNC_URI);
         exchange.getAttributes().put(ORIGINAL_REQUEST_BODY, body);
         when(userAuthCache.invalidate("logout-token-1234")).thenReturn(true);
         when(kafkaTemplate.send(any(), any())).thenReturn(new CompletableFuture<>());
@@ -180,48 +173,22 @@ class GatewayRuntimeRegressionTest {
         assertThat(threadName.get().toLowerCase()).contains("boundedelastic");
     }
 
-    @Test
-    void rbacFilterHelper_usesBoundedElasticScheduler() throws Exception {
-        String source = java.nio.file.Files.readString(
-                java.nio.file.Path.of("src/main/java/com/example/gateway/filters/pre/helpers/RbacFilterHelper.java"));
-        assertThat(source).contains("subscribeOn(Schedulers.boundedElastic())");
+    @ParameterizedTest(name = "{0} contains {1}")
+    @CsvSource({
+            "filters/pre/helpers/RbacFilterHelper.java, subscribeOn(Schedulers.boundedElastic())",
+            "filters/post/CustomAsyncFilter.java, isCustomAsyncUri(requestPath, sourceUri)",
+            "filters/post/CustomAsyncFilter.java, .sourceUri(requestPath)"
+    })
+    void productionSource_retainsRegressionGuard(String relativePath, String expectedSnippet) throws Exception {
+        String source = Files.readString(Path.of("src/main/java/com/example/gateway", relativePath));
+        assertThat(source).contains(expectedSnippet);
     }
 
     @Test
-    void customAsyncFilter_usesCustomAsyncUriGuard() throws Exception {
-        String source = java.nio.file.Files.readString(
-                java.nio.file.Path.of("src/main/java/com/example/gateway/filters/post/CustomAsyncFilter.java"));
-        assertThat(source)
-                .contains("isCustomAsyncUri(requestPath, sourceUri)")
-                .contains(".sourceUri(requestPath)");
-    }
-
-    @Test
-    void requestEnrichmentHelper_doesNotLogRequestBodyAtInfo() throws Exception {
-        String source = java.nio.file.Files.readString(
-                java.nio.file.Path.of("src/main/java/com/example/gateway/filters/pre/helpers/RequestEnrichmentFilterHelper.java"));
+    void requestEnrichmentHelper_doesNotLogSensitiveBodyAtInfo() throws Exception {
+        String source = Files.readString(
+                Path.of("src/main/java/com/example/gateway/filters/pre/helpers/RequestEnrichmentFilterHelper.java"));
         assertThat(source).doesNotContain("log.info");
         assertThat(source.toLowerCase()).doesNotContain("authToken".toLowerCase() + "\"");
-    }
-
-    private CustomAsyncFilter configuredAsyncFilter() {
-        return new CustomAsyncFilter(
-                List.of(ASYNC_URI),
-                "custom-async-topic",
-                new ObjectMapper(),
-                kafkaTemplate,
-                userAuthCache,
-                metrics);
-    }
-
-    private static ServerWebExchange exchangeForPath(String path) {
-        ServerWebExchange exchange = mock(ServerWebExchange.class);
-        org.springframework.http.server.reactive.ServerHttpRequest request =
-                mock(org.springframework.http.server.reactive.ServerHttpRequest.class);
-        when(exchange.getRequest()).thenReturn(request);
-        when(request.getURI()).thenReturn(URI.create("http://gateway.example" + path));
-        when(request.getQueryParams()).thenReturn(new org.springframework.util.LinkedMultiValueMap<>());
-        when(exchange.getAttributes()).thenReturn(new HashMap<>());
-        return exchange;
     }
 }

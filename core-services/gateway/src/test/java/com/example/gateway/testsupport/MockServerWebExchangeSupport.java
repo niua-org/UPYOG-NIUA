@@ -20,6 +20,7 @@ public final class MockServerWebExchangeSupport {
         ServerHttpRequest request = mock(ServerHttpRequest.class);
         RequestPath requestPath = mock(RequestPath.class);
         lenient().when(requestPath.value()).thenReturn(path);
+        lenient().when(requestPath.toString()).thenReturn(path);
         lenient().when(request.getPath()).thenReturn(requestPath);
         lenient().when(exchange.getRequest()).thenReturn(request);
         lenient().when(exchange.getAttributes()).thenReturn(new HashMap<>());

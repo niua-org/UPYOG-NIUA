@@ -22,6 +22,26 @@ import static org.mockito.Mockito.when;
 
 public final class RbacPreCheckAssertions {
 
+    public enum BodyStyle {
+        JSON((helper, exchange) -> Mono.from(((RbacPreCheckFilterHelper) helper).apply(exchange, Map.of())).block()),
+        FORM_DATA((helper, exchange) -> {
+            MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+            MultiValueMap<String, String> result =
+                    Mono.from(((RbacPreCheckFormDataFilterHelper) helper).apply(exchange, body)).block();
+            assertThat(result).isSameAs(body);
+        });
+
+        private final BiConsumer<Object, ServerWebExchange> runner;
+
+        BodyStyle(BiConsumer<Object, ServerWebExchange> runner) {
+            this.runner = runner;
+        }
+
+        void runApply(Object helper, ServerWebExchange exchange) {
+            runner.accept(helper, exchange);
+        }
+    }
+
     private RbacPreCheckAssertions() {
     }
 
@@ -32,61 +52,21 @@ public final class RbacPreCheckAssertions {
                 Arguments.of("/public/ping", List.of(), false));
     }
 
-    public static void assertJsonBodyRbacFlag(
-            RbacPreCheckFilterHelper helper,
+    public static void assertRbacFlag(
+            BodyStyle bodyStyle,
+            Object helper,
             ServerWebExchange exchange,
             RequestPath requestPath,
             ApplicationProperties applicationProperties,
             String path,
             List<String> openWhitelist,
             boolean expectedFlag) {
-        assertRbacFlag(
-                exchange,
-                requestPath,
-                applicationProperties,
-                path,
-                openWhitelist,
-                expectedFlag,
-                (ex, attributes) -> Mono.from(helper.apply(ex, Map.of())).block());
-    }
-
-    public static void assertFormDataRbacFlag(
-            RbacPreCheckFormDataFilterHelper helper,
-            ServerWebExchange exchange,
-            RequestPath requestPath,
-            ApplicationProperties applicationProperties,
-            String path,
-            List<String> openWhitelist,
-            boolean expectedFlag) {
-        assertRbacFlag(
-                exchange,
-                requestPath,
-                applicationProperties,
-                path,
-                openWhitelist,
-                expectedFlag,
-                (ex, attributes) -> {
-                    MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
-                    MultiValueMap<String, String> result =
-                            Mono.from(helper.apply(ex, body)).block();
-                    assertThat(result).isSameAs(body);
-                });
-    }
-
-    private static void assertRbacFlag(
-            ServerWebExchange exchange,
-            RequestPath requestPath,
-            ApplicationProperties applicationProperties,
-            String path,
-            List<String> openWhitelist,
-            boolean expectedFlag,
-            BiConsumer<ServerWebExchange, Map<String, Object>> runApply) {
         when(requestPath.value()).thenReturn(path);
         when(applicationProperties.getOpenEndpointsWhitelist()).thenReturn(openWhitelist);
         Map<String, Object> attributes = new HashMap<>();
         when(exchange.getAttributes()).thenReturn(attributes);
 
-        runApply.accept(exchange, attributes);
+        bodyStyle.runApply(helper, exchange);
 
         assertThat(attributes).containsEntry(RBAC_BOOLEAN_FLAG_NAME, expectedFlag);
     }

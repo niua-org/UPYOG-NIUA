@@ -2,6 +2,7 @@ package com.example.gateway.filters.pre.helpers;
 
 import com.example.gateway.config.ApplicationProperties;
 import com.example.gateway.testsupport.RbacPreCheckAssertions;
+import com.example.gateway.testsupport.RbacPreCheckAssertions.BodyStyle;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,11 +21,6 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class RbacPreCheckHelpersTest {
-
-    enum BodyStyle {
-        JSON,
-        FORM_DATA
-    }
 
     @Mock
     private ApplicationProperties applicationProperties;
@@ -59,12 +55,8 @@ class RbacPreCheckHelpersTest {
     @ParameterizedTest(name = "{0} path={1} open={2} -> rbacFlag={3}")
     @MethodSource("rbacFlagCases")
     void apply_setsRbacFlag(BodyStyle bodyStyle, String path, List<String> openWhitelist, boolean expectedFlag) {
-        if (bodyStyle == BodyStyle.JSON) {
-            RbacPreCheckAssertions.assertJsonBodyRbacFlag(
-                    jsonHelper, exchange, requestPath, applicationProperties, path, openWhitelist, expectedFlag);
-        } else {
-            RbacPreCheckAssertions.assertFormDataRbacFlag(
-                    formDataHelper, exchange, requestPath, applicationProperties, path, openWhitelist, expectedFlag);
-        }
+        Object helper = bodyStyle == BodyStyle.JSON ? jsonHelper : formDataHelper;
+        RbacPreCheckAssertions.assertRbacFlag(
+                bodyStyle, helper, exchange, requestPath, applicationProperties, path, openWhitelist, expectedFlag);
     }
 }
