@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.IndexerApplicationRunnerImpl;
-import org.egov.infra.indexer.custom.pgr.PGRCustomDecorator;
 import org.egov.infra.indexer.custom.pgr.PGRIndexObject;
 import org.egov.infra.indexer.custom.pgr.ServiceResponse;
 import org.egov.infra.indexer.custom.pt.PTCustomDecorator;
@@ -74,8 +73,6 @@ public class LegacyIndexService {
     @Value("${egov.infra.indexer.host}")
     private String esHostUrl;
 
-    private final PGRCustomDecorator pgrCustomDecorator;
-
     private final PTCustomDecorator ptCustomDecorator;
 
     @Value("${egov.core.no.of.index.threads}")
@@ -92,13 +89,12 @@ public class LegacyIndexService {
 
     public LegacyIndexService(IndexerApplicationRunnerImpl runner, RestTemplate restTemplate,
             IndexerUtils indexerUtils, ResponseInfoFactory factory, IndexerProducer indexerProducer,
-            PGRCustomDecorator pgrCustomDecorator, PTCustomDecorator ptCustomDecorator) {
+            PTCustomDecorator ptCustomDecorator) {
         this.runner = runner;
         this.restTemplate = restTemplate;
         this.indexerUtils = indexerUtils;
         this.factory = factory;
         this.indexerProducer = indexerProducer;
-        this.pgrCustomDecorator = pgrCustomDecorator;
         this.ptCustomDecorator = ptCustomDecorator;
     }
 
@@ -131,7 +127,7 @@ public class LegacyIndexService {
                         indexerUtils.getAuditDetails(legacyindexRequest.getRequestInfo().getUserInfo().getUuid(), true))
                 .build();
         legacyindexRequest.setJobId(job.getJobId());
-        legacyindexRequest.setStartTime(new Date().getTime());
+        legacyindexRequest.setStartTime(System.currentTimeMillis());
         IndexJobWrapper wrapper = IndexJobWrapper.builder().requestInfo(legacyindexRequest.getRequestInfo()).job(job)
                 .build();
         beginLegacyIndex(legacyindexRequest);
@@ -165,123 +161,104 @@ public class LegacyIndexService {
      * @param reindexRequest
      */
     private void indexThread(LegacyIndexRequest legacyIndexRequest) {
-        final Runnable legacyIndexer = new Runnable() {
-            boolean threadRun = true;
-
-            public void run() {
-                if (threadRun) {
-                    log.info("JobStarted: " + legacyIndexRequest.getJobId());
-                    ObjectMapper mapper = indexerUtils.getObjectMapper();
-                    Integer offset = legacyIndexRequest.getApiDetails().getPaginationDetails().getStartingOffset();
-                    offset = offset == null ? 0: offset;
-                    Integer count = offset;
-                    Integer presentCount = 0;
-                    Integer maxRecords = legacyIndexRequest.getApiDetails().getPaginationDetails().getMaxRecords();
-                    Integer size = null != legacyIndexRequest.getApiDetails().getPaginationDetails().getMaxPageSize()
-                            ? legacyIndexRequest.getApiDetails().getPaginationDetails().getMaxPageSize()
-                            : defaultPageSizeForLegacyindex;
-                    Boolean isProccessDone = false;
-
-                    while (!isProccessDone) {
-                        if (maxRecords > 0 && presentCount >= maxRecords ) {
-                            isProccessDone = true;
-                            log.info("Stopping since maxRecords have been processed: ", maxRecords);
-                            break;
-                        }
-
-                        String uri = indexerUtils.buildPagedUriForLegacyIndex(legacyIndexRequest.getApiDetails(),
-                                offset, size);
-                        Object request = null;
-                        try {
-                            request = legacyIndexRequest.getApiDetails().getRequest();
-                            if (null == legacyIndexRequest.getApiDetails().getRequest()) {
-                                HashMap<String, Object> map = new HashMap<>();
-                                map.put("RequestInfo", legacyIndexRequest.getRequestInfo());
-                                request = map;
-                            }
-                            Object response = restTemplate.postForObject(uri, request, Map.class);
-                            if (null == response) {
-                                log.info("Request: " + request);
-                                log.info("URI: " + uri);
-                                IndexJob job = IndexJob.builder().jobId(legacyIndexRequest.getJobId())
-                                        .auditDetails(indexerUtils.getAuditDetails(
-                                                legacyIndexRequest.getRequestInfo().getUserInfo().getUuid(), false))
-                                        .totalRecordsIndexed(count)
-                                        .totalTimeTakenInMS(new Date().getTime() - legacyIndexRequest.getStartTime())
-                                        .jobStatus(StatusEnum.FAILED).build();
-                                IndexJobWrapper wrapper = IndexJobWrapper.builder()
-                                        .requestInfo(legacyIndexRequest.getRequestInfo()).job(job).build();
-                                indexerProducer.producer(persisterUpdate, wrapper);
-                                threadRun = false;
-                                break;
-                            } else {
-                                List<Object> searchResponse = JsonPath.read(response, legacyIndexRequest.getApiDetails().getResponseJsonPath());
-                                if (!CollectionUtils.isEmpty(searchResponse)) {
-                                    childThreadExecutor(legacyIndexRequest, mapper, response);
-                                    presentCount = searchResponse.size();
-                                    count += size;
-                                    log.info("Size of res: " + searchResponse.size() + " and Count: " + count
-                                            + " and offset: " + offset);
-                                } else {
-                                    if (count > size) {
-                                        count = (count - size) + presentCount;
-                                    } else if (count.equals(size)) {
-                                        count = presentCount;
-                                    }
-                                    log.info("Size Count FINAL: " + count);
-                                    isProccessDone = true;
-                                    threadRun = false;
-                                    break;
-                                }
-                            }
-                        } catch (Exception e) {
-                            log.info("JOBFAILED!!! Offset: "+offset+" Size: "+size);
-                            log.info("Request: " + request);
-                            log.info("URI: " + uri);
-                            log.error("Legacy-index Exception: ", e);
-                            IndexJob job = IndexJob.builder().jobId(legacyIndexRequest.getJobId())
-                                    .auditDetails(indexerUtils.getAuditDetails(
-                                            legacyIndexRequest.getRequestInfo().getUserInfo().getUuid(), false))
-                                    .totalRecordsIndexed(count)
-                                    .totalTimeTakenInMS(new Date().getTime() - legacyIndexRequest.getStartTime())
-                                    .jobStatus(StatusEnum.FAILED).build();
-                            IndexJobWrapper wrapper = IndexJobWrapper.builder()
-                                    .requestInfo(legacyIndexRequest.getRequestInfo()).job(job).build();
-                            indexerProducer.producer(persisterUpdate, wrapper);
-                            threadRun = false;
-                            break;
-                        }
-
-                        IndexJob job = IndexJob.builder().jobId(legacyIndexRequest.getJobId())
-                                .auditDetails(indexerUtils.getAuditDetails(
-                                        legacyIndexRequest.getRequestInfo().getUserInfo().getUuid(), false))
-                                .totalTimeTakenInMS(new Date().getTime() - legacyIndexRequest.getStartTime())
-                                .jobStatus(StatusEnum.INPROGRESS).totalRecordsIndexed(count).build();
-                        IndexJobWrapper wrapper = IndexJobWrapper.builder()
-                                .requestInfo(legacyIndexRequest.getRequestInfo()).job(job).build();
-                        indexerProducer.producer(persisterUpdate, wrapper);
-
-                        offset += size;
-                    }
-                    if (Boolean.TRUE.equals(isProccessDone)) {
-                        IndexJob job = IndexJob.builder().jobId(legacyIndexRequest.getJobId())
-                                .auditDetails(indexerUtils.getAuditDetails(
-                                        legacyIndexRequest.getRequestInfo().getUserInfo().getUuid(), false))
-                                .totalRecordsIndexed(count)
-                                .totalTimeTakenInMS(new Date().getTime() - legacyIndexRequest.getStartTime())
-                                .jobStatus(StatusEnum.COMPLETED).build();
-                        IndexJobWrapper wrapper = IndexJobWrapper.builder()
-                                .requestInfo(legacyIndexRequest.getRequestInfo()).job(job).build();
-                        indexerProducer.producer(persisterUpdate, wrapper);
-                    }
-
-                }
-                threadRun = false;
-            }
-        };
+        final Runnable legacyIndexer = () -> runLegacyIndexJob(legacyIndexRequest);
         scheduler.schedule(legacyIndexer, indexThreadPollInterval, TimeUnit.MILLISECONDS);
     }
 
+    void runLegacyIndexJob(LegacyIndexRequest legacyIndexRequest) {
+        log.info("JobStarted: " + legacyIndexRequest.getJobId());
+        ObjectMapper mapper = indexerUtils.getObjectMapper();
+        LegacyIndexLoopState state = new LegacyIndexLoopState(legacyIndexRequest, defaultPageSizeForLegacyindex);
+        for (;;) {
+            if (state.shouldStopForMaxRecords()) {
+                break;
+            }
+            LegacyIndexPageOutcome outcome = fetchLegacyIndexPage(legacyIndexRequest, mapper, state);
+            if (outcome == LegacyIndexPageOutcome.FAILED) {
+                return;
+            }
+            if (outcome == LegacyIndexPageOutcome.FINISHED) {
+                break;
+            }
+            publishLegacyJobProgress(legacyIndexRequest, state.count);
+            state.advanceOffset();
+        }
+        publishLegacyJobCompleted(legacyIndexRequest, state.count);
+    }
+
+    private LegacyIndexPageOutcome fetchLegacyIndexPage(LegacyIndexRequest legacyIndexRequest, ObjectMapper mapper,
+            LegacyIndexLoopState state) {
+        String uri = indexerUtils.buildPagedUriForLegacyIndex(legacyIndexRequest.getApiDetails(), state.offset,
+                state.size);
+        Object request = buildLegacyIndexRequestBody(legacyIndexRequest);
+        try {
+            Object response = restTemplate.postForObject(uri, request, Map.class);
+            if (null == response) {
+                log.info("Request: " + request);
+                log.info("URI: " + uri);
+                publishLegacyJobFailed(legacyIndexRequest, state.count);
+                return LegacyIndexPageOutcome.FAILED;
+            }
+            return handleLegacyIndexResponse(legacyIndexRequest, mapper, state, response);
+        } catch (Exception e) {
+            log.info("JOBFAILED!!! Offset: " + state.offset + " Size: " + state.size);
+            log.info("Request: " + request);
+            log.info("URI: " + uri);
+            log.error("Legacy-index Exception: ", e);
+            publishLegacyJobFailed(legacyIndexRequest, state.count);
+            return LegacyIndexPageOutcome.FAILED;
+        }
+    }
+
+    Object buildLegacyIndexRequestBody(LegacyIndexRequest legacyIndexRequest) {
+        if (null != legacyIndexRequest.getApiDetails().getRequest()) {
+            return legacyIndexRequest.getApiDetails().getRequest();
+        }
+        HashMap<String, Object> map = new HashMap<>();
+        map.put("RequestInfo", legacyIndexRequest.getRequestInfo());
+        return map;
+    }
+
+    private LegacyIndexPageOutcome handleLegacyIndexResponse(LegacyIndexRequest legacyIndexRequest, ObjectMapper mapper,
+            LegacyIndexLoopState state, Object response) {
+        List<Object> searchResponse = JsonPath.read(response, legacyIndexRequest.getApiDetails().getResponseJsonPath());
+        if (CollectionUtils.isEmpty(searchResponse)) {
+            state.finalizeCountOnEmptyPage();
+            log.info("Size Count FINAL: " + state.count);
+            state.markCompleted();
+            return LegacyIndexPageOutcome.FINISHED;
+        }
+        childThreadExecutor(legacyIndexRequest, mapper, response);
+        state.presentCount = searchResponse.size();
+        state.count += state.size;
+        log.info("Size of res: " + searchResponse.size() + " and Count: " + state.count + " and offset: "
+                + state.offset);
+        return LegacyIndexPageOutcome.CONTINUE;
+    }
+
+    private void publishLegacyJobProgress(LegacyIndexRequest legacyIndexRequest, int count) {
+        publishLegacyJobUpdate(legacyIndexRequest, count, StatusEnum.INPROGRESS);
+    }
+
+    private void publishLegacyJobCompleted(LegacyIndexRequest legacyIndexRequest, int count) {
+        publishLegacyJobUpdate(legacyIndexRequest, count, StatusEnum.COMPLETED);
+    }
+
+    private void publishLegacyJobFailed(LegacyIndexRequest legacyIndexRequest, int count) {
+        publishLegacyJobUpdate(legacyIndexRequest, count, StatusEnum.FAILED);
+    }
+
+    private void publishLegacyJobUpdate(LegacyIndexRequest legacyIndexRequest, int count, StatusEnum status) {
+        IndexJob job = IndexJob.builder().jobId(legacyIndexRequest.getJobId())
+                .auditDetails(indexerUtils.getAuditDetails(
+                        legacyIndexRequest.getRequestInfo().getUserInfo().getUuid(), false))
+                .totalRecordsIndexed(count)
+                .totalTimeTakenInMS(System.currentTimeMillis() - legacyIndexRequest.getStartTime())
+                .jobStatus(status).build();
+        IndexJobWrapper wrapper = IndexJobWrapper.builder().requestInfo(legacyIndexRequest.getRequestInfo()).job(job)
+                .build();
+        indexerProducer.producer(persisterUpdate, wrapper);
+    }
 
     /**
      * Child threads which perform the primary data transformation and pass it on to

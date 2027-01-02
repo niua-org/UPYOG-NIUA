@@ -4,7 +4,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.custom.pgr.PGRCustomDecorator;
 import org.egov.infra.indexer.custom.pgr.PGRIndexObject;
 import org.egov.infra.indexer.custom.pgr.ServiceResponse;
-import org.egov.infra.indexer.service.DataTransformationService;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerConstants;
 import org.egov.infra.indexer.util.IndexerUtils;
@@ -31,8 +30,6 @@ class PGRCustomIndexMessageListenerTest {
     @Mock
     private IndexerService indexerService;
     @Mock
-    private DataTransformationService transformationService;
-    @Mock
     private IndexerUtils indexerUtils;
     @Mock
     private PGRCustomDecorator pgrCustomDecorator;
@@ -41,8 +38,7 @@ class PGRCustomIndexMessageListenerTest {
 
     @BeforeEach
     void setUp() {
-        listener = new PGRCustomIndexMessageListener(indexerService, transformationService, indexerUtils,
-                pgrCustomDecorator);
+        listener = new PGRCustomIndexMessageListener(indexerService, indexerUtils, pgrCustomDecorator);
         when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
     }
 

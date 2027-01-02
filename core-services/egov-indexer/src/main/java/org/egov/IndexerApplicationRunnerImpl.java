@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.IntConsumer;
 
 import org.apache.tomcat.util.http.fileupload.IOUtils;
@@ -20,8 +21,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
@@ -81,7 +80,7 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 	 */
 	public List<String> resolveAllConfigFolders(List<String> listOfFiles, String fileTypesToResolve) {
 		List<String> fileList = new ArrayList<>();
-		List<String> fileTypes = Arrays.asList(fileTypesToResolve.split("[,]"));
+		List<String> fileTypes = Arrays.asList(fileTypesToResolve.split(","));
 
 		for (String listOfFile : listOfFiles) {
 			String[] fileName = listOfFile.split("[.]");
@@ -100,13 +99,13 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 	 * @param baseFolderPath filesystem path to scan
 	 * @param fileTypes allowed file extensions
 	 * @return file URIs for matching configs
-	 * @throws RuntimeException if the folder does not exist
+	 * @throws IllegalStateException if the folder does not exist
 	 */
 	public List<String> getFilesInFolder(String baseFolderPath, List<String> fileTypes) {
 		File folder = new File(baseFolderPath);
 
 		if (!folder.exists()) {
-			throw new RuntimeException("Folder doesn't exists - " + baseFolderPath);
+			throw new IllegalStateException("Folder doesn't exists - " + baseFolderPath);
 		}
 
 		File[] listOfFiles = folder.listFiles();
@@ -139,51 +138,15 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 		boolean failed = false;
 
 		try {
-			List<String> fileUrls = new ArrayList<>(Arrays.asList(yamllist.split(",")));
-			if (fileUrls.isEmpty()) {
-				fileUrls.add(yamllist);
-			}
-			String fileTypes = "yaml,yml";
-			List<String> ymlUrlS = resolveAllConfigFolders(fileUrls, fileTypes);
+			List<String> ymlUrlS = resolveYamlLocations();
 			log.info(" These are all the files {}", ymlUrlS);
 
 			if (ymlUrlS.isEmpty()) {
-				throw new RuntimeException("There are no config files loaded. Service cannot start");
+				throw new IllegalStateException("There are no config files loaded. Service cannot start");
 			}
 
 			for (String yamlLocation : ymlUrlS) {
-				log.info("Reading....: {}", yamlLocation);
-				Resource resource = resourceLoader.getResource(yamlLocation);
-				InputStream inputStream = null;
-				try {
-					inputStream = resource.getInputStream();
-					Services service = mapper.readValue(inputStream, Services.class);
-					String version = service.getServiceMaps().getVersion();
-					for (Mapping mapping : service.getServiceMaps().getMappings()) {
-						mappingMaps.put(mapping.getTopic(), mapping);
-						if (!CollectionUtils.isEmpty(versionMap.get(version))) {
-							versionMap.get(version).add(mapping);
-						} else {
-							List<Mapping> mappings = new ArrayList<>();
-							mappings.add(mapping);
-							versionMap.put(version, mappings);
-						}
-						if (!CollectionUtils.isEmpty(topicMap.get(mapping.getConfigKey().toString()))) {
-							List<String> topics = topicMap.get(mapping.getConfigKey().toString());
-							topics.add(mapping.getTopic());
-							topicMap.put(mapping.getConfigKey().toString(), topics);
-						} else {
-							List<String> topics = new ArrayList<>();
-							topics.add(mapping.getTopic());
-							topicMap.put(mapping.getConfigKey().toString(), topics);
-						}
-					}
-				} catch (Exception e) {
-					log.error("Exception while fetching service map for: {}", yamlLocation, e);
-					failed = true;
-				} finally {
-					IOUtils.closeQuietly(inputStream);
-				}
+				failed |= !loadYamlServiceMap(mapper, yamlLocation);
 			}
 		} catch (Exception e) {
 			log.error("Exception while loading yaml files: ", e);
@@ -192,6 +155,41 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 
 		if (failed) {
 			exitOnConfigFailure();
+		}
+	}
+
+	private List<String> resolveYamlLocations() {
+		List<String> fileUrls = new ArrayList<>(Arrays.asList(yamllist.split(",")));
+		if (fileUrls.isEmpty()) {
+			fileUrls.add(yamllist);
+		}
+		return resolveAllConfigFolders(fileUrls, "yaml,yml");
+	}
+
+	private boolean loadYamlServiceMap(ObjectMapper mapper, String yamlLocation) {
+		log.info("Reading....: {}", yamlLocation);
+		Resource resource = resourceLoader.getResource(yamlLocation);
+		InputStream inputStream = null;
+		try {
+			inputStream = resource.getInputStream();
+			Services service = mapper.readValue(inputStream, Services.class);
+			registerServiceMappings(service);
+			return true;
+		} catch (Exception e) {
+			log.error("Exception while fetching service map for: {}", yamlLocation, e);
+			return false;
+		} finally {
+			IOUtils.closeQuietly(inputStream);
+		}
+	}
+
+	private void registerServiceMappings(Services service) {
+		String version = service.getServiceMaps().getVersion();
+		for (Mapping mapping : service.getServiceMaps().getMappings()) {
+			mappingMaps.put(mapping.getTopic(), mapping);
+			versionMap.computeIfAbsent(version, k -> new ArrayList<>()).add(mapping);
+			String configKey = mapping.getConfigKey().toString();
+			topicMap.computeIfAbsent(configKey, k -> new ArrayList<>()).add(mapping.getTopic());
 		}
 	}
 
@@ -217,17 +215,17 @@ public class IndexerApplicationRunnerImpl implements ApplicationRunner {
 	}
 
 	/** Topic to indexer {@link Mapping} loaded from YAML. */
-	public ConcurrentHashMap<String, Mapping> getMappingMaps() {
+	public ConcurrentMap<String, Mapping> getMappingMaps() {
 		return mappingMaps;
 	}
 
 	/** Service-map version to list of topic mappings. */
-	public ConcurrentHashMap<String, List<Mapping>> getVersionMap() {
+	public ConcurrentMap<String, List<Mapping>> getVersionMap() {
 		return versionMap;
 	}
 
 	/** Config key (for example COREINDEX) to Kafka topics. */
-	public ConcurrentHashMap<String, List<String>> getTopicMaps() {
+	public ConcurrentMap<String, List<String>> getTopicMaps() {
 		return topicMap;
 	}
 }

@@ -2,7 +2,6 @@ package org.egov.infra.indexer.consumer.config;
 
 
 import java.util.Arrays;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 

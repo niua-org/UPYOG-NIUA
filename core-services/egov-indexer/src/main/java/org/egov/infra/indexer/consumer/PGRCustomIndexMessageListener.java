@@ -4,7 +4,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.custom.pgr.PGRCustomDecorator;
 import org.egov.infra.indexer.custom.pgr.PGRIndexObject;
 import org.egov.infra.indexer.custom.pgr.ServiceResponse;
-import org.egov.infra.indexer.service.DataTransformationService;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerConstants;
 import org.egov.infra.indexer.util.IndexerUtils;
@@ -21,16 +20,14 @@ public class PGRCustomIndexMessageListener implements MessageListener<String, St
 
 	private final IndexerService indexerService;
 
-	private final DataTransformationService transformationService;
-
 	private final IndexerUtils indexerUtils;
 
 	private final PGRCustomDecorator pgrCustomDecorator;
 
 	
-    public PGRCustomIndexMessageListener(IndexerService indexerService, DataTransformationService transformationService, IndexerUtils indexerUtils, PGRCustomDecorator pgrCustomDecorator) {
+    public PGRCustomIndexMessageListener(IndexerService indexerService, IndexerUtils indexerUtils,
+            PGRCustomDecorator pgrCustomDecorator) {
 		this.indexerService = indexerService;
-		this.transformationService = transformationService;
 		this.indexerUtils = indexerUtils;
 		this.pgrCustomDecorator = pgrCustomDecorator;
     }

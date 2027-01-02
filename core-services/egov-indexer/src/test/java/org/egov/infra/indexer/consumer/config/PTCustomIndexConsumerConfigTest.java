@@ -68,7 +68,7 @@ class PTCustomIndexConsumerConfigTest {
     }
 
     private PTCustomIndexConsumerConfig newConfig() throws Exception {
-        PTCustomIndexConsumerConfig config = new PTCustomIndexConsumerConfig(errorHandler, listener, runner);
+        PTCustomIndexConsumerConfig config = new PTCustomIndexConsumerConfig(errorHandler, listener);
         setField(config, "brokerAddress", "localhost:9092");
         setField(config, "consumerGroup", "indexer-test");
         setField(config, "ptCreateTopic", "pt-create");

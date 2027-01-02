@@ -119,7 +119,7 @@ public class ReindexService {
 						indexerUtils.getAuditDetails(reindexRequest.getRequestInfo().getUserInfo().getUuid(), true))
 				.build();
 		reindexRequest.setJobId(job.getJobId());
-		reindexRequest.setStartTime(new Date().getTime());
+		reindexRequest.setStartTime(System.currentTimeMillis());
 		reindexRequest.setTotalRecords(total);
 		IndexJobWrapper wrapper = IndexJobWrapper.builder().requestInfo(reindexRequest.getRequestInfo()).job(job)
 				.build();
@@ -153,78 +153,86 @@ public class ReindexService {
 	 * @param reindexRequest
 	 */
 	private void indexThread(ReindexRequest reindexRequest) {
-		final Runnable legacyIndexer = new Runnable() {
-			boolean threadRun = true;
-
-			public void run() {
-				if (threadRun) {
-					Boolean isProccessDone = false;
-					increaseMaxResultWindow(reindexRequest, reindexRequest.getTotalRecords());
-					String uri = indexerUtils.getESSearchURL(reindexRequest);
-					ObjectMapper mapper = indexerUtils.getObjectMapper();
-					Integer from = 0;
-					Integer size = null == reindexRequest.getBatchSize() ? defaultPageSizeForReindex
-							: reindexRequest.getBatchSize();
-					while (!isProccessDone) {
-						Object request = indexerUtils.getESSearchBody(from, size);
-						Object response = bulkIndexer.getESResponse(uri, request, "POST");
-						if (null != response) {
-							List<Object> hits = JsonPath.read(response, "$.hits.hits");
-							if (CollectionUtils.isEmpty(hits)) {
-								isProccessDone = true;
-								break;
-							} else {
-								List<Object> modifiedHits = new ArrayList<>();
-								hits.forEach(hit -> {
-									if (!isHitAnInvalidRecord(JsonPath.read(hit, "$._source"))) {
-										modifiedHits.add(JsonPath.read(hit, "$._source"));
-									}
-								});
-								Map<String, Object> requestToReindex = new HashMap<>();
-								requestToReindex.put("hits", modifiedHits);
-								childThreadExecutor(reindexRequest, requestToReindex, modifiedHits.size());
-							}
-						} else {
-							IndexJob job = IndexJob.builder().jobId(reindexRequest.getJobId())
-									.auditDetails(indexerUtils.getAuditDetails(
-											reindexRequest.getRequestInfo().getUserInfo().getUuid(), false))
-									.totalRecordsIndexed(from)
-									.totalTimeTakenInMS(new Date().getTime() - reindexRequest.getStartTime())
-									.jobStatus(StatusEnum.FAILED).build();
-							IndexJobWrapper wrapper = IndexJobWrapper.builder()
-									.requestInfo(reindexRequest.getRequestInfo()).job(job).build();
-							indexerProducer.producer(persisterUpdate, wrapper);
-							threadRun = false;
-							log.info("Porcess failed! for data from: " + from + "and size: " + size);
-							break;
-						}
-						IndexJob job = IndexJob.builder().jobId(reindexRequest.getJobId())
-								.auditDetails(indexerUtils.getAuditDetails(
-										reindexRequest.getRequestInfo().getUserInfo().getUuid(), false))
-								.totalTimeTakenInMS(new Date().getTime() - reindexRequest.getStartTime())
-								.jobStatus(StatusEnum.INPROGRESS).totalRecordsIndexed(from).build();
-						IndexJobWrapper wrapper = IndexJobWrapper.builder().requestInfo(reindexRequest.getRequestInfo())
-								.job(job).build();
-						indexerProducer.producer(persisterUpdate, wrapper);
-
-						from += size;
-					}
-					if (isProccessDone) {
-						IndexJob job = IndexJob.builder().jobId(reindexRequest.getJobId())
-								.auditDetails(indexerUtils.getAuditDetails(
-										reindexRequest.getRequestInfo().getUserInfo().getUuid(), false))
-								.totalRecordsIndexed(reindexRequest.getTotalRecords())
-								.totalTimeTakenInMS(new Date().getTime() - reindexRequest.getStartTime())
-								.jobStatus(StatusEnum.COMPLETED).build();
-						IndexJobWrapper wrapper = IndexJobWrapper.builder().requestInfo(reindexRequest.getRequestInfo())
-								.job(job).build();
-						indexerProducer.producer(persisterUpdate, wrapper);
-					}
-				}
-				threadRun = false;
-			}
-		};
+		final Runnable legacyIndexer = () -> runReindexJob(reindexRequest);
 		scheduler.schedule(legacyIndexer, indexThreadPollInterval, TimeUnit.MILLISECONDS);
+	}
+
+	void runReindexJob(ReindexRequest reindexRequest) {
+		increaseMaxResultWindow(reindexRequest, reindexRequest.getTotalRecords());
+		String uri = indexerUtils.getESSearchURL(reindexRequest);
+		int from = 0;
+		int size = reindexRequest.getBatchSize() == null ? defaultPageSizeForReindex : reindexRequest.getBatchSize();
+		for (;;) {
+			ReindexPageOutcome outcome = processReindexPage(reindexRequest, uri, from, size);
+			if (outcome == ReindexPageOutcome.FAILED) {
+				return;
+			}
+			if (outcome == ReindexPageOutcome.FINISHED) {
+				break;
+			}
+			publishReindexProgress(reindexRequest, from);
+			from += size;
+		}
+		publishReindexCompleted(reindexRequest);
+	}
+
+	private ReindexPageOutcome processReindexPage(ReindexRequest reindexRequest, String uri, int from, int size) {
+		Object request = indexerUtils.getESSearchBody(from, size);
+		Object response = bulkIndexer.getESResponse(uri, request, "POST");
+		if (null == response) {
+			publishReindexFailed(reindexRequest, from);
+			log.info("Porcess failed! for data from: " + from + "and size: " + size);
+			return ReindexPageOutcome.FAILED;
+		}
+		List<Object> hits = JsonPath.read(response, "$.hits.hits");
+		if (CollectionUtils.isEmpty(hits)) {
+			return ReindexPageOutcome.FINISHED;
+		}
+		List<Object> modifiedHits = collectValidHits(hits);
+		Map<String, Object> requestToReindex = new HashMap<>();
+		requestToReindex.put("hits", modifiedHits);
+		childThreadExecutor(reindexRequest, requestToReindex, modifiedHits.size());
+		return ReindexPageOutcome.CONTINUE;
+	}
+
+	List<Object> collectValidHits(List<Object> hits) {
+		List<Object> modifiedHits = new ArrayList<>();
+		hits.forEach(hit -> {
+			if (!isHitAnInvalidRecord(JsonPath.read(hit, "$._source"))) {
+				modifiedHits.add(JsonPath.read(hit, "$._source"));
+			}
+		});
+		return modifiedHits;
+	}
+
+	private void publishReindexProgress(ReindexRequest reindexRequest, int from) {
+		publishReindexJobUpdate(reindexRequest, from, StatusEnum.INPROGRESS, null);
+	}
+
+	private void publishReindexCompleted(ReindexRequest reindexRequest) {
+		publishReindexJobUpdate(reindexRequest, reindexRequest.getTotalRecords(), StatusEnum.COMPLETED,
+				reindexRequest.getTotalRecords());
+	}
+
+	private void publishReindexFailed(ReindexRequest reindexRequest, int from) {
+		publishReindexJobUpdate(reindexRequest, from, StatusEnum.FAILED, from);
+	}
+
+	private void publishReindexJobUpdate(ReindexRequest reindexRequest, int totalRecordsIndexed, StatusEnum status,
+			Integer completedTotal) {
+		long elapsed = System.currentTimeMillis() - reindexRequest.getStartTime();
+		IndexJob.IndexJobBuilder jobBuilder = IndexJob.builder().jobId(reindexRequest.getJobId())
+				.auditDetails(
+						indexerUtils.getAuditDetails(reindexRequest.getRequestInfo().getUserInfo().getUuid(), false))
+				.totalTimeTakenInMS(elapsed).jobStatus(status);
+		if (completedTotal != null) {
+			jobBuilder.totalRecordsIndexed(completedTotal);
+		} else {
+			jobBuilder.totalRecordsIndexed(totalRecordsIndexed);
+		}
+		IndexJobWrapper wrapper = IndexJobWrapper.builder().requestInfo(reindexRequest.getRequestInfo())
+				.job(jobBuilder.build()).build();
+		indexerProducer.producer(persisterUpdate, wrapper);
 	}
 
 	/**

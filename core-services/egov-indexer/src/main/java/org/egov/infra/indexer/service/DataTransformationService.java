@@ -2,9 +2,6 @@ package org.egov.infra.indexer.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
@@ -86,26 +83,7 @@ public class DataTransformationService {
         try {
             kafkaJsonArray = indexerUtils.constructArrayForBulkIndex(kafkaJson, index, isBulk);
             for (int i = 0; i < kafkaJsonArray.length(); i++) {
-                if (null != kafkaJsonArray.get(i)) {
-                    String stringifiedObject = indexerUtils.buildString(kafkaJsonArray.get(i));
-                    String id = indexerUtils.buildIndexId(index, stringifiedObject);
-                    if (isCustom) {
-                        String customIndexJson = buildCustomJsonForIndex(index.getCustomJsonMapping(), stringifiedObject);
-                        indexerUtils.pushCollectionToDSSTopic(id, customIndexJson, index);
-                        indexerUtils.pushToKafka(id, customIndexJson, index);
-                        StringBuilder builder = appendIdToJson(index, jsonTobeIndexed, stringifiedObject, customIndexJson);
-                        if (null != builder)
-                            jsonTobeIndexed = builder;
-                    } else {
-                        indexerUtils.pushCollectionToDSSTopic(id, stringifiedObject, index);
-                        indexerUtils.pushToKafka(id, stringifiedObject, index);
-                        StringBuilder builder = appendIdToJson(index, jsonTobeIndexed, stringifiedObject, null);
-                        if (null != builder)
-                            jsonTobeIndexed = builder;
-                    }
-                } else {
-                    log.info("null json in kafkajsonarray, index: " + i);
-                }
+                jsonTobeIndexed = indexArrayElement(index, jsonTobeIndexed, kafkaJsonArray, i, isCustom);
             }
             result = jsonTobeIndexed.toString();
         } catch (Exception e) {
@@ -113,6 +91,27 @@ public class DataTransformationService {
         }
 
         return result;
+    }
+
+    private StringBuilder indexArrayElement(Index index, StringBuilder jsonTobeIndexed, JSONArray kafkaJsonArray,
+            int position, boolean isCustom) {
+        if (null == kafkaJsonArray.get(position)) {
+            log.info("null json in kafkajsonarray, index: " + position);
+            return jsonTobeIndexed;
+        }
+        String stringifiedObject = indexerUtils.buildString(kafkaJsonArray.get(position));
+        String id = indexerUtils.buildIndexId(index, stringifiedObject);
+        if (isCustom) {
+            String customIndexJson = buildCustomJsonForIndex(index.getCustomJsonMapping(), stringifiedObject);
+            indexerUtils.pushCollectionToDSSTopic(id, customIndexJson, index);
+            indexerUtils.pushToKafka(id, customIndexJson, index);
+            StringBuilder builder = appendIdToJson(index, jsonTobeIndexed, stringifiedObject, customIndexJson);
+            return builder != null ? builder : jsonTobeIndexed;
+        }
+        indexerUtils.pushCollectionToDSSTopic(id, stringifiedObject, index);
+        indexerUtils.pushToKafka(id, stringifiedObject, index);
+        StringBuilder builder = appendIdToJson(index, jsonTobeIndexed, stringifiedObject, null);
+        return builder != null ? builder : jsonTobeIndexed;
     }
 
     /**
@@ -161,24 +160,32 @@ public class DataTransformationService {
                     "Custom mapping for the given request is missing!");
         }
         DocumentContext documentContext = JsonPath.parse(indexMap);
-        if (!CollectionUtils.isEmpty(customJsonMappings.getFieldMapping())) {
-            for (FieldMapping fieldMapping : customJsonMappings.getFieldMapping()) {
-                String[] expressionArray = (fieldMapping.getOutJsonPath()).split("[.]");
-                String expression = indexerUtils.getProcessedJsonPath(fieldMapping.getOutJsonPath());
-                try {
-                    documentContext.put(expression, expressionArray[expressionArray.length - 1],
-                            JsonPath.read(kafkaJson, fieldMapping.getInjsonpath()));
-                } catch (Exception e) {
-                    log.error("Error while building custom JSON for index: " + e.getMessage());
-                    continue;
-                }
-
-            }
-        }
+        applyFieldMappings(documentContext, customJsonMappings, kafkaJson);
         documentContext = enrichDataUsingExternalServices(documentContext, customJsonMappings, kafkaJson);
         documentContext = denormalizeDataFromMDMS(documentContext, customJsonMappings, kafkaJson);
 
         return documentContext.jsonString();
+    }
+
+    private void applyFieldMappings(DocumentContext documentContext, CustomJsonMapping customJsonMappings,
+            String kafkaJson) {
+        if (CollectionUtils.isEmpty(customJsonMappings.getFieldMapping())) {
+            return;
+        }
+        for (FieldMapping fieldMapping : customJsonMappings.getFieldMapping()) {
+            putFieldMapping(documentContext, kafkaJson, fieldMapping);
+        }
+    }
+
+    private void putFieldMapping(DocumentContext documentContext, String kafkaJson, FieldMapping fieldMapping) {
+        String[] expressionArray = (fieldMapping.getOutJsonPath()).split("[.]");
+        String expression = indexerUtils.getProcessedJsonPath(fieldMapping.getOutJsonPath());
+        try {
+            documentContext.put(expression, expressionArray[expressionArray.length - 1],
+                    JsonPath.read(kafkaJson, fieldMapping.getInjsonpath()));
+        } catch (Exception e) {
+            log.error("Error while building custom JSON for index: " + e.getMessage());
+        }
     }
 
     /**
@@ -191,43 +198,31 @@ public class DataTransformationService {
      * @return
      */
     public DocumentContext enrichDataUsingExternalServices(DocumentContext documentContext, CustomJsonMapping customJsonMappings, String kafkaJson) {
-        if (!CollectionUtils.isEmpty(customJsonMappings.getExternalUriMapping())) {
-            for (UriMapping uriMapping : customJsonMappings.getExternalUriMapping()) {
-                Object response = null;
-                String uri = null;
-                try {
-                    uri = indexerUtils.buildUri(uriMapping, kafkaJson);
-                    response = restTemplate.postForObject(uri, uriMapping.getRequest(), Map.class);
-                    if (null == response)
-                        continue;
-                } catch (Exception e) {
-                    log.error("Exception while making external call: ", e);
-                    log.error("URI: " + uri);
-                    continue;
-                }
-                log.debug("Response: " + response + " from the URI: " + uriMapping.getPath());
-                for (FieldMapping fieldMapping : uriMapping.getUriResponseMapping()) {
-                    String[] expressionArray = (fieldMapping.getOutJsonPath()).split("[.]");
-                    String expression = indexerUtils.getProcessedJsonPath(fieldMapping.getOutJsonPath());
-                    try {
-                        String inputJsonPath = fieldMapping.getInjsonpath();
-                        // if input path contains filter, fill
-                        if (!StringUtils.isEmpty(fieldMapping.getFilter()) && !CollectionUtils.isEmpty(fieldMapping.getFilterMapping())) {
-                            UriMapping uriMappingForInput = UriMapping.builder().filter(fieldMapping.getFilter()).filterMapping(fieldMapping.getFilterMapping()).build();
-                            inputJsonPath += indexerUtils.buildFilter(uriMappingForInput, kafkaJson);
-                        }
-                        Object value = JsonPath.read(mapper.writeValueAsString(response), inputJsonPath);
-                        documentContext.put(expression, expressionArray[expressionArray.length - 1], value);
-                    } catch (Exception e) {
-                        log.error("Value: " + fieldMapping.getInjsonpath() + " is not found!");
-                        log.debug("URI: " + uri);
-                        documentContext.put(expression, expressionArray[expressionArray.length - 1], null);
-                        continue;
-                    }
-                }
-            }
+        if (CollectionUtils.isEmpty(customJsonMappings.getExternalUriMapping())) {
+            return documentContext;
+        }
+        for (UriMapping uriMapping : customJsonMappings.getExternalUriMapping()) {
+            enrichFromExternalUri(documentContext, kafkaJson, uriMapping);
         }
         return documentContext;
+    }
+
+    private void enrichFromExternalUri(DocumentContext documentContext, String kafkaJson, UriMapping uriMapping) {
+        Object response;
+        String uri = null;
+        try {
+            uri = indexerUtils.buildUri(uriMapping, kafkaJson);
+            response = restTemplate.postForObject(uri, uriMapping.getRequest(), Map.class);
+            if (null == response) {
+                return;
+            }
+        } catch (Exception e) {
+            log.error("Exception while making external call: ", e);
+            log.error("URI: " + uri);
+            return;
+        }
+        log.debug("Response: " + response + " from the URI: " + uriMapping.getPath());
+        applyUriResponseMappings(documentContext, kafkaJson, uriMapping, response, uri, true);
     }
 
     /**
@@ -240,49 +235,72 @@ public class DataTransformationService {
      * @return
      */
     public DocumentContext denormalizeDataFromMDMS(DocumentContext documentContext, CustomJsonMapping customJsonMappings, String kafkaJson) {
-        if (!CollectionUtils.isEmpty(customJsonMappings.getMdmsMapping())) {
-            for (UriMapping uriMapping : customJsonMappings.getMdmsMapping()) {
-                Object response = null;
-                String uri = uriMapping.getPath();
-                Object request = null;
-                try {
-
-                    if (uri.isEmpty()) {
-                        uri = mdmsHost + mdmsEndpoint;
-                    }
-
-                    String filter = indexerUtils.buildFilter(uriMapping, kafkaJson);
-                    response = indexerUtils.fetchMdmsData(uri, uriMapping.getTenantId(), uriMapping.getModuleName(),
-                            uriMapping.getMasterName(), filter);
-
-                    if (null == response)
-                        continue;
-                } catch (Exception e) {
-                    log.error("Exception while trying to hit: " + uri);
-					log.info("MDMS Request failure: " + e);
-                    continue;
-                }
-                log.debug("Response: " + response + " from the URI: " + uriMapping.getPath());
-                for (FieldMapping fieldMapping : uriMapping.getUriResponseMapping()) {
-                    String[] expressionArray = (fieldMapping.getOutJsonPath()).split("[.]");
-                    String expression = indexerUtils.getProcessedJsonPath(fieldMapping.getOutJsonPath());
-                    try {
-                        Object value = JsonPath.read(mapper.writeValueAsString(response), fieldMapping.getInjsonpath());
-                        if (value instanceof List<?> list && list.size() == 1) {
-                            value = list.get(0);
-                        }
-                        documentContext.put(expression, expressionArray[expressionArray.length - 1], value);
-                    } catch (Exception e) {
-                        log.error("Value: " + fieldMapping.getInjsonpath() + " is not found!");
-                        log.debug("MDMS Request: " + request);
-                        documentContext.put(expression, expressionArray[expressionArray.length - 1], null);
-                        continue;
-                    }
-                }
-
-            }
+        if (CollectionUtils.isEmpty(customJsonMappings.getMdmsMapping())) {
+            return documentContext;
+        }
+        for (UriMapping uriMapping : customJsonMappings.getMdmsMapping()) {
+            enrichFromMdmsUri(documentContext, kafkaJson, uriMapping);
         }
         return documentContext;
 
+    }
+
+    private void enrichFromMdmsUri(DocumentContext documentContext, String kafkaJson, UriMapping uriMapping) {
+        Object response;
+        String uri = uriMapping.getPath();
+        Object request = null;
+        try {
+            if (uri.isEmpty()) {
+                uri = mdmsHost + mdmsEndpoint;
+            }
+            String filter = indexerUtils.buildFilter(uriMapping, kafkaJson);
+            response = indexerUtils.fetchMdmsData(uri, uriMapping.getTenantId(), uriMapping.getModuleName(),
+                    uriMapping.getMasterName(), filter);
+
+            if (null == response) {
+                return;
+            }
+        } catch (Exception e) {
+            log.error("Exception while trying to hit: " + uri);
+			log.info("MDMS Request failure: " + e);
+            return;
+        }
+        log.debug("Response: " + response + " from the URI: " + uriMapping.getPath());
+        applyUriResponseMappings(documentContext, kafkaJson, uriMapping, response, uri, false);
+    }
+
+    private void applyUriResponseMappings(DocumentContext documentContext, String kafkaJson, UriMapping uriMapping,
+            Object response, String uri, boolean externalService) {
+        for (FieldMapping fieldMapping : uriMapping.getUriResponseMapping()) {
+            putUriResponseField(documentContext, kafkaJson, fieldMapping, response, uri, externalService);
+        }
+    }
+
+    private void putUriResponseField(DocumentContext documentContext, String kafkaJson, FieldMapping fieldMapping,
+            Object response, String uri, boolean externalService) {
+        String[] expressionArray = (fieldMapping.getOutJsonPath()).split("[.]");
+        String expression = indexerUtils.getProcessedJsonPath(fieldMapping.getOutJsonPath());
+        try {
+            String inputJsonPath = fieldMapping.getInjsonpath();
+            if (externalService && !StringUtils.isEmpty(fieldMapping.getFilter())
+                    && !CollectionUtils.isEmpty(fieldMapping.getFilterMapping())) {
+                UriMapping uriMappingForInput = UriMapping.builder().filter(fieldMapping.getFilter())
+                        .filterMapping(fieldMapping.getFilterMapping()).build();
+                inputJsonPath += indexerUtils.buildFilter(uriMappingForInput, kafkaJson);
+            }
+            Object value = JsonPath.read(mapper.writeValueAsString(response), inputJsonPath);
+            if (!externalService && value instanceof List<?> list && list.size() == 1) {
+                value = list.get(0);
+            }
+            documentContext.put(expression, expressionArray[expressionArray.length - 1], value);
+        } catch (Exception e) {
+            log.error("Value: " + fieldMapping.getInjsonpath() + " is not found!");
+            if (externalService) {
+                log.debug("URI: " + uri);
+            } else {
+                log.debug("MDMS URI: " + uri);
+            }
+            documentContext.put(expression, expressionArray[expressionArray.length - 1], null);
+        }
     }
 }

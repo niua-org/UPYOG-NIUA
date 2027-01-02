@@ -6,7 +6,6 @@ import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 import org.egov.common.contract.response.ResponseInfo;
-import org.egov.infra.indexer.custom.pgr.PGRCustomDecorator;
 import org.egov.infra.indexer.custom.pt.PTCustomDecorator;
 import org.egov.infra.indexer.custom.pt.Property;
 import org.egov.infra.indexer.models.AuditDetails;
@@ -39,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
@@ -73,9 +73,6 @@ class LegacyIndexServiceTest {
 	@Mock
 	private PTCustomDecorator ptCustomDecorator;
 
-	@Mock
-	private PGRCustomDecorator pgrCustomDecorator;
-
 	private LegacyIndexService legacyIndexService;
 
 	private RequestInfo requestInfo;
@@ -85,7 +82,7 @@ class LegacyIndexServiceTest {
 	@BeforeEach
 	void setUp() {
 		legacyIndexService = new LegacyIndexService(runner, restTemplate, indexerUtils, factory,
-				indexerProducer, pgrCustomDecorator, ptCustomDecorator);
+				indexerProducer, ptCustomDecorator);
 		setField(legacyIndexService, "legacyIndexTopic", LEGACY_TOPIC);
 		setField(legacyIndexService, "persisterCreate", PERSISTER_CREATE);
 		setField(legacyIndexService, "persisterUpdate", PERSISTER_UPDATE);
@@ -170,6 +167,83 @@ class LegacyIndexServiceTest {
 
 		verify(ptCustomDecorator).transformData(any());
 		verify(indexerProducer).producer(eq(PT_LEGACY_TOPIC), any());
+	}
+
+	@Test
+	void runLegacyIndexJob_direct_nullResponseFailsWithoutCompletedJob() {
+		LegacyIndexRequest request = baseLegacyRequest(LEGACY_TOPIC);
+		request.setJobId("job-sync-fail");
+		request.setStartTime(System.currentTimeMillis());
+		when(indexerUtils.buildPagedUriForLegacyIndex(any(), eq(0), eq(100)))
+				.thenReturn("http://service/search?offset=0&size=100");
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(null);
+
+		legacyIndexService.runLegacyIndexJob(request);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getValue().getJob().getJobStatus()).isEqualTo(IndexJob.StatusEnum.FAILED);
+	}
+
+	@Test
+	void runLegacyIndexJob_direct_maxRecordsStopsBeforeSecondFetch() {
+		LegacyIndexRequest request = baseLegacyRequest(LEGACY_TOPIC);
+		request.setJobId("job-sync-max");
+		request.setStartTime(System.currentTimeMillis());
+		request.getApiDetails().getPaginationDetails().setMaxRecords(1);
+		when(indexerUtils.getObjectMapper()).thenReturn(objectMapper);
+		when(indexerUtils.buildPagedUriForLegacyIndex(any(), eq(0), eq(100)))
+				.thenReturn("http://service/search?offset=0&size=100");
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+				.thenReturn(Map.of("items", List.of(Map.of("id", "1"), Map.of("id", "2"))));
+
+		legacyIndexService.runLegacyIndexJob(request);
+
+		verify(restTemplate, times(1)).postForObject(anyString(), any(), eq(Map.class));
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus() == IndexJob.StatusEnum.COMPLETED);
+	}
+
+	@Test
+	void runLegacyIndexJob_direct_hitsThenEmptyCompletes() {
+		LegacyIndexRequest request = baseLegacyRequest(LEGACY_TOPIC);
+		request.setJobId("job-sync-pages");
+		request.setStartTime(System.currentTimeMillis());
+		when(indexerUtils.getObjectMapper()).thenReturn(objectMapper);
+		when(indexerUtils.buildPagedUriForLegacyIndex(any(), any(), eq(100)))
+				.thenReturn("http://service/search");
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(restTemplate.postForObject(anyString(), any(), eq(Map.class)))
+				.thenReturn(Map.of("items", List.of(Map.of("id", "1"))))
+				.thenReturn(Map.of("items", List.of()));
+
+		legacyIndexService.runLegacyIndexJob(request);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus() == IndexJob.StatusEnum.INPROGRESS);
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus() == IndexJob.StatusEnum.COMPLETED);
+	}
+
+	@Test
+	void runLegacyIndexJob_direct_emptyPageCompletesJob() {
+		LegacyIndexRequest request = baseLegacyRequest(LEGACY_TOPIC);
+		request.setJobId("job-sync-done");
+		request.setStartTime(System.currentTimeMillis());
+		when(indexerUtils.getObjectMapper()).thenReturn(objectMapper);
+		when(indexerUtils.buildPagedUriForLegacyIndex(any(), eq(0), eq(100)))
+				.thenReturn("http://service/search?offset=0&size=100");
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(restTemplate.postForObject(anyString(), any(), eq(Map.class))).thenReturn(Map.of("items", List.of()));
+
+		legacyIndexService.runLegacyIndexJob(request);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus() == IndexJob.StatusEnum.COMPLETED);
 	}
 
 	@Test

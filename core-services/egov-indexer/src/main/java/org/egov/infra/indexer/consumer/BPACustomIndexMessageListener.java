@@ -6,7 +6,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.custom.bpa.BPACustomDecorator;
 import org.egov.infra.indexer.custom.bpa.BPARequest;
 import org.egov.infra.indexer.custom.bpa.EnrichedBPARequest;
-import org.egov.infra.indexer.producer.IndexerProducer;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,14 +22,11 @@ public class BPACustomIndexMessageListener implements MessageListener<String, St
 
     private final BPACustomDecorator bpaCustomDecorator;
 
-    private final IndexerProducer indexerProducer;
-
-    
-    public BPACustomIndexMessageListener(IndexerService indexerService, IndexerUtils indexerUtils, BPACustomDecorator bpaCustomDecorator, IndexerProducer indexerProducer) {
+    public BPACustomIndexMessageListener(IndexerService indexerService, IndexerUtils indexerUtils,
+            BPACustomDecorator bpaCustomDecorator) {
         this.indexerService = indexerService;
         this.indexerUtils = indexerUtils;
         this.bpaCustomDecorator = bpaCustomDecorator;
-        this.indexerProducer = indexerProducer;
     }
 
     @Override

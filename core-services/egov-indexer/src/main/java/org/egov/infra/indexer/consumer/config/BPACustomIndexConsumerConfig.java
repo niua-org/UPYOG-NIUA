@@ -3,7 +3,6 @@ package org.egov.infra.indexer.consumer.config;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.consumer.BPACustomIndexMessageListener;
 import org.egov.tracer.KafkaConsumerErrorHandler;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,15 +52,12 @@ public class BPACustomIndexConsumerConfig  implements ApplicationRunner {
 
     private final BPACustomIndexMessageListener indexerMessageListener;
 
-    private final IndexerApplicationRunnerImpl runner;
-
     String[] topics = {};
 
     public BPACustomIndexConsumerConfig(KafkaConsumerErrorHandler kafkaConsumerErrorHandler,
-            BPACustomIndexMessageListener indexerMessageListener, IndexerApplicationRunnerImpl runner) {
+            BPACustomIndexMessageListener indexerMessageListener) {
         this.kafkaConsumerErrorHandler = kafkaConsumerErrorHandler;
         this.indexerMessageListener = indexerMessageListener;
-        this.runner = runner;
     }
 
 

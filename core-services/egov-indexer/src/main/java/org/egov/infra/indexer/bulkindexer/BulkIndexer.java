@@ -44,7 +44,7 @@ public class BulkIndexer {
 	public void indexJsonOntoES(String url, String indexJson, Index index) throws Exception {
 		ObjectMapper mapper = new ObjectMapper();
 		try {
-			log.debug("Record being indexed: {}", indexJson);
+			log.debug("Record being indexed onto {}: {}", index != null ? index.getName() : "unknown-index", indexJson);
 			final HttpHeaders headers = new HttpHeaders();
 			headers.setContentType(MediaType.APPLICATION_JSON);
 			headers.add(AUTHORIZATION_HEADER, indexerUtils.getESEncodedCredentials());

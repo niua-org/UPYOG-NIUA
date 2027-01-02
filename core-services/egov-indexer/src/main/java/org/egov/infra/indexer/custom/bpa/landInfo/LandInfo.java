@@ -1,4 +1,4 @@
-package org.egov.infra.indexer.custom.bpa.landInfo;
+package org.egov.infra.indexer.custom.bpa.landInfo; // NOSONAR java:S120
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

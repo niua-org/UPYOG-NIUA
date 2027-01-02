@@ -10,7 +10,8 @@ class StoppingErrorHandlerTest {
 
     @Test
     void handler_canBeConstructed() {
-        StoppingErrorHandler handler = new StoppingErrorHandler(mock(KafkaListenerEndpointRegistry.class));
-        assertThat(handler).isNotNull();
+        KafkaListenerEndpointRegistry registry = mock(KafkaListenerEndpointRegistry.class);
+        StoppingErrorHandler handler = new StoppingErrorHandler(registry);
+        assertThat(handler.endpointRegistry()).isSameAs(registry);
     }
 }

@@ -69,7 +69,7 @@ class BPACustomIndexConsumerConfigTest {
     }
 
     private BPACustomIndexConsumerConfig newConfig() throws Exception {
-        BPACustomIndexConsumerConfig config = new BPACustomIndexConsumerConfig(errorHandler, listener, runner);
+        BPACustomIndexConsumerConfig config = new BPACustomIndexConsumerConfig(errorHandler, listener);
         setField(config, "brokerAddress", "localhost:9092");
         setField(config, "consumerGroup", "indexer-test");
         setField(config, "bpaCreateTopic", "bpa-create");

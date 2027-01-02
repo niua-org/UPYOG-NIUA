@@ -7,7 +7,6 @@ import java.util.Map;
 
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import org.egov.IndexerApplicationRunnerImpl;
 import org.egov.infra.indexer.consumer.PTCustomIndexMessageListener;
 import org.egov.tracer.KafkaConsumerErrorHandler;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,13 +57,10 @@ public class PTCustomIndexConsumerConfig implements ApplicationRunner {
     
     private final PTCustomIndexMessageListener indexerMessageListener;
     
-	private final IndexerApplicationRunnerImpl runner;
-    
     String[] topics = {};
-	public PTCustomIndexConsumerConfig(KafkaConsumerErrorHandler kafkaConsumerErrorHandler, PTCustomIndexMessageListener indexerMessageListener, IndexerApplicationRunnerImpl runner) {
+	public PTCustomIndexConsumerConfig(KafkaConsumerErrorHandler kafkaConsumerErrorHandler, PTCustomIndexMessageListener indexerMessageListener) {
 		this.kafkaConsumerErrorHandler = kafkaConsumerErrorHandler;
 		this.indexerMessageListener = indexerMessageListener;
-		this.runner = runner;
 	}
 
     
@@ -80,15 +76,15 @@ public class PTCustomIndexConsumerConfig implements ApplicationRunner {
     }
     
     public String setTopics(){
-    	String[] topics = new String[3];
-    	topics[0] = ptCreateTopic;
-    	topics[1] = ptUpdateTopic;
-    	topics[2] = ptLegacyTopic;
+    	String[] configuredTopics = new String[3];
+    	configuredTopics[0] = ptCreateTopic;
+    	configuredTopics[1] = ptUpdateTopic;
+    	configuredTopics[2] = ptLegacyTopic;
 
-    	this.topics = topics;  
+    	this.topics = configuredTopics;  
     	
     	log.info("PT: Topics intialized..");
-    	return Arrays.toString(topics);
+    	return Arrays.toString(configuredTopics);
     }
     
     

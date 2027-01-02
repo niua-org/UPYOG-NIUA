@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -145,7 +144,7 @@ public class IndexerService {
 		} else {
 			url.append(esHostUrl).append(index.getName()).append("/").append("_bulk");
 		}
-		startTime = new Date().getTime();
+		startTime = System.currentTimeMillis();
 		String jsonToBeIndexed;
 		if (null != index.getCustomJsonMapping()) {
 			jsonToBeIndexed = dataTransformationService.buildJsonForIndex(index, kafkaJson, isBulk, true);
@@ -159,7 +158,7 @@ public class IndexerService {
 			validateAndIndex(jsonToBeIndexed, url.toString(), index);
 		}
 
-		log.info("Total time taken: " + ((new Date().getTime()) - startTime) + "ms");
+		log.info("Total time taken: " + (System.currentTimeMillis() - startTime) + "ms");
 	}
 
 	/**

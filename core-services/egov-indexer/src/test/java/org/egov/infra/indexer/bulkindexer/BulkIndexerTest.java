@@ -44,6 +44,16 @@ class BulkIndexerTest {
     }
 
     @Test
+    void indexJsonOntoES_nullIndexName_logsUnknownIndex() throws Exception {
+        when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(Map.of("result", "created"));
+
+        bulkIndexer.indexJsonOntoES("http://es/index/_doc", "{\"a\":1}", null);
+
+        verify(restTemplate).postForObject(eq("http://es/index/_doc"), any(HttpEntity.class), eq(Map.class));
+    }
+
+    @Test
     void indexJsonOntoES_postsDocument() throws Exception {
         when(restTemplate.postForObject(anyString(), any(HttpEntity.class), eq(Map.class)))
                 .thenReturn(Map.of("result", "created"));

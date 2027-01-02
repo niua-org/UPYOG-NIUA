@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -182,7 +183,6 @@ class ReindexServiceTest {
 		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
 		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
 		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
-		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
 		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
 		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
 		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(null);
@@ -218,6 +218,88 @@ class ReindexServiceTest {
 	}
 
 	@Test
+	void runReindexJob_direct_failedSearchSkipsCompletedStatus() {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-direct-fail");
+		request.setStartTime(System.currentTimeMillis());
+		request.setTotalRecords(5);
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(null);
+
+		reindexService.runReindexJob(request);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("FAILED"));
+		assertThat(captor.getAllValues()).noneMatch(w -> w.getJob().getJobStatus().name().equals("COMPLETED"));
+	}
+
+	@Test
+	void runReindexJob_direct_continueThenFinish() {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-direct-continue");
+		request.setStartTime(System.currentTimeMillis());
+		request.setTotalRecords(2);
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
+		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST")))
+				.thenReturn(Map.of("hits", Map.of("hits", List.of(Map.of("_source", Map.of("id", "1"))))))
+				.thenReturn(Map.of("hits", Map.of("hits", List.of())));
+
+		reindexService.runReindexJob(request);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("INPROGRESS"));
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("COMPLETED"));
+	}
+
+	@Test
+	void runReindexJob_direct_emptyHitsMarksCompleted() {
+		ReindexRequest request = baseReindexRequest();
+		request.setJobId("job-direct-done");
+		request.setStartTime(System.currentTimeMillis());
+		request.setBatchSize(25);
+		request.setTotalRecords(9);
+		String searchUri = ES_HOST + "citizen-index/citizen/_search";
+		when(indexerUtils.getESSearchURL(request)).thenReturn(searchUri);
+		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
+		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
+		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
+		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
+		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
+		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST")))
+				.thenReturn(Map.of("hits", Map.of("hits", List.of())));
+
+		reindexService.runReindexJob(request);
+
+		ArgumentCaptor<IndexJobWrapper> captor = ArgumentCaptor.forClass(IndexJobWrapper.class);
+		verify(indexerProducer, atLeastOnce()).producer(eq(PERSISTER_UPDATE), captor.capture());
+		assertThat(captor.getAllValues()).anyMatch(w -> w.getJob().getJobStatus().name().equals("COMPLETED"));
+	}
+
+	@Test
+	void collectValidHits_skipsInvalidSources() {
+		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
+		List<Object> hits = List.of(
+				Map.of("_source", Map.of("from", 0, "size", 100)),
+				Map.of("_source", Map.of("id", "ok")));
+		assertThat(reindexService.collectValidHits(hits)).containsExactly(Map.of("id", "ok"));
+	}
+
+	@Test
 	void beginReindex_indexThreadCompletesWhenSearchReturnsNoHits() {
 		ReindexRequest request = baseReindexRequest();
 		request.setJobId("job-1");
@@ -228,7 +310,6 @@ class ReindexServiceTest {
 		when(indexerUtils.getESSettingsURL(request)).thenReturn(ES_HOST + "citizen-index/_settings");
 		when(indexerUtils.getESSettingsBody(anyInt())).thenReturn(Map.of());
 		when(indexerUtils.getESSearchBody(anyInt(), anyInt())).thenReturn(Map.of("from", 0, "size", 100));
-		when(indexerUtils.getObjectMapper()).thenReturn(new IndexerUtils(null, null, null).getObjectMapper());
 		when(indexerUtils.getAuditDetails("admin", false)).thenReturn(AuditDetails.builder().build());
 		when(bulkIndexer.getESResponse(eq(ES_HOST + "citizen-index/_settings"), any(), eq("PUT"))).thenReturn("OK");
 		when(bulkIndexer.getESResponse(eq(searchUri), any(), eq("POST"))).thenReturn(Map.of("hits", Map.of("hits", List.of())));

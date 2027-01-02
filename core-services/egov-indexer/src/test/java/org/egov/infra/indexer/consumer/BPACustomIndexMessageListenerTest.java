@@ -4,7 +4,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.egov.infra.indexer.custom.bpa.BPACustomDecorator;
 import org.egov.infra.indexer.custom.bpa.BPARequest;
 import org.egov.infra.indexer.custom.bpa.EnrichedBPARequest;
-import org.egov.infra.indexer.producer.IndexerProducer;
 import org.egov.infra.indexer.service.IndexerService;
 import org.egov.infra.indexer.util.IndexerUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,15 +26,11 @@ class BPACustomIndexMessageListenerTest {
     private IndexerUtils indexerUtils;
     @Mock
     private BPACustomDecorator bpaCustomDecorator;
-    @Mock
-    private IndexerProducer indexerProducer;
-
     private BPACustomIndexMessageListener listener;
 
     @BeforeEach
     void setUp() {
-        listener = new BPACustomIndexMessageListener(indexerService, indexerUtils, bpaCustomDecorator,
-                indexerProducer);
+        listener = new BPACustomIndexMessageListener(indexerService, indexerUtils, bpaCustomDecorator);
         when(indexerUtils.getObjectMapperWithNull()).thenReturn(new IndexerUtils(null, null, null).getObjectMapperWithNull());
     }
 

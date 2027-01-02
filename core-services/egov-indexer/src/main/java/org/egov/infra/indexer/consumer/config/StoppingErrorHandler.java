@@ -13,4 +13,8 @@ public class StoppingErrorHandler implements CommonErrorHandler {
 		this.kafkaListenerEndpointRegistry = kafkaListenerEndpointRegistry;
 	}
 
+	KafkaListenerEndpointRegistry endpointRegistry() {
+		return kafkaListenerEndpointRegistry;
+	}
+
 }
