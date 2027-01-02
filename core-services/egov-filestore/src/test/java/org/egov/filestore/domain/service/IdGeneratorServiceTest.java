@@ -15,7 +15,8 @@ class IdGeneratorServiceTest {
 
     @Test
     void testGetId() {
-        idGeneratorService.getId();
+        org.junit.jupiter.api.Assertions.assertNotNull(idGeneratorService.getId());
+        org.junit.jupiter.api.Assertions.assertFalse(idGeneratorService.getId().isBlank());
     }
 }
 

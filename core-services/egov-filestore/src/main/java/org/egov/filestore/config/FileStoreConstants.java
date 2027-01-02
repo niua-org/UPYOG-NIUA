@@ -1,9 +1,5 @@
 package org.egov.filestore.config;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-
 public class FileStoreConstants {
 
     private FileStoreConstants() {}

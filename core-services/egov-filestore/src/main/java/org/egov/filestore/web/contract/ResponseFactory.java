@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Component
 public class ResponseFactory {
@@ -23,7 +22,7 @@ public class ResponseFactory {
 					fileInfo.getFileLocation().getFileStoreId(),
 					fileInfo.getTenantId());
             return new FileRecord(url, fileInfo.getContentType());
-        }).collect(Collectors.toList());
+        }).toList();
 
         return new GetFilesByTagResponse(fileRecords);
     }

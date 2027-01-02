@@ -1,206 +1,273 @@
 swagger: "2.0"
 info:
   version: 2.0.0
-  title: Filestore serivce APIs
+  title: Filestore service APIs
   description: |
-    APIs available for filestore service
-      -  Uploads different kinds of files to server including images and different document types.
+    APIs for the egov-filestore service (`server.servlet.context-path=/filestore`).
+
+    Error responses use DIGIT `ErrorRes` with codes such as:
+    - `NOT_FOUND` — invalid `fileStoreId` or `tenantId`
+    - `INVALID_REQ_INFO` — malformed `requestInfo` JSON
+    - `EG_FILESTORE_INVALID_INPUT` — empty file, bad extension, or content-type mismatch
+    - `EG_FILESTORE_INVALID_MEDIA_TYPE` — audio/video validation failure
+    - `EG_FILESTORE_MEDIA_TOO_LARGE` / `EG_FILESTORE_FILE_TOO_LARGE` — size exceeded
+    - `EG_FILESTORE_PARSING_ERROR` — Tika / stream parse failure
+    - `EG_FILESTORE_DOWNLOAD_ERROR` — file retrieval I/O failure
+    - `EG_FILESTORE_MINIO_UPLOAD_ERROR` / `ERROR_MINIO_UPLOAD` — object storage upload failure
+    - `ERROR_MINIO_DOWNLOAD` — object storage download failure
   contact:
     name: UPYOG NUDM Team
     email: cdg-contact@niua.org
 schemes:
   - https
+host: localhost
 basePath: /filestore/v1
 paths:
   /files:
     post:
-      summary: Uploads different kinds of files to server.
-      description: The endpoint for uploading file in the system.
+      summary: Upload one or more files
+      description: Multipart upload; persists metadata and stores blobs in the configured cloud backend (MinIO/S3 or Azure).
       tags:
         - Upload File
       consumes:
-         - multipart/form-data
+        - multipart/form-data
+      produces:
+        - application/json
       parameters:
-         - in: formData
-           name: file
-           type: file
-           required: true
-           description: The file to upload.
-         - in: formData
-           name: tenantId
-           type: string
-           required: true
-           description: Unique ulb identifier.
-         - in: formData
-           name: module
-           type: string
-           required: false
-           description: module name.
-         - in: formData
-           name: tag
-           type: string
-           required: false
-           description: tag name.
+        - in: formData
+          name: file
+          type: file
+          required: true
+          description: File(s) to upload (repeat `file` for multiple files).
+        - in: formData
+          name: tenantId
+          type: string
+          required: true
+          description: Tenant identifier.
+        - in: formData
+          name: module
+          type: string
+          required: true
+          description: Owning module name.
+        - in: formData
+          name: tag
+          type: string
+          required: false
+          description: Optional tag for later lookup.
+        - in: formData
+          name: requestInfo
+          type: string
+          required: false
+          description: JSON-serialized DIGIT `RequestInfo` (optional).
       responses:
-        "200":
-          description: Success response with filestoreid and tenantid.
+        "201":
+          description: Created — file store IDs per uploaded file.
           schema:
-            $ref: "#/definitions/UploadFileResponse"
+            $ref: "#/definitions/StorageResponse"
         "400":
-          description: Error response in case of failures.
+          description: Validation or input error.
           schema:
-            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+            $ref: "#/definitions/ErrorRes"
+  /files/external-media:
+    post:
+      summary: Upload audio or video file
+      description: Direct media upload with stricter audio/video validation; same storage path as standard upload.
+      tags:
+        - Upload File
+      consumes:
+        - multipart/form-data
+      produces:
+        - application/json
+      parameters:
+        - in: formData
+          name: file
+          type: file
+          required: true
+        - in: formData
+          name: tenantId
+          type: string
+          required: true
+        - in: formData
+          name: module
+          type: string
+          required: true
+        - in: formData
+          name: tag
+          type: string
+          required: false
+        - in: formData
+          name: requestInfo
+          type: string
+          required: false
+      responses:
+        "201":
+          description: Created — media metadata and `fileStoreId`.
+          schema:
+            $ref: "#/definitions/ExternalMediaUploadResponse"
+        "400":
+          description: Media validation error.
+          schema:
+            $ref: "#/definitions/ErrorRes"
   /files/url:
     get:
-      summary: Search file url based on tenantid and filestoreid.
-      description: Search file url.
+      summary: Resolve pre-signed URLs for file store IDs
       tags:
         - Search
+      produces:
+        - application/json
       parameters:
-        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId"
+        - name: tenantId
+          in: query
+          required: true
+          type: string
         - name: fileStoreIds
           in: query
-          description: Unique filestoreids.
           required: true
-          type: string
+          type: array
+          items:
+            type: string
+          collectionFormat: multi
+          description: One or more `fileStoreId` values.
       responses:
         "200":
-          description: List of urls to access the uploaded file which is map to particular fielstoreid.
+          description: Map of id to URL plus `fileStoreIds` array of `{id,url}` objects.
           schema:
-            $ref: "#/definitions/FilestoreIdResponse"
-            
+            type: object
         "400":
-          description: Error response in case of failures.
+          description: Missing or invalid parameters.
           schema:
-            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+            $ref: "#/definitions/ErrorRes"
   /files/tag:
     get:
-      summary: Search file url based on tenantid and tag name.
-      description: Search file url.
+      summary: List download URLs for a tag
       tags:
         - Search
+      produces:
+        - application/json
       parameters:
-        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId"
+        - name: tenantId
+          in: query
+          required: true
+          type: string
         - name: tag
           in: query
-          description: tag name.
           required: true
           type: string
       responses:
         "200":
-          description: List of urls to access the uploaded file which is map to particular tag name.
+          description: Files with relative download URLs and content types.
           schema:
-            $ref: "#/definitions/TagFileResponse"
-            
+            $ref: "#/definitions/GetFilesByTagResponse"
         "400":
-          description: Error response in case of failures.
+          description: Error response.
           schema:
-            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
-  /files/metaData:
+            $ref: "#/definitions/ErrorRes"
+  /files/metadata:
     get:
-      summary: Get metadata of file based on tenantId and filestoreId.
-      description:  metadata of file.
+      summary: File metadata (no binary body)
       tags:
         - Search
+      produces:
+        - application/json
       parameters:
-        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId"
+        - name: tenantId
+          in: query
+          required: true
+          type: string
         - name: fileStoreId
           in: query
-          description: Unique fileStoreId.
           required: true
           type: string
       responses:
         "200":
-          description: Metadata of file map to particulare filestoreId.
+          description: Metadata; `resource` is always null in JSON.
           schema:
             $ref: "#/definitions/MetaDataResponse"
-            
         "400":
-          description: Error response in case of failures.
+          description: Error response.
           schema:
-            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+            $ref: "#/definitions/ErrorRes"
   /files/id:
     get:
-      summary: Search file url based on tenantid and filestoreid.
-      description: Search file url.
+      summary: Download file binary
       tags:
         - Search
+      produces:
+        - application/octet-stream
       parameters:
-        - $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/parameters/tenantId"
+        - name: tenantId
+          in: query
+          required: true
+          type: string
         - name: fileStoreId
           in: query
-          description: fileStore id.
           required: true
           type: string
       responses:
         "200":
-          description: Return file binary.
-            
+          description: File bytes with `Content-Disposition` attachment header.
         "400":
-          description: Error response in case of failures.
+          description: Error response.
           schema:
-            $ref: "https://raw.githubusercontent.com/egovernments/egov-services/master/docs/common/contracts/v1-1-1.yml#/definitions/ErrorRes"
+            $ref: "#/definitions/ErrorRes"
 definitions:
-  FilestoreIdResponse:
+  ErrorRes:
     type: object
-    description: A list of values
-    required:
-      - filestoreId
-    properties:
-      filestoreId:
-        type: array
-        items:
-            type: string
-  UploadFileResponse:
+    description: DIGIT error envelope (see common contracts).
+  StorageResponse:
     type: object
     properties:
       files:
         type: array
         items:
           $ref: "#/definitions/UploadFile"
-  TagFileResponse:
+  GetFilesByTagResponse:
     type: object
     properties:
       files:
         type: array
         items:
-          $ref: "#/definitions/TagFile"        
+          $ref: "#/definitions/TagFile"
+  ExternalMediaUploadResponse:
+    type: object
+    properties:
+      fileStoreId:
+        type: string
+      tenantId:
+        type: string
+      contentType:
+        type: string
+      fileSize:
+        type: string
+      module:
+        type: string
+      tag:
+        type: string
   MetaDataResponse:
-    description: Response data cobtains details of files.
     type: object
     properties:
-      fileName: 
-        description: file name.
+      fileName:
         type: string
-      contetntType: 
-       description: contetnt type of file.
-       type: string
-      tenantId: 
-       description: Unique ulb identifier.
-       type: string
-      resource: 
-       description: resource.
-       type: string
-      fileSize: 
-       description: file size.
-       type: string
+      contentType:
+        type: string
+      tenantId:
+        type: string
+      resource:
+        type: string
+        description: Always null in API responses.
+      fileSize:
+        type: string
   UploadFile:
-    description: Upload file response data with filestoreid and tenantid.
     type: object
     properties:
-      fileStoreId: 
-        description: filestore id of the particular file.
+      fileStoreId:
         type: string
-      tenantId: 
-       description: Unique ulb identifier.
-       type: string
+      tenantId:
+        type: string
   TagFile:
-    description: Upload file response data with url and contetnt type of file.
     type: object
     properties:
-      url: 
-        description: url to access the particular file belong to the tag.
+      url:
         type: string
-      contetntType: 
-       description: contetnt type of file.
-       type: string
+      contentType:
+        type: string

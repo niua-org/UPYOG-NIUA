@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -52,6 +52,7 @@ class ExternalMediaUploadControllerTest {
 
     @BeforeEach
     void setUp() {
+        storageController = new StorageController(storageService, responseFactory, storageUtil);
         HandlerExceptionResolver fallbackResolver = (request, response, handler, ex) -> {
             response.setStatus(500);
             return new ModelAndView();
@@ -59,6 +60,7 @@ class ExternalMediaUploadControllerTest {
 
         mockMvc = MockMvcBuilders
                 .standaloneSetup(storageController)
+                .setMessageConverters(new MappingJackson2HttpMessageConverter())
                 .setHandlerExceptionResolvers(
                         new ResponseStatusExceptionResolver(),
                         new DefaultHandlerExceptionResolver(),
@@ -79,6 +81,7 @@ class ExternalMediaUploadControllerTest {
 
         when(storageService.saveMediaFile(any(MultipartFile.class), eq("PGR"), eq("complaint-video"),
                 eq("pb.amritsar"), any(RequestInfo.class))).thenReturn(mockResponse);
+        when(storageUtil.getRequestInfo(any())).thenReturn(new RequestInfo());
 
         MockMultipartFile file = new MockMultipartFile("file", "video.mp4", "video/mp4", "video-content".getBytes());
 

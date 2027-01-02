@@ -46,16 +46,16 @@ import jakarta.persistence.Version;
 import java.io.Serializable;
 
 @MappedSuperclass
-public abstract class AbstractPersistable<PK extends Serializable> implements Serializable {
+public abstract class AbstractPersistable<I extends Serializable> implements Serializable {
 
     private static final long serialVersionUID = 7094572260034458544L;
 
     @Version
     private Long version;
 
-    public abstract PK getId();
+    public abstract I getId();
 
-    protected abstract void setId(PK id);
+    protected abstract void setId(I id);
 
     public Long getVersion() {
         return version;
